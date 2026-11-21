@@ -1,5 +1,4 @@
 import { createInertiaApp } from '@inertiajs/react';
-import NavigationLoader from '@/components/navigation-loader';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
@@ -35,15 +34,13 @@ void createInertiaApp({
     withApp(app) {
         return (
             <TooltipProvider delayDuration={0}>
-                <NavigationLoader />
                 {app}
                 <Toaster />
             </TooltipProvider>
         );
     },
     progress: {
-        color: '#000000',
-        showSpinner: false,
+        color: '#4B5563',
     },
 });
 
