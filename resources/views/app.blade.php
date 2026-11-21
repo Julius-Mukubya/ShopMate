@@ -30,16 +30,27 @@
             }
         </style>
 
-        <link rel="icon" href="/favicon.ico" sizes="any">
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        <link rel="icon" href="/images/logo.svg" type="image/svg+xml">
+        <link rel="apple-touch-icon" href="/images/logo.svg">
+
+        <meta name="description" content="ShopMate — Uganda's multi-vendor marketplace connecting customers, verified suppliers, and brokers.">
+        <meta property="og:type" content="website">
+        <meta property="og:site_name" content="ShopMate">
+        <meta property="og:title" content="ShopMate — Uganda's Marketplace">
+        <meta property="og:description" content="Buy, sell, and broker products across Uganda with verified suppliers and secure Flutterwave checkout.">
+        <meta property="og:image" content="{{ asset('images/hero-market.jpg') }}">
+        <meta name="twitter:card" content="summary_large_image">
+        <meta name="twitter:title" content="ShopMate — Uganda's Marketplace">
+        <meta name="twitter:description" content="Buy, sell, and broker products across Uganda with verified suppliers and secure Flutterwave checkout.">
+        <meta name="twitter:image" content="{{ asset('images/hero-market.jpg') }}">
 
         @fonts
 
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         <x-inertia::head>
-            <title>{{ config('app.name', 'Laravel') }}</title>
+            <title>{{ config('app.name', 'ShopMate') }}</title>
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">
