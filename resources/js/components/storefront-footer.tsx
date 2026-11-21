@@ -1,7 +1,9 @@
 import { Link, usePage } from '@inertiajs/react';
 
 export default function StorefrontFooter() {
-    const pathname = usePage().url.split(/[?#]/)[0];
+    const page = usePage<{ auth?: { user?: { id: number } | null } }>();
+    const isAuthenticated = Boolean(page.props.auth?.user);
+    const pathname = page.url.split(/[?#]/)[0];
     const isActive = (path: string) =>
         path === '/' ? pathname === '/' : pathname.startsWith(path);
 
@@ -57,7 +59,7 @@ export default function StorefrontFooter() {
                                 </li>
                                 <li>
                                     <Link
-                                        href="/login"
+                                        href={isAuthenticated ? '/orders' : '/login'}
                                         className="transition-colors hover:text-white"
                                     >
                                         Track order
@@ -226,7 +228,7 @@ export default function StorefrontFooter() {
                         <span className="mt-1 text-[11px]">Requests</span>
                     </Link>
                     <Link
-                        href="/login"
+                        href={isAuthenticated ? '/orders' : '/login'}
                         className={`flex flex-col items-center py-2.5 ${isActive('/orders') ? 'font-medium text-black' : 'text-gray-600'}`}
                     >
                         <svg
@@ -246,8 +248,8 @@ export default function StorefrontFooter() {
                         <span className="mt-1 text-[11px]">Orders</span>
                     </Link>
                     <Link
-                        href="/login"
-                        className={`flex flex-col items-center py-2.5 ${isActive('/account') ? 'font-medium text-black' : 'text-gray-600'}`}
+                        href={isAuthenticated ? '/settings/profile' : '/login'}
+                        className={`flex flex-col items-center py-2.5 ${isActive('/settings') ? 'font-medium text-black' : 'text-gray-600'}`}
                     >
                         <svg
                             className="h-5 w-5"

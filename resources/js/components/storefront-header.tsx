@@ -582,30 +582,53 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
                         >
                             My Account
                         </Link>
-                        <Link
-                            href="/seller/dashboard"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="col-span-2 rounded-lg px-3 py-2 hover:bg-gray-100"
-                        >
-                            Seller Dashboard
-                        </Link>
+                        {!isCustomer && user && (
+                            <Link
+                                href="/dashboard"
+                                onClick={() => setMobileMenuOpen(false)}
+                                className="col-span-2 rounded-lg px-3 py-2 hover:bg-gray-100"
+                            >
+                                Workspace
+                            </Link>
+                        )}
                     </nav>
-                    <div className="flex gap-3 border-t border-gray-100 pt-2">
-                        <Link
-                            href="/login"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="flex-1 rounded-lg border border-gray-300 py-2.5 text-center text-sm font-semibold text-gray-800 hover:bg-gray-50"
-                        >
-                            Sign in
-                        </Link>
-                        <Link
-                            href="/register"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="flex-1 rounded-lg bg-black py-2.5 text-center text-sm font-semibold text-white hover:bg-gray-800"
-                        >
-                            Sign up
-                        </Link>
-                    </div>
+                    {user ? (
+                        <div className="flex gap-3 border-t border-gray-100 pt-2">
+                            <Link
+                                href="/orders"
+                                onClick={() => setMobileMenuOpen(false)}
+                                className="flex-1 rounded-lg border border-gray-300 py-2.5 text-center text-sm font-semibold text-gray-800 hover:bg-gray-50"
+                            >
+                                My Orders
+                            </Link>
+                            <Link
+                                href="/logout"
+                                method="post"
+                                as="button"
+                                onClick={() => setMobileMenuOpen(false)}
+                                className="flex-1 rounded-lg bg-black py-2.5 text-center text-sm font-semibold text-white hover:bg-gray-800"
+                            >
+                                Log out
+                            </Link>
+                        </div>
+                    ) : (
+                        <div className="flex gap-3 border-t border-gray-100 pt-2">
+                            <Link
+                                href="/login"
+                                onClick={() => setMobileMenuOpen(false)}
+                                className="flex-1 rounded-lg border border-gray-300 py-2.5 text-center text-sm font-semibold text-gray-800 hover:bg-gray-50"
+                            >
+                                Sign in
+                            </Link>
+                            <Link
+                                href="/register"
+                                onClick={() => setMobileMenuOpen(false)}
+                                className="flex-1 rounded-lg bg-black py-2.5 text-center text-sm font-semibold text-white hover:bg-gray-800"
+                            >
+                                Sign up
+                            </Link>
+                        </div>
+                    )}
                 </div>
             )}
 

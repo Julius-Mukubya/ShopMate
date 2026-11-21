@@ -1,6 +1,8 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 
 export default function HeroSection() {
+    const page = usePage<{ auth?: { user?: { role?: string } | null } }>();
+    const user = page.props.auth?.user;
     return (
         <section className="relative flex min-h-[380px] items-center overflow-hidden py-12 sm:h-[450px] lg:h-[500px]">
             {/* Background Image */}
@@ -34,10 +36,20 @@ export default function HeroSection() {
                             Start Shopping
                         </Link>
                         <Link
-                            href="/register"
+                            href={
+                                user
+                                    ? user.role === 'customer'
+                                        ? '/orders'
+                                        : '/dashboard'
+                                    : '/register'
+                            }
                             className="rounded-lg bg-white/90 px-6 py-3 text-center font-semibold text-gray-900 transition-colors hover:bg-white sm:px-8"
                         >
-                            Become a Seller
+                            {user
+                                ? user.role === 'customer'
+                                    ? 'My Orders'
+                                    : 'Open Workspace'
+                                : 'Become a Seller'}
                         </Link>
                     </div>
                 </div>
