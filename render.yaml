@@ -1,3 +1,9 @@
+databases:
+  - name: shopmate-db
+    plan: free
+    databaseName: shopmate
+    user: shopmate
+
 services:
   - type: web
     name: shopmate
@@ -15,9 +21,11 @@ services:
       - key: APP_URL
         sync: false
       - key: DB_CONNECTION
-        value: sqlite
-      - key: DB_DATABASE
-        value: /app/database/database.sqlite
+        value: pgsql
+      - key: DB_URL
+        fromDatabase:
+          name: shopmate-db
+          property: connectionString
       - key: SESSION_DRIVER
         value: database
       - key: CACHE_STORE
