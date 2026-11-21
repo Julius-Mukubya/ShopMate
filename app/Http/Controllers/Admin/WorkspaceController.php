@@ -1,0 +1,169 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Enums\PaymentStatus;
+use App\Enums\ProductStatus;
+use App\Enums\UserRole;
+use App\Http\Controllers\Controller;
+use App\Models\Order;
+use App\Models\Payout;
+use App\Models\PlatformSetting;
+use App\Models\Product;
+use App\Models\SupportCase;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class WorkspaceController extends Controller
+{
+    public function superadmin(Request $request): Response
+    {
+        return $this->render($request, 'Superadmin');
+    }
+
+    public function operations(Request $request): Response
+    {
+        return $this->render($request, 'Operations');
+    }
+
+    public function support(Request $request): Response
+    {
+        return $this->render($request, 'Support');
+    }
+
+    public function finance(Request $request): Response
+    {
+        return $this->render($request, 'Finance');
+    }
+
+    private function render(Request $request, string $workspace): Response
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        $moderationProducts = in_array($workspace, ['Superadmin', 'Operations'], true)
+            ? Product::query()
+                ->with('seller:id,name,email')
+                ->where('status', ProductStatus::PendingReview)
+                ->oldest()
+                ->get()
+                ->map(fn (Product $product): array => [
+                    'id' => $product->id,
+                    'name' => $product->name,
+                    'description' => $product->description,
+                    'price' => $product->price,
+                    'sellerName' => $product->seller->name,
+                    'sellerEmail' => $product->seller->email,
+                    'createdAt' => $product->created_at?->toDateString(),
+                ])
+                ->values()
+            : collect();
+
+        $liveStats = [
+            'totalUsers' => User::query()->count(),
+            'totalSellers' => User::query()->where('role', UserRole::Seller)->count(),
+            'totalBrokers' => User::query()->where('role', UserRole::Broker)->count(),
+            'totalOrders' => Order::query()->count(),
+            'paidOrderVolume' => (float) Order::query()
+                ->where('payment_status', PaymentStatus::Successful)
+                ->sum('gross_amount'),
+            'pendingModerationCount' => Product::query()
+                ->where('status', ProductStatus::PendingReview)
+                ->count(),
+        ];
+
+        $recentOrders = Order::query()
+            ->with(['buyer:id,name', 'seller:id,name', 'broker:id,name'])
+            ->latest()
+            ->limit(25)
+            ->get()
+            ->map(fn (Order $order): array => [
+                'id' => $order->order_number,
+                'buyer' => $order->buyer->name,
+                'seller' => $order->broker !== null
+                    ? "{$order->broker->name} (via {$order->seller->name})"
+                    : $order->seller->name,
+                'total' => (float) $order->gross_amount,
+                'status' => ucfirst(str_replace('_', ' ', $order->status->value)),
+                'paymentStatus' => $order->payment_status->value,
+            ])
+            ->values()
+            ->all();
+
+        $registeredUsers = User::query()
+            ->latest()
+            ->limit(25)
+            ->get()
+            ->map(fn (User $account): array => [
+                'id' => 'USR-'.$account->id,
+                'name' => $account->name,
+                'email' => $account->email,
+                'role' => $account->role->label(),
+                'joinedAt' => $account->created_at?->toDateString(),
+            ])
+            ->values()
+            ->all();
+
+        $dbPayouts = Payout::query()
+            ->with('user:id,name')
+            ->latest()
+            ->get()
+            ->map(fn (Payout $payout): array => [
+                'id' => (string) $payout->id,
+                'business' => $payout->user->name,
+                'method' => $payout->method,
+                'amount' => (float) $payout->amount,
+                'status' => match ($payout->status) {
+                    'approved' => 'Approved',
+                    'on_hold' => 'On hold',
+                    default => 'Pending',
+                },
+            ])
+            ->values()
+            ->all();
+
+        $dbSupportCases = SupportCase::query()
+            ->with('user:id,name')
+            ->latest()
+            ->get()
+            ->map(fn (SupportCase $case): array => [
+                'id' => (string) $case->id,
+                'subject' => $case->subject,
+                'customer' => $case->user->name,
+                'orderId' => $case->order_id ? (string) $case->order_id : null,
+                'priority' => $case->priority === 'high' ? 'High' : 'Normal',
+                'age' => $case->created_at?->diffForHumans() ?? 'Recently',
+                'status' => match ($case->status) {
+                    'investigating' => 'Investigating',
+                    'resolved' => 'Resolved',
+                    default => 'Open',
+                },
+            ])
+            ->values()
+            ->all();
+
+        $dbPlatformSettings = [
+            'commission' => (string) PlatformSetting::getValue('platform_fee_percent', config('marketplace.platform_fee_percent', 5)),
+            'brokerCap' => (string) PlatformSetting::getValue('broker_markup_cap', config('marketplace.broker_markup_cap', 20)),
+            'payoutSchedule' => (string) PlatformSetting::getValue('payout_schedule', 'Weekly on Friday'),
+            'supportEmail' => (string) PlatformSetting::getValue('support_email', 'support@shopmate.ug'),
+        ];
+
+        return Inertia::render('admin/dashboard', [
+            'workspace' => $workspace,
+            'actorName' => $user->name,
+            'initialSection' => $request->query('section') === 'catalog'
+                ? 'Catalog & Moderation'
+                : 'Overview',
+            'moderationProducts' => $moderationProducts,
+            'liveStats' => $liveStats,
+            'recentOrders' => $recentOrders,
+            'registeredUsers' => $registeredUsers,
+            'dbPayouts' => $dbPayouts,
+            'dbSupportCases' => $dbSupportCases,
+            'dbPlatformSettings' => $dbPlatformSettings,
+        ]);
+    }
+}

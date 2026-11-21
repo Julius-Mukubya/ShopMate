@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Order;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class OrderHistoryController extends Controller
+{
+    public function __invoke(Request $request): Response
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        $orders = Order::query()
+            ->with(['product:id,name', 'seller:id,name', 'broker:id,name'])
+            ->where('buyer_id', $user->id)
+            ->latest()
+            ->get()
+            ->map(fn (Order $order): array => [
+                'id' => $order->id,
+                'orderNumber' => $order->order_number,
+                'productName' => $order->product->name,
+                'sellerName' => $order->seller->name,
+                'brokerName' => $order->broker?->name,
+                'quantity' => $order->quantity,
+                'grossAmount' => $order->gross_amount,
+                'currency' => $order->currency,
+                'status' => $order->status->value,
+                'paymentStatus' => $order->payment_status->value,
+                'createdAt' => $order->created_at?->toDateString(),
+            ])
+            ->values()
+            ->all();
+
+        return Inertia::render('orders/index', [
+            'orders' => $orders,
+        ]);
+    }
+}

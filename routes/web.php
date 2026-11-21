@@ -1,0 +1,139 @@
+<?php
+
+use App\Http\Controllers\Admin\OperationsModerationController;
+use App\Http\Controllers\Admin\PayoutController as AdminPayoutController;
+use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
+use App\Http\Controllers\Admin\SupportCaseController as AdminSupportCaseController;
+use App\Http\Controllers\Admin\WorkspaceController;
+use App\Http\Controllers\Broker\ApplicationController as BrokerApplicationController;
+use App\Http\Controllers\Broker\ListingController as BrokerListingController;
+use App\Http\Controllers\Broker\WorkspaceController as BrokerWorkspaceController;
+use App\Http\Controllers\CartController;
+use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FlutterwaveController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LocationController;
+use App\Http\Controllers\MarketplacePagesController;
+use App\Http\Controllers\OrderHistoryController;
+use App\Http\Controllers\PayoutController;
+use App\Http\Controllers\ProductCatalogController;
+use App\Http\Controllers\ProductReviewController;
+use App\Http\Controllers\Seller\BrokerApplicationController as SellerBrokerApplicationController;
+use App\Http\Controllers\Seller\BrokerSettingsController as SellerBrokerSettingsController;
+use App\Http\Controllers\Seller\OrderController as SellerOrderController;
+use App\Http\Controllers\Seller\ProductController;
+use App\Http\Controllers\Seller\StoreSettingsController as SellerStoreSettingsController;
+use App\Http\Controllers\SourcingRequestController;
+use App\Http\Controllers\StoreMessageController;
+use App\Http\Controllers\SupportCaseController;
+use App\Http\Controllers\WishlistController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', HomeController::class)->name('home');
+Route::get('category', [MarketplacePagesController::class, 'categoryIndex'])->name('categories.index');
+Route::get('category/{category}', [MarketplacePagesController::class, 'category'])
+    ->where('category', '[a-z-]+')
+    ->name('categories.show');
+Route::get('suppliers', [MarketplacePagesController::class, 'suppliers'])->name('suppliers.index');
+Route::get('suppliers/{supplierId}', [MarketplacePagesController::class, 'supplierDetail'])
+    ->whereNumber('supplierId')
+    ->name('suppliers.show');
+Route::get('requests', [MarketplacePagesController::class, 'requests'])->name('requests.index');
+Route::get('requests/{requestId}', [MarketplacePagesController::class, 'requestDetail'])
+    ->whereNumber('requestId')
+    ->name('requests.show');
+Route::get('products', [MarketplacePagesController::class, 'products'])->name('catalog.index');
+Route::get('product/{productId}', [MarketplacePagesController::class, 'productDetail'])
+    ->whereNumber('productId')
+    ->name('catalog.product.show');
+Route::get('products/{slug}', [ProductCatalogController::class, 'show'])
+    ->where('slug', '[a-z0-9-]+')
+    ->name('products.show');
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::patch('location', [LocationController::class, 'update'])->name('location.update');
+    Route::get('orders', OrderHistoryController::class)->name('orders.index');
+    Route::get('cart', [CartController::class, 'index'])->name('cart.index');
+    Route::post('cart', [CartController::class, 'store'])->name('cart.store');
+    Route::patch('cart/{cartItem}', [CartController::class, 'update'])->name('cart.update');
+    Route::delete('cart/{cartItem}', [CartController::class, 'destroy'])->name('cart.destroy');
+    Route::get('wishlist', [WishlistController::class, 'index'])->name('wishlist.index');
+    Route::post('wishlist/toggle', [WishlistController::class, 'toggle'])->name('wishlist.toggle');
+    Route::delete('wishlist/{wishlistItem}', [WishlistController::class, 'destroy'])->name('wishlist.destroy');
+
+    Route::middleware('role:seller')->prefix('seller')->name('seller.')->group(function () {
+        Route::get('dashboard', [ProductController::class, 'dashboard'])->name('dashboard');
+        Route::post('dashboard/products', [ProductController::class, 'store'])->name('dashboard.products.store');
+        Route::get('products', [ProductController::class, 'index'])->name('products.index');
+        Route::post('products', [ProductController::class, 'store'])->name('products.store');
+        Route::patch('broker-settings', [SellerBrokerSettingsController::class, 'update'])->name('broker-settings.update');
+        Route::post('brokers/{application}/approve', [SellerBrokerApplicationController::class, 'approve'])->name('brokers.approve');
+        Route::post('brokers/{application}/reject', [SellerBrokerApplicationController::class, 'reject'])->name('brokers.reject');
+        Route::post('brokers/{application}/revoke', [SellerBrokerApplicationController::class, 'revoke'])->name('brokers.revoke');
+        Route::patch('orders/{order}', [SellerOrderController::class, 'update'])->name('orders.update');
+        Route::patch('store-settings', [SellerStoreSettingsController::class, 'update'])->name('store-settings.update');
+    });
+
+    Route::post('broker/applications', [BrokerApplicationController::class, 'store'])->name('broker.applications.store');
+
+    Route::middleware('role:broker')->prefix('broker')->name('broker.')->group(function () {
+        Route::get('dashboard', [BrokerWorkspaceController::class, 'dashboard'])->name('dashboard');
+        Route::post('listings', [BrokerListingController::class, 'store'])->name('listings.store');
+        Route::patch('listings/{listing}', [BrokerListingController::class, 'update'])->name('listings.update');
+    });
+
+    Route::post('orders/checkout', [CheckoutController::class, 'store'])->name('orders.checkout');
+    Route::get('payments/flutterwave/callback', [FlutterwaveController::class, 'callback'])->name('payments.flutterwave.callback');
+    Route::post('requests', [SourcingRequestController::class, 'store'])->name('requests.store');
+    Route::post('requests/{sourcingRequest}/offers', [SourcingRequestController::class, 'storeOffer'])->name('requests.offers.store');
+    Route::post('requests/{sourcingRequest}/offers/{offer}/accept', [SourcingRequestController::class, 'acceptOffer'])->name('requests.offers.accept');
+    Route::post('products/{product}/reviews', [ProductReviewController::class, 'store'])->name('products.reviews.store');
+    Route::post('messages', [StoreMessageController::class, 'store'])->name('messages.store');
+    Route::post('support-cases', [SupportCaseController::class, 'store'])->name('support-cases.store');
+    Route::middleware('role:seller,broker')->post('payouts', [PayoutController::class, 'store'])->name('payouts.store');
+
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::middleware('role:superadmin')->group(function () {
+            Route::get('dashboard', [WorkspaceController::class, 'superadmin'])->name('dashboard');
+            Route::patch('settings', [AdminSettingsController::class, 'update'])->name('settings.update');
+        });
+
+        Route::middleware('role:superadmin,operations')
+            ->prefix('operations')
+            ->name('operations.')
+            ->group(function () {
+                Route::get('/', [WorkspaceController::class, 'operations'])->name('dashboard');
+                Route::get('moderation', [OperationsModerationController::class, 'index'])
+                    ->name('moderation.index');
+                Route::post('products/{product}/approve', [OperationsModerationController::class, 'approve'])
+                    ->name('products.approve');
+                Route::post('products/{product}/reject', [OperationsModerationController::class, 'reject'])
+                    ->name('products.reject');
+                Route::post('dashboard/products/{product}/approve', [OperationsModerationController::class, 'approve'])
+                    ->name('dashboard.products.approve');
+                Route::post('dashboard/products/{product}/reject', [OperationsModerationController::class, 'reject'])
+                    ->name('dashboard.products.reject');
+            });
+
+        Route::middleware('role:superadmin,support')
+            ->get('support', [WorkspaceController::class, 'support'])
+            ->name('support.dashboard');
+        Route::middleware('role:superadmin,support')
+            ->patch('support-cases/{supportCase}', [AdminSupportCaseController::class, 'update'])
+            ->name('support-cases.update');
+
+        Route::middleware('role:superadmin,finance')
+            ->get('finance', [WorkspaceController::class, 'finance'])
+            ->name('finance.dashboard');
+        Route::middleware('role:superadmin,finance')->group(function () {
+            Route::post('payouts/{payout}/approve', [AdminPayoutController::class, 'approve'])->name('payouts.approve');
+            Route::post('payouts/{payout}/hold', [AdminPayoutController::class, 'hold'])->name('payouts.hold');
+        });
+    });
+});
+
+Route::post('webhooks/flutterwave', [FlutterwaveController::class, 'webhook'])->name('webhooks.flutterwave');
+
+require __DIR__.'/settings.php';

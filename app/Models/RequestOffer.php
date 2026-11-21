@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Models;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property int $sourcing_request_id
+ * @property int $user_id
+ * @property string $offerer_type
+ * @property string $unit_price
+ * @property string $delivery_estimate
+ * @property string|null $notes
+ * @property string $status
+ * @property Carbon|CarbonImmutable|null $created_at
+ * @property Carbon|CarbonImmutable|null $updated_at
+ */
+#[Fillable([
+    'sourcing_request_id',
+    'user_id',
+    'offerer_type',
+    'unit_price',
+    'delivery_estimate',
+    'notes',
+    'status',
+])]
+class RequestOffer extends Model
+{
+    protected function casts(): array
+    {
+        return [
+            'unit_price' => 'decimal:2',
+        ];
+    }
+
+    /** @return BelongsTo<SourcingRequest, $this> */
+    public function sourcingRequest(): BelongsTo
+    {
+        return $this->belongsTo(SourcingRequest::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+}

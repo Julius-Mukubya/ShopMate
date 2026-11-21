@@ -1,0 +1,290 @@
+import { Head, Link, useForm } from '@inertiajs/react';
+import { Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import AccountSidebarLayout from '@/layouts/account-sidebar-layout';
+
+type CartItemRow = {
+    id: number;
+    productId: number;
+    brokerListingId: number | null;
+    productName: string;
+    sellerName: string;
+    brokerName: string | null;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+};
+
+type Props = {
+    items: CartItemRow[];
+    shippingDefaults?: {
+        address: string;
+        city: string;
+        phone: string;
+    };
+};
+
+export default function CartIndexPage({ items, shippingDefaults }: Props) {
+    const [checkoutOpen, setCheckoutOpen] = useState(false);
+    const [selectedItemId, setSelectedItemId] = useState<number | null>(
+        items[0]?.id ?? null,
+    );
+    const actionForm = useForm({});
+    const savedBrowserCity =
+        typeof window !== 'undefined'
+            ? (window.localStorage.getItem('shopmate_location') ?? '')
+            : '';
+    const checkoutForm = useForm({
+        product_id: 0,
+        broker_listing_id: null as number | null,
+        quantity: 1,
+        shipping_address: shippingDefaults?.address ?? '',
+        shipping_city: shippingDefaults?.city || savedBrowserCity,
+        shipping_phone: shippingDefaults?.phone ?? '',
+    });
+
+    const grandTotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
+    const checkoutItem =
+        items.find((item) => item.id === selectedItemId) ?? items[0] ?? null;
+
+    const updateQuantity = (item: CartItemRow, quantity: number) => {
+        if (quantity < 1) return;
+        actionForm.transform(() => ({ quantity }));
+        actionForm.patch(`/cart/${item.id}`, { preserveScroll: true });
+    };
+
+    const removeItem = (id: number) => {
+        actionForm.delete(`/cart/${id}`, { preserveScroll: true });
+    };
+
+    const submitCheckout = (event: FormEvent) => {
+        event.preventDefault();
+        if (!checkoutItem) return;
+
+        checkoutForm.transform((data) => ({
+            ...data,
+            product_id: checkoutItem.productId,
+            broker_listing_id: checkoutItem.brokerListingId,
+            quantity: checkoutItem.quantity,
+        }));
+        checkoutForm.post('/orders/checkout');
+    };
+
+    return (
+        <>
+            <Head title="Shopping Cart — ShopMate" />
+            <AccountSidebarLayout breadcrumbLabel="Shopping Cart">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                    <div>
+                        <h1 className="text-lg font-bold text-gray-900">
+                            Shopping Cart ({items.length})
+                        </h1>
+                        <p className="mt-0.5 text-sm text-gray-500">
+                            Review your items, enter your shipping address, and
+                            proceed to checkout.
+                        </p>
+                    </div>
+                    <div className="flex items-center gap-4">
+                        <p className="text-lg font-bold text-gray-900">
+                            Total: UGX {grandTotal.toLocaleString()}
+                        </p>
+                        {items.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => setCheckoutOpen((open) => !open)}
+                                className="rounded-lg bg-black px-5 py-2.5 text-sm font-semibold text-white hover:bg-gray-800"
+                            >
+                                {checkoutOpen
+                                    ? 'Hide Checkout'
+                                    : 'Proceed to Checkout'}
+                            </button>
+                        )}
+                    </div>
+                </div>
+
+                {items.length > 0 ? (
+                    <div className="space-y-4">
+                        {items.map((item) => (
+                            <div
+                                key={item.id}
+                                className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
+                            >
+                                <div>
+                                    <Link
+                                        href={`/product/${item.productId}`}
+                                        className="font-semibold text-gray-900 hover:underline"
+                                    >
+                                        {item.productName}
+                                    </Link>
+                                    <p className="mt-1 text-xs text-gray-500">
+                                        {item.brokerName
+                                            ? `Sold by ${item.brokerName} • Fulfilled by ${item.sellerName}`
+                                            : `Sold by ${item.sellerName}`}
+                                    </p>
+                                    <p className="mt-1 text-sm font-bold text-gray-900">
+                                        UGX {item.unitPrice.toLocaleString()}{' '}
+                                        each
+                                    </p>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <div className="flex items-center rounded-lg border border-gray-200">
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                updateQuantity(
+                                                    item,
+                                                    item.quantity - 1,
+                                                )
+                                            }
+                                            className="px-3 py-1.5 text-sm font-semibold hover:bg-gray-50"
+                                        >
+                                            −
+                                        </button>
+                                        <span className="px-3 py-1.5 text-sm font-medium">
+                                            {item.quantity}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                updateQuantity(
+                                                    item,
+                                                    item.quantity + 1,
+                                                )
+                                            }
+                                            className="px-3 py-1.5 text-sm font-semibold hover:bg-gray-50"
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                    <span className="min-w-28 text-right text-sm font-bold text-gray-900">
+                                        UGX {item.lineTotal.toLocaleString()}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSelectedItemId(item.id);
+                                            setCheckoutOpen(true);
+                                        }}
+                                        className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-900 hover:bg-gray-50"
+                                    >
+                                        Checkout Item
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => removeItem(item.id)}
+                                        aria-label="Remove item"
+                                        className="rounded-lg border border-gray-200 p-2 text-gray-500 hover:bg-gray-50 hover:text-red-600"
+                                    >
+                                        <Trash2 className="h-4 w-4" />
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+
+                        {checkoutOpen && checkoutItem && (
+                            <form
+                                onSubmit={submitCheckout}
+                                className="space-y-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
+                            >
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                                    <div>
+                                        <h2 className="text-lg font-bold text-gray-900">
+                                            Checkout & Shipping Address
+                                        </h2>
+                                        <p className="text-xs text-gray-500">
+                                            Paying for:{' '}
+                                            <strong>
+                                                {checkoutItem.productName}
+                                            </strong>{' '}
+                                            (×{checkoutItem.quantity}) — UGX{' '}
+                                            {checkoutItem.lineTotal.toLocaleString()}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="grid gap-4 sm:grid-cols-3">
+                                    <label className="block text-sm font-medium text-gray-700 sm:col-span-2">
+                                        Shipping Address
+                                        <input
+                                            required
+                                            placeholder="e.g., Plot 14 Kyanja Road, Apt 3"
+                                            value={
+                                                checkoutForm.data
+                                                    .shipping_address
+                                            }
+                                            onChange={(e) =>
+                                                checkoutForm.setData(
+                                                    'shipping_address',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                                        />
+                                    </label>
+                                    <label className="block text-sm font-medium text-gray-700">
+                                        City
+                                        <input
+                                            required
+                                            value={
+                                                checkoutForm.data.shipping_city
+                                            }
+                                            onChange={(e) =>
+                                                checkoutForm.setData(
+                                                    'shipping_city',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                                        />
+                                    </label>
+                                    <label className="block text-sm font-medium text-gray-700 sm:col-span-2">
+                                        Delivery Phone Number
+                                        <input
+                                            required
+                                            placeholder="+256 700 000 000"
+                                            value={
+                                                checkoutForm.data.shipping_phone
+                                            }
+                                            onChange={(e) =>
+                                                checkoutForm.setData(
+                                                    'shipping_phone',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                                        />
+                                    </label>
+                                </div>
+
+                                <div className="flex justify-end pt-2">
+                                    <button
+                                        disabled={checkoutForm.processing}
+                                        className="rounded-lg bg-black px-6 py-3 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+                                    >
+                                        {checkoutForm.processing
+                                            ? 'Redirecting to Flutterwave…'
+                                            : `Pay UGX ${checkoutItem.lineTotal.toLocaleString()} with Flutterwave`}
+                                    </button>
+                                </div>
+                            </form>
+                        )}
+                    </div>
+                ) : (
+                    <div className="rounded-2xl border border-gray-200 bg-white p-10 text-center shadow-sm">
+                        <p className="text-sm text-gray-600">
+                            Your shopping cart is empty.
+                        </p>
+                        <Link
+                            href="/products"
+                            className="mt-4 inline-flex rounded-lg bg-black px-5 py-2.5 text-sm font-semibold text-white hover:bg-gray-800"
+                        >
+                            Browse Products
+                        </Link>
+                    </div>
+                )}
+            </AccountSidebarLayout>
+        </>
+    );
+}

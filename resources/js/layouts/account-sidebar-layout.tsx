@@ -1,0 +1,191 @@
+import { Link, usePage } from '@inertiajs/react';
+import {
+    ChevronRight,
+    ClipboardList,
+    Heart,
+    LayoutDashboard,
+    Package,
+    Palette,
+    Settings,
+    Shield,
+    ShoppingCart,
+    Store,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
+import StorefrontPageLayout from '@/components/storefront-page-layout';
+
+type NavItem = {
+    label: string;
+    href: string;
+    icon: ReactNode;
+    badge?: number;
+};
+
+type Props = {
+    breadcrumbLabel: string;
+    orderCount?: number;
+    children: ReactNode;
+};
+
+export default function AccountSidebarLayout({
+    breadcrumbLabel,
+    orderCount,
+    children,
+}: Props) {
+    const page = usePage<{
+        auth?: { user?: { role?: string } | null };
+        cartCount?: number;
+        wishlistCount?: number;
+    }>();
+    const currentPath = page.url.split('?')[0];
+    const role = page.props.auth?.user?.role;
+    const cartCount = page.props.cartCount ?? 0;
+    const wishlistCount = page.props.wishlistCount ?? 0;
+    const hasWorkspace = role && role !== 'customer';
+
+    const myAccountItems: NavItem[] = [
+        {
+            label: 'My Orders',
+            href: '/orders',
+            icon: <Package className="h-4 w-4 shrink-0" />,
+            badge: orderCount,
+        },
+        {
+            label: 'Shopping Cart',
+            href: '/cart',
+            icon: <ShoppingCart className="h-4 w-4 shrink-0" />,
+            badge: cartCount,
+        },
+        {
+            label: 'Wishlist',
+            href: '/wishlist',
+            icon: <Heart className="h-4 w-4 shrink-0" />,
+            badge: wishlistCount,
+        },
+        {
+            label: 'Account Settings',
+            href: '/settings/profile',
+            icon: <Settings className="h-4 w-4 shrink-0" />,
+        },
+        {
+            label: 'Security & Passkeys',
+            href: '/settings/security',
+            icon: <Shield className="h-4 w-4 shrink-0" />,
+        },
+        {
+            label: 'Appearance',
+            href: '/settings/appearance',
+            icon: <Palette className="h-4 w-4 shrink-0" />,
+        },
+    ];
+
+    const tradingItems: NavItem[] = [
+        {
+            label: 'My Sourcing Requests',
+            href: '/requests',
+            icon: <ClipboardList className="h-4 w-4 shrink-0" />,
+        },
+        {
+            label: 'Become a Broker',
+            href: '/suppliers',
+            icon: <Store className="h-4 w-4 shrink-0" />,
+        },
+        ...(hasWorkspace
+            ? [
+                  {
+                      label: 'Workspace',
+                      href: '/dashboard',
+                      icon: <LayoutDashboard className="h-4 w-4 shrink-0" />,
+                  },
+              ]
+            : []),
+    ];
+
+    const renderGroup = (heading: string, items: NavItem[]) => (
+        <div>
+            <p className="px-3 pt-3 pb-1.5 text-[11px] font-semibold tracking-wider text-gray-400 uppercase">
+                {heading}
+            </p>
+            <nav className="space-y-1">
+                {items.map((item) => {
+                    const isActive =
+                        currentPath === item.href ||
+                        currentPath.startsWith(`${item.href}/`);
+
+                    return (
+                        <Link
+                            key={item.href}
+                            href={item.href}
+                            className={`relative flex items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-colors ${
+                                isActive
+                                    ? 'bg-gray-100 font-semibold text-gray-900'
+                                    : 'font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                            }`}
+                        >
+                            {isActive && (
+                                <span
+                                    aria-hidden="true"
+                                    className="absolute top-1.5 bottom-1.5 left-0 w-1 rounded-r-full bg-black"
+                                />
+                            )}
+                            <span className="flex items-center gap-3">
+                                <span
+                                    className={
+                                        isActive
+                                            ? 'text-gray-900'
+                                            : 'text-gray-400'
+                                    }
+                                >
+                                    {item.icon}
+                                </span>
+                                <span>{item.label}</span>
+                            </span>
+                            {typeof item.badge === 'number' &&
+                                item.badge > 0 && (
+                                    <span className="rounded-full bg-black px-2 py-0.5 text-xs font-semibold text-white">
+                                        {item.badge}
+                                    </span>
+                                )}
+                        </Link>
+                    );
+                })}
+            </nav>
+        </div>
+    );
+
+    return (
+        <StorefrontPageLayout>
+            <div className="min-h-[calc(100vh-12rem)] bg-gray-50 py-8">
+                <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 sm:px-6 lg:flex-row lg:items-start lg:px-8">
+                    <aside className="w-full shrink-0 lg:sticky lg:top-6 lg:w-72">
+                        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
+                            {renderGroup('MY ACCOUNT', myAccountItems)}
+                            <div className="border-t border-gray-100" />
+                            {renderGroup('TRADING & SOURCING', tradingItems)}
+                        </div>
+                    </aside>
+
+                    <div className="min-w-0 flex-1 space-y-6">
+                        <nav
+                            aria-label="Breadcrumb"
+                            className="flex items-center gap-2 border-b border-gray-200 pb-3 text-sm"
+                        >
+                            <Link
+                                href="/"
+                                className="text-gray-500 transition-colors hover:text-gray-900"
+                            >
+                                Home
+                            </Link>
+                            <ChevronRight className="h-4 w-4 text-gray-400" />
+                            <span className="font-medium text-gray-900">
+                                {breadcrumbLabel}
+                            </span>
+                        </nav>
+
+                        {children}
+                    </div>
+                </div>
+            </div>
+        </StorefrontPageLayout>
+    );
+}

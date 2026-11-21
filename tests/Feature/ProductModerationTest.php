@@ -1,0 +1,131 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ProductStatus;
+use App\Enums\UserRole;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+class ProductModerationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_seller_submission_is_always_created_pending_review(): void
+    {
+        $seller = $this->userWithRole(UserRole::Seller);
+
+        $this->actingAs($seller)->post(route('seller.products.store'), [
+            'name' => 'Handwoven basket',
+            'description' => 'Made in Uganda.',
+            'price' => '45000',
+            'status' => 'approved',
+        ])->assertRedirect(route('seller.products.index'));
+
+        $this->assertDatabaseHas('products', [
+            'seller_id' => $seller->id,
+            'name' => 'Handwoven basket',
+            'status' => ProductStatus::PendingReview->value,
+        ]);
+    }
+
+    public function test_seller_cannot_open_operations_moderation(): void
+    {
+        $seller = $this->userWithRole(UserRole::Seller);
+
+        $this->actingAs($seller)
+            ->get(route('admin.operations.moderation.index'))
+            ->assertForbidden();
+    }
+
+    public function test_seller_only_sees_its_own_products(): void
+    {
+        $seller = $this->userWithRole(UserRole::Seller);
+        $otherSeller = $this->userWithRole(UserRole::Seller);
+        $this->pendingProductFor($seller, 'Visible product');
+        $this->pendingProductFor($otherSeller, 'Private product');
+
+        $this->actingAs($seller)
+            ->get(route('seller.products.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('seller/products')
+                ->has('products', 1)
+                ->where('products.0.name', 'Visible product'));
+    }
+
+    public function test_operations_admin_can_approve_a_pending_product(): void
+    {
+        $seller = $this->userWithRole(UserRole::Seller);
+        $operationsAdmin = $this->userWithRole(UserRole::Operations);
+        $product = $this->pendingProductFor($seller);
+
+        $this->actingAs($operationsAdmin)
+            ->post(route('admin.operations.products.approve', $product))
+            ->assertRedirect(route('admin.operations.moderation.index'));
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'status' => ProductStatus::Approved->value,
+            'reviewed_by' => $operationsAdmin->id,
+        ]);
+        $this->assertNotNull($product->fresh()->reviewed_at);
+    }
+
+    public function test_rejection_requires_a_reason_and_preserves_pending_status_on_validation_error(): void
+    {
+        $seller = $this->userWithRole(UserRole::Seller);
+        $operationsAdmin = $this->userWithRole(UserRole::Operations);
+        $product = $this->pendingProductFor($seller);
+
+        $this->actingAs($operationsAdmin)
+            ->post(route('admin.operations.products.reject', $product), ['note' => ''])
+            ->assertSessionHasErrors('note');
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'status' => ProductStatus::PendingReview->value,
+            'reviewed_by' => null,
+        ]);
+    }
+
+    public function test_operations_admin_can_reject_a_product_with_a_reason(): void
+    {
+        $seller = $this->userWithRole(UserRole::Seller);
+        $operationsAdmin = $this->userWithRole(UserRole::Operations);
+        $product = $this->pendingProductFor($seller);
+
+        $this->actingAs($operationsAdmin)
+            ->post(route('admin.operations.products.reject', $product), [
+                'note' => 'Please provide a clearer product photo.',
+            ])
+            ->assertRedirect(route('admin.operations.moderation.index'));
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'status' => ProductStatus::Rejected->value,
+            'moderation_note' => 'Please provide a clearer product photo.',
+            'reviewed_by' => $operationsAdmin->id,
+        ]);
+    }
+
+    private function userWithRole(UserRole $role): User
+    {
+        $user = User::factory()->create();
+        $user->role = $role;
+        $user->save();
+
+        return $user;
+    }
+
+    private function pendingProductFor(User $seller, string $name = 'Pending product'): Product
+    {
+        return $seller->products()->create([
+            'name' => $name,
+            'price' => '12500.00',
+            'status' => ProductStatus::PendingReview,
+        ]);
+    }
+}

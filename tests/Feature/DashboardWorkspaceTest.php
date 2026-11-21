@@ -1,0 +1,131 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ProductStatus;
+use App\Enums\UserRole;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+class DashboardWorkspaceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_dashboard_redirects_users_to_their_role_workspace(): void
+    {
+        $cases = [
+            [UserRole::Seller, 'seller.dashboard'],
+            [UserRole::Superadmin, 'admin.dashboard'],
+            [UserRole::Operations, 'admin.operations.dashboard'],
+            [UserRole::Support, 'admin.support.dashboard'],
+            [UserRole::Finance, 'admin.finance.dashboard'],
+        ];
+
+        foreach ($cases as [$role, $route]) {
+            $user = $this->userWithRole($role);
+
+            $this->actingAs($user)
+                ->get(route('dashboard'))
+                ->assertRedirect(route($route));
+        }
+    }
+
+    public function test_seller_dashboard_uses_the_copied_workspace_and_database_products(): void
+    {
+        $seller = $this->userWithRole(UserRole::Seller);
+        $seller->products()->create([
+            'name' => 'Handwoven basket',
+            'price' => '45000',
+            'status' => ProductStatus::PendingReview,
+        ]);
+
+        $this->actingAs($seller)
+            ->get(route('seller.dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('seller/dashboard')
+                ->where('sellerName', $seller->name)
+                ->where('initialView', 'Overview')
+                ->has('products', 1)
+                ->where('products.0.name', 'Handwoven basket'));
+    }
+
+    public function test_seller_can_submit_a_product_from_the_copied_dashboard(): void
+    {
+        $seller = $this->userWithRole(UserRole::Seller);
+
+        $this->actingAs($seller)
+            ->post(route('seller.dashboard.products.store'), [
+                'name' => 'Handwoven basket',
+                'description' => 'Made in Uganda.',
+                'price' => '45000',
+            ])
+            ->assertRedirect(route('seller.dashboard', ['view' => 'products']));
+
+        $this->assertDatabaseHas('products', [
+            'seller_id' => $seller->id,
+            'name' => 'Handwoven basket',
+            'status' => ProductStatus::PendingReview->value,
+        ]);
+    }
+
+    public function test_operations_workspace_displays_real_pending_submissions(): void
+    {
+        $seller = $this->userWithRole(UserRole::Seller);
+        $operations = $this->userWithRole(UserRole::Operations);
+        $seller->products()->create([
+            'name' => 'Pending listing',
+            'price' => '12000',
+            'status' => ProductStatus::PendingReview,
+        ]);
+
+        $this->actingAs($operations)
+            ->get(route('admin.operations.dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/dashboard')
+                ->where('workspace', 'Operations')
+                ->where('actorName', $operations->name)
+                ->has('moderationProducts', 1)
+                ->where('moderationProducts.0.name', 'Pending listing'));
+    }
+
+    public function test_operations_dashboard_can_approve_a_submission_and_return_to_its_queue(): void
+    {
+        $seller = $this->userWithRole(UserRole::Seller);
+        $operations = $this->userWithRole(UserRole::Operations);
+        $product = $seller->products()->create([
+            'name' => 'Pending listing',
+            'price' => '12000',
+            'status' => ProductStatus::PendingReview,
+        ]);
+
+        $this->actingAs($operations)
+            ->post(route('admin.operations.dashboard.products.approve', $product))
+            ->assertRedirect(route('admin.operations.dashboard', ['section' => 'catalog']));
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'status' => ProductStatus::Approved->value,
+            'reviewed_by' => $operations->id,
+        ]);
+    }
+
+    public function test_dashboard_routes_remain_role_restricted(): void
+    {
+        $seller = $this->userWithRole(UserRole::Seller);
+
+        $this->actingAs($seller)
+            ->get(route('admin.operations.dashboard'))
+            ->assertForbidden();
+    }
+
+    private function userWithRole(UserRole $role): User
+    {
+        $user = User::factory()->create();
+        $user->role = $role;
+        $user->save();
+
+        return $user;
+    }
+}
