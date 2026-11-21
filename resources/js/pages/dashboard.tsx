@@ -54,7 +54,7 @@ export default function Dashboard({ role, orders = [] }: Props) {
     return (
         <>
             <Head title="Dashboard" />
-            <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6 text-neutral-900 dark:text-neutral-100">
+            <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 text-neutral-900 sm:p-6 dark:text-neutral-100">
                 <header className="space-y-2">
                     <p className="text-sm font-medium tracking-wide text-neutral-500 uppercase">
                         ShopMate workspace
@@ -110,8 +110,53 @@ export default function Dashboard({ role, orders = [] }: Props) {
                         </div>
 
                         {orders.length > 0 ? (
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-left text-sm">
+                            <>
+                                <div className="space-y-3 md:hidden">
+                                    {orders.map((order) => (
+                                        <div
+                                            key={order.id}
+                                            className="space-y-2 rounded-lg border border-neutral-200 p-3.5 text-sm dark:border-neutral-800"
+                                        >
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div>
+                                                    <p className="text-xs font-semibold text-neutral-500">
+                                                        {order.orderNumber}
+                                                    </p>
+                                                    <p className="font-medium">
+                                                        {order.productName} (×
+                                                        {order.quantity})
+                                                    </p>
+                                                </div>
+                                                <p className="shrink-0 font-semibold">
+                                                    {order.currency}{' '}
+                                                    {Number(
+                                                        order.grossAmount,
+                                                    ).toLocaleString()}
+                                                </p>
+                                            </div>
+                                            <p className="text-xs text-neutral-600 dark:text-neutral-400">
+                                                {order.brokerName
+                                                    ? `${order.brokerName} (via ${order.sellerName})`
+                                                    : order.sellerName}
+                                            </p>
+                                            <div className="flex flex-wrap gap-2 text-xs capitalize">
+                                                <span className="rounded bg-neutral-100 px-2 py-0.5 dark:bg-neutral-900">
+                                                    Payment:{' '}
+                                                    {order.paymentStatus}
+                                                </span>
+                                                <span className="rounded bg-neutral-100 px-2 py-0.5 dark:bg-neutral-900">
+                                                    {order.status.replace(
+                                                        /_/g,
+                                                        ' ',
+                                                    )}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <div className="hidden overflow-x-auto md:block">
+                                    <table className="w-full text-left text-sm">
                                     <thead className="border-b border-neutral-200 text-xs text-neutral-500 uppercase dark:border-neutral-800">
                                         <tr>
                                             <th className="py-2 pr-4">Order</th>
@@ -163,6 +208,7 @@ export default function Dashboard({ role, orders = [] }: Props) {
                                     </tbody>
                                 </table>
                             </div>
+                            </>
                         ) : (
                             <p className="text-sm text-neutral-500">
                                 You haven&apos;t placed any orders yet.

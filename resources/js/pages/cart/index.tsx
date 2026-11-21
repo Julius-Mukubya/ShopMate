@@ -75,7 +75,7 @@ export default function CartIndexPage({ items, shippingDefaults }: Props) {
         <>
             <Head title="Shopping Cart — ShopMate" />
             <AccountSidebarLayout breadcrumbLabel="Shopping Cart">
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
                     <div>
                         <h1 className="text-lg font-bold text-gray-900">
                             Shopping Cart ({items.length})
@@ -85,15 +85,15 @@ export default function CartIndexPage({ items, shippingDefaults }: Props) {
                             proceed to checkout.
                         </p>
                     </div>
-                    <div className="flex items-center gap-4">
-                        <p className="text-lg font-bold text-gray-900">
+                    <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto sm:justify-end sm:gap-4">
+                        <p className="text-base font-bold text-gray-900 sm:text-lg">
                             Total: UGX {grandTotal.toLocaleString()}
                         </p>
                         {items.length > 0 && (
                             <button
                                 type="button"
                                 onClick={() => setCheckoutOpen((open) => !open)}
-                                className="rounded-lg bg-black px-5 py-2.5 text-sm font-semibold text-white hover:bg-gray-800"
+                                className="w-full rounded-lg bg-black px-5 py-2.5 text-sm font-semibold text-white hover:bg-gray-800 sm:w-auto"
                             >
                                 {checkoutOpen
                                     ? 'Hide Checkout'
@@ -128,7 +128,7 @@ export default function CartIndexPage({ items, shippingDefaults }: Props) {
                                     </p>
                                 </div>
 
-                                <div className="flex flex-wrap items-center gap-3">
+                                <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto sm:justify-end">
                                     <div className="flex items-center rounded-lg border border-gray-200">
                                         <button
                                             type="button"
@@ -158,27 +158,29 @@ export default function CartIndexPage({ items, shippingDefaults }: Props) {
                                             +
                                         </button>
                                     </div>
-                                    <span className="min-w-28 text-right text-sm font-bold text-gray-900">
+                                    <span className="text-sm font-bold text-gray-900 sm:min-w-28 sm:text-right">
                                         UGX {item.lineTotal.toLocaleString()}
                                     </span>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setSelectedItemId(item.id);
-                                            setCheckoutOpen(true);
-                                        }}
-                                        className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-900 hover:bg-gray-50"
-                                    >
-                                        Checkout Item
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => removeItem(item.id)}
-                                        aria-label="Remove item"
-                                        className="rounded-lg border border-gray-200 p-2 text-gray-500 hover:bg-gray-50 hover:text-red-600"
-                                    >
-                                        <Trash2 className="h-4 w-4" />
-                                    </button>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedItemId(item.id);
+                                                setCheckoutOpen(true);
+                                            }}
+                                            className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-900 hover:bg-gray-50"
+                                        >
+                                            Checkout Item
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => removeItem(item.id)}
+                                            aria-label="Remove item"
+                                            className="rounded-lg border border-gray-200 p-2 text-gray-500 hover:bg-gray-50 hover:text-red-600"
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                         ))}

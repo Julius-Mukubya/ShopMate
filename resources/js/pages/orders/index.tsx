@@ -59,65 +59,65 @@ export default function OrdersIndexPage({ orders }: Props) {
                 breadcrumbLabel="My Orders"
                 orderCount={orders.length}
             >
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <div className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+                    <div className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3.5 shadow-sm sm:gap-4 sm:p-4">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 sm:h-11 sm:w-11">
                             <CreditCard className="h-5 w-5" />
                         </div>
-                        <div>
-                            <p className="text-2xl font-bold text-gray-900">
+                        <div className="min-w-0">
+                            <p className="text-xl font-bold text-gray-900 sm:text-2xl">
                                 {pendingPaymentCount}
                             </p>
-                            <p className="text-[11px] font-semibold tracking-wider text-gray-500 uppercase">
+                            <p className="truncate text-[10px] font-semibold tracking-wider text-gray-500 uppercase sm:text-[11px]">
                                 Needs Payment
                             </p>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+                    <div className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3.5 shadow-sm sm:gap-4 sm:p-4">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 sm:h-11 sm:w-11">
                             <Truck className="h-5 w-5" />
                         </div>
-                        <div>
-                            <p className="text-2xl font-bold text-gray-900">
+                        <div className="min-w-0">
+                            <p className="text-xl font-bold text-gray-900 sm:text-2xl">
                                 {inProgressCount}
                             </p>
-                            <p className="text-[11px] font-semibold tracking-wider text-gray-500 uppercase">
-                                Orders In Progress
+                            <p className="truncate text-[10px] font-semibold tracking-wider text-gray-500 uppercase sm:text-[11px]">
+                                In Progress
                             </p>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                    <div className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3.5 shadow-sm sm:gap-4 sm:p-4">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 sm:h-11 sm:w-11">
                             <CheckCircle2 className="h-5 w-5" />
                         </div>
-                        <div>
-                            <p className="text-2xl font-bold text-gray-900">
+                        <div className="min-w-0">
+                            <p className="text-xl font-bold text-gray-900 sm:text-2xl">
                                 {deliveredCount}
                             </p>
-                            <p className="text-[11px] font-semibold tracking-wider text-gray-500 uppercase">
+                            <p className="truncate text-[10px] font-semibold tracking-wider text-gray-500 uppercase sm:text-[11px]">
                                 Delivered
                             </p>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-600">
+                    <div className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3.5 shadow-sm sm:gap-4 sm:p-4">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-600 sm:h-11 sm:w-11">
                             <ClipboardList className="h-5 w-5" />
                         </div>
-                        <div>
-                            <p className="text-2xl font-bold text-gray-900">
+                        <div className="min-w-0">
+                            <p className="text-xl font-bold text-gray-900 sm:text-2xl">
                                 {orders.length}
                             </p>
-                            <p className="text-[11px] font-semibold tracking-wider text-gray-500 uppercase">
+                            <p className="truncate text-[10px] font-semibold tracking-wider text-gray-500 uppercase sm:text-[11px]">
                                 Total Orders
                             </p>
                         </div>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
                     <div>
                         <h1 className="text-lg font-bold text-gray-900">
                             Order History
@@ -127,17 +127,17 @@ export default function OrdersIndexPage({ orders }: Props) {
                             delivery progress.
                         </p>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex w-full flex-wrap gap-2 sm:w-auto">
                         <button
                             type="button"
                             onClick={() => setShowSupport((open) => !open)}
-                            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-50"
+                            className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2 text-center text-sm font-semibold text-gray-900 hover:bg-gray-50 sm:flex-none"
                         >
                             {showSupport ? 'Close Support' : 'Need Help?'}
                         </button>
                         <Link
                             href="/products"
-                            className="rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800"
+                            className="flex-1 rounded-lg bg-black px-4 py-2 text-center text-sm font-semibold text-white hover:bg-gray-800 sm:flex-none"
                         >
                             Browse Products
                         </Link>
@@ -214,54 +214,109 @@ export default function OrdersIndexPage({ orders }: Props) {
                 )}
 
                 {orders.length > 0 ? (
-                    <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
-                        <table className="w-full text-left text-sm">
-                            <thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500 uppercase">
-                                <tr>
-                                    <th className="px-4 py-3">Order</th>
-                                    <th className="px-4 py-3">Product</th>
-                                    <th className="px-4 py-3">Sold via</th>
-                                    <th className="px-4 py-3">Total</th>
-                                    <th className="px-4 py-3">Payment</th>
-                                    <th className="px-4 py-3">Status</th>
-                                    <th className="px-4 py-3">Date</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-100">
-                                {orders.map((order) => (
-                                    <tr key={order.id}>
-                                        <td className="px-4 py-3 font-medium">
-                                            {order.orderNumber}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            {order.productName} (×
-                                            {order.quantity})
-                                        </td>
-                                        <td className="px-4 py-3 text-xs text-gray-600">
-                                            {order.brokerName
-                                                ? `${order.brokerName} (via ${order.sellerName})`
-                                                : order.sellerName}
-                                        </td>
-                                        <td className="px-4 py-3 font-semibold">
+                    <>
+                        <div className="space-y-3 md:hidden">
+                            {orders.map((order) => (
+                                <div
+                                    key={order.id}
+                                    className="space-y-2.5 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm"
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div>
+                                            <p className="text-xs font-semibold text-gray-500">
+                                                {order.orderNumber}
+                                            </p>
+                                            <p className="font-semibold text-gray-900">
+                                                {order.productName} (×
+                                                {order.quantity})
+                                            </p>
+                                        </div>
+                                        <p className="shrink-0 text-sm font-bold text-gray-900">
                                             {order.currency}{' '}
                                             {Number(
                                                 order.grossAmount,
                                             ).toLocaleString()}
-                                        </td>
-                                        <td className="px-4 py-3 capitalize">
-                                            {order.paymentStatus}
-                                        </td>
-                                        <td className="px-4 py-3 capitalize">
-                                            {order.status.replace(/_/g, ' ')}
-                                        </td>
-                                        <td className="px-4 py-3 text-xs text-gray-500">
-                                            {order.createdAt}
-                                        </td>
+                                        </p>
+                                    </div>
+                                    <p className="text-xs text-gray-600">
+                                        {order.brokerName
+                                            ? `Sold via ${order.brokerName} (by ${order.sellerName})`
+                                            : `Sold by ${order.sellerName}`}
+                                    </p>
+                                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2.5 text-xs">
+                                        <div className="flex items-center gap-2">
+                                            <span className="rounded-full bg-gray-100 px-2.5 py-0.5 font-medium text-gray-800 capitalize">
+                                                Payment: {order.paymentStatus}
+                                            </span>
+                                            <span className="rounded-full bg-gray-100 px-2.5 py-0.5 font-medium text-gray-800 capitalize">
+                                                {order.status.replace(
+                                                    /_/g,
+                                                    ' ',
+                                                )}
+                                            </span>
+                                        </div>
+                                        {order.createdAt && (
+                                            <span className="text-gray-500">
+                                                {order.createdAt}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="hidden overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm md:block">
+                            <table className="w-full text-left text-sm">
+                                <thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500 uppercase">
+                                    <tr>
+                                        <th className="px-4 py-3">Order</th>
+                                        <th className="px-4 py-3">Product</th>
+                                        <th className="px-4 py-3">Sold via</th>
+                                        <th className="px-4 py-3">Total</th>
+                                        <th className="px-4 py-3">Payment</th>
+                                        <th className="px-4 py-3">Status</th>
+                                        <th className="px-4 py-3">Date</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100">
+                                    {orders.map((order) => (
+                                        <tr key={order.id}>
+                                            <td className="px-4 py-3 font-medium">
+                                                {order.orderNumber}
+                                            </td>
+                                            <td className="px-4 py-3">
+                                                {order.productName} (×
+                                                {order.quantity})
+                                            </td>
+                                            <td className="px-4 py-3 text-xs text-gray-600">
+                                                {order.brokerName
+                                                    ? `${order.brokerName} (via ${order.sellerName})`
+                                                    : order.sellerName}
+                                            </td>
+                                            <td className="px-4 py-3 font-semibold">
+                                                {order.currency}{' '}
+                                                {Number(
+                                                    order.grossAmount,
+                                                ).toLocaleString()}
+                                            </td>
+                                            <td className="px-4 py-3 capitalize">
+                                                {order.paymentStatus}
+                                            </td>
+                                            <td className="px-4 py-3 capitalize">
+                                                {order.status.replace(
+                                                    /_/g,
+                                                    ' ',
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-3 text-xs text-gray-500">
+                                                {order.createdAt}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </>
                 ) : (
                     <div className="rounded-2xl border border-gray-200 bg-white p-10 text-center shadow-sm">
                         <p className="text-sm text-gray-600">

@@ -2,6 +2,7 @@ import { Link, useForm, usePage } from '@inertiajs/react';
 import {
     ChevronDown,
     ClipboardList,
+    Download,
     Heart,
     LayoutDashboard,
     LogOut,
@@ -87,6 +88,10 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
     const [savedLocation, setSavedLocation] = useState<string>(
         user?.shipping_city ?? '',
     );
+    const [installPrompt, setInstallPrompt] = useState<{
+        prompt: () => Promise<void>;
+        userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+    } | null>(null);
     const [locationModalOpen, setLocationModalOpen] = useState(false);
     const [detectingLocation, setDetectingLocation] = useState(false);
     const [locationError, setLocationError] = useState('');
@@ -109,6 +114,40 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user?.shipping_city]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const onBeforeInstallPrompt = (event: Event) => {
+            event.preventDefault();
+            setInstallPrompt(
+                event as unknown as {
+                    prompt: () => Promise<void>;
+                    userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+                },
+            );
+        };
+        const onAppInstalled = () => setInstallPrompt(null);
+
+        window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+        window.addEventListener('appinstalled', onAppInstalled);
+
+        return () => {
+            window.removeEventListener(
+                'beforeinstallprompt',
+                onBeforeInstallPrompt,
+            );
+            window.removeEventListener('appinstalled', onAppInstalled);
+        };
+    }, []);
+
+    const handleInstallClick = async () => {
+        if (!installPrompt) return;
+        await installPrompt.prompt();
+        const choice = await installPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+            setInstallPrompt(null);
+        }
+    };
 
     const persistLocation = (city: string) => {
         const trimmed = city.trim();
@@ -244,6 +283,19 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
                     <SearchForm searchQuery={searchQuery} />
 
                     <div className="flex items-center gap-1 sm:gap-2">
+                        {installPrompt && (
+                            <button
+                                type="button"
+                                onClick={handleInstallClick}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-900 transition-colors hover:bg-gray-100"
+                                title="Install ShopMate App"
+                            >
+                                <Download className="h-3.5 w-3.5" />
+                                <span className="hidden sm:inline">
+                                    Install App
+                                </span>
+                            </button>
+                        )}
                         <button
                             type="button"
                             onClick={() => setLocationModalOpen(true)}

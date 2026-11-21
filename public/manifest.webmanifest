@@ -1,0 +1,24 @@
+{
+    "name": "ShopMate — Uganda's Marketplace",
+    "short_name": "ShopMate",
+    "description": "Buy, sell, and broker products across Uganda with verified suppliers and secure Flutterwave checkout.",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "portrait-primary",
+    "background_color": "#ffffff",
+    "theme_color": "#000000",
+    "icons": [
+        {
+            "src": "/images/logo.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
+        },
+        {
+            "src": "/favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml"
+        }
+    ]
+}

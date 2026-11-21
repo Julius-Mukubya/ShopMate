@@ -153,11 +153,51 @@ export default function AccountSidebarLayout({
         </div>
     );
 
+    const allNavItems = [...myAccountItems, ...tradingItems];
+
     return (
         <StorefrontPageLayout>
-            <div className="min-h-[calc(100vh-12rem)] bg-gray-50 py-8">
-                <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 sm:px-6 lg:flex-row lg:items-start lg:px-8">
-                    <aside className="w-full shrink-0 lg:sticky lg:top-6 lg:w-72">
+            <div className="min-h-[calc(100vh-12rem)] bg-gray-50 py-4 sm:py-8">
+                <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 sm:gap-6 sm:px-6 lg:flex-row lg:items-start lg:px-8">
+                    <nav
+                        aria-label="Account navigation"
+                        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden"
+                    >
+                        {allNavItems.map((item) => {
+                            const isActive =
+                                currentPath === item.href ||
+                                currentPath.startsWith(`${item.href}/`);
+
+                            return (
+                                <Link
+                                    key={item.href}
+                                    href={item.href}
+                                    className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${
+                                        isActive
+                                            ? 'border-black bg-black text-white'
+                                            : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-100'
+                                    }`}
+                                >
+                                    {item.icon}
+                                    <span>{item.label}</span>
+                                    {typeof item.badge === 'number' &&
+                                        item.badge > 0 && (
+                                            <span
+                                                className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                                                    isActive
+                                                        ? 'bg-white text-black'
+                                                        : 'bg-black text-white'
+                                                }`}
+                                            >
+                                                {item.badge}
+                                            </span>
+                                        )}
+                                </Link>
+                            );
+                        })}
+                    </nav>
+
+                    <aside className="hidden w-72 shrink-0 lg:sticky lg:top-6 lg:block">
                         <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
                             {renderGroup('MY ACCOUNT', myAccountItems)}
                             <div className="border-t border-gray-100" />
