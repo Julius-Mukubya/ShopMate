@@ -34,7 +34,7 @@ export function PromoStrips({
                         width={128}
                         height={96}
                         loading="lazy"
-                        className="h-full w-32 shrink-0 object-contain"
+                        className="h-full w-32 shrink-0 object-cover"
                     />
                 </Link>
             ))}

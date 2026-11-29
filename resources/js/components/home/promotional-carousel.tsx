@@ -64,7 +64,7 @@ export default function PromotionalCarousel({
                                 width={420}
                                 height={320}
                                 loading={i === 0 ? 'eager' : 'lazy'}
-                                className="h-full w-[42%] object-contain pr-1 md:w-1/2 md:p-3"
+                                className="h-full w-[42%] object-cover md:w-1/2"
                             />
                         </Link>
                     </li>

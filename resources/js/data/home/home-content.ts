@@ -3,7 +3,11 @@
  * here describes a product, shop or offer, so it is shown with or without the
  * illustrative preview. Every link goes to an existing page.
  */
+import { categoryPhoto } from '@/lib/category-photos';
+
 const art = (path: string) => `/images/illustrations/${path}.svg`;
+/** Real photos (CC0 / public domain); credits in each folder's CREDITS.md. */
+const photo = (path: string) => `/images/photos/${path}.jpg`;
 
 export type CategoryTile = {
     /** Matches a key in config/catalog.php, or null for "all categories". */
@@ -14,16 +18,11 @@ export type CategoryTile = {
     tint: string;
 };
 
-const category = (
-    id: string,
-    label: string,
-    image: string,
-    tint: string,
-): CategoryTile => ({
+const category = (id: string, label: string, tint: string): CategoryTile => ({
     id,
     label,
     href: `/category/${id}`,
-    image: art(`categories/${image}`),
+    image: categoryPhoto(id, 'square') ?? art('categories/view-all'),
     tint,
 });
 
@@ -35,30 +34,15 @@ const viewAll: CategoryTile = {
     tint: 'bg-slate-100',
 };
 
-const electronics = category(
-    'gadget',
-    'Electronics',
-    'electronics',
-    'bg-blue-50',
-);
-const fashion = category('fashion', 'Fashion', 'fashion', 'bg-rose-50');
-const home = category('home-living', 'Home & Living', 'home', 'bg-amber-50');
-const beauty = category('skincare', 'Beauty', 'beauty', 'bg-pink-50');
-const groceries = category(
-    'groceries',
-    'Groceries',
-    'groceries',
-    'bg-emerald-50',
-);
-const baby = category('baby-kids', 'Baby & Kids', 'baby', 'bg-violet-50');
-const hardware = category(
-    'tools-hardware',
-    'Hardware',
-    'hardware',
-    'bg-slate-100',
-);
-const watches = category('jewelry-watches', 'Watches', 'jewelry', 'bg-sky-50');
-const sports = category('sports-fitness', 'Sports', 'sports', 'bg-orange-50');
+const electronics = category('gadget', 'Electronics', 'bg-blue-50');
+const fashion = category('fashion', 'Fashion', 'bg-rose-50');
+const home = category('home-living', 'Home & Living', 'bg-amber-50');
+const beauty = category('skincare', 'Beauty', 'bg-pink-50');
+const groceries = category('groceries', 'Groceries', 'bg-emerald-50');
+const baby = category('baby-kids', 'Baby & Kids', 'bg-violet-50');
+const hardware = category('tools-hardware', 'Hardware', 'bg-slate-100');
+const watches = category('jewelry-watches', 'Watches', 'bg-sky-50');
+const sports = category('sports-fitness', 'Sports', 'bg-orange-50');
 
 /** Two rows of four on a phone. */
 export const mobileCategories = [
@@ -100,7 +84,7 @@ export const banners: Banner[] = [
         message: 'Discover products from local shops.',
         action: 'Shop now',
         href: '/products',
-        image: art('banners/deals'),
+        image: photo('banners/deals'),
         tint: 'bg-blue-100',
     },
     {
@@ -108,7 +92,7 @@ export const banners: Banner[] = [
         message: 'Explore electronics and accessories.',
         action: 'See electronics',
         href: '/category/gadget',
-        image: art('banners/electronics'),
+        image: photo('banners/electronics'),
         tint: 'bg-sky-100',
     },
     {
@@ -116,7 +100,7 @@ export const banners: Banner[] = [
         message: 'Request a product and receive offers.',
         action: 'Request it',
         href: '/requests',
-        image: art('banners/requests'),
+        image: photo('banners/requests'),
         tint: 'bg-amber-100',
     },
     {
@@ -124,7 +108,7 @@ export const banners: Banner[] = [
         message: 'Explore businesses across Uganda.',
         action: 'Browse shops',
         href: '/suppliers',
-        image: art('banners/shops'),
+        image: photo('banners/shops'),
         tint: 'bg-emerald-100',
     },
 ];
@@ -134,28 +118,28 @@ export const promoStrips = {
         title: 'Explore fashion',
         message: 'Clothes, shoes and bags.',
         href: '/category/fashion',
-        image: art('categories/fashion'),
+        image: fashion.image,
         tint: 'bg-rose-50',
     },
     home: {
         title: 'Home essentials',
         message: 'Furniture, kitchen and decor.',
         href: '/category/home-living',
-        image: art('categories/home'),
+        image: home.image,
         tint: 'bg-amber-50',
     },
     electronics: {
         title: 'Find electronics',
         message: 'Phones, audio and accessories.',
         href: '/category/gadget',
-        image: art('categories/electronics'),
+        image: electronics.image,
         tint: 'bg-blue-50',
     },
     shops: {
         title: 'Shop from local businesses',
         message: 'See who is selling on ShopMate.',
         href: '/suppliers',
-        image: art('shops/tech'),
+        image: photo('shops/tech'),
         tint: 'bg-emerald-50',
     },
 };

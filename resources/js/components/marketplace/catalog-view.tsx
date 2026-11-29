@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { ProductGrid } from '@/components/marketplace/product-card';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
+import { categoryPhoto } from '@/lib/category-photos';
 import {
     buttonClass,
     EmptyState,
@@ -40,6 +41,7 @@ export default function CatalogView({
         categories.find((item) => item.id === categoryId)?.name ??
         'All products';
     const base = categoryId ? `/category/${categoryId}` : '/products';
+    const banner = categoryPhoto(categoryId, 'wide');
 
     const apply = (next = form) => {
         const query: Record<string, string> = {};
@@ -69,15 +71,42 @@ export default function CatalogView({
             <Head title={`${title} — ShopMate`} />
             <StorefrontPageLayout searchQuery={filters.search}>
                 <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
-                    <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
-                        {filters.search
-                            ? `Results for “${filters.search}”`
-                            : title}
-                    </h1>
-                    <p className="text-sm text-gray-600">
-                        {products.total}{' '}
-                        {products.total === 1 ? 'product' : 'products'}
-                    </p>
+                    {banner && !filters.search ? (
+                        // Category pages open on the category's photo.
+                        <div className="relative h-32 overflow-hidden rounded-xl bg-gray-200 sm:h-44 lg:h-52">
+                            <img
+                                src={banner}
+                                alt=""
+                                width={960}
+                                height={360}
+                                className="absolute inset-0 h-full w-full object-cover"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-transparent" />
+                            <div className="relative flex h-full flex-col justify-end p-4 sm:p-6">
+                                <h1 className="text-2xl font-bold text-white sm:text-3xl">
+                                    {title}
+                                </h1>
+                                <p className="text-sm text-white/90">
+                                    {products.total}{' '}
+                                    {products.total === 1
+                                        ? 'product'
+                                        : 'products'}
+                                </p>
+                            </div>
+                        </div>
+                    ) : (
+                        <>
+                            <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
+                                {filters.search
+                                    ? `Results for “${filters.search}”`
+                                    : title}
+                            </h1>
+                            <p className="text-sm text-gray-600">
+                                {products.total}{' '}
+                                {products.total === 1 ? 'product' : 'products'}
+                            </p>
+                        </>
+                    )}
 
                     <div className="mt-3 flex gap-2">
                         <button

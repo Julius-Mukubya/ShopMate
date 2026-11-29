@@ -5,17 +5,33 @@ namespace Database\Seeders\Support;
 use App\Models\Product;
 use App\Services\ProductImageService;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * Draws a labelled placeholder photo and saves it through the same service a
- * trader's upload goes through. Works offline and is obviously not a real photo.
+ * Gives a demo product its photos, saved through the same service a trader's
+ * upload goes through. A real photo in database/seeders/photos/products named
+ * after the product (Str::slug of its name, .jpg) is used when present; credits
+ * are in that folder's CREDITS.md. Otherwise a labelled placeholder is drawn,
+ * so seeding still works offline and for products without a photo.
  */
 class DemoPhoto
 {
     public static function attach(Product $product, int $count = 1): void
     {
         if ($product->images()->exists()) {
+            return;
+        }
+
+        $photo = database_path('seeders/photos/products/'.Str::slug($product->name).'.jpg');
+
+        if (is_file($photo)) {
+            // Copied first: the upload is treated as a temporary file.
+            $copy = (string) tempnam(sys_get_temp_dir(), 'demo');
+            copy($photo, $copy);
+            app(ProductImageService::class)->store($product, new UploadedFile($copy, basename($photo), 'image/jpeg', null, true));
+            @unlink($copy);
+
             return;
         }
 
