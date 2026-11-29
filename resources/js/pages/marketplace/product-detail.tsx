@@ -2,6 +2,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Heart, ShoppingCart } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { toast } from 'sonner';
 import { ProductGrid } from '@/components/marketplace/product-card';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import {
@@ -90,15 +91,25 @@ export default function ProductDetailPage({
     const review = useForm({ rating: 5, comment: '' });
     const message = useForm({ recipient_id: product.sellerId, body: '' });
 
-    const send = (url: string) => {
+    const send = (url: string, onSuccess?: () => void) => {
         order.transform((data) => ({
             ...data,
             product_id: product.id,
             product_variant_id: option.variantId,
             broker_listing_id: offer.brokerListingId,
         }));
-        order.post(url, { preserveScroll: true });
+        order.post(url, { preserveScroll: true, onSuccess });
     };
+
+    const addToCart = () =>
+        send('/cart', () =>
+            toast.success('Added to your cart', {
+                action: {
+                    label: 'View cart',
+                    onClick: () => router.visit('/cart'),
+                },
+            }),
+        );
 
     const checkout = (event: FormEvent) => {
         event.preventDefault();
@@ -244,9 +255,32 @@ export default function ProductDetailPage({
                         )}
 
                         {!user ? (
-                            <Link href="/login" className={buttonClass}>
-                                Sign in to buy
-                            </Link>
+                            // The cart belongs to an account, so guests sign in first.
+                            <div className="space-y-2">
+                                <div className="flex flex-wrap gap-2">
+                                    <Link
+                                        href="/login"
+                                        className={secondaryButtonClass}
+                                    >
+                                        <ShoppingCart className="h-4 w-4" />
+                                        Add to cart
+                                    </Link>
+                                    <Link href="/login" className={buttonClass}>
+                                        Buy now
+                                    </Link>
+                                    <Link
+                                        href="/login"
+                                        className={secondaryButtonClass}
+                                    >
+                                        <Heart className="h-4 w-4" />
+                                        Save
+                                    </Link>
+                                </div>
+                                <p className="text-xs text-gray-600">
+                                    You will be asked to sign in or create an
+                                    account first.
+                                </p>
+                            </div>
                         ) : (
                             <form onSubmit={checkout} className="space-y-3">
                                 <label className="block text-sm font-medium">
@@ -294,7 +328,7 @@ export default function ProductDetailPage({
                                     <button
                                         type="button"
                                         disabled={soldOut || order.processing}
-                                        onClick={() => send('/cart')}
+                                        onClick={addToCart}
                                         className={secondaryButtonClass}
                                     >
                                         <ShoppingCart className="h-4 w-4" />
