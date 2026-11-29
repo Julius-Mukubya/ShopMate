@@ -77,7 +77,7 @@ export default function Dashboard({ role, orders = [] }: Props) {
                         <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
                             {destination.description}
                         </p>
-                        <span className="mt-5 inline-flex rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white dark:bg-neutral-100 dark:text-neutral-900">
+                        <span className="mt-5 inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
                             Open workspace
                         </span>
                     </Link>
@@ -96,7 +96,7 @@ export default function Dashboard({ role, orders = [] }: Props) {
                             <div className="flex gap-2">
                                 <Link
                                     href="/products"
-                                    className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white dark:bg-neutral-100 dark:text-neutral-900"
+                                    className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
                                 >
                                     Browse products
                                 </Link>

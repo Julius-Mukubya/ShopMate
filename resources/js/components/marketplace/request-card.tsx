@@ -12,7 +12,7 @@ const statusConfig: Record<
     open: { label: 'Open', className: 'bg-green-100 text-green-700' },
     offers_received: {
         label: 'Offers Received',
-        className: 'bg-gray-900 text-white',
+        className: 'bg-primary text-primary-foreground',
     },
     accepted: { label: 'Accepted', className: 'bg-gray-200 text-gray-900' },
     expired: { label: 'Expired', className: 'bg-gray-100 text-gray-700' },
@@ -31,7 +31,7 @@ export default function RequestCard({ request }: Props) {
         <Link
             href={`/requests/${request.id}`}
             aria-label={`View details for ${request.title}`}
-            className="group block overflow-hidden rounded-xl border border-gray-200 bg-white transition-shadow hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            className="group block overflow-hidden rounded-xl border border-gray-200 bg-white transition-shadow hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
             <article>
                 <div className="relative aspect-video bg-gray-100">
@@ -49,7 +49,7 @@ export default function RequestCard({ request }: Props) {
                         {status.label}
                     </span>
                     {request.offerCount > 0 && (
-                        <span className="absolute top-2 right-2 rounded bg-black px-2 py-1 text-xs font-medium text-white">
+                        <span className="absolute top-2 right-2 rounded bg-primary px-2 py-1 text-xs font-medium text-primary-foreground">
                             {request.offerCount}{' '}
                             {request.offerCount === 1 ? 'offer' : 'offers'}
                         </span>
@@ -85,7 +85,7 @@ export default function RequestCard({ request }: Props) {
                             `${request.postedDate}T00:00:00`,
                         ).toLocaleDateString()}
                     </span>
-                    <span className="text-xs font-semibold text-black group-hover:underline">
+                    <span className="text-xs font-semibold text-primary group-hover:underline">
                         View Details →
                     </span>
                 </div>

@@ -44,7 +44,7 @@ export default function WishlistIndexPage({ items }: Props) {
                     </div>
                     <Link
                         href="/products"
-                        className="rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800"
+                        className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary/90"
                     >
                         Browse Products
                     </Link>
@@ -84,7 +84,7 @@ export default function WishlistIndexPage({ items }: Props) {
                                         onClick={() =>
                                             addToCart(item.productId)
                                         }
-                                        className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-black px-3 py-2 text-xs font-semibold text-white hover:bg-gray-800"
+                                        className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary/90"
                                     >
                                         <ShoppingCart className="h-3.5 w-3.5" />
                                         Add to Cart
@@ -109,7 +109,7 @@ export default function WishlistIndexPage({ items }: Props) {
                         </p>
                         <Link
                             href="/products"
-                            className="mt-4 inline-flex rounded-lg bg-black px-5 py-2.5 text-sm font-semibold text-white hover:bg-gray-800"
+                            className="mt-4 inline-flex rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary/90"
                         >
                             Explore Products
                         </Link>

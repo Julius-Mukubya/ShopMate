@@ -42,7 +42,7 @@ export const mockRequests: ProductRequest[] = [
         description:
             'Looking for a brand new iPhone 15 Pro Max in Natural Titanium. Must be sealed and come with original accessories and warranty.',
         images: [
-            'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800&h=600&fit=crop',
+            'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?w=800&h=600&fit=crop',
         ],
         quantity: 1,
         condition: 'new',

@@ -144,7 +144,7 @@ export default function SupplierDetailPage({
                                     </label>
                                     <button
                                         disabled={applyForm.processing}
-                                        className="rounded-lg bg-black px-5 py-2.5 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+                                        className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50"
                                     >
                                         {applyForm.processing
                                             ? 'Submitting…'
@@ -155,7 +155,7 @@ export default function SupplierDetailPage({
                                 <p className="mt-2 text-sm text-gray-600">
                                     <Link
                                         href="/login"
-                                        className="font-semibold text-black underline"
+                                        className="font-semibold text-primary underline"
                                     >
                                         Sign in with a Broker account
                                     </Link>{' '}
@@ -183,7 +183,7 @@ export default function SupplierDetailPage({
                         </h1>
                         <Link
                             href="/suppliers"
-                            className="mt-4 inline-flex font-semibold text-black underline"
+                            className="mt-4 inline-flex font-semibold text-primary underline"
                         >
                             Back to suppliers
                         </Link>
@@ -203,7 +203,7 @@ export default function SupplierDetailPage({
                         alt=""
                         className="absolute inset-0 h-full w-full object-cover opacity-20"
                     />
-                    <div className="relative z-10 px-4 text-center text-black">
+                    <div className="relative z-10 px-4 text-center text-gray-900">
                         <div className="mb-3 flex items-center justify-center gap-3 sm:mb-4">
                             <img
                                 src={supplier.logo}
@@ -306,7 +306,7 @@ export default function SupplierDetailPage({
                             <Link
                                 href="/register"
                                 title="Create an account to apply as a broker"
-                                className="flex w-full items-center justify-center rounded-xl bg-black py-3.5 text-center font-semibold text-white transition-colors hover:bg-gray-800 sm:py-4"
+                                className="flex w-full items-center justify-center rounded-xl bg-primary py-3.5 text-center font-semibold text-white transition-colors hover:bg-primary/90 sm:py-4"
                             >
                                 Apply to be a Broker
                             </Link>
@@ -317,7 +317,7 @@ export default function SupplierDetailPage({
                                 <h2 className="mb-4 text-xl font-bold text-gray-900 sm:mb-6 sm:text-2xl">
                                     Commission Structure
                                 </h2>
-                                <div className="mb-6 rounded-xl bg-black p-6 text-center text-white sm:p-8">
+                                <div className="mb-6 rounded-xl bg-primary p-6 text-center text-white sm:p-8">
                                     <p className="mb-2 text-sm text-gray-300">
                                         Your Commission Rate
                                     </p>
@@ -417,7 +417,7 @@ export default function SupplierDetailPage({
                                             key={step.title}
                                             className="text-center"
                                         >
-                                            <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-black text-xl font-bold text-white sm:mb-4 sm:h-16 sm:w-16 sm:text-2xl">
+                                            <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-xl font-bold text-white sm:mb-4 sm:h-16 sm:w-16 sm:text-2xl">
                                                 {index + 1}
                                             </span>
                                             <h3 className="mb-2 font-semibold text-gray-900">

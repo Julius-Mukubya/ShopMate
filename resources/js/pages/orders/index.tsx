@@ -137,7 +137,7 @@ export default function OrdersIndexPage({ orders }: Props) {
                         </button>
                         <Link
                             href="/products"
-                            className="flex-1 rounded-lg bg-black px-4 py-2 text-center text-sm font-semibold text-white hover:bg-gray-800 sm:flex-none"
+                            className="flex-1 rounded-lg bg-primary px-4 py-2 text-center text-sm font-semibold text-white hover:bg-primary/90 sm:flex-none"
                         >
                             Browse Products
                         </Link>
@@ -206,7 +206,7 @@ export default function OrdersIndexPage({ orders }: Props) {
                         </label>
                         <button
                             disabled={supportForm.processing}
-                            className="rounded-lg bg-black px-5 py-2 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+                            className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50"
                         >
                             Submit Support Case
                         </button>
@@ -324,7 +324,7 @@ export default function OrdersIndexPage({ orders }: Props) {
                         </p>
                         <Link
                             href="/products"
-                            className="mt-4 inline-flex rounded-lg bg-black px-5 py-2.5 text-sm font-semibold text-white hover:bg-gray-800"
+                            className="mt-4 inline-flex rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary/90"
                         >
                             Start Shopping
                         </Link>

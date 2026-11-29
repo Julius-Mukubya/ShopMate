@@ -1,5 +1,5 @@
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { Heart } from 'lucide-react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Heart, ShoppingCart } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
@@ -140,7 +140,7 @@ const relatedProducts = [
         price: '1,020,000',
         rating: 4.6,
         reviews: 178,
-        image: 'https://images.unsplash.com/photo-1590736969955-71cc94901144?w=400&h=400&fit=crop',
+        image: 'https://images.unsplash.com/photo-1594035910387-fea47794261f?w=400&h=400&fit=crop',
         seller: 'Élair Parfumerie',
     },
 ];
@@ -206,7 +206,7 @@ function OfferCard({ offer }: { offer: Offer }) {
                         {offer.seller}
                     </h3>
                 </div>
-                <p className="text-xl font-bold text-black sm:text-2xl">
+                <p className="text-xl font-bold text-primary sm:text-2xl">
                     UGX {offer.price}
                 </p>
             </div>
@@ -225,7 +225,7 @@ function OfferCard({ offer }: { offer: Offer }) {
             <Link
                 href="/login"
                 title="Sign in to select this offer"
-                className="mt-4 flex w-full items-center justify-center rounded-lg bg-black py-3 text-sm font-semibold text-white transition-colors hover:bg-gray-800"
+                className="mt-4 flex w-full items-center justify-center rounded-lg bg-primary py-3 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
             >
                 Select This Offer
             </Link>
@@ -261,6 +261,12 @@ export default function ProductDetailPage({
     if (dbProduct) {
         const activeOffer =
             dbProduct.offers[selectedOfferIndex] ?? dbProduct.offers[0];
+        const galleryImages =
+            'image' in dbProduct &&
+            typeof dbProduct.image === 'string' &&
+            dbProduct.image
+                ? [dbProduct.image, ...productImages.slice(1)]
+                : productImages;
 
         const handleCheckout = (event: FormEvent) => {
             event.preventDefault();
@@ -277,69 +283,177 @@ export default function ProductDetailPage({
                 <Head title={`${dbProduct.name} — ShopMate`} />
                 <StorefrontPageLayout>
                     <div
-                        className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 lg:px-8"
+                        className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8"
                         data-product-id={productId}
                     >
-                        <div className="grid gap-8 md:grid-cols-2">
-                            <div className="rounded-xl border border-gray-200 bg-white p-6">
-                                <p className="text-xs font-medium text-gray-500 uppercase">
-                                    Fulfilled by {dbProduct.sellerName}
-                                </p>
-                                <h1 className="mt-2 text-2xl font-bold text-gray-900">
-                                    {dbProduct.name}
-                                </h1>
-                                <p className="mt-3 text-sm text-gray-600">
-                                    {dbProduct.description ||
-                                        'Approved marketplace product.'}
-                                </p>
-                                <p className="mt-6 text-3xl font-bold text-gray-900">
-                                    UGX{' '}
-                                    {activeOffer?.price ?? dbProduct.price}
-                                </p>
-                            </div>
-
-                            <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-6">
-                                <h2 className="text-base font-bold text-gray-900">
-                                    Select Offer ({dbProduct.offers.length})
-                                </h2>
-                                <div className="space-y-2">
-                                    {dbProduct.offers.map((offer, idx) => (
+                        <div className="mb-10 grid gap-8 sm:mb-12 md:grid-cols-2 lg:gap-12">
+                            {/* Image Gallery */}
+                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:gap-4">
+                                <div className="flex gap-2 overflow-x-auto pb-1 sm:flex-col sm:pb-0">
+                                    {galleryImages.map((img, idx) => (
                                         <button
-                                            key={offer.id}
+                                            key={idx}
                                             type="button"
                                             onClick={() =>
-                                                setSelectedOfferIndex(idx)
+                                                setSelectedImage(idx)
                                             }
-                                            className={`flex w-full items-center justify-between rounded-lg border p-3 text-left text-sm ${
-                                                selectedOfferIndex === idx
-                                                    ? 'border-black bg-gray-50'
+                                            aria-label={`View image ${idx + 1}`}
+                                            aria-pressed={selectedImage === idx}
+                                            className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-all sm:h-20 sm:w-20 ${
+                                                selectedImage === idx
+                                                    ? 'border-primary'
                                                     : 'border-gray-200'
                                             }`}
                                         >
-                                            <div>
-                                                <p className="font-semibold text-gray-900">
-                                                    {offer.seller}
-                                                </p>
-                                                <p className="text-xs text-gray-500 capitalize">
-                                                    {offer.sellerType} •
-                                                    Fulfilled by{' '}
-                                                    {offer.fulfilledBy}
-                                                </p>
-                                            </div>
-                                            <span className="font-bold text-gray-900">
-                                                UGX {offer.price}
-                                            </span>
+                                            <img
+                                                src={img}
+                                                alt={`Thumbnail ${idx + 1}`}
+                                                className="h-full w-full object-cover"
+                                            />
                                         </button>
                                     ))}
+                                </div>
+                                <div className="aspect-square flex-1 overflow-hidden rounded-lg bg-gray-100">
+                                    <img
+                                        src={
+                                            galleryImages[selectedImage] ??
+                                            galleryImages[0]
+                                        }
+                                        alt={dbProduct.name}
+                                        className="h-full w-full object-cover"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Product Info */}
+                            <div>
+                                <div className="mb-4 flex items-start justify-between gap-4">
+                                    <div className="min-w-0">
+                                        <div className="mb-2 flex flex-wrap items-center gap-2">
+                                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">
+                                                {dbProduct.sellerName
+                                                    .charAt(0)
+                                                    .toUpperCase()}
+                                            </div>
+                                            <span className="font-semibold text-gray-900">
+                                                {dbProduct.sellerName}
+                                            </span>
+                                            <span className="text-yellow-500">
+                                                ★
+                                            </span>
+                                            <span className="text-sm text-gray-600">
+                                                4.8 (
+                                                {dbProduct.reviews?.length ?? 0}{' '}
+                                                Reviews)
+                                            </span>
+                                        </div>
+                                        <h1 className="mb-2 text-2xl font-bold text-gray-900 sm:text-3xl">
+                                            {dbProduct.name}
+                                        </h1>
+                                        <div className="mb-2 flex items-center gap-2">
+                                            <span className="text-lg text-yellow-500">
+                                                ★★★★★
+                                            </span>
+                                            <span className="text-sm text-gray-600 sm:text-base">
+                                                4.8 (
+                                                {dbProduct.reviews?.length ?? 0}
+                                                )
+                                            </span>
+                                        </div>
+                                    </div>
+                                    {isAuthenticated ? (
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                router.post(
+                                                    '/wishlist/toggle',
+                                                    {
+                                                        product_id:
+                                                            dbProduct.id,
+                                                    },
+                                                    { preserveScroll: true },
+                                                )
+                                            }
+                                            aria-label={
+                                                isWishlisted
+                                                    ? 'Remove from wishlist'
+                                                    : 'Add to wishlist'
+                                            }
+                                            aria-pressed={isWishlisted}
+                                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 transition-colors sm:h-12 sm:w-12 ${
+                                                isWishlisted
+                                                    ? 'border-red-500 text-red-500'
+                                                    : 'border-gray-300 text-gray-600 hover:border-primary hover:text-primary'
+                                            }`}
+                                        >
+                                            <Heart
+                                                className={`h-5 w-5 ${isWishlisted ? 'fill-current' : ''}`}
+                                            />
+                                        </button>
+                                    ) : (
+                                        <Link
+                                            href="/login"
+                                            aria-label="Sign in to save to wishlist"
+                                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-gray-300 text-gray-600 transition-colors hover:border-primary hover:text-primary sm:h-12 sm:w-12"
+                                        >
+                                            <Heart className="h-5 w-5" />
+                                        </Link>
+                                    )}
+                                </div>
+
+                                <div className="mb-6 flex flex-wrap items-baseline gap-3">
+                                    <span className="text-2xl font-bold text-primary sm:text-3xl">
+                                        UGX{' '}
+                                        {activeOffer?.price ?? dbProduct.price}
+                                    </span>
+                                </div>
+
+                                {/* Select Offer */}
+                                <div className="mb-4">
+                                    <p className="mb-2 text-sm font-medium text-gray-700">
+                                        Select Offer ({dbProduct.offers.length})
+                                    </p>
+                                    <div className="space-y-2">
+                                        {dbProduct.offers.map((offer, idx) => (
+                                            <button
+                                                key={offer.id}
+                                                type="button"
+                                                onClick={() =>
+                                                    setSelectedOfferIndex(idx)
+                                                }
+                                                className={`flex w-full items-center justify-between rounded-lg border p-3 text-left text-sm ${
+                                                    selectedOfferIndex === idx
+                                                        ? 'border-primary bg-sky-50/50'
+                                                        : 'border-gray-200'
+                                                }`}
+                                            >
+                                                <div>
+                                                    <p className="font-semibold text-gray-900">
+                                                        {offer.seller}
+                                                    </p>
+                                                    <p className="text-xs text-gray-500 capitalize">
+                                                        {offer.sellerType} •
+                                                        Fulfilled by{' '}
+                                                        {offer.fulfilledBy}
+                                                    </p>
+                                                </div>
+                                                <span className="font-bold text-gray-900">
+                                                    UGX {offer.price}
+                                                </span>
+                                            </button>
+                                        ))}
+                                    </div>
                                 </div>
 
                                 {isAuthenticated ? (
                                     <form
                                         onSubmit={handleCheckout}
-                                        className="space-y-3 pt-2"
+                                        className="mb-6 space-y-3"
                                     >
-                                        <label className="block text-sm font-medium text-gray-700">
-                                            Quantity
+                                        <div>
+                                            <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                                                Quantity
+                                            </label>
                                             <input
                                                 type="number"
                                                 min={1}
@@ -354,10 +468,10 @@ export default function ProductDetailPage({
                                                             1,
                                                     )
                                                 }
-                                                className="mt-1 block w-28 rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                                                className="block w-28 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                                             />
-                                        </label>
-                                        <div className="flex flex-wrap gap-3">
+                                        </div>
+                                        <div className="flex flex-col gap-3">
                                             <button
                                                 type="button"
                                                 onClick={() => {
@@ -378,191 +492,299 @@ export default function ProductDetailPage({
                                                 disabled={
                                                     checkoutForm.processing
                                                 }
-                                                className="flex-1 rounded-lg bg-black py-3 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+                                                className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3.5 font-semibold text-white transition-colors hover:bg-primary/90 disabled:opacity-50"
                                             >
-                                                Add to Cart
+                                                <ShoppingCart className="h-5 w-5" />
+                                                Add to cart
                                             </button>
-                                            <Link
-                                                href="/cart"
-                                                className="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm font-semibold text-gray-900 hover:bg-gray-50"
-                                            >
-                                                View Cart
-                                            </Link>
-                                            <button
-                                                type="button"
-                                                disabled={
-                                                    checkoutForm.processing
-                                                }
-                                                onClick={() => {
-                                                    checkoutForm.transform(
-                                                        () => ({
-                                                            product_id:
-                                                                dbProduct.id,
-                                                        }),
-                                                    );
-                                                    checkoutForm.post(
-                                                        '/wishlist/toggle',
-                                                        {
-                                                            preserveScroll: true,
-                                                        },
-                                                    );
-                                                }}
-                                                aria-label={
-                                                    isWishlisted
-                                                        ? 'Remove from wishlist'
-                                                        : 'Save to wishlist'
-                                                }
-                                                className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-4 py-3 text-sm font-semibold transition ${
-                                                    isWishlisted
-                                                        ? 'border-black bg-black text-white'
-                                                        : 'border-gray-300 bg-white text-gray-900 hover:bg-gray-50'
-                                                }`}
-                                            >
-                                                <Heart
-                                                    className={`h-4 w-4 ${isWishlisted ? 'fill-current' : ''}`}
-                                                />
-                                                {isWishlisted
-                                                    ? 'Saved'
-                                                    : 'Save'}
-                                            </button>
+                                            <div className="flex gap-3">
+                                                <button
+                                                    type="submit"
+                                                    disabled={
+                                                        checkoutForm.processing
+                                                    }
+                                                    className="flex-1 rounded-lg border-2 border-gray-300 py-3 text-sm font-semibold text-gray-900 transition-colors hover:bg-gray-50 disabled:opacity-50"
+                                                >
+                                                    Buy now (Flutterwave)
+                                                </button>
+                                                <Link
+                                                    href="/cart"
+                                                    className="inline-flex items-center justify-center rounded-lg border-2 border-gray-300 px-4 py-3 text-sm font-semibold text-gray-900 transition-colors hover:bg-gray-50"
+                                                >
+                                                    View Cart
+                                                </Link>
+                                            </div>
                                         </div>
                                     </form>
                                 ) : (
-                                    <Link
-                                        href="/login"
-                                        className="mt-2 flex w-full items-center justify-center rounded-lg bg-black py-3 text-sm font-semibold text-white hover:bg-gray-800"
-                                    >
-                                        Sign in to Pay with Flutterwave
-                                    </Link>
+                                    <div className="mb-6 flex flex-col gap-3">
+                                        <Link
+                                            href="/login"
+                                            className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3.5 font-semibold text-white transition-colors hover:bg-primary/90"
+                                        >
+                                            <ShoppingCart className="h-5 w-5" />
+                                            Add to cart
+                                        </Link>
+                                        <Link
+                                            href="/login"
+                                            className="flex w-full items-center justify-center rounded-lg border-2 border-gray-300 py-3 font-semibold text-gray-900 transition-colors hover:bg-gray-50"
+                                        >
+                                            Buy now
+                                        </Link>
+                                    </div>
                                 )}
+
+                                <div className="flex items-start gap-2 text-sm text-gray-600">
+                                    <span>
+                                        🚚 Enjoy fast delivery across Uganda
+                                        with verified suppliers.
+                                    </span>
+                                </div>
                             </div>
                         </div>
 
-                        <div className="grid gap-8 md:grid-cols-2">
-                            <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-6">
-                                <h2 className="text-lg font-bold text-gray-900">
-                                    Customer Reviews (
-                                    {dbProduct.reviews?.length ?? 0})
-                                </h2>
-                                {(dbProduct.reviews ?? []).map((review) => (
-                                    <div
-                                        key={review.id}
-                                        className="border-t border-gray-100 pt-3 text-sm"
+                        {/* Tabs: Description / Reviews / Support */}
+                        <div className="mb-8 border-b border-gray-200">
+                            <div className="flex gap-6 overflow-x-auto sm:gap-8">
+                                {(
+                                    [
+                                        'description',
+                                        'reviews',
+                                        'support',
+                                    ] as const
+                                ).map((tab) => (
+                                    <button
+                                        key={tab}
+                                        type="button"
+                                        onClick={() => setActiveTab(tab)}
+                                        className={`shrink-0 border-b-2 pb-3 text-sm font-medium capitalize transition-colors ${
+                                            activeTab === tab
+                                                ? 'border-primary text-primary'
+                                                : 'border-transparent text-gray-600 hover:text-gray-900'
+                                        }`}
                                     >
-                                        <div className="flex justify-between">
-                                            <span className="font-semibold">
-                                                {review.author}
-                                            </span>
-                                            <span className="text-amber-500">
-                                                {'★'.repeat(review.rating)}
-                                            </span>
-                                        </div>
-                                        {review.comment && (
-                                            <p className="mt-1 text-gray-600">
-                                                {review.comment}
-                                            </p>
-                                        )}
-                                    </div>
+                                        {tab === 'reviews'
+                                            ? `Reviews (${dbProduct.reviews?.length ?? 0})`
+                                            : tab}
+                                    </button>
                                 ))}
-                                {isAuthenticated && (
-                                    <form
-                                        onSubmit={(e) => {
-                                            e.preventDefault();
-                                            reviewForm.post(
-                                                `/products/${dbProduct.id}/reviews`,
-                                                {
-                                                    preserveScroll: true,
-                                                    onSuccess: () =>
-                                                        reviewForm.reset(
-                                                            'comment',
-                                                        ),
-                                                },
-                                            );
-                                        }}
-                                        className="space-y-3 border-t border-gray-100 pt-4"
-                                    >
-                                        <label className="block text-xs font-medium text-gray-700">
-                                            Rating (1–5)
-                                            <input
-                                                type="number"
-                                                min={1}
-                                                max={5}
-                                                value={reviewForm.data.rating}
+                            </div>
+                        </div>
+
+                        <div className="mb-12">
+                            {activeTab === 'description' && (
+                                <div className="max-w-3xl space-y-4">
+                                    <p className="leading-relaxed text-gray-700">
+                                        {dbProduct.description ||
+                                            'Approved marketplace product fulfilled by verified Ugandan sellers.'}
+                                    </p>
+                                    <div>
+                                        <h3 className="mb-2 font-bold text-gray-900">
+                                            Product Details:
+                                        </h3>
+                                        <ul className="list-disc space-y-1 pl-5 text-sm text-gray-700">
+                                            <li>
+                                                Sold &amp; Fulfilled by:{' '}
+                                                {dbProduct.sellerName}
+                                            </li>
+                                            <li>
+                                                Available Offers:{' '}
+                                                {dbProduct.offers.length}
+                                            </li>
+                                            <li>
+                                                Payment: MTN MoMo, Airtel Money,
+                                                or Card via Flutterwave
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            )}
+
+                            {activeTab === 'reviews' && (
+                                <div className="max-w-2xl space-y-4">
+                                    {(dbProduct.reviews ?? []).length > 0 ? (
+                                        (dbProduct.reviews ?? []).map(
+                                            (review) => (
+                                                <div
+                                                    key={review.id}
+                                                    className="border-b border-gray-100 pb-3 text-sm"
+                                                >
+                                                    <div className="flex justify-between">
+                                                        <span className="font-semibold text-gray-900">
+                                                            {review.author}
+                                                        </span>
+                                                        <span className="text-amber-500">
+                                                            {'★'.repeat(
+                                                                review.rating,
+                                                            )}
+                                                        </span>
+                                                    </div>
+                                                    {review.comment && (
+                                                        <p className="mt-1 text-gray-600">
+                                                            {review.comment}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            ),
+                                        )
+                                    ) : (
+                                        <p className="text-sm text-gray-600">
+                                            No reviews yet for this product.
+                                        </p>
+                                    )}
+                                    {isAuthenticated && (
+                                        <form
+                                            onSubmit={(e) => {
+                                                e.preventDefault();
+                                                reviewForm.post(
+                                                    `/products/${dbProduct.id}/reviews`,
+                                                    {
+                                                        preserveScroll: true,
+                                                        onSuccess: () =>
+                                                            reviewForm.reset(
+                                                                'comment',
+                                                            ),
+                                                    },
+                                                );
+                                            }}
+                                            className="space-y-3 border-t border-gray-100 pt-4"
+                                        >
+                                            <label className="block text-xs font-medium text-gray-700">
+                                                Rating (1–5)
+                                                <input
+                                                    type="number"
+                                                    min={1}
+                                                    max={5}
+                                                    value={
+                                                        reviewForm.data.rating
+                                                    }
+                                                    onChange={(e) =>
+                                                        reviewForm.setData(
+                                                            'rating',
+                                                            Number(
+                                                                e.target.value,
+                                                            ) || 5,
+                                                        )
+                                                    }
+                                                    className="mt-1 block w-24 rounded border border-gray-200 px-2 py-1.5 text-sm"
+                                                />
+                                            </label>
+                                            <textarea
+                                                value={reviewForm.data.comment}
                                                 onChange={(e) =>
                                                     reviewForm.setData(
-                                                        'rating',
-                                                        Number(
-                                                            e.target.value,
-                                                        ) || 5,
+                                                        'comment',
+                                                        e.target.value,
                                                     )
                                                 }
-                                                className="mt-1 block w-24 rounded border border-gray-200 px-2 py-1.5 text-sm"
+                                                placeholder="Write a review..."
+                                                className="block w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
                                             />
-                                        </label>
-                                        <textarea
-                                            value={reviewForm.data.comment}
-                                            onChange={(e) =>
-                                                reviewForm.setData(
-                                                    'comment',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            placeholder="Write a review..."
-                                            className="block w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
-                                        />
-                                        <button
-                                            disabled={reviewForm.processing}
-                                            className="rounded-lg bg-gray-900 px-4 py-2 text-xs font-semibold text-white"
-                                        >
-                                            Submit Review
-                                        </button>
-                                    </form>
-                                )}
-                            </section>
+                                            <button
+                                                disabled={reviewForm.processing}
+                                                className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90"
+                                            >
+                                                Submit Review
+                                            </button>
+                                        </form>
+                                    )}
+                                </div>
+                            )}
 
-                            {isAuthenticated && (
-                                <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-6">
-                                    <h2 className="text-lg font-bold text-gray-900">
-                                        Message {dbProduct.sellerName}
-                                    </h2>
-                                    <form
-                                        onSubmit={(e) => {
-                                            e.preventDefault();
-                                            messageForm.transform((data) => ({
-                                                ...data,
-                                                recipient_id:
-                                                    dbProduct.sellerId,
-                                            }));
-                                            messageForm.post('/messages', {
-                                                preserveScroll: true,
-                                                onSuccess: () =>
-                                                    messageForm.reset('body'),
-                                            });
-                                        }}
-                                        className="space-y-3"
-                                    >
-                                        <textarea
-                                            required
-                                            value={messageForm.data.body}
-                                            onChange={(e) =>
-                                                messageForm.setData(
-                                                    'body',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            placeholder="Ask the seller about stock, bulk pricing, or delivery..."
-                                            className="block min-h-24 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
-                                        />
-                                        <button
-                                            disabled={messageForm.processing}
-                                            className="rounded-lg border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-900 hover:bg-gray-50"
+                            {activeTab === 'support' && (
+                                <div className="max-w-xl space-y-4">
+                                    <p className="text-sm leading-relaxed text-gray-700">
+                                        Have questions about {dbProduct.name},
+                                        bulk pricing, or delivery? Send a
+                                        message to {dbProduct.sellerName} or
+                                        contact ShopMate support.
+                                    </p>
+                                    {isAuthenticated ? (
+                                        <form
+                                            onSubmit={(e) => {
+                                                e.preventDefault();
+                                                messageForm.transform(
+                                                    (data) => ({
+                                                        ...data,
+                                                        recipient_id:
+                                                            dbProduct.sellerId,
+                                                    }),
+                                                );
+                                                messageForm.post('/messages', {
+                                                    preserveScroll: true,
+                                                    onSuccess: () =>
+                                                        messageForm.reset(
+                                                            'body',
+                                                        ),
+                                                });
+                                            }}
+                                            className="space-y-3"
                                         >
-                                            Send Message
-                                        </button>
-                                    </form>
-                                </section>
+                                            <textarea
+                                                required
+                                                value={messageForm.data.body}
+                                                onChange={(e) =>
+                                                    messageForm.setData(
+                                                        'body',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Ask the seller about stock, bulk pricing, or delivery..."
+                                                className="block min-h-24 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                                            />
+                                            <button
+                                                disabled={
+                                                    messageForm.processing
+                                                }
+                                                className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90"
+                                            >
+                                                Send Message
+                                            </button>
+                                        </form>
+                                    ) : (
+                                        <a
+                                            href={`mailto:support@shopmate.ug?subject=${encodeURIComponent(dbProduct.name + ' product support')}`}
+                                            className="inline-flex rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90"
+                                        >
+                                            Contact Support
+                                        </a>
+                                    )}
+                                </div>
                             )}
                         </div>
+
+                        {/* More like this */}
+                        <section>
+                            <h2 className="mb-4 text-lg font-bold text-gray-900 sm:mb-6 sm:text-2xl">
+                                More like this
+                            </h2>
+                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-6">
+                                {relatedProducts.map((product) => (
+                                    <Link
+                                        key={product.id}
+                                        href={`/product/${product.id}`}
+                                        className="group block"
+                                    >
+                                        <div className="mb-2 aspect-square overflow-hidden rounded-lg bg-gray-100">
+                                            <img
+                                                src={product.image}
+                                                alt={product.name}
+                                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                            />
+                                        </div>
+                                        <h3 className="line-clamp-2 min-h-9 text-xs text-gray-900">
+                                            {product.name}
+                                        </h3>
+                                        <p className="mt-1 text-sm font-bold text-primary">
+                                            UGX {product.price}
+                                        </p>
+                                        <p className="mt-1 truncate text-[10px] text-gray-600">
+                                            {product.seller}
+                                        </p>
+                                    </Link>
+                                ))}
+                            </div>
+                        </section>
                     </div>
                 </StorefrontPageLayout>
             </>
@@ -592,7 +814,7 @@ export default function ProductDetailPage({
                                         aria-pressed={selectedImage === index}
                                         className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors sm:h-20 sm:w-20 ${
                                             selectedImage === index
-                                                ? 'border-black'
+                                                ? 'border-primary'
                                                 : 'border-gray-200'
                                         }`}
                                     >
@@ -617,7 +839,7 @@ export default function ProductDetailPage({
                             <div className="mb-4 flex items-start justify-between gap-4">
                                 <div className="min-w-0">
                                     <div className="mb-2 flex flex-wrap items-center gap-2">
-                                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black text-xs font-bold text-white">
+                                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">
                                             É
                                         </span>
                                         <span className="font-semibold text-gray-900">
@@ -656,7 +878,7 @@ export default function ProductDetailPage({
                                     aria-pressed={isSaved}
                                     className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
                                         isSaved
-                                            ? 'border-black text-black'
+                                            ? 'border-primary text-primary'
                                             : 'border-gray-300 text-gray-700 hover:border-black'
                                     }`}
                                 >
@@ -681,7 +903,7 @@ export default function ProductDetailPage({
                                 <span className="text-base text-gray-400 line-through sm:text-lg">
                                     UGX 400,000
                                 </span>
-                                <span className="text-2xl font-bold text-black sm:text-3xl">
+                                <span className="text-2xl font-bold text-primary sm:text-3xl">
                                     UGX 320,000
                                 </span>
                             </div>
@@ -708,7 +930,7 @@ export default function ProductDetailPage({
                                     onChange={(event) =>
                                         setSize(event.target.value)
                                     }
-                                    className="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-black focus:ring-1 focus:ring-black focus:outline-none"
+                                    className="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                                 >
                                     <option>100ml</option>
                                     <option>50ml</option>
@@ -729,7 +951,7 @@ export default function ProductDetailPage({
                                     onChange={(event) =>
                                         setConcentrate(event.target.value)
                                     }
-                                    className="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-black focus:ring-1 focus:ring-black focus:outline-none"
+                                    className="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                                 >
                                     <option>Eau De Parfum</option>
                                     <option>Eau De Toilette</option>
@@ -741,7 +963,7 @@ export default function ProductDetailPage({
                                 <Link
                                     href="/login"
                                     title="Sign in to add this product to your cart"
-                                    className="flex items-center justify-center gap-2 rounded-lg bg-black py-3.5 font-semibold text-white transition-colors hover:bg-gray-800 sm:py-4"
+                                    className="flex items-center justify-center gap-2 rounded-lg bg-primary py-3.5 font-semibold text-white transition-colors hover:bg-primary/90 sm:py-4"
                                 >
                                     <svg
                                         className="h-5 w-5"
@@ -802,7 +1024,7 @@ export default function ProductDetailPage({
                                 onClick={() => setActiveTab(tab)}
                                 className={`shrink-0 border-b-2 pb-3 text-sm font-medium transition-colors ${
                                     activeTab === tab
-                                        ? 'border-black text-black'
+                                        ? 'border-primary text-primary'
                                         : 'border-transparent text-gray-600 hover:text-gray-900'
                                 }`}
                             >
@@ -925,7 +1147,7 @@ export default function ProductDetailPage({
                             </p>
                             <a
                                 href="mailto:support@shopmate.ug?subject=Bloom%20Essence%20product%20support"
-                                className="mt-4 inline-flex rounded-lg bg-black px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-800"
+                                className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90"
                             >
                                 Contact Support
                             </a>
@@ -964,7 +1186,7 @@ export default function ProductDetailPage({
                                         <h3 className="line-clamp-2 min-h-9 text-xs text-gray-900">
                                             {product.name}
                                         </h3>
-                                        <p className="mt-1 text-sm font-bold text-black">
+                                        <p className="mt-1 text-sm font-bold text-primary">
                                             UGX {product.price}
                                         </p>
                                         <p className="mt-1 truncate text-[10px] text-gray-600">

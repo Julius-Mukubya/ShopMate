@@ -111,7 +111,7 @@ function CompareOffersDialog({
                             </dl>
                             <Link
                                 href="/login"
-                                className="mt-4 flex justify-center rounded-lg bg-black px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-800"
+                                className="mt-4 flex justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90"
                             >
                                 Accept this offer
                             </Link>
@@ -139,7 +139,7 @@ function OfferCard({ offer }: { offer: RequestOffer }) {
                             {offer.isVerified && (
                                 <span
                                     aria-label="Verified seller"
-                                    className="text-sm font-bold text-black"
+                                    className="text-sm font-bold text-primary"
                                 >
                                     ✓
                                 </span>
@@ -156,7 +156,7 @@ function OfferCard({ offer }: { offer: RequestOffer }) {
                     </div>
                 </div>
                 <div className="sm:text-right">
-                    <p className="text-xl font-bold text-black sm:text-2xl">
+                    <p className="text-xl font-bold text-primary sm:text-2xl">
                         UGX {offer.price}
                     </p>
                     <p className="text-xs text-gray-500">
@@ -193,7 +193,7 @@ function OfferCard({ offer }: { offer: RequestOffer }) {
             <Link
                 href="/login"
                 title="Sign in to accept this offer"
-                className="flex w-full justify-center rounded-lg bg-black py-3 font-semibold text-white hover:bg-gray-800"
+                className="flex w-full justify-center rounded-lg bg-primary py-3 font-semibold text-white hover:bg-primary/90"
             >
                 Accept This Offer
             </Link>
@@ -319,7 +319,7 @@ export default function RequestDetailPage({ requestId, dbRequest }: Props) {
                                 </label>
                                 <button
                                     disabled={offerForm.processing}
-                                    className="rounded-lg bg-black px-5 py-2.5 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+                                    className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50"
                                 >
                                     {offerForm.processing
                                         ? 'Submitting…'
@@ -371,7 +371,7 @@ export default function RequestDetailPage({ requestId, dbRequest }: Props) {
                                                             },
                                                         )
                                                     }
-                                                    className="rounded-lg bg-black px-3 py-1.5 text-xs font-semibold text-white hover:bg-gray-800"
+                                                    className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary/90"
                                                 >
                                                     Accept Offer
                                                 </button>
@@ -404,7 +404,7 @@ export default function RequestDetailPage({ requestId, dbRequest }: Props) {
                         </h1>
                         <Link
                             href="/requests"
-                            className="mt-4 inline-flex font-semibold text-black underline"
+                            className="mt-4 inline-flex font-semibold text-primary underline"
                         >
                             Back to requests
                         </Link>
@@ -419,7 +419,7 @@ export default function RequestDetailPage({ requestId, dbRequest }: Props) {
             <Head title={`${request.title} — ShopMate`} />
             <StorefrontPageLayout>
                 <section className="flex items-center justify-center overflow-hidden bg-gradient-to-br from-gray-100 to-gray-200 py-10 sm:h-36">
-                    <div className="px-4 text-center text-black">
+                    <div className="px-4 text-center text-gray-900">
                         <h1 className="mb-2 text-2xl font-bold sm:text-3xl">
                             {request.title}
                         </h1>
@@ -515,7 +515,7 @@ export default function RequestDetailPage({ requestId, dbRequest }: Props) {
                                     </Link>
                                     <Link
                                         href="/login"
-                                        className="flex justify-center rounded-lg bg-black py-2 font-semibold text-white hover:bg-gray-800"
+                                        className="flex justify-center rounded-lg bg-primary py-2 font-semibold text-white hover:bg-primary/90"
                                     >
                                         Close Request
                                     </Link>
@@ -532,7 +532,7 @@ export default function RequestDetailPage({ requestId, dbRequest }: Props) {
                                     <button
                                         type="button"
                                         onClick={() => setShowComparison(true)}
-                                        className="flex items-center justify-center gap-2 rounded-lg bg-black px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-gray-800"
+                                        className="flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
                                     >
                                         Compare Offers
                                     </button>

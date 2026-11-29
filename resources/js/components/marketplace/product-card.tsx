@@ -1,7 +1,12 @@
-import { Link } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { Heart, ShoppingCart } from 'lucide-react';
+import type { MouseEvent } from 'react';
 import type { Product } from '@/data/category-products';
 
 export default function ProductCard({ product }: { product: Product }) {
+    const page = usePage<{ auth?: { user?: { id: number } | null } }>();
+    const isAuthenticated = Boolean(page.props.auth?.user);
+
     const stock =
         product.stock === 'out'
             ? { label: 'Out of stock', className: 'text-red-600' }
@@ -12,11 +17,43 @@ export default function ProductCard({ product }: { product: Product }) {
                     className: 'text-green-600',
                 };
 
+    const handleWishlist = (event: MouseEvent<HTMLButtonElement>) => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (!isAuthenticated) {
+            router.visit('/login');
+            return;
+        }
+
+        router.post(
+            '/wishlist/toggle',
+            { product_id: product.id },
+            { preserveScroll: true },
+        );
+    };
+
+    const handleAddToCart = (event: MouseEvent<HTMLButtonElement>) => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (!isAuthenticated) {
+            router.visit('/login');
+            return;
+        }
+
+        router.post(
+            '/cart',
+            { product_id: product.id, quantity: 1 },
+            { preserveScroll: true },
+        );
+    };
+
     return (
         <Link
             href={`/product/${product.id}`}
             aria-label={`View details for ${product.name}`}
-            className="group block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            className="group block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
             <article className="overflow-hidden rounded-lg border border-gray-200 bg-white transition-shadow group-hover:shadow-lg">
                 <div className="relative aspect-square bg-gray-100">
@@ -26,8 +63,29 @@ export default function ProductCard({ product }: { product: Product }) {
                         className="h-full w-full object-cover"
                         loading="lazy"
                     />
+                    <div className="absolute top-2 right-2 flex flex-col gap-1.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
+                        <button
+                            type="button"
+                            onClick={handleWishlist}
+                            title="Save to wishlist"
+                            aria-label={`Save ${product.name} to wishlist`}
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-gray-700 shadow-md transition-colors hover:bg-primary hover:text-white"
+                        >
+                            <Heart className="h-4 w-4" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleAddToCart}
+                            disabled={product.stock === 'out'}
+                            title="Add to cart"
+                            aria-label={`Add ${product.name} to cart`}
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-gray-700 shadow-md transition-colors hover:bg-primary hover:text-white disabled:opacity-50"
+                        >
+                            <ShoppingCart className="h-4 w-4" />
+                        </button>
+                    </div>
                     <span
-                        className={`absolute bottom-2 left-2 text-[10px] font-medium ${stock.className}`}
+                        className={`absolute bottom-2 left-2 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-medium ${stock.className}`}
                     >
                         {stock.label}
                     </span>
@@ -36,7 +94,7 @@ export default function ProductCard({ product }: { product: Product }) {
                     <h3 className="mb-1.5 line-clamp-2 min-h-9 text-xs text-gray-900">
                         {product.name}
                     </h3>
-                    <p className="mb-1.5 text-base font-bold text-black">
+                    <p className="mb-1.5 text-base font-bold text-primary">
                         UGX {product.price}
                     </p>
                     <div className="mb-1 flex items-center gap-1">
@@ -45,7 +103,7 @@ export default function ProductCard({ product }: { product: Product }) {
                         </span>
                         {product.isVerified && (
                             <svg
-                                className="h-3.5 w-3.5 shrink-0 text-black"
+                                className="h-3.5 w-3.5 shrink-0 text-primary"
                                 fill="currentColor"
                                 viewBox="0 0 20 20"
                                 aria-label="Verified seller"

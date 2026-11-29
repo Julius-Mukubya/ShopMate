@@ -118,21 +118,21 @@ export default function AccountSidebarLayout({
                             href={item.href}
                             className={`relative flex items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-colors ${
                                 isActive
-                                    ? 'bg-gray-100 font-semibold text-gray-900'
+                                    ? 'bg-accent font-semibold text-primary'
                                     : 'font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900'
                             }`}
                         >
                             {isActive && (
                                 <span
                                     aria-hidden="true"
-                                    className="absolute top-1.5 bottom-1.5 left-0 w-1 rounded-r-full bg-black"
+                                    className="absolute top-1.5 bottom-1.5 left-0 w-1 rounded-r-full bg-primary"
                                 />
                             )}
                             <span className="flex items-center gap-3">
                                 <span
                                     className={
                                         isActive
-                                            ? 'text-gray-900'
+                                            ? 'text-primary'
                                             : 'text-gray-400'
                                     }
                                 >
@@ -142,7 +142,7 @@ export default function AccountSidebarLayout({
                             </span>
                             {typeof item.badge === 'number' &&
                                 item.badge > 0 && (
-                                    <span className="rounded-full bg-black px-2 py-0.5 text-xs font-semibold text-white">
+                                    <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
                                         {item.badge}
                                     </span>
                                 )}
@@ -174,7 +174,7 @@ export default function AccountSidebarLayout({
                                     href={item.href}
                                     className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${
                                         isActive
-                                            ? 'border-black bg-black text-white'
+                                            ? 'border-primary bg-primary text-primary-foreground'
                                             : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-100'
                                     }`}
                                 >
@@ -185,8 +185,8 @@ export default function AccountSidebarLayout({
                                             <span
                                                 className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
                                                     isActive
-                                                        ? 'bg-white text-black'
-                                                        : 'bg-black text-white'
+                                                        ? 'bg-white text-primary'
+                                                        : 'bg-primary text-primary-foreground'
                                                 }`}
                                             >
                                                 {item.badge}

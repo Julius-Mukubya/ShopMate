@@ -5,7 +5,10 @@ import CategoryGrid from '@/components/storefront/category-grid';
 import CTASection from '@/components/storefront/cta-section';
 import FeaturedCollections from '@/components/storefront/featured-collections';
 import HeroSection from '@/components/storefront/hero-section';
+import MarketplaceHighlights from '@/components/storefront/marketplace-highlights';
 import PopularProducts from '@/components/storefront/popular-products';
+import SourcingSpotlight from '@/components/storefront/sourcing-spotlight';
+import VerifiedSuppliersSection from '@/components/storefront/verified-suppliers-section';
 import type { FeaturedProduct } from '@/types/featured-product';
 
 type Props = {
@@ -27,8 +30,11 @@ export default function Home({ products, searchQuery }: Props) {
                 <StorefrontHeader searchQuery={searchQuery} />
                 <main>
                     <HeroSection />
+                    <MarketplaceHighlights />
                     <CategoryGrid />
                     <PopularProducts products={products} />
+                    <SourcingSpotlight />
+                    <VerifiedSuppliersSection />
                     <FeaturedCollections />
                     <CTASection />
                 </main>

@@ -72,7 +72,7 @@ export default function RequestsPage({ dbRequests = [] }: Props) {
             <Head title="My Product Requests — ShopMate" />
             <StorefrontPageLayout>
                 <section className="flex items-center justify-center overflow-hidden bg-gradient-to-br from-gray-100 to-gray-200 py-12 sm:h-64">
-                    <div className="px-4 text-center text-black">
+                    <div className="px-4 text-center text-gray-900">
                         <h1 className="mb-2 text-2xl font-bold sm:mb-4 sm:text-4xl">
                             My Product Requests
                         </h1>
@@ -97,7 +97,7 @@ export default function RequestsPage({ dbRequests = [] }: Props) {
                             <button
                                 type="button"
                                 onClick={() => setShowCreate((open) => !open)}
-                                className="flex items-center justify-center gap-2 rounded-lg bg-black px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-gray-800 sm:px-6 sm:text-base"
+                                className="flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary/90 sm:px-6 sm:text-base"
                             >
                                 {showCreate ? 'Close Form' : '+ Post a Request'}
                             </button>
@@ -105,7 +105,7 @@ export default function RequestsPage({ dbRequests = [] }: Props) {
                             <Link
                                 href="/register"
                                 title="Create an account to post a product request"
-                                className="flex items-center justify-center gap-2 rounded-lg bg-black px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-gray-800 sm:px-6 sm:text-base"
+                                className="flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary/90 sm:px-6 sm:text-base"
                             >
                             <svg
                                 className="h-5 w-5 shrink-0"
@@ -242,7 +242,7 @@ export default function RequestsPage({ dbRequests = [] }: Props) {
                             </label>
                             <button
                                 disabled={createForm.processing}
-                                className="rounded-lg bg-black px-5 py-2.5 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+                                className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50"
                             >
                                 {createForm.processing
                                     ? 'Posting…'
@@ -299,7 +299,7 @@ export default function RequestsPage({ dbRequests = [] }: Props) {
                                 aria-pressed={activeFilter === filter.id}
                                 className={`rounded-lg px-4 py-2 text-xs font-medium transition-colors sm:text-sm ${
                                     activeFilter === filter.id
-                                        ? 'bg-black text-white'
+                                        ? 'bg-primary text-white'
                                         : 'border border-gray-300 hover:bg-gray-50'
                                 }`}
                             >

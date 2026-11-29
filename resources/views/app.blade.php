@@ -26,7 +26,7 @@
             }
 
             html.dark {
-                background-color: oklch(0.145 0 0);
+                background-color: oklch(0.145 0.028 262);
             }
         </style>
 
@@ -34,7 +34,7 @@
         <link rel="icon" href="/images/logo.svg" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/images/logo.svg">
         <link rel="manifest" href="/manifest.webmanifest">
-        <meta name="theme-color" content="#000000">
+        <meta name="theme-color" content="#2563eb">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
         <meta name="apple-mobile-web-app-title" content="ShopMate">

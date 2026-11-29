@@ -25,7 +25,7 @@ const statusLabels: Record<ProductStatus, string> = {
 
 const statusStyles: Record<ProductStatus, string> = {
     pending_review: 'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200',
-    approved: 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900',
+    approved: 'bg-primary text-primary-foreground',
     rejected: 'border border-neutral-300 text-neutral-700 dark:border-neutral-700 dark:text-neutral-300',
 };
 
@@ -99,7 +99,7 @@ export default function SellerProducts({ products }: Props) {
                         </div>
                         <div className="md:col-span-2">
                             <button
-                                className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
+                                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                                 type="submit"
                                 disabled={form.processing}
                             >

@@ -214,7 +214,7 @@ export default function ProductShow({
                                 </div>
                                 <Link
                                     href="/products"
-                                    className="text-sm font-semibold text-neutral-700 hover:text-black"
+                                    className="text-sm font-semibold text-neutral-700 hover:text-primary"
                                 >
                                     All picks
                                 </Link>

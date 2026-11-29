@@ -5,21 +5,6 @@ import StorefrontPageLayout from '@/components/storefront-page-layout';
 import { categoryData } from '@/data/category-products';
 import type { Product } from '@/data/category-products';
 
-type DbProduct = {
-    id: number;
-    name: string;
-    description: string | null;
-    price: string;
-    rawPrice: number;
-    seller: string;
-    categoryId: string;
-    isVerified: boolean;
-};
-
-type Props = {
-    dbProducts?: DbProduct[];
-};
-
 type CatalogProduct = Product & { categoryId: string };
 type SortOption =
     | 'featured'
@@ -36,8 +21,8 @@ const allProducts: CatalogProduct[] = Object.entries(categoryData).flatMap(
 
 const priceValue = (price: string) => Number(price.replaceAll(',', ''));
 
-export default function ProductsPage({ dbProducts = [] }: Props) {
-    const [showFilters, setShowFilters] = useState(false);
+export default function ProductsPage() {
+    const [showFilters, setShowFilters] = useState(true);
     const [sortBy, setSortBy] = useState<SortOption>('featured');
     const [priceRange, setPriceRange] = useState('');
     const [verifiedOnly, setVerifiedOnly] = useState(false);
@@ -84,7 +69,7 @@ export default function ProductsPage({ dbProducts = [] }: Props) {
                         alt=""
                         className="absolute inset-0 h-full w-full object-cover opacity-50"
                     />
-                    <div className="relative z-10 px-4 text-center text-black">
+                    <div className="relative z-10 px-4 text-center text-gray-900">
                         <h1 className="mb-2 text-2xl font-bold sm:mb-4 sm:text-4xl">
                             All Products
                         </h1>
@@ -96,53 +81,6 @@ export default function ProductsPage({ dbProducts = [] }: Props) {
                 </section>
 
                 <div className="mx-auto mt-6 max-w-7xl px-4 sm:mt-8 sm:px-6 lg:px-8">
-                    {dbProducts.length > 0 && (
-                        <section className="mb-8 space-y-3">
-                            <div className="flex items-center justify-between">
-                                <h2 className="text-lg font-bold text-gray-900">
-                                    Live Marketplace Listings
-                                </h2>
-                                <span className="text-xs text-gray-500">
-                                    {dbProducts.length} approved{' '}
-                                    {dbProducts.length === 1
-                                        ? 'product'
-                                        : 'products'}
-                                </span>
-                            </div>
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                                {dbProducts.map((item) => (
-                                    <Link
-                                        key={item.id}
-                                        href={`/product/${item.id}`}
-                                        className="rounded-xl border border-gray-200 bg-white p-4 transition-shadow hover:shadow-md"
-                                    >
-                                        <div className="flex items-center justify-between gap-2">
-                                            <span className="text-xs font-medium text-gray-500">
-                                                {item.seller}
-                                            </span>
-                                            {item.isVerified && (
-                                                <span className="rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-semibold text-green-800">
-                                                    Verified
-                                                </span>
-                                            )}
-                                        </div>
-                                        <h3 className="mt-2 font-semibold text-gray-900">
-                                            {item.name}
-                                        </h3>
-                                        {item.description && (
-                                            <p className="mt-1 line-clamp-2 text-xs text-gray-600">
-                                                {item.description}
-                                            </p>
-                                        )}
-                                        <p className="mt-3 text-base font-bold text-gray-900">
-                                            UGX {item.price}
-                                        </p>
-                                    </Link>
-                                ))}
-                            </div>
-                        </section>
-                    )}
-
                     <div className="mb-6 flex flex-col gap-4 sm:mb-8 md:flex-row md:items-center md:justify-between">
                         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                             <h2 className="mr-2 text-xl font-bold text-gray-900 sm:text-2xl">
@@ -152,21 +90,21 @@ export default function ProductsPage({ dbProducts = [] }: Props) {
                                 type="button"
                                 onClick={() => setShowFilters(!showFilters)}
                                 aria-expanded={showFilters}
-                                className="rounded-lg bg-black px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-gray-800 sm:text-sm"
+                                className="rounded-lg bg-primary px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-primary/90 sm:text-sm"
                             >
                                 {showFilters ? 'Hide filters' : 'Filters'}
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setSortBy('popular')}
-                                className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${sortBy === 'popular' ? 'border-black bg-black text-white' : 'border-gray-300 hover:bg-gray-50'}`}
+                                className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${sortBy === 'popular' ? 'border-primary bg-primary text-white' : 'border-gray-300 hover:bg-gray-50'}`}
                             >
                                 Popular
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setSortBy('newest')}
-                                className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${sortBy === 'newest' ? 'border-black bg-black text-white' : 'border-gray-300 hover:bg-gray-50'}`}
+                                className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${sortBy === 'newest' ? 'border-primary bg-primary text-white' : 'border-gray-300 hover:bg-gray-50'}`}
                             >
                                 Newest
                             </button>
@@ -184,7 +122,7 @@ export default function ProductsPage({ dbProducts = [] }: Props) {
                                 setSortBy(event.target.value as SortOption)
                             }
                             aria-label="Sort products"
-                            className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-black focus:ring-1 focus:ring-black focus:outline-none md:w-auto"
+                            className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none md:w-auto"
                         >
                             <option value="featured">Sort by Featured</option>
                             <option value="price-asc">

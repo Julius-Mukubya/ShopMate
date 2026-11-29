@@ -476,7 +476,7 @@ export default function SellerDashboard({
                         aria-current={activeView === item ? 'page' : undefined}
                         className={`flex min-h-11 w-full items-center justify-between rounded-lg border-l-2 px-3 py-2.5 text-left text-sm transition-colors ${
                             activeView === item
-                                ? 'border-gray-900 bg-gray-900 font-medium text-white'
+                                ? 'border-primary bg-primary font-medium text-white'
                                 : 'border-transparent text-gray-700 hover:bg-gray-100'
                         }`}
                     >
@@ -881,7 +881,7 @@ export default function SellerDashboard({
                             action={
                                 <button
                                     onClick={() => setProductModalOpen(true)}
-                                    className="rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-700"
+                                    className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90"
                                 >
                                     + Add product
                                 </button>
@@ -1044,7 +1044,7 @@ export default function SellerDashboard({
                                         (message, index) => (
                                             <div
                                                 key={`${activeConversation}-${index}`}
-                                                className={`max-w-[85%] rounded-xl px-3 py-2.5 text-sm ${index % 2 === 0 ? 'bg-white text-gray-700 shadow-sm' : 'ml-auto bg-gray-900 text-white'}`}
+                                                className={`max-w-[85%] rounded-xl px-3 py-2.5 text-sm ${index % 2 === 0 ? 'bg-white text-gray-700 shadow-sm' : 'ml-auto bg-primary text-white'}`}
                                             >
                                                 {message}
                                             </div>
@@ -1063,7 +1063,7 @@ export default function SellerDashboard({
                                         placeholder="Write a reply..."
                                         className="min-w-0 flex-1 rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-gray-500"
                                     />
-                                    <button className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white hover:bg-gray-700">
+                                    <button className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary/90">
                                         Send
                                     </button>
                                 </form>
@@ -1117,7 +1117,7 @@ export default function SellerDashboard({
                                     <button
                                         key={range}
                                         onClick={() => setTimeRange(range)}
-                                        className={`rounded-lg px-3 py-2 text-xs font-medium ${timeRange === range ? 'bg-gray-900 text-white' : 'border border-gray-200 text-gray-600 hover:bg-gray-50'}`}
+                                        className={`rounded-lg px-3 py-2 text-xs font-medium ${timeRange === range ? 'bg-primary text-white' : 'border border-gray-200 text-gray-600 hover:bg-gray-50'}`}
                                     >
                                         {range}
                                     </button>
@@ -1134,7 +1134,7 @@ export default function SellerDashboard({
             return (
                 <>
                     <div className="mb-6 grid gap-4 md:grid-cols-3">
-                        <div className="rounded-xl bg-gray-900 p-6 text-white md:col-span-2">
+                        <div className="rounded-xl bg-primary p-6 text-white md:col-span-2">
                             <p className="text-sm text-gray-300">
                                 Available balance · demo
                             </p>
@@ -1424,7 +1424,7 @@ export default function SellerDashboard({
                             </div>
                             <button
                                 disabled={brokerSettingsForm.processing}
-                                className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white hover:bg-gray-700 disabled:opacity-50"
+                                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50"
                             >
                                 Save Broker Settings
                             </button>
@@ -1484,7 +1484,7 @@ export default function SellerDashboard({
                                                                         },
                                                                     )
                                                                 }
-                                                                className="rounded bg-gray-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-gray-700"
+                                                                className="rounded bg-primary px-2.5 py-1 text-xs font-semibold text-white hover:bg-primary/90"
                                                             >
                                                                 Approve
                                                             </button>
@@ -1599,7 +1599,7 @@ export default function SellerDashboard({
                             this demo.
                         </p>
                     </div>
-                    <button className="rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-700">
+                    <button className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90">
                         Save changes
                     </button>
                 </form>
@@ -1782,7 +1782,7 @@ export default function SellerDashboard({
                 {toast && (
                     <div
                         role="status"
-                        className="fixed right-5 bottom-5 z-[80] max-w-sm rounded-lg bg-gray-900 px-4 py-3 text-sm text-white shadow-xl"
+                        className="fixed right-5 bottom-5 z-[80] max-w-sm rounded-lg bg-primary px-4 py-3 text-sm text-white shadow-xl"
                     >
                         {toast}
                     </div>
@@ -1899,7 +1899,7 @@ export default function SellerDashboard({
                                     </button>
                                     <button
                                         disabled={productForm.processing}
-                                        className="rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-700 disabled:opacity-50"
+                                        className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50"
                                     >
                                         {productForm.processing
                                             ? 'Submitting…'

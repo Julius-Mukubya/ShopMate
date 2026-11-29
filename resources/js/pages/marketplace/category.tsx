@@ -4,18 +4,8 @@ import ProductCard from '@/components/marketplace/product-card';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import { categoryData } from '@/data/category-products';
 
-type DbCategoryProduct = {
-    id: number;
-    name: string;
-    description: string | null;
-    price: string;
-    seller: string;
-    isVerified: boolean;
-};
-
 type Props = {
     categoryId: string;
-    dbProducts?: DbCategoryProduct[];
 };
 
 type SortOption =
@@ -28,9 +18,9 @@ type SortOption =
 
 const priceValue = (price: string) => Number(price.replaceAll(',', ''));
 
-export default function CategoryPage({ categoryId, dbProducts = [] }: Props) {
+export default function CategoryPage({ categoryId }: Props) {
     const category = categoryData[categoryId];
-    const [showFilters, setShowFilters] = useState(false);
+    const [showFilters, setShowFilters] = useState(true);
     const [sortBy, setSortBy] = useState<SortOption>('featured');
     const [priceRange, setPriceRange] = useState('');
     const [verifiedOnly, setVerifiedOnly] = useState(false);
@@ -77,7 +67,7 @@ export default function CategoryPage({ categoryId, dbProducts = [] }: Props) {
                         alt=""
                         className="absolute inset-0 h-full w-full object-cover opacity-50"
                     />
-                    <div className="relative z-10 px-4 text-center text-black">
+                    <div className="relative z-10 px-4 text-center text-gray-900">
                         <h1 className="mb-2 text-2xl font-bold sm:mb-4 sm:text-4xl">
                             {category.name}
                         </h1>
@@ -90,33 +80,6 @@ export default function CategoryPage({ categoryId, dbProducts = [] }: Props) {
                 </section>
 
                 <div className="mx-auto mt-6 max-w-7xl px-4 sm:mt-8 sm:px-6 lg:px-8">
-                    {dbProducts.length > 0 && (
-                        <section className="mb-8 space-y-3">
-                            <h2 className="text-lg font-bold text-gray-900">
-                                Live {category.name} Listings ({dbProducts.length})
-                            </h2>
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                                {dbProducts.map((item) => (
-                                    <Link
-                                        key={item.id}
-                                        href={`/product/${item.id}`}
-                                        className="rounded-xl border border-gray-200 bg-white p-4 transition-shadow hover:shadow-md"
-                                    >
-                                        <span className="text-xs font-medium text-gray-500">
-                                            {item.seller}
-                                        </span>
-                                        <h3 className="mt-1 font-semibold text-gray-900">
-                                            {item.name}
-                                        </h3>
-                                        <p className="mt-2 text-base font-bold text-gray-900">
-                                            UGX {item.price}
-                                        </p>
-                                    </Link>
-                                ))}
-                            </div>
-                        </section>
-                    )}
-
                     <div className="mb-6 flex flex-col gap-4 sm:mb-8 md:flex-row md:items-center md:justify-between">
                         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                             <h2 className="mr-2 text-xl font-bold text-gray-900 sm:text-2xl">
@@ -126,21 +89,21 @@ export default function CategoryPage({ categoryId, dbProducts = [] }: Props) {
                                 type="button"
                                 onClick={() => setShowFilters(!showFilters)}
                                 aria-expanded={showFilters}
-                                className="rounded-lg bg-black px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-gray-800 sm:text-sm"
+                                className="rounded-lg bg-primary px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-primary/90 sm:text-sm"
                             >
                                 {showFilters ? 'Hide filters' : 'Filters'}
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setSortBy('popular')}
-                                className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${sortBy === 'popular' ? 'border-black bg-black text-white' : 'border-gray-300 hover:bg-gray-50'}`}
+                                className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${sortBy === 'popular' ? 'border-primary bg-primary text-white' : 'border-gray-300 hover:bg-gray-50'}`}
                             >
                                 Popular
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setSortBy('newest')}
-                                className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${sortBy === 'newest' ? 'border-black bg-black text-white' : 'border-gray-300 hover:bg-gray-50'}`}
+                                className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${sortBy === 'newest' ? 'border-primary bg-primary text-white' : 'border-gray-300 hover:bg-gray-50'}`}
                             >
                                 Newest
                             </button>
@@ -158,7 +121,7 @@ export default function CategoryPage({ categoryId, dbProducts = [] }: Props) {
                                 setSortBy(event.target.value as SortOption)
                             }
                             aria-label="Sort products"
-                            className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-black focus:ring-1 focus:ring-black focus:outline-none md:w-auto"
+                            className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none md:w-auto"
                         >
                             <option value="featured">Sort by Featured</option>
                             <option value="price-asc">
@@ -319,7 +282,7 @@ export default function CategoryPage({ categoryId, dbProducts = [] }: Props) {
                                 <button
                                     type="button"
                                     aria-current="page"
-                                    className="h-9 w-9 rounded-lg bg-black text-xs font-medium text-white sm:h-10 sm:w-10 sm:text-sm"
+                                    className="h-9 w-9 rounded-lg bg-primary text-xs font-medium text-white sm:h-10 sm:w-10 sm:text-sm"
                                 >
                                     1
                                 </button>

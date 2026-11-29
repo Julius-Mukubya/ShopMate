@@ -31,7 +31,7 @@ export default function HeroSection() {
                     <div className="flex flex-col gap-3 sm:flex-row sm:gap-4">
                         <Link
                             href="/products"
-                            className="rounded-lg bg-black px-6 py-3 text-center font-semibold text-white shadow-lg transition-colors hover:bg-gray-800 sm:px-8"
+                            className="rounded-lg bg-primary px-6 py-3 text-center font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 sm:px-8"
                         >
                             Start Shopping
                         </Link>

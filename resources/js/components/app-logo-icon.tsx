@@ -12,7 +12,6 @@ export default function AppLogoIcon(props: SVGAttributes<SVGElement>) {
                 fontWeight="bold"
                 fill="#ffffff"
                 textAnchor="middle"
-                className="dark:fill-black"
             >
                 S
             </text>

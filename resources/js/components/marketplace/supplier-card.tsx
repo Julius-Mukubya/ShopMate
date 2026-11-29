@@ -10,7 +10,7 @@ export default function SupplierCard({ supplier }: Props) {
         <Link
             href={`/suppliers/${supplier.id}`}
             aria-label={`View supplier details for ${supplier.name}`}
-            className="group block overflow-hidden rounded-xl border border-gray-200 bg-white text-left transition-shadow hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            className="group block overflow-hidden rounded-xl border border-gray-200 bg-white text-left transition-shadow hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
             <article className="relative aspect-[4/3] bg-gray-100">
                 <img
@@ -20,7 +20,7 @@ export default function SupplierCard({ supplier }: Props) {
                     loading="lazy"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
-                <span className="absolute top-2 right-2 rounded bg-black px-3 py-1.5 text-xs font-semibold text-white">
+                <span className="absolute top-2 right-2 rounded bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">
                     {supplier.commissionRate}% Commission
                 </span>
                 <div className="absolute right-0 bottom-0 left-0 p-4">

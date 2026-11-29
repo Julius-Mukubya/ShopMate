@@ -47,7 +47,7 @@ function SearchForm({
                 defaultValue={searchQuery}
                 placeholder="Search products, suppliers or brokers"
                 aria-label="Search products"
-                className="w-full rounded-lg border border-gray-300 py-2 pr-4 pl-10 text-sm focus:border-black focus:ring-1 focus:ring-black focus:outline-none"
+                className="w-full rounded-lg border border-gray-300 py-2 pr-4 pl-10 text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
             />
             <button
                 type="submit"
@@ -219,7 +219,7 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
 
     return (
         <header className="sticky top-0 z-50 border-b border-gray-200 bg-white">
-            <div className="bg-black py-2 text-white">
+            <div className="border-b border-gray-200 bg-gray-100 py-2 text-gray-700">
                 <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
                     <nav
                         aria-label="Store navigation"
@@ -227,25 +227,25 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
                     >
                         <Link
                             href="/products"
-                            className="whitespace-nowrap transition-colors hover:text-gray-300"
+                            className="whitespace-nowrap transition-colors hover:text-black"
                         >
                             All Products
                         </Link>
                         <Link
                             href="/category"
-                            className="whitespace-nowrap transition-colors hover:text-gray-300"
+                            className="whitespace-nowrap transition-colors hover:text-black"
                         >
                             Categories
                         </Link>
                         <Link
                             href="/suppliers"
-                            className="whitespace-nowrap transition-colors hover:text-gray-300"
+                            className="whitespace-nowrap transition-colors hover:text-black"
                         >
                             Become a Broker
                         </Link>
                         <Link
                             href="/requests"
-                            className="whitespace-nowrap transition-colors hover:text-gray-300"
+                            className="whitespace-nowrap transition-colors hover:text-black"
                         >
                             Product Requests
                         </Link>
@@ -253,13 +253,13 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
                     <div className="ml-4 hidden shrink-0 items-center gap-4 text-sm md:flex">
                         <a
                             href="mailto:support@shopmate.ug"
-                            className="transition-colors hover:text-gray-300"
+                            className="transition-colors hover:text-black"
                         >
                             Help Center
                         </a>
                         <Link
                             href="/seller/dashboard"
-                            className="transition-colors hover:text-gray-300"
+                            className="transition-colors hover:text-black"
                         >
                             Sell on ShopMate
                         </Link>
@@ -373,7 +373,7 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
                                 />
                             </svg>
                             {user && cartCount > 0 && (
-                                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-black px-1 text-[10px] font-bold text-white">
+                                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
                                     {cartCount}
                                 </span>
                             )}
@@ -389,7 +389,7 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
                                         className="flex items-center gap-1.5 rounded-full p-1 pr-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 focus:outline-none"
                                     >
                                         <Avatar className="h-8 w-8">
-                                            <AvatarFallback className="bg-black text-xs font-semibold text-white">
+                                            <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">
                                                 {getInitials(user.name)}
                                             </AvatarFallback>
                                         </Avatar>
@@ -499,13 +499,13 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
                             <>
                                 <Link
                                     href="/login"
-                                    className="hidden px-3 py-2 text-sm font-medium whitespace-nowrap text-gray-700 transition-colors hover:text-black sm:block"
+                                    className="hidden px-3 py-2 text-sm font-medium whitespace-nowrap text-gray-700 transition-colors hover:text-primary sm:block"
                                 >
                                     Sign in
                                 </Link>
                                 <Link
                                     href="/register"
-                                    className="hidden rounded-lg bg-black px-3 py-2 text-sm font-medium whitespace-nowrap text-white transition-colors hover:bg-gray-800 sm:block lg:px-4"
+                                    className="hidden rounded-lg bg-primary px-3 py-2 text-sm font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 sm:block lg:px-4"
                                 >
                                     Sign up
                                 </Link>
@@ -658,7 +658,7 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
                                 method="post"
                                 as="button"
                                 onClick={() => setMobileMenuOpen(false)}
-                                className="flex-1 rounded-lg bg-black py-2.5 text-center text-sm font-semibold text-white hover:bg-gray-800"
+                                className="flex-1 rounded-lg bg-primary py-2.5 text-center text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                             >
                                 Log out
                             </Link>
@@ -675,7 +675,7 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
                             <Link
                                 href="/register"
                                 onClick={() => setMobileMenuOpen(false)}
-                                className="flex-1 rounded-lg bg-black py-2.5 text-center text-sm font-semibold text-white hover:bg-gray-800"
+                                className="flex-1 rounded-lg bg-primary py-2.5 text-center text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                             >
                                 Sign up
                             </Link>
@@ -747,7 +747,7 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
                             </button>
                             <button
                                 disabled={locationForm.processing}
-                                className="rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+                                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                             >
                                 Save Location
                             </button>

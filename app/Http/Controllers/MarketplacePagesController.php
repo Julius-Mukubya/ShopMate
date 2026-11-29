@@ -27,7 +27,20 @@ class MarketplacePagesController extends Controller
         'hobbies',
         'pet-supplies',
         'fashion',
+        'sports-fitness',
+        'automotive',
+        'books-stationery',
+        'health-wellness',
+        'tools-hardware',
+        'agri-farm',
+        'jewelry-watches',
+        'office-business',
     ];
+
+    public function categoriesAll(): Response
+    {
+        return Inertia::render('marketplace/categories');
+    }
 
     public function categoryIndex(): Response
     {

@@ -213,7 +213,7 @@ export default function BrokerDashboard({
                         onClick={() => selectTab(tab)}
                         className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
                             activeTab === tab
-                                ? 'bg-gray-900 text-white'
+                                ? 'bg-primary text-white'
                                 : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                         }`}
                     >
@@ -465,7 +465,7 @@ export default function BrokerDashboard({
                                                                 pitch_note: '',
                                                             });
                                                         }}
-                                                        className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-gray-700"
+                                                        className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary/90"
                                                     >
                                                         Apply to Broker
                                                     </button>
@@ -579,7 +579,7 @@ export default function BrokerDashboard({
                                                         markup_percent: '0',
                                                     });
                                                 }}
-                                                className="mt-3 rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-gray-700"
+                                                className="mt-3 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary/90"
                                             >
                                                 Create / Update Listing
                                             </button>
@@ -793,7 +793,7 @@ export default function BrokerDashboard({
                                 </button>
                                 <button
                                     disabled={applyForm.processing}
-                                    className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white"
+                                    className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white"
                                 >
                                     Submit Application
                                 </button>
@@ -862,7 +862,7 @@ export default function BrokerDashboard({
                                 </button>
                                 <button
                                     disabled={listingForm.processing}
-                                    className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white"
+                                    className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white"
                                 >
                                     Save Listing
                                 </button>

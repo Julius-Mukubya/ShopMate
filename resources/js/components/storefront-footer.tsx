@@ -11,7 +11,7 @@ export default function StorefrontFooter() {
         <>
             <footer
                 id="footer"
-                className="hidden bg-black py-12 text-white md:block"
+                className="hidden border-t border-gray-200 bg-gray-100 py-12 text-gray-900 md:block"
             >
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                     <div className="mb-8 grid gap-8 sm:grid-cols-2 md:grid-cols-4">
@@ -24,7 +24,7 @@ export default function StorefrontFooter() {
                                 />
                                 <h3 className="text-lg font-bold">ShopMate</h3>
                             </div>
-                            <p className="mb-4 text-sm text-gray-400">
+                            <p className="mb-4 text-sm text-slate-600">
                                 Uganda&apos;s trusted multi-vendor marketplace
                                 connecting customers, suppliers and brokers.
                             </p>
@@ -32,11 +32,11 @@ export default function StorefrontFooter() {
 
                         <div>
                             <h3 className="mb-4 font-bold">For Customers</h3>
-                            <ul className="space-y-2 text-sm text-gray-400">
+                            <ul className="space-y-2 text-sm text-slate-600">
                                 <li>
                                     <Link
                                         href="/#why-shopmate"
-                                        className="transition-colors hover:text-white"
+                                        className="transition-colors hover:text-primary"
                                     >
                                         How it works
                                     </Link>
@@ -44,7 +44,7 @@ export default function StorefrontFooter() {
                                 <li>
                                     <Link
                                         href="/requests"
-                                        className="transition-colors hover:text-white"
+                                        className="transition-colors hover:text-primary"
                                     >
                                         Post a request
                                     </Link>
@@ -52,7 +52,7 @@ export default function StorefrontFooter() {
                                 <li>
                                     <Link
                                         href="/requests"
-                                        className="transition-colors hover:text-white"
+                                        className="transition-colors hover:text-primary"
                                     >
                                         My requests
                                     </Link>
@@ -60,7 +60,7 @@ export default function StorefrontFooter() {
                                 <li>
                                     <Link
                                         href={isAuthenticated ? '/orders' : '/login'}
-                                        className="transition-colors hover:text-white"
+                                        className="transition-colors hover:text-primary"
                                     >
                                         Track order
                                     </Link>
@@ -68,7 +68,7 @@ export default function StorefrontFooter() {
                                 <li>
                                     <a
                                         href="mailto:support@shopmate.ug?subject=Returns%20and%20refunds"
-                                        className="transition-colors hover:text-white"
+                                        className="transition-colors hover:text-primary"
                                     >
                                         Returns &amp; refunds
                                     </a>
@@ -78,11 +78,11 @@ export default function StorefrontFooter() {
 
                         <div>
                             <h3 className="mb-4 font-bold">For Sellers</h3>
-                            <ul className="space-y-2 text-sm text-gray-400">
+                            <ul className="space-y-2 text-sm text-slate-600">
                                 <li>
                                     <Link
                                         href="/suppliers"
-                                        className="transition-colors hover:text-white"
+                                        className="transition-colors hover:text-primary"
                                     >
                                         Become a broker
                                     </Link>
@@ -90,7 +90,7 @@ export default function StorefrontFooter() {
                                 <li>
                                     <Link
                                         href="/seller/dashboard"
-                                        className="transition-colors hover:text-white"
+                                        className="transition-colors hover:text-primary"
                                     >
                                         Become a supplier
                                     </Link>
@@ -98,7 +98,7 @@ export default function StorefrontFooter() {
                                 <li>
                                     <a
                                         href="mailto:support@shopmate.ug?subject=Seller%20agreements"
-                                        className="transition-colors hover:text-white"
+                                        className="transition-colors hover:text-primary"
                                     >
                                         Seller agreements
                                     </a>
@@ -106,7 +106,7 @@ export default function StorefrontFooter() {
                                 <li>
                                     <a
                                         href="mailto:support@shopmate.ug"
-                                        className="transition-colors hover:text-white"
+                                        className="transition-colors hover:text-primary"
                                     >
                                         Help centre
                                     </a>
@@ -116,11 +116,11 @@ export default function StorefrontFooter() {
 
                         <div>
                             <h3 className="mb-4 font-bold">Legal</h3>
-                            <ul className="space-y-2 text-sm text-gray-400">
+                            <ul className="space-y-2 text-sm text-slate-600">
                                 <li>
                                     <a
                                         href="mailto:support@shopmate.ug?subject=Terms%20of%20Service"
-                                        className="transition-colors hover:text-white"
+                                        className="transition-colors hover:text-primary"
                                     >
                                         Terms of Service
                                     </a>
@@ -128,7 +128,7 @@ export default function StorefrontFooter() {
                                 <li>
                                     <a
                                         href="mailto:support@shopmate.ug?subject=Privacy%20Policy"
-                                        className="transition-colors hover:text-white"
+                                        className="transition-colors hover:text-primary"
                                     >
                                         Privacy Policy
                                     </a>
@@ -136,7 +136,7 @@ export default function StorefrontFooter() {
                                 <li>
                                     <a
                                         href="mailto:support@shopmate.ug?subject=Ranking"
-                                        className="transition-colors hover:text-white"
+                                        className="transition-colors hover:text-primary"
                                     >
                                         How ranking works
                                     </a>
@@ -144,7 +144,7 @@ export default function StorefrontFooter() {
                                 <li>
                                     <a
                                         href="mailto:support@shopmate.ug?subject=Sponsored%20policy"
-                                        className="transition-colors hover:text-white"
+                                        className="transition-colors hover:text-primary"
                                     >
                                         Sponsored policy
                                     </a>
@@ -153,7 +153,7 @@ export default function StorefrontFooter() {
                         </div>
                     </div>
 
-                    <div className="border-t border-gray-800 pt-8 text-center text-sm text-gray-400">
+                    <div className="border-t border-gray-200 pt-8 text-center text-sm text-gray-500">
                         <p>
                             &copy; {new Date().getFullYear()} ShopMate. All
                             rights reserved.
@@ -169,7 +169,7 @@ export default function StorefrontFooter() {
                 <div className="grid grid-cols-5">
                     <Link
                         href="/"
-                        className={`flex flex-col items-center py-2.5 ${isActive('/') ? 'font-medium text-black' : 'text-gray-600'}`}
+                        className={`flex flex-col items-center py-2.5 ${isActive('/') ? 'font-medium text-primary' : 'text-gray-600'}`}
                     >
                         <svg
                             className="h-5 w-5"
@@ -189,7 +189,7 @@ export default function StorefrontFooter() {
                     </Link>
                     <Link
                         href="/category"
-                        className={`flex flex-col items-center py-2.5 ${isActive('/category') ? 'font-medium text-black' : 'text-gray-600'}`}
+                        className={`flex flex-col items-center py-2.5 ${isActive('/category') ? 'font-medium text-primary' : 'text-gray-600'}`}
                     >
                         <svg
                             className="h-5 w-5"
@@ -209,7 +209,7 @@ export default function StorefrontFooter() {
                     </Link>
                     <Link
                         href="/requests"
-                        className={`flex flex-col items-center py-2.5 ${isActive('/requests') ? 'font-medium text-black' : 'text-gray-600'}`}
+                        className={`flex flex-col items-center py-2.5 ${isActive('/requests') ? 'font-medium text-primary' : 'text-gray-600'}`}
                     >
                         <svg
                             className="h-5 w-5"
@@ -229,7 +229,7 @@ export default function StorefrontFooter() {
                     </Link>
                     <Link
                         href={isAuthenticated ? '/orders' : '/login'}
-                        className={`flex flex-col items-center py-2.5 ${isActive('/orders') ? 'font-medium text-black' : 'text-gray-600'}`}
+                        className={`flex flex-col items-center py-2.5 ${isActive('/orders') ? 'font-medium text-primary' : 'text-gray-600'}`}
                     >
                         <svg
                             className="h-5 w-5"
@@ -249,7 +249,7 @@ export default function StorefrontFooter() {
                     </Link>
                     <Link
                         href={isAuthenticated ? '/settings/profile' : '/login'}
-                        className={`flex flex-col items-center py-2.5 ${isActive('/settings') ? 'font-medium text-black' : 'text-gray-600'}`}
+                        className={`flex flex-col items-center py-2.5 ${isActive('/settings') ? 'font-medium text-primary' : 'text-gray-600'}`}
                     >
                         <svg
                             className="h-5 w-5"

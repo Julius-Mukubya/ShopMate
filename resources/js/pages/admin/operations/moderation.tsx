@@ -52,7 +52,7 @@ function ModerationCard({ product }: { product: ProductRow }) {
                     <button
                         type="submit"
                         disabled={approveForm.processing}
-                        className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
+                        className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                     >
                         {approveForm.processing ? 'Approving…' : 'Approve product'}
                     </button>

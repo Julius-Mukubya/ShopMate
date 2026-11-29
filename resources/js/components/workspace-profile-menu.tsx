@@ -37,7 +37,7 @@ export default function WorkspaceProfileMenu() {
                     className="flex items-center gap-1.5 rounded-full p-1 pr-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 focus:outline-none"
                 >
                     <Avatar className="h-9 w-9">
-                        <AvatarFallback className="bg-gray-900 text-xs font-semibold text-white">
+                        <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">
                             {getInitials(user.name)}
                         </AvatarFallback>
                     </Avatar>

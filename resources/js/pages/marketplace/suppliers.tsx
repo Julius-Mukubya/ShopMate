@@ -1,25 +1,8 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import SupplierCard from '@/components/marketplace/supplier-card';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import { mockSuppliers } from '@/data/mock-suppliers';
-
-type DbSupplier = {
-    id: number;
-    name: string;
-    category: string;
-    location: string;
-    description: string;
-    commissionRate: number;
-    maxMarkupPercent: number;
-    pricingModel: string;
-    minOrderValue: string;
-    isVerified: boolean;
-};
-
-type Props = {
-    dbSuppliers?: DbSupplier[];
-};
 
 const categories = [
     { id: 'all', name: 'All Categories' },
@@ -33,7 +16,7 @@ const categories = [
 
 type SortOption = 'rating' | 'commission' | 'products';
 
-export default function SuppliersPage({ dbSuppliers = [] }: Props) {
+export default function SuppliersPage() {
     const [selectedCategory, setSelectedCategory] = useState('all');
     const [sortBy, setSortBy] = useState<SortOption>('rating');
 
@@ -59,7 +42,7 @@ export default function SuppliersPage({ dbSuppliers = [] }: Props) {
             <Head title="Become a Broker — ShopMate" />
             <StorefrontPageLayout>
                 <section className="flex items-center justify-center overflow-hidden bg-gradient-to-br from-gray-100 to-gray-200 py-12 sm:h-64">
-                    <div className="px-4 text-center text-black">
+                    <div className="px-4 text-center text-gray-900">
                         <h1 className="mb-3 text-2xl font-bold sm:mb-4 sm:text-4xl">
                             Become a Broker
                         </h1>
@@ -72,53 +55,6 @@ export default function SuppliersPage({ dbSuppliers = [] }: Props) {
                 </section>
 
                 <div className="mx-auto mt-6 max-w-7xl px-4 sm:mt-8 sm:px-6 lg:px-8">
-                    {dbSuppliers.length > 0 && (
-                        <section className="mb-10 space-y-4">
-                            <h2 className="text-xl font-bold text-gray-900">
-                                Suppliers Accepting Broker Applications
-                            </h2>
-                            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                                {dbSuppliers.map((supplier) => (
-                                    <Link
-                                        key={supplier.id}
-                                        href={`/suppliers/${supplier.id}`}
-                                        className="rounded-xl border border-gray-200 bg-white p-5 transition-shadow hover:shadow-md"
-                                    >
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div>
-                                                <h3 className="font-bold text-gray-900">
-                                                    {supplier.name}
-                                                </h3>
-                                                <p className="text-xs text-gray-500">
-                                                    {supplier.location} •{' '}
-                                                    {supplier.category}
-                                                </p>
-                                            </div>
-                                            <span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800">
-                                                Accepting Brokers
-                                            </span>
-                                        </div>
-                                        <p className="mt-2 line-clamp-2 text-sm text-gray-600">
-                                            {supplier.description}
-                                        </p>
-                                        <div className="mt-4 flex flex-wrap gap-3 text-xs text-gray-600">
-                                            <span>
-                                                Model: {supplier.pricingModel}
-                                            </span>
-                                            <span>
-                                                Comm: {supplier.commissionRate}%
-                                            </span>
-                                            <span>
-                                                Max Markup:{' '}
-                                                {supplier.maxMarkupPercent}%
-                                            </span>
-                                        </div>
-                                    </Link>
-                                ))}
-                            </div>
-                        </section>
-                    )}
-
                     <div className="mb-6 flex flex-col gap-4 sm:mb-8 md:flex-row md:items-center md:justify-between">
                         <div className="flex items-center gap-2 overflow-x-auto pb-2 md:pb-0">
                             {categories.map((category) => (
@@ -133,7 +69,7 @@ export default function SuppliersPage({ dbSuppliers = [] }: Props) {
                                     }
                                     className={`rounded-lg px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors ${
                                         selectedCategory === category.id
-                                            ? 'bg-black text-white'
+                                            ? 'bg-primary text-white'
                                             : 'border border-gray-300 text-gray-700 hover:bg-gray-50'
                                     }`}
                                 >
@@ -154,7 +90,7 @@ export default function SuppliersPage({ dbSuppliers = [] }: Props) {
                                 onChange={(event) =>
                                     setSortBy(event.target.value as SortOption)
                                 }
-                                className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-black focus:ring-1 focus:ring-black focus:outline-none"
+                                className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                             >
                                 <option value="rating">Highest Rating</option>
                                 <option value="commission">

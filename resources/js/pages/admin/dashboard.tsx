@@ -508,7 +508,7 @@ function ModerationProductCard({ product }: { product: ModerationProduct }) {
                     <button
                         type="submit"
                         disabled={approveForm.processing}
-                        className="rounded-lg bg-gray-900 px-4 py-2 text-xs font-semibold text-white hover:bg-gray-700 disabled:opacity-50"
+                        className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90 disabled:opacity-50"
                     >
                         {approveForm.processing
                             ? 'Approving…'
@@ -864,7 +864,7 @@ export default function AdminDashboard({
                         }
                         className={`flex min-h-11 w-full items-center justify-between rounded-lg border-l-2 px-3 py-2.5 text-left text-sm transition-colors ${
                             activeSection === section
-                                ? 'border-gray-900 bg-gray-900 font-semibold text-white'
+                                ? 'border-primary bg-primary font-semibold text-white'
                                 : 'border-transparent text-gray-700 hover:bg-gray-100'
                         }`}
                     >
@@ -2066,7 +2066,7 @@ export default function AdminDashboard({
                             action={
                                 <button
                                     onClick={exportReport}
-                                    className="rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-700"
+                                    className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90"
                                 >
                                     Export CSV
                                 </button>
@@ -2281,7 +2281,7 @@ export default function AdminDashboard({
                                     </span>
                                 </span>
                             </label>
-                            <button className="rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-700">
+                            <button className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90">
                                 Save settings
                             </button>
                         </form>
@@ -2387,7 +2387,7 @@ export default function AdminDashboard({
                             <option>Finance</option>
                             <option>Support</option>
                         </select>
-                        <button className="rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-700">
+                        <button className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90">
                             Add admin
                         </button>
                     </form>
@@ -2637,7 +2637,7 @@ export default function AdminDashboard({
                 {toast && (
                     <div
                         role="status"
-                        className="fixed right-5 bottom-5 z-[90] max-w-sm rounded-lg bg-gray-900 px-4 py-3 text-sm text-white shadow-xl"
+                        className="fixed right-5 bottom-5 z-[90] max-w-sm rounded-lg bg-primary px-4 py-3 text-sm text-white shadow-xl"
                     >
                         {toast}
                     </div>
