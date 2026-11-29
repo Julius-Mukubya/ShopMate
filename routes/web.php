@@ -31,6 +31,7 @@ use App\Http\Controllers\WishlistController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+Route::get('help', [MarketplacePagesController::class, 'helpCenter'])->name('help');
 Route::get('categories', [MarketplacePagesController::class, 'categoriesAll'])->name('categories.all');
 Route::get('category', [MarketplacePagesController::class, 'categoryIndex'])->name('categories.index');
 Route::get('category/{category}', [MarketplacePagesController::class, 'category'])

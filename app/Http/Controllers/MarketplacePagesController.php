@@ -37,6 +37,11 @@ class MarketplacePagesController extends Controller
         'office-business',
     ];
 
+    public function helpCenter(): Response
+    {
+        return Inertia::render('marketplace/help');
+    }
+
     public function categoriesAll(): Response
     {
         return Inertia::render('marketplace/categories');

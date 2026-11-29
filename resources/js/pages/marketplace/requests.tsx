@@ -36,7 +36,10 @@ const filters: { id: RequestFilter; label: string }[] = [
 export default function RequestsPage({ dbRequests = [] }: Props) {
     const page = usePage<{ auth?: { user?: { id: number } | null } }>();
     const isAuthenticated = Boolean(page.props.auth?.user);
+    const [showFilters, setShowFilters] = useState(true);
     const [activeFilter, setActiveFilter] = useState<RequestFilter>('all');
+    const [selectedCategory, setSelectedCategory] = useState('all');
+    const [selectedCondition, setSelectedCondition] = useState('all');
     const [showCreate, setShowCreate] = useState(false);
     const createForm = useForm({
         title: '',
@@ -58,14 +61,29 @@ export default function RequestsPage({ dbRequests = [] }: Props) {
     };
 
     const visibleRequests = useMemo(() => {
-        if (activeFilter === 'all') return mockRequests;
+        return mockRequests.filter((request) => {
+            const matchesStatus =
+                activeFilter === 'all' ||
+                (activeFilter === 'closed'
+                    ? request.status === 'closed' ||
+                      request.status === 'expired'
+                    : request.status === activeFilter);
+            const matchesCategory =
+                selectedCategory === 'all' ||
+                request.category === selectedCategory;
+            const matchesCondition =
+                selectedCondition === 'all' ||
+                request.condition === selectedCondition;
 
-        return mockRequests.filter((request) =>
-            activeFilter === 'closed'
-                ? request.status === 'closed' || request.status === 'expired'
-                : request.status === activeFilter,
-        );
-    }, [activeFilter]);
+            return matchesStatus && matchesCategory && matchesCondition;
+        });
+    }, [activeFilter, selectedCategory, selectedCondition]);
+
+    const clearFilters = () => {
+        setActiveFilter('all');
+        setSelectedCategory('all');
+        setSelectedCondition('all');
+    };
 
     return (
         <>
@@ -83,16 +101,27 @@ export default function RequestsPage({ dbRequests = [] }: Props) {
                     </div>
                 </section>
 
-                <div className="mx-auto mt-6 max-w-7xl px-4 sm:mt-8 sm:px-6 lg:px-8">
+                <div className="mx-auto mt-6 max-w-7xl px-4 pb-12 sm:mt-8 sm:px-6 lg:px-8">
                     <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
-                        <h2 className="text-xl font-bold text-gray-900 sm:text-2xl">
-                            {activeFilter === 'all'
-                                ? 'All Requests'
-                                : filters.find(
-                                      (filter) => filter.id === activeFilter,
-                                  )?.label}{' '}
-                            ({visibleRequests.length})
-                        </h2>
+                        <div className="flex flex-wrap items-center gap-3">
+                            <h2 className="text-xl font-bold text-gray-900 sm:text-2xl">
+                                {activeFilter === 'all'
+                                    ? 'All Requests'
+                                    : filters.find(
+                                          (filter) =>
+                                              filter.id === activeFilter,
+                                      )?.label}{' '}
+                                ({visibleRequests.length})
+                            </h2>
+                            <button
+                                type="button"
+                                onClick={() => setShowFilters(!showFilters)}
+                                aria-expanded={showFilters}
+                                className="rounded-lg bg-primary px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-primary/90 sm:text-sm"
+                            >
+                                {showFilters ? 'Hide filters' : 'Filters'}
+                            </button>
+                        </div>
                         {isAuthenticated ? (
                             <button
                                 type="button"
@@ -286,47 +315,154 @@ export default function RequestsPage({ dbRequests = [] }: Props) {
                         </section>
                     )}
 
-                    <div
-                        className="mb-6 flex flex-wrap gap-2 sm:gap-3"
-                        role="group"
-                        aria-label="Filter requests"
-                    >
-                        {filters.map((filter) => (
-                            <button
-                                key={filter.id}
-                                type="button"
-                                onClick={() => setActiveFilter(filter.id)}
-                                aria-pressed={activeFilter === filter.id}
-                                className={`rounded-lg px-4 py-2 text-xs font-medium transition-colors sm:text-sm ${
-                                    activeFilter === filter.id
-                                        ? 'bg-primary text-white'
-                                        : 'border border-gray-300 hover:bg-gray-50'
-                                }`}
-                            >
-                                {filter.label}
-                            </button>
-                        ))}
-                    </div>
+                    <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
+                        {showFilters && (
+                            <aside className="w-full shrink-0 rounded-xl border border-gray-200 bg-gray-50 p-4 lg:sticky lg:top-32 lg:max-h-[calc(100vh-9rem)] lg:w-64 lg:self-start lg:overflow-y-auto lg:border-0 lg:bg-transparent lg:p-0 lg:pr-2">
+                                <div className="grid gap-6 sm:grid-cols-3 lg:grid-cols-1">
+                                    <fieldset>
+                                        <legend className="mb-3 font-semibold text-gray-900">
+                                            Status
+                                        </legend>
+                                        <div className="space-y-2 text-sm text-gray-700">
+                                            {filters.map((filter) => (
+                                                <label
+                                                    key={filter.id}
+                                                    className="flex items-center gap-2"
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="request-status"
+                                                        checked={
+                                                            activeFilter ===
+                                                            filter.id
+                                                        }
+                                                        onChange={() =>
+                                                            setActiveFilter(
+                                                                filter.id,
+                                                            )
+                                                        }
+                                                    />
+                                                    <span>{filter.label}</span>
+                                                </label>
+                                            ))}
+                                        </div>
+                                    </fieldset>
 
-                    {visibleRequests.length ? (
-                        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                            {visibleRequests.map((request) => (
-                                <RequestCard
-                                    key={request.id}
-                                    request={request}
-                                />
-                            ))}
+                                    <fieldset>
+                                        <legend className="mb-3 font-semibold text-gray-900">
+                                            Category
+                                        </legend>
+                                        <div className="space-y-2 text-sm text-gray-700">
+                                            {[
+                                                ['all', 'All Categories'],
+                                                [
+                                                    'gadget',
+                                                    'Gadgets & Electronics',
+                                                ],
+                                                ['home-living', 'Home & Living'],
+                                                ['fashion', 'Fashion'],
+                                                ['skincare', 'Skincare & Beauty'],
+                                            ].map(([value, label]) => (
+                                                <label
+                                                    key={value}
+                                                    className="flex items-center gap-2"
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="request-category"
+                                                        checked={
+                                                            selectedCategory ===
+                                                            value
+                                                        }
+                                                        onChange={() =>
+                                                            setSelectedCategory(
+                                                                value,
+                                                            )
+                                                        }
+                                                    />
+                                                    <span>{label}</span>
+                                                </label>
+                                            ))}
+                                        </div>
+                                    </fieldset>
+
+                                    <fieldset>
+                                        <legend className="mb-3 font-semibold text-gray-900">
+                                            Condition
+                                        </legend>
+                                        <div className="space-y-2 text-sm text-gray-700">
+                                            {[
+                                                ['all', 'All Conditions'],
+                                                ['new', 'New'],
+                                                ['used', 'Used'],
+                                                ['refurbished', 'Refurbished'],
+                                            ].map(([value, label]) => (
+                                                <label
+                                                    key={value}
+                                                    className="flex items-center gap-2"
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="request-condition"
+                                                        checked={
+                                                            selectedCondition ===
+                                                            value
+                                                        }
+                                                        onChange={() =>
+                                                            setSelectedCondition(
+                                                                value,
+                                                            )
+                                                        }
+                                                    />
+                                                    <span>{label}</span>
+                                                </label>
+                                            ))}
+                                        </div>
+                                    </fieldset>
+
+                                    <div className="flex items-end sm:col-span-3 lg:col-span-1">
+                                        <button
+                                            type="button"
+                                            onClick={clearFilters}
+                                            className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                                        >
+                                            Clear all filters
+                                        </button>
+                                    </div>
+                                </div>
+                            </aside>
+                        )}
+
+                        <div className="flex-1">
+                            {visibleRequests.length ? (
+                                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                                    {visibleRequests.map((request) => (
+                                        <RequestCard
+                                            key={request.id}
+                                            request={request}
+                                        />
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="rounded-xl border border-gray-200 py-16 text-center">
+                                    <h3 className="text-xl font-semibold text-gray-900">
+                                        No requests match these filters
+                                    </h3>
+                                    <p className="mt-2 text-gray-600">
+                                        Try resetting or choosing another
+                                        filter.
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={clearFilters}
+                                        className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary/90"
+                                    >
+                                        Reset filters
+                                    </button>
+                                </div>
+                            )}
                         </div>
-                    ) : (
-                        <div className="rounded-xl border border-gray-200 py-16 text-center">
-                            <h3 className="text-xl font-semibold text-gray-900">
-                                No requests in this group
-                            </h3>
-                            <p className="mt-2 text-gray-600">
-                                Choose another status to see requests.
-                            </p>
-                        </div>
-                    )}
+                    </div>
                 </div>
             </StorefrontPageLayout>
         </>

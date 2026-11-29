@@ -251,12 +251,12 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
                         </Link>
                     </nav>
                     <div className="ml-4 hidden shrink-0 items-center gap-4 text-sm md:flex">
-                        <a
-                            href="mailto:support@shopmate.ug"
+                        <Link
+                            href="/help"
                             className="transition-colors hover:text-black"
                         >
                             Help Center
-                        </a>
+                        </Link>
                         <Link
                             href="/seller/dashboard"
                             className="transition-colors hover:text-black"

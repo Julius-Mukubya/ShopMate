@@ -104,12 +104,12 @@ export default function StorefrontFooter() {
                                     </a>
                                 </li>
                                 <li>
-                                    <a
-                                        href="mailto:support@shopmate.ug"
+                                    <Link
+                                        href="/help"
                                         className="transition-colors hover:text-primary"
                                     >
                                         Help centre
-                                    </a>
+                                    </Link>
                                 </li>
                             </ul>
                         </div>

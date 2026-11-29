@@ -137,7 +137,7 @@ export default function ProductsPage() {
 
                     <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
                         {showFilters && (
-                            <aside className="w-full shrink-0 rounded-xl border border-gray-200 bg-gray-50 p-4 lg:w-64 lg:border-0 lg:bg-transparent lg:p-0">
+                            <aside className="w-full shrink-0 rounded-xl border border-gray-200 bg-gray-50 p-4 lg:sticky lg:top-32 lg:max-h-[calc(100vh-9rem)] lg:w-64 lg:self-start lg:overflow-y-auto lg:border-0 lg:bg-transparent lg:p-0 lg:pr-2">
                                 <div className="grid gap-6 sm:grid-cols-3 lg:grid-cols-1">
                                     <fieldset>
                                         <legend className="mb-3 font-semibold text-gray-900">
