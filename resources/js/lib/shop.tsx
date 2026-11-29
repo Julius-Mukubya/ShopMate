@@ -23,13 +23,15 @@ export type ShopData = {
     id: number;
     name: string;
     category: string | null;
+    /** Catalogue category id, for categoryPhoto(). */
+    categoryId: string | null;
     location: string | null;
     description: string | null;
     isVerified: boolean;
     isAcceptingBrokers: boolean;
     maxMarkupPercent: number;
     productCount: number;
-    /** Product thumbnails; sent by the homepage only. */
+    /** Newest product thumbnails; sent by the homepage and the shops list. */
     previews?: string[];
 };
 
@@ -37,6 +39,7 @@ export type RequestData = {
     id: number;
     title: string;
     category: string | null;
+    categoryId: string | null;
     description: string | null;
     quantity: number;
     budgetMin: number;

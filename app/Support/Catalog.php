@@ -80,6 +80,8 @@ class Catalog
             'id' => $profile->user_id,
             'name' => $profile->business_name,
             'category' => self::categoryName($profile->category),
+            // The raw id, so pages can show the category's photo.
+            'categoryId' => $profile->category,
             'location' => $profile->location,
             'description' => $profile->description,
             'isVerified' => $profile->is_verified,
@@ -89,6 +91,27 @@ class Catalog
         ];
     }
 
+    /**
+     * Thumbnails of a shop's newest products, for shop cards.
+     *
+     * @return list<string>
+     */
+    public static function shopPreviews(int $sellerId, int $limit = 3): array
+    {
+        return Product::query()
+            ->published()
+            ->where('seller_id', $sellerId)
+            ->whereHas('primaryImage')
+            ->with('primaryImage')
+            ->latest()
+            ->limit($limit)
+            ->get()
+            ->map(fn (Product $product): ?string => $product->primaryImage?->thumbnailUrl())
+            ->filter()
+            ->values()
+            ->all();
+    }
+
     /** @return array<string, mixed> */
     public static function request(SourcingRequest $request): array
     {
@@ -96,6 +119,7 @@ class Catalog
             'id' => $request->id,
             'title' => $request->title,
             'category' => self::categoryName($request->category),
+            'categoryId' => $request->category,
             'description' => $request->description,
             'quantity' => $request->quantity,
             'budgetMin' => (float) $request->budget_min,

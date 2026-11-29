@@ -113,7 +113,10 @@ class MarketplacePagesController extends Controller
                 ->orderBy('business_name')
                 ->paginate((int) config('catalog.per_page', 24))
                 ->withQueryString()
-                ->through(fn ($profile): array => Catalog::shop($profile)),
+                ->through(fn ($profile): array => [
+                    ...Catalog::shop($profile),
+                    'previews' => Catalog::shopPreviews($profile->user_id),
+                ]),
         ]);
     }
 

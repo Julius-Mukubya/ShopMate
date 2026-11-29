@@ -59,20 +59,9 @@ export default function CategoriesPage({ categories }: Props) {
                                             />
                                         </div>
                                     )}
-                                    <div className="p-3 sm:p-4">
-                                        <h2 className="font-semibold text-gray-900">
-                                            {category.name}
-                                        </h2>
-                                        <p className="mt-1 line-clamp-2 text-xs text-gray-600">
-                                            {category.subcategories.join(', ')}
-                                        </p>
-                                        <p className="mt-2 text-sm font-medium text-primary">
-                                            {category.productCount}{' '}
-                                            {category.productCount === 1
-                                                ? 'product'
-                                                : 'products'}
-                                        </p>
-                                    </div>
+                                    <h2 className="p-3 font-semibold text-gray-900 group-hover:text-primary sm:p-4">
+                                        {category.name}
+                                    </h2>
                                 </Link>
                             );
                         })}

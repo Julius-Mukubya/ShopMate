@@ -42,16 +42,7 @@ class HomeController extends Controller
                 ->get()
                 ->map(fn (SellerProfile $profile): array => [
                     ...Catalog::shop($profile),
-                    'previews' => Product::query()
-                        ->published()
-                        ->where('seller_id', $profile->user_id)
-                        ->whereHas('primaryImage')
-                        ->with('primaryImage')
-                        ->latest()
-                        ->limit(3)
-                        ->get()
-                        ->map(fn (Product $product): ?string => $product->primaryImage?->thumbnailUrl())
-                        ->all(),
+                    'previews' => Catalog::shopPreviews($profile->user_id),
                 ]),
             'requests' => SourcingRequest::query()
                 ->with('buyer:id,name')

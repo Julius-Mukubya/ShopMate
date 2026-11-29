@@ -1,5 +1,11 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { CheckCircle2, ClipboardList, CreditCard, Truck } from 'lucide-react';
+import {
+    CheckCircle2,
+    ClipboardList,
+    CreditCard,
+    ShoppingBag,
+    Truck,
+} from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import AccountSidebarLayout from '@/layouts/account-sidebar-layout';
@@ -8,6 +14,8 @@ type CustomerOrder = {
     id: number;
     orderNumber: string;
     productName: string;
+    productSlug: string | null;
+    image: string | null;
     sellerName: string;
     brokerName: string | null;
     quantity: number;
@@ -21,6 +29,41 @@ type CustomerOrder = {
 type Props = {
     orders: CustomerOrder[];
 };
+
+/** The ordered product's photo, linking back to the product when it still exists. */
+function OrderThumb({
+    order,
+    className,
+}: {
+    order: CustomerOrder;
+    className: string;
+}) {
+    const picture = order.image ? (
+        <img
+            src={order.image}
+            alt=""
+            width={96}
+            height={96}
+            loading="lazy"
+            className="h-full w-full object-cover"
+        />
+    ) : (
+        <ShoppingBag aria-hidden="true" className="h-5 w-5 text-gray-400" />
+    );
+    const box = `flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 ${className}`;
+
+    return order.productSlug ? (
+        <Link
+            href={`/products/${order.productSlug}`}
+            aria-label={`View ${order.productName}`}
+            className={box}
+        >
+            {picture}
+        </Link>
+    ) : (
+        <span className={box}>{picture}</span>
+    );
+}
 
 export default function OrdersIndexPage({ orders }: Props) {
     const [showSupport, setShowSupport] = useState(false);
@@ -222,7 +265,11 @@ export default function OrdersIndexPage({ orders }: Props) {
                                     className="space-y-2.5 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm"
                                 >
                                     <div className="flex items-start justify-between gap-2">
-                                        <div>
+                                        <OrderThumb
+                                            order={order}
+                                            className="h-14 w-14"
+                                        />
+                                        <div className="min-w-0 flex-1">
                                             <p className="text-xs font-semibold text-gray-500">
                                                 {order.orderNumber}
                                             </p>
@@ -285,8 +332,16 @@ export default function OrdersIndexPage({ orders }: Props) {
                                                 {order.orderNumber}
                                             </td>
                                             <td className="px-4 py-3">
-                                                {order.productName} (×
-                                                {order.quantity})
+                                                <div className="flex items-center gap-3">
+                                                    <OrderThumb
+                                                        order={order}
+                                                        className="h-10 w-10"
+                                                    />
+                                                    <span>
+                                                        {order.productName} (×
+                                                        {order.quantity})
+                                                    </span>
+                                                </div>
                                             </td>
                                             <td className="px-4 py-3 text-xs text-gray-600">
                                                 {order.brokerName

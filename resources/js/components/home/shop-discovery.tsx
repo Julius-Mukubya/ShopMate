@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { BadgeCheck, MapPin } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { PreviewShop } from '@/data/preview/preview-marketplace';
+import { categoryPhoto } from '@/lib/category-photos';
 import type { ShopData } from '@/lib/shop';
 
 type Shop = {
@@ -21,7 +22,8 @@ export const realShop = (shop: ShopData): Shop => ({
     key: String(shop.id),
     name: shop.name,
     location: shop.location,
-    cover: null,
+    // Shops cannot upload a cover yet, so their category's photo stands in.
+    cover: categoryPhoto(shop.categoryId, 'wide'),
     previews: shop.previews ?? [],
     verified: shop.isVerified,
     action: (
@@ -65,7 +67,7 @@ function ShopCard({ shop }: { shop: Shop }) {
                     className="aspect-[5/2] w-full object-cover"
                 />
             ) : (
-                // Shops cannot upload a cover picture yet.
+                // A shop whose category has no photo.
                 <div className="aspect-[5/2] w-full bg-gradient-to-br from-brand-soft to-sky-100" />
             )}
             <div className="flex flex-1 flex-col p-3">
