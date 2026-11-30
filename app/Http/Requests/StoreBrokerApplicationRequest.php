@@ -9,7 +9,10 @@ class StoreBrokerApplicationRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return in_array($this->user()?->role, [UserRole::Broker, UserRole::Customer], true);
+        $user = $this->user();
+
+        return $user !== null
+            && (in_array($user->role, [UserRole::Broker, UserRole::Customer], true) || $user->canSell());
     }
 
     /**

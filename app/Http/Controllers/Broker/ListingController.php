@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Broker;
 
 use App\Enums\BrokerApplicationStatus;
 use App\Enums\BrokerListingStatus;
-use App\Enums\ProductStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreBrokerListingRequest;
 use App\Models\BrokerApplication;
@@ -27,11 +26,11 @@ class ListingController extends Controller
         abort_unless($broker instanceof User, 403);
 
         $validated = $request->validated();
-        $product = Product::query()->findOrFail($validated['product_id']);
+        $product = Product::query()->findOrFail((int) $validated['product_id']);
 
-        if ($product->status !== ProductStatus::Approved) {
+        if (! $product->isPublished() || ! $product->is_resellable) {
             throw ValidationException::withMessages([
-                'product_id' => 'Only approved products can be listed by a broker.',
+                'product_id' => 'This product is not open for brokers.',
             ]);
         }
 
@@ -84,7 +83,21 @@ class ListingController extends Controller
             'status' => ['required', Rule::in([BrokerListingStatus::Active->value, BrokerListingStatus::Paused->value])],
         ]);
 
-        $listing->status = BrokerListingStatus::from($validated['status']);
+        $status = BrokerListingStatus::from($validated['status']);
+
+        if ($status === BrokerListingStatus::Active) {
+            $application = $listing->application;
+
+            if ($application === null || $application->status !== BrokerApplicationStatus::Approved) {
+                throw ValidationException::withMessages([
+                    'status' => 'The broker partnership for this listing is no longer active.',
+                ]);
+            }
+
+            $this->pricingService->validateMarkupForApplication($application, (float) $listing->markup_percent);
+        }
+
+        $listing->status = $status;
         $listing->save();
 
         return back()->with('success', 'Listing status updated.');

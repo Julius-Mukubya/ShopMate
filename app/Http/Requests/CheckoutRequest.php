@@ -12,6 +12,24 @@ class CheckoutRequest extends FormRequest
     }
 
     /**
+     * Delivery details saved on the account count when the form omits them.
+     */
+    protected function prepareForValidation(): void
+    {
+        $user = $this->user();
+
+        if ($user === null) {
+            return;
+        }
+
+        $this->merge([
+            'shipping_address' => $this->input('shipping_address') ?: $user->shipping_address,
+            'shipping_city' => $this->input('shipping_city') ?: $user->shipping_city,
+            'shipping_phone' => $this->input('shipping_phone') ?: $user->phone,
+        ]);
+    }
+
+    /**
      * @return array<string, array<int, string>>
      */
     public function rules(): array
@@ -20,9 +38,25 @@ class CheckoutRequest extends FormRequest
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'broker_listing_id' => ['nullable', 'integer', 'exists:broker_listings,id'],
             'quantity' => ['required', 'integer', 'min:1', 'max:1000'],
-            'shipping_address' => ['nullable', 'string', 'max:255'],
-            'shipping_city' => ['nullable', 'string', 'max:100'],
-            'shipping_phone' => ['nullable', 'string', 'max:50'],
+            'cart_item_id' => ['nullable', 'integer'],
+            'product_variant_id' => ['nullable', 'integer'],
+            'shipping_address' => ['required', 'string', 'max:255'],
+            'shipping_city' => ['required', 'string', 'max:100'],
+            // 9 to 15 digits, optionally written with +, spaces, dashes or brackets.
+            'shipping_phone' => ['required', 'string', 'max:50', 'regex:/^\\+?(?:[\\s()-]*\\d){9,15}[\\s()-]*$/'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'shipping_address.required' => 'Enter the delivery address.',
+            'shipping_city.required' => 'Enter the town or city.',
+            'shipping_phone.required' => 'Enter a phone number for delivery.',
+            'shipping_phone.regex' => 'Enter a valid phone number, for example +256 700 000000.',
         ];
     }
 }

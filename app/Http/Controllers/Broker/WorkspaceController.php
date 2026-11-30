@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Broker;
 
 use App\Enums\BrokerApplicationStatus;
-use App\Enums\ProductStatus;
 use App\Http\Controllers\Controller;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
@@ -69,7 +68,8 @@ class WorkspaceController extends Controller
             : Product::query()
                 ->with('seller:id,name')
                 ->whereIn('seller_id', $approvedSellerIds)
-                ->where('status', ProductStatus::Approved)
+                ->published()
+                ->where('is_resellable', true)
                 ->latest()
                 ->get()
                 ->map(function (Product $product) use ($applicationBySellerId): array {
@@ -83,8 +83,8 @@ class WorkspaceController extends Controller
                         'name' => $product->name,
                         'description' => $product->description,
                         'basePrice' => $product->price,
-                        'pricingModel' => $app?->pricing_model?->value ?? 'commission',
-                        'commissionRate' => $app?->commission_rate ?? '0.00',
+                        'pricingModel' => $app?->pricing_model->value ?? 'commission',
+                        'commissionRate' => $app->commission_rate ?? '0.00',
                         'maxMarkupPercent' => $app !== null
                             ? number_format($this->pricingService->effectiveMaxMarkup($app), 2, '.', '')
                             : '0.00',
@@ -119,7 +119,7 @@ class WorkspaceController extends Controller
             ->map(fn (Order $order): array => [
                 'id' => $order->id,
                 'orderNumber' => $order->order_number,
-                'productName' => $order->product->name,
+                'productName' => $order->product_name ?? $order->product->name,
                 'sellerName' => $order->seller->name,
                 'buyerName' => $order->buyer->name,
                 'quantity' => $order->quantity,
@@ -137,7 +137,7 @@ class WorkspaceController extends Controller
             'id' => $app->id,
             'sellerId' => $app->seller_id,
             'sellerName' => $app->seller->name,
-            'businessName' => $app->seller->sellerProfile?->business_name ?? $app->seller->name,
+            'businessName' => $app->seller->sellerProfile->business_name ?? $app->seller->name,
             'status' => $app->status->value,
             'pricingModel' => $app->pricing_model?->value,
             'commissionRate' => $app->commission_rate,
@@ -150,7 +150,7 @@ class WorkspaceController extends Controller
         return Inertia::render('broker/dashboard', [
             'brokerName' => $broker->name,
             'brokerEmail' => $broker->email,
-            'platformMarkupCap' => (float) config('marketplace.broker_markup_cap', 20),
+            'platformMarkupCap' => $this->pricingService->platformMarkupCap(),
             'openSuppliers' => $openSuppliers,
             'applications' => $formattedApplications,
             'availableProducts' => $availableProducts,

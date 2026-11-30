@@ -1,5 +1,11 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, ArrowRight, Heart, MapPin, ShoppingCart } from 'lucide-react';
+import {
+    ArrowLeft,
+    ArrowRight,
+    Heart,
+    MapPin,
+    ShoppingCart,
+} from 'lucide-react';
 import StorefrontFooter from '@/components/storefront-footer';
 import StorefrontHeader from '@/components/storefront-header';
 import type { FeaturedProduct } from '@/types/featured-product';

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureCapability;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'role' => EnsureRole::class,
+            'capability' => EnsureCapability::class,
         ]);
 
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);

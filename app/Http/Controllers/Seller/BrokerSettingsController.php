@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Seller;
 
+use App\Enums\BrokerPricingModel;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateSellerBrokerSettingsRequest;
 use App\Models\SellerProfile;
@@ -25,8 +26,7 @@ class BrokerSettingsController extends Controller
                 'location' => $validated['location'] ?? null,
                 'description' => $validated['description'] ?? null,
                 'is_accepting_brokers' => (bool) $validated['is_accepting_brokers'],
-                'broker_pricing_model' => $validated['broker_pricing_model'],
-                'default_commission_rate' => $validated['default_commission_rate'],
+                'broker_pricing_model' => BrokerPricingModel::Markup,
                 'max_markup_percent' => $validated['max_markup_percent'],
                 'min_order_value' => $validated['min_order_value'] ?? 0,
             ],

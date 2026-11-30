@@ -157,57 +157,61 @@ export default function Dashboard({ role, orders = [] }: Props) {
 
                                 <div className="hidden overflow-x-auto md:block">
                                     <table className="w-full text-left text-sm">
-                                    <thead className="border-b border-neutral-200 text-xs text-neutral-500 uppercase dark:border-neutral-800">
-                                        <tr>
-                                            <th className="py-2 pr-4">Order</th>
-                                            <th className="py-2 pr-4">
-                                                Product
-                                            </th>
-                                            <th className="py-2 pr-4">
-                                                Sold via
-                                            </th>
-                                            <th className="py-2 pr-4">Total</th>
-                                            <th className="py-2 pr-4">
-                                                Payment
-                                            </th>
-                                            <th className="py-2">Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-                                        {orders.map((order) => (
-                                            <tr key={order.id}>
-                                                <td className="py-3 pr-4 font-medium">
-                                                    {order.orderNumber}
-                                                </td>
-                                                <td className="py-3 pr-4">
-                                                    {order.productName} (×
-                                                    {order.quantity})
-                                                </td>
-                                                <td className="py-3 pr-4 text-xs text-neutral-600 dark:text-neutral-400">
-                                                    {order.brokerName
-                                                        ? `${order.brokerName} (via ${order.sellerName})`
-                                                        : order.sellerName}
-                                                </td>
-                                                <td className="py-3 pr-4 font-semibold">
-                                                    {order.currency}{' '}
-                                                    {Number(
-                                                        order.grossAmount,
-                                                    ).toLocaleString()}
-                                                </td>
-                                                <td className="py-3 pr-4 capitalize">
-                                                    {order.paymentStatus}
-                                                </td>
-                                                <td className="py-3 capitalize">
-                                                    {order.status.replace(
-                                                        /_/g,
-                                                        ' ',
-                                                    )}
-                                                </td>
+                                        <thead className="border-b border-neutral-200 text-xs text-neutral-500 uppercase dark:border-neutral-800">
+                                            <tr>
+                                                <th className="py-2 pr-4">
+                                                    Order
+                                                </th>
+                                                <th className="py-2 pr-4">
+                                                    Product
+                                                </th>
+                                                <th className="py-2 pr-4">
+                                                    Sold via
+                                                </th>
+                                                <th className="py-2 pr-4">
+                                                    Total
+                                                </th>
+                                                <th className="py-2 pr-4">
+                                                    Payment
+                                                </th>
+                                                <th className="py-2">Status</th>
                                             </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
+                                        </thead>
+                                        <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
+                                            {orders.map((order) => (
+                                                <tr key={order.id}>
+                                                    <td className="py-3 pr-4 font-medium">
+                                                        {order.orderNumber}
+                                                    </td>
+                                                    <td className="py-3 pr-4">
+                                                        {order.productName} (×
+                                                        {order.quantity})
+                                                    </td>
+                                                    <td className="py-3 pr-4 text-xs text-neutral-600 dark:text-neutral-400">
+                                                        {order.brokerName
+                                                            ? `${order.brokerName} (via ${order.sellerName})`
+                                                            : order.sellerName}
+                                                    </td>
+                                                    <td className="py-3 pr-4 font-semibold">
+                                                        {order.currency}{' '}
+                                                        {Number(
+                                                            order.grossAmount,
+                                                        ).toLocaleString()}
+                                                    </td>
+                                                    <td className="py-3 pr-4 capitalize">
+                                                        {order.paymentStatus}
+                                                    </td>
+                                                    <td className="py-3 capitalize">
+                                                        {order.status.replace(
+                                                            /_/g,
+                                                            ' ',
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
                             </>
                         ) : (
                             <p className="text-sm text-neutral-500">

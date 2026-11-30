@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\BrokerListingStatus;
-use App\Enums\ProductStatus;
 use App\Models\BrokerListing;
 use App\Models\CartItem;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\BrokerPricingService;
+use App\Services\CartService;
+use App\Services\InventoryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -16,30 +17,34 @@ use Inertia\Response;
 
 class CartController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, BrokerPricingService $pricing): Response
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
 
         $items = CartItem::query()
             ->with([
-                'product:id,seller_id,name,price,status',
+                'product',
+                'product.primaryImage',
+                'variant',
                 'product.seller:id,name',
-                'brokerListing:id,broker_id,listing_price,status',
+                'brokerListing',
                 'brokerListing.broker:id,name',
             ])
             ->where('user_id', $user->id)
             ->latest()
             ->get()
-            ->map(function (CartItem $item): array {
-                $unitPrice = $item->brokerListing !== null
-                    ? (float) $item->brokerListing->listing_price
-                    : (float) $item->product->price;
+            ->map(function (CartItem $item) use ($pricing): array {
+                $unitPrice = (float) $pricing->unitPrice($item->product, $item->brokerListing, $item->variant);
 
                 return [
                     'id' => $item->id,
                     'productId' => $item->product_id,
                     'brokerListingId' => $item->broker_listing_id,
+                    'variantId' => $item->product_variant_id,
+                    'variantLabel' => $item->variant?->label(),
+                    'image' => $item->product->primaryImage?->thumbnailUrl(),
+                    'unavailable' => ! $item->product->isPublished() || $item->variant?->archived_at !== null,
                     'productName' => $item->product->name,
                     'sellerName' => $item->product->seller->name,
                     'brokerName' => $item->brokerListing?->broker->name,
@@ -61,7 +66,7 @@ class CartController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, BrokerPricingService $pricingService, InventoryService $inventory, CartService $cart): RedirectResponse
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
@@ -69,48 +74,35 @@ class CartController extends Controller
         $validated = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'broker_listing_id' => ['nullable', 'integer', 'exists:broker_listings,id'],
+            'product_variant_id' => ['nullable', 'integer'],
             'quantity' => ['required', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $product = Product::query()->findOrFail($validated['product_id']);
-        if ($product->status !== ProductStatus::Approved) {
+        $product = Product::query()->findOrFail((int) $validated['product_id']);
+        if (! $product->isPublished()) {
             throw ValidationException::withMessages([
                 'product_id' => 'This product is not available.',
             ]);
         }
 
-        $brokerListingId = $validated['broker_listing_id'] ?? null;
+        $brokerListingId = isset($validated['broker_listing_id']) ? (int) $validated['broker_listing_id'] : null;
         if ($brokerListingId !== null) {
-            $listing = BrokerListing::query()->findOrFail($brokerListingId);
-            if ($listing->product_id !== $product->id || $listing->status !== BrokerListingStatus::Active) {
+            $listing = BrokerListing::query()->with('application')->findOrFail($brokerListingId);
+            if ($listing->product_id !== $product->id || ! $pricingService->isListingSellable($listing, $product)) {
                 throw ValidationException::withMessages([
                     'broker_listing_id' => 'This broker listing is not active.',
                 ]);
             }
         }
 
-        $existing = CartItem::query()
-            ->where('user_id', $user->id)
-            ->where('product_id', $product->id)
-            ->where('broker_listing_id', $brokerListingId)
-            ->first();
+        $variant = $inventory->variantFor($product, $validated['product_variant_id'] ?? null);
 
-        if ($existing !== null) {
-            $existing->quantity = min(1000, $existing->quantity + (int) $validated['quantity']);
-            $existing->save();
-        } else {
-            CartItem::query()->create([
-                'user_id' => $user->id,
-                'product_id' => $product->id,
-                'broker_listing_id' => $brokerListingId,
-                'quantity' => (int) $validated['quantity'],
-            ]);
-        }
+        $cart->add($user, $product, $variant, $brokerListingId, (int) $validated['quantity']);
 
         return back()->with('success', 'Added to shopping cart.');
     }
 
-    public function update(Request $request, CartItem $cartItem): RedirectResponse
+    public function update(Request $request, CartItem $cartItem, InventoryService $inventory): RedirectResponse
     {
         $user = $request->user();
         abort_unless($user instanceof User && $cartItem->user_id === $user->id, 403);
@@ -119,6 +111,7 @@ class CartController extends Controller
             'quantity' => ['required', 'integer', 'min:1', 'max:1000'],
         ]);
 
+        $inventory->assertCanBuy($cartItem->product, $cartItem->variant, (int) $validated['quantity']);
         $cartItem->quantity = (int) $validated['quantity'];
         $cartItem->save();
 

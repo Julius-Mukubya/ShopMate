@@ -10,6 +10,8 @@ enum OrderStatus: string
     case Delivered = 'delivered';
     case Cancelled = 'cancelled';
     case Disputed = 'disputed';
+    /** Paid, but the stock ran out before payment was confirmed. */
+    case NeedsAttention = 'needs_attention';
 
     public function label(): string
     {
@@ -20,6 +22,7 @@ enum OrderStatus: string
             self::Delivered => 'Delivered',
             self::Cancelled => 'Cancelled',
             self::Disputed => 'Disputed',
+            self::NeedsAttention => 'Needs attention',
         };
     }
 }

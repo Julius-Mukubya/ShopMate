@@ -11,6 +11,13 @@ class RoleUsersSeeder extends Seeder
 {
     public function run(): void
     {
+        // Demo accounts use a published password, so never create them live.
+        if (app()->isProduction()) {
+            $this->command?->warn('Role accounts are not seeded in production.');
+
+            return;
+        }
+
         $accounts = [
             ['name' => 'ShopMate Superadmin', 'email' => 'superadmin@shopmate.ug', 'role' => UserRole::Superadmin],
             ['name' => 'Operations Admin', 'email' => 'operations@shopmate.ug', 'role' => UserRole::Operations],

@@ -9,14 +9,15 @@ import MarketplaceHighlights from '@/components/storefront/marketplace-highlight
 import PopularProducts from '@/components/storefront/popular-products';
 import SourcingSpotlight from '@/components/storefront/sourcing-spotlight';
 import VerifiedSuppliersSection from '@/components/storefront/verified-suppliers-section';
-import type { FeaturedProduct } from '@/types/featured-product';
+import type { ProductCardData, RequestData, ShopData } from '@/lib/shop';
 
 type Props = {
-    products: FeaturedProduct[];
-    searchQuery: string;
+    products: ProductCardData[];
+    shops: ShopData[];
+    requests: RequestData[];
 };
 
-export default function Home({ products, searchQuery }: Props) {
+export default function Home({ products, shops, requests }: Props) {
     return (
         <>
             <Head title="ShopMate — Uganda's Marketplace">
@@ -27,14 +28,14 @@ export default function Home({ products, searchQuery }: Props) {
                 />
             </Head>
             <div className="min-h-screen bg-white text-gray-900">
-                <StorefrontHeader searchQuery={searchQuery} />
+                <StorefrontHeader />
                 <main>
                     <HeroSection />
                     <MarketplaceHighlights />
                     <CategoryGrid />
                     <PopularProducts products={products} />
-                    <SourcingSpotlight />
-                    <VerifiedSuppliersSection />
+                    <SourcingSpotlight requests={requests} />
+                    <VerifiedSuppliersSection shops={shops} />
                     <FeaturedCollections />
                     <CTASection />
                 </main>

@@ -9,7 +9,6 @@ use App\Enums\ProductStatus;
 use App\Enums\UserRole;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
-use App\Models\Product;
 use App\Models\SellerProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -49,8 +48,7 @@ class BrokerApplicationTest extends TestCase
         $this->actingAs($seller)->patch(route('seller.broker-settings.update'), [
             'business_name' => 'Kampala Scents',
             'is_accepting_brokers' => true,
-            'broker_pricing_model' => BrokerPricingModel::Both->value,
-            'default_commission_rate' => 12.5,
+            'broker_pricing_model' => BrokerPricingModel::Markup->value,
             'max_markup_percent' => 15,
             'min_order_value' => 100000,
         ])->assertRedirect(route('seller.dashboard', ['view' => 'brokers']));
@@ -75,8 +73,8 @@ class BrokerApplicationTest extends TestCase
 
         $application->refresh();
         $this->assertSame(BrokerApplicationStatus::Approved, $application->status);
-        $this->assertSame(BrokerPricingModel::Both, $application->pricing_model);
-        $this->assertSame('12.50', $application->commission_rate);
+        $this->assertSame(BrokerPricingModel::Markup, $application->pricing_model);
+        $this->assertNull($application->commission_rate);
         $this->assertSame('15.00', $application->max_markup_percent);
 
         // Broker creates an active listing

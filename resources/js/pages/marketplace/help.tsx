@@ -30,12 +30,12 @@ const faqs = [
     {
         category: 'Brokers',
         question: 'How do I become a broker on ShopMate?',
-        answer: 'Visit the Become a Broker page, pick verified suppliers whose products you want to promote, and apply. Once approved, you earn up to 15% commission on completed orders.',
+        answer: 'Visit the Become a Broker page, pick verified suppliers whose products you want to promote, and apply. Once approved, you add your own markup within the supplier limit and earn it on each sale.',
     },
     {
         category: 'Sellers',
         question: 'How do I start selling on ShopMate?',
-        answer: 'Sign up or open the Seller Dashboard to set up your storefront, list products, configure broker commission rules, and track orders and payouts.',
+        answer: 'Sign up or open the Seller Dashboard to set up your storefront, list products, set broker markup limits, and track orders.',
     },
     {
         category: 'Orders & Support',
@@ -59,7 +59,8 @@ const quickLinks = [
     },
     {
         title: 'Become a Broker',
-        description: 'Partner with verified suppliers and earn commission.',
+        description:
+            'Partner with verified suppliers and earn from your markup.',
         href: '/suppliers',
         icon: Users,
     },

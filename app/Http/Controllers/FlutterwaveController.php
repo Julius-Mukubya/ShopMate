@@ -4,16 +4,23 @@ namespace App\Http\Controllers;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Models\CartItem;
 use App\Models\Order;
 use App\Services\FlutterwaveService;
+use App\Services\InventoryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class FlutterwaveController extends Controller
 {
-    public function __construct(private readonly FlutterwaveService $flutterwaveService) {}
+    public function __construct(
+        private readonly FlutterwaveService $flutterwaveService,
+        private readonly InventoryService $inventory,
+    ) {}
 
     public function callback(Request $request): RedirectResponse
     {
@@ -31,7 +38,10 @@ class FlutterwaveController extends Controller
         }
 
         if ($status !== 'successful' && $status !== 'completed') {
-            $this->markFailedIfPending($order);
+            // The query string is unverified, so only the buyer may act on it.
+            if ($order->buyer_id === $request->user()?->id) {
+                $this->markFailedIfPending($order);
+            }
 
             return to_route('dashboard')->with('error', 'Payment was cancelled or failed.');
         }
@@ -40,7 +50,13 @@ class FlutterwaveController extends Controller
             return to_route('dashboard')->with('error', 'Missing Flutterwave transaction ID.');
         }
 
-        $verified = $this->verifyAndSettleOrder($order, $transactionId);
+        try {
+            $verified = $this->verifyAndSettleOrder($order, $transactionId);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return to_route('dashboard')->with('error', "We could not confirm payment for order {$order->order_number} yet. Please do not pay again; check your orders shortly.");
+        }
 
         return $verified
             ? to_route('dashboard')->with('success', "Payment confirmed for order {$order->order_number}.")
@@ -79,6 +95,11 @@ class FlutterwaveController extends Controller
         $flwCurrency = $data['currency'] ?? null;
         $flwAmount = isset($data['amount']) ? (float) $data['amount'] : 0.0;
 
+        // Mobile money can still be in progress. Leave the order open.
+        if ($flwStatus === 'pending') {
+            return false;
+        }
+
         if (
             $flwStatus !== 'successful'
             || $flwTxRef !== $order->tx_ref
@@ -94,6 +115,16 @@ class FlutterwaveController extends Controller
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->payment_status === PaymentStatus::Successful) {
+                if ($locked->flw_transaction_id !== $transactionId) {
+                    // The buyer paid twice. Earnings are not recorded again;
+                    // finance must refund the extra transaction.
+                    Log::critical('Second successful payment for one order; refund required.', [
+                        'order_number' => $locked->order_number,
+                        'settled_transaction_id' => $locked->flw_transaction_id,
+                        'extra_transaction_id' => $transactionId,
+                    ]);
+                }
+
                 return;
             }
 
@@ -102,9 +133,53 @@ class FlutterwaveController extends Controller
             $locked->flw_transaction_id = $transactionId;
             $locked->paid_at = now();
             $locked->save();
+
+            if (! $this->inventory->commit($locked)) {
+                $locked->status = OrderStatus::NeedsAttention;
+                $locked->save();
+
+                Log::critical('Paid order has no stock; restock or refund required.', [
+                    'order_number' => $locked->order_number,
+                    'transaction_id' => $transactionId,
+                ]);
+            }
+
+            $this->clearPaidCartItem($locked);
         });
 
         return true;
+    }
+
+    /**
+     * Remove what was just paid for from the cart, keeping any extra quantity
+     * the buyer added since checkout.
+     */
+    private function clearPaidCartItem(Order $order): void
+    {
+        if ($order->cart_item_id === null) {
+            return;
+        }
+
+        $item = CartItem::query()
+            ->whereKey($order->cart_item_id)
+            ->where('user_id', $order->buyer_id)
+            ->where('product_id', $order->product_id)
+            ->where('broker_listing_id', $order->broker_listing_id)
+            ->where('product_variant_id', $order->product_variant_id)
+            ->lockForUpdate()
+            ->first();
+
+        if ($item === null) {
+            return;
+        }
+
+        if ($item->quantity > $order->quantity) {
+            $item->decrement('quantity', $order->quantity);
+
+            return;
+        }
+
+        $item->delete();
     }
 
     private function markFailedIfPending(Order $order): void
@@ -112,6 +187,7 @@ class FlutterwaveController extends Controller
         if ($order->payment_status === PaymentStatus::Pending) {
             $order->payment_status = PaymentStatus::Failed;
             $order->save();
+            $this->inventory->release($order);
         }
     }
 }

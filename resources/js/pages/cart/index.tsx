@@ -2,6 +2,7 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { Errors, Photo } from '@/lib/shop';
 import AccountSidebarLayout from '@/layouts/account-sidebar-layout';
 
 type CartItemRow = {
@@ -11,6 +12,10 @@ type CartItemRow = {
     productName: string;
     sellerName: string;
     brokerName: string | null;
+    variantId: number | null;
+    variantLabel: string | null;
+    image: string | null;
+    unavailable: boolean;
     quantity: number;
     unitPrice: number;
     lineTotal: number;
@@ -66,7 +71,9 @@ export default function CartIndexPage({ items, shippingDefaults }: Props) {
             ...data,
             product_id: checkoutItem.productId,
             broker_listing_id: checkoutItem.brokerListingId,
+            product_variant_id: checkoutItem.variantId,
             quantity: checkoutItem.quantity,
+            cart_item_id: checkoutItem.id,
         }));
         checkoutForm.post('/orders/checkout');
     };
@@ -105,18 +112,31 @@ export default function CartIndexPage({ items, shippingDefaults }: Props) {
 
                 {items.length > 0 ? (
                     <div className="space-y-4">
+                        <Errors errors={actionForm.errors} />
                         {items.map((item) => (
                             <div
                                 key={item.id}
                                 className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
                             >
-                                <div>
+                                <Photo
+                                    src={item.image}
+                                    alt={item.productName}
+                                    className="h-20 w-20 rounded-lg"
+                                />
+                                <div className="min-w-0 flex-1">
                                     <Link
                                         href={`/product/${item.productId}`}
                                         className="font-semibold text-gray-900 hover:underline"
                                     >
                                         {item.productName}
+                                        {item.variantLabel &&
+                                            ` (${item.variantLabel})`}
                                     </Link>
+                                    {item.unavailable && (
+                                        <p className="text-sm font-medium text-red-600">
+                                            No longer sold. Please remove it.
+                                        </p>
+                                    )}
                                     <p className="mt-1 text-xs text-gray-500">
                                         {item.brokerName
                                             ? `Sold by ${item.brokerName} • Fulfilled by ${item.sellerName}`
@@ -259,6 +279,8 @@ export default function CartIndexPage({ items, shippingDefaults }: Props) {
                                         />
                                     </label>
                                 </div>
+
+                                <Errors errors={checkoutForm.errors} />
 
                                 <div className="flex justify-end pt-2">
                                     <button

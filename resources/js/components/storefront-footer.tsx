@@ -59,7 +59,11 @@ export default function StorefrontFooter() {
                                 </li>
                                 <li>
                                     <Link
-                                        href={isAuthenticated ? '/orders' : '/login'}
+                                        href={
+                                            isAuthenticated
+                                                ? '/orders'
+                                                : '/login'
+                                        }
                                         className="transition-colors hover:text-primary"
                                     >
                                         Track order

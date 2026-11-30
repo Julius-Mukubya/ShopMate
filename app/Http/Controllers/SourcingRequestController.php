@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\UserRole;
 use App\Models\RequestOffer;
 use App\Models\SourcingRequest;
 use App\Models\User;
@@ -46,7 +45,7 @@ class SourcingRequestController extends Controller
     {
         $user = $request->user();
         abort_unless(
-            $user instanceof User && in_array($user->role, [UserRole::Seller, UserRole::Broker], true),
+            $user instanceof User && ($user->canSell() || $user->canBroker()),
             403,
         );
 
@@ -66,7 +65,7 @@ class SourcingRequestController extends Controller
             RequestOffer::query()->create([
                 'sourcing_request_id' => $sourcingRequest->id,
                 'user_id' => $user->id,
-                'offerer_type' => $user->role === UserRole::Broker ? 'broker' : 'seller',
+                'offerer_type' => $user->canSell() ? 'seller' : 'broker',
                 'unit_price' => $validated['unit_price'],
                 'delivery_estimate' => $validated['delivery_estimate'],
                 'notes' => $validated['notes'] ?? null,

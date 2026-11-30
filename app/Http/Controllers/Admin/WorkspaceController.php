@@ -45,7 +45,8 @@ class WorkspaceController extends Controller
 
         $moderationProducts = in_array($workspace, ['Superadmin', 'Operations'], true)
             ? Product::query()
-                ->with('seller:id,name,email')
+                ->with(['seller:id,name,email', 'images'])
+                ->whereNull('archived_at')
                 ->where('status', ProductStatus::PendingReview)
                 ->oldest()
                 ->get()
@@ -56,6 +57,7 @@ class WorkspaceController extends Controller
                     'price' => $product->price,
                     'sellerName' => $product->seller->name,
                     'sellerEmail' => $product->seller->email,
+                    'images' => $product->images->map(fn ($image): string => $image->thumbnailUrl())->all(),
                     'createdAt' => $product->created_at?->toDateString(),
                 ])
                 ->values()

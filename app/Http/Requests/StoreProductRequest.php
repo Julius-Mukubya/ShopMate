@@ -2,26 +2,95 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\UserRole;
+use App\Models\Product;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
+/**
+ * Used to create a product and to edit one.
+ */
 class StoreProductRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->role === UserRole::Seller;
+        $product = $this->route('product');
+
+        return $this->user()?->canSell() === true
+            && (! $product instanceof Product || $product->seller_id === $this->user()->id);
     }
 
-    /**
-     * @return array<string, array<int, string>>
-     */
+    /** @return array<string, mixed> */
     public function rules(): array
     {
+        $product = $this->route('product');
+        $isNew = ! $product instanceof Product;
+        $maxImages = (int) config('catalog.images.max_per_product', 6);
+        $category = (string) $this->input('category');
+
         return [
             'name' => ['required', 'string', 'max:255'],
-            'category' => ['nullable', 'string', 'max:100'],
+            'category' => ['required', Rule::in(array_keys(config('catalog.categories')))],
+            'subcategory' => ['nullable', Rule::in(config("catalog.categories.{$category}.subcategories", []))],
             'description' => ['nullable', 'string', 'max:5000'],
-            'price' => ['required', 'numeric', 'min:0.01', 'max:9999999999.99'],
+            'price' => ['required', 'numeric', 'min:1', 'max:9999999999'],
+            // New products need a count. Older untracked ones may stay blank.
+            'stock_quantity' => [
+                Rule::requiredIf(fn (): bool => ! $this->filled('variants')
+                    && ($isNew || $product->stock_quantity !== null || $product->variants()->exists())),
+                'nullable', 'integer', 'min:0', 'max:1000000',
+            ],
+            'min_order_quantity' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'is_resellable' => ['nullable', 'boolean'],
+            'variants' => ['nullable', 'array', 'max:50'],
+            'variants.*.id' => ['nullable', 'integer'],
+            'variants.*.size' => ['nullable', 'string', 'max:50'],
+            'variants.*.color' => ['nullable', 'string', 'max:50'],
+            'variants.*.price' => ['nullable', 'numeric', 'min:1', 'max:9999999999'],
+            'variants.*.stock_quantity' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'images' => ['nullable', 'array', "max:{$maxImages}"],
+            'images.*' => [
+                'file', 'image', 'mimes:jpg,jpeg,png,webp',
+                'max:'.(int) config('catalog.images.max_kilobytes', 5120),
+            ],
+            'remove_image_ids' => ['nullable', 'array'],
+            'remove_image_ids.*' => ['integer'],
+            'primary_image_id' => ['nullable', 'integer'],
+        ];
+    }
+
+    /** @return array<int, callable> */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            $product = $this->route('product');
+            $kept = $product instanceof Product
+                ? $product->images()->whereNotIn('id', (array) $this->input('remove_image_ids', []))->count()
+                : 0;
+            $max = (int) config('catalog.images.max_per_product', 6);
+
+            if ($kept + count((array) $this->file('images', [])) > $max) {
+                $validator->errors()->add('images', "A product can have at most {$max} photos.");
+            }
+
+            foreach ((array) $this->input('variants', []) as $index => $variant) {
+                if (blank($variant['size'] ?? null) && blank($variant['color'] ?? null)) {
+                    $validator->errors()->add("variants.{$index}.size", 'Give each option a size or a colour.');
+                }
+            }
+        }];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'category.required' => 'Choose a category.',
+            'stock_quantity.required' => 'Enter how many you have in stock.',
+            'variants.*.stock_quantity.required' => 'Enter the stock for each option.',
+            'images.*.max' => 'Each photo must be smaller than '.round(config('catalog.images.max_kilobytes', 5120) / 1024).' MB.',
+            'images.*.mimes' => 'Photos must be JPG, PNG or WebP.',
+            'images.*.uploaded' => 'A photo could not be uploaded. It may be too large.',
         ];
     }
 }

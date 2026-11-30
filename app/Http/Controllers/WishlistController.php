@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ProductStatus;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\WishlistItem;
@@ -20,7 +19,7 @@ class WishlistController extends Controller
         abort_unless($user instanceof User, 403);
 
         $items = WishlistItem::query()
-            ->with(['product:id,seller_id,name,category,slug,price,status', 'product.seller:id,name'])
+            ->with(['product.seller:id,name', 'product.primaryImage'])
             ->where('user_id', $user->id)
             ->latest()
             ->get()
@@ -30,6 +29,8 @@ class WishlistController extends Controller
                 'name' => $item->product->name,
                 'category' => $item->product->category,
                 'slug' => $item->product->slug,
+                'image' => $item->product->primaryImage?->thumbnailUrl(),
+                'available' => $item->product->isPublished(),
                 'price' => (float) $item->product->price,
                 'sellerName' => $item->product->seller->name,
             ])
@@ -50,8 +51,8 @@ class WishlistController extends Controller
             'product_id' => ['required', 'integer', 'exists:products,id'],
         ]);
 
-        $product = Product::query()->findOrFail($validated['product_id']);
-        if ($product->status !== ProductStatus::Approved) {
+        $product = Product::query()->findOrFail((int) $validated['product_id']);
+        if (! $product->isPublished()) {
             throw ValidationException::withMessages([
                 'product_id' => 'Only approved products can be saved.',
             ]);

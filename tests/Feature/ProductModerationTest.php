@@ -22,6 +22,8 @@ class ProductModerationTest extends TestCase
             'name' => 'Handwoven basket',
             'description' => 'Made in Uganda.',
             'price' => '45000',
+            'category' => 'home-living',
+            'stock_quantity' => 3,
             'status' => 'approved',
         ])->assertRedirect(route('seller.products.index'));
 

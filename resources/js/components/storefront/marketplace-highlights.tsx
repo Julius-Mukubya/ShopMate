@@ -9,21 +9,20 @@ const highlights = [
     },
     {
         icon: Truck,
-        title: 'Same-Day Kampala Delivery',
+        title: 'Delivered by the Seller',
         description:
-            'Fast dispatch across Kampala, Entebbe, Wakiso, and tracked nationwide shipping.',
+            'The shop that holds the stock packs and delivers your order.',
     },
     {
         icon: ShieldCheck,
-        title: 'Verified Suppliers',
+        title: 'Reviewed Listings',
         description:
-            'Every supplier and broker is vetted with transparent ratings and order tracking.',
+            'Products are checked before they appear. Verified shops carry a badge.',
     },
     {
         icon: BadgeCheck,
         title: 'Earn as a Broker',
-        description:
-            'Partner with verified wholesalers and earn up to 15% commission per sale.',
+        description: 'Resell supplier products and earn the markup you add.',
     },
 ];
 

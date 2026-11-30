@@ -1,0 +1,242 @@
+import { Head, Link, router } from '@inertiajs/react';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { ProductGrid } from '@/components/marketplace/product-card';
+import StorefrontPageLayout from '@/components/storefront-page-layout';
+import {
+    buttonClass,
+    EmptyState,
+    inputClass,
+    Pagination,
+    secondaryButtonClass,
+} from '@/lib/shop';
+import type { Category, Paginated, ProductCardData } from '@/lib/shop';
+
+export type CatalogProps = {
+    categoryId: string | null;
+    categories: Category[];
+    filters: {
+        search: string;
+        category: string;
+        subcategory: string;
+        min: string;
+        max: string;
+        verified: boolean;
+        sort: string;
+    };
+    products: Paginated<ProductCardData>;
+};
+
+export default function CatalogView({
+    categoryId,
+    categories,
+    filters,
+    products,
+}: CatalogProps) {
+    const [form, setForm] = useState(filters);
+    const [open, setOpen] = useState(false);
+    const category = categories.find((item) => item.id === form.category);
+    const title =
+        categories.find((item) => item.id === categoryId)?.name ??
+        'All products';
+    const base = categoryId ? `/category/${categoryId}` : '/products';
+
+    const apply = (next = form) => {
+        const query: Record<string, string> = {};
+
+        for (const [key, value] of Object.entries(next)) {
+            const isDefault =
+                value === '' ||
+                value === false ||
+                value === 'newest' ||
+                (key === 'category' && categoryId !== null);
+
+            if (!isDefault) {
+                query[key] = value === true ? '1' : String(value);
+            }
+        }
+
+        router.get(base, query, { preserveScroll: true });
+    };
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        apply();
+    };
+
+    return (
+        <>
+            <Head title={`${title} — ShopMate`} />
+            <StorefrontPageLayout searchQuery={filters.search}>
+                <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
+                    <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
+                        {filters.search
+                            ? `Results for “${filters.search}”`
+                            : title}
+                    </h1>
+                    <p className="text-sm text-gray-600">
+                        {products.total}{' '}
+                        {products.total === 1 ? 'product' : 'products'}
+                    </p>
+
+                    <div className="mt-3 flex gap-2">
+                        <button
+                            type="button"
+                            aria-expanded={open}
+                            onClick={() => setOpen(!open)}
+                            className={secondaryButtonClass}
+                        >
+                            Filters
+                        </button>
+                        <select
+                            aria-label="Sort products"
+                            value={form.sort}
+                            onChange={(event) => {
+                                const next = {
+                                    ...form,
+                                    sort: event.target.value,
+                                };
+                                setForm(next);
+                                apply(next);
+                            }}
+                            className={`${inputClass} max-w-56`}
+                        >
+                            <option value="newest">Newest first</option>
+                            <option value="price-asc">
+                                Price: low to high
+                            </option>
+                            <option value="price-desc">
+                                Price: high to low
+                            </option>
+                        </select>
+                    </div>
+
+                    {open && (
+                        <form
+                            onSubmit={submit}
+                            className="mt-3 grid gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2 lg:grid-cols-4"
+                        >
+                            {categoryId === null && (
+                                <label className="text-sm text-gray-700">
+                                    Category
+                                    <select
+                                        value={form.category}
+                                        onChange={(event) =>
+                                            setForm({
+                                                ...form,
+                                                category: event.target.value,
+                                                subcategory: '',
+                                            })
+                                        }
+                                        className={inputClass}
+                                    >
+                                        <option value="">All</option>
+                                        {categories.map((item) => (
+                                            <option
+                                                key={item.id}
+                                                value={item.id}
+                                            >
+                                                {item.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                            )}
+                            {category && (
+                                <label className="text-sm text-gray-700">
+                                    Type
+                                    <select
+                                        value={form.subcategory}
+                                        onChange={(event) =>
+                                            setForm({
+                                                ...form,
+                                                subcategory: event.target.value,
+                                            })
+                                        }
+                                        className={inputClass}
+                                    >
+                                        <option value="">All</option>
+                                        {category.subcategories.map((item) => (
+                                            <option key={item}>{item}</option>
+                                        ))}
+                                    </select>
+                                </label>
+                            )}
+                            {(['min', 'max'] as const).map((key) => (
+                                <label
+                                    key={key}
+                                    className="text-sm text-gray-700"
+                                >
+                                    {key === 'min'
+                                        ? 'Lowest price (UGX)'
+                                        : 'Highest price (UGX)'}
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        value={form[key]}
+                                        onChange={(event) =>
+                                            setForm({
+                                                ...form,
+                                                [key]: event.target.value,
+                                            })
+                                        }
+                                        className={inputClass}
+                                    />
+                                </label>
+                            ))}
+                            <label className="flex items-center gap-2 text-sm text-gray-700">
+                                <input
+                                    type="checkbox"
+                                    checked={form.verified}
+                                    onChange={(event) =>
+                                        setForm({
+                                            ...form,
+                                            verified: event.target.checked,
+                                        })
+                                    }
+                                    className="h-5 w-5"
+                                />
+                                Verified shops only
+                            </label>
+                            <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
+                                <button className={buttonClass}>
+                                    Show products
+                                </button>
+                                <Link
+                                    href={base}
+                                    className={secondaryButtonClass}
+                                >
+                                    Clear
+                                </Link>
+                            </div>
+                        </form>
+                    )}
+
+                    <div className="mt-5">
+                        {products.data.length > 0 ? (
+                            <ProductGrid products={products.data} />
+                        ) : (
+                            <EmptyState title="No products found">
+                                <Link
+                                    href="/products"
+                                    className="font-semibold text-primary underline"
+                                >
+                                    See all products
+                                </Link>{' '}
+                                or{' '}
+                                <Link
+                                    href="/requests"
+                                    className="font-semibold text-primary underline"
+                                >
+                                    request a product
+                                </Link>
+                                .
+                            </EmptyState>
+                        )}
+                    </div>
+                    <Pagination page={products} />
+                </div>
+            </StorefrontPageLayout>
+        </>
+    );
+}

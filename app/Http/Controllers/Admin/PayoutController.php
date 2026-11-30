@@ -7,21 +7,19 @@ use App\Models\Payout;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class PayoutController extends Controller
 {
-    public function approve(Request $request, Payout $payout): RedirectResponse
+    /**
+     * Approval is paused for the same reason as new requests: the amount
+     * cannot be checked against a verified balance. Holding is still allowed.
+     */
+    public function approve(): never
     {
-        $reviewer = $request->user();
-        abort_unless($reviewer instanceof User, 403);
-
-        $payout->update([
-            'status' => 'approved',
-            'reviewed_by' => $reviewer->id,
-            'reviewed_at' => now(),
+        throw ValidationException::withMessages([
+            'payout' => 'Payout approval is paused until balances can be verified.',
         ]);
-
-        return back()->with('success', 'Payout approved.');
     }
 
     public function hold(Request $request, Payout $payout): RedirectResponse
