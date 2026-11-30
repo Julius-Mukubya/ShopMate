@@ -11,11 +11,33 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $user_id
  * @property int $product_id
  * @property int|null $broker_listing_id
+ * @property int|null $product_variant_id
+ * @property string $line_key
  * @property int $quantity
  */
-#[Fillable(['user_id', 'product_id', 'broker_listing_id', 'quantity'])]
+#[Fillable(['user_id', 'product_id', 'product_variant_id', 'broker_listing_id', 'quantity'])]
 class CartItem extends Model
 {
+    /**
+     * What a cart line is for, with no NULLs, so the database can keep it unique
+     * per buyer. A line's item never changes, so this is set once.
+     */
+    public static function lineKey(int $productId, ?int $brokerListingId, ?int $variantId): string
+    {
+        return implode(':', [$productId, $brokerListingId ?? 0, $variantId ?? 0]);
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (CartItem $item): void {
+            $item->line_key = self::lineKey(
+                (int) $item->product_id,
+                $item->broker_listing_id === null ? null : (int) $item->broker_listing_id,
+                $item->product_variant_id === null ? null : (int) $item->product_variant_id,
+            );
+        });
+    }
+
     protected function casts(): array
     {
         return [
@@ -33,6 +55,12 @@ class CartItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /** @return BelongsTo<ProductVariant, $this> */
+    public function variant(): BelongsTo
+    {
+        return $this->belongsTo(ProductVariant::class, 'product_variant_id');
     }
 
     /** @return BelongsTo<BrokerListing, $this> */

@@ -30,21 +30,19 @@ class DynamicPlatformModulesTest extends TestCase
 
         $this->assertNotNull($product->slug);
 
-        $this->get(route('home', ['category' => 'groceries']))
+        $this->get(route('home'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('home')
-                ->where('products.0.slug', $product->slug));
+                ->where('products.0.id', $product->id));
 
         $this->get(route('categories.show', 'groceries'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('marketplace/category')
-                ->has('dbProducts', 1)
-                ->where('dbProducts.0.name', 'Kampala Cold Brew'));
+                ->has('products.data', 1)
+                ->where('products.data.0.name', 'Kampala Cold Brew'));
 
         $this->get(route('products.show', $product->slug))
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('product/show')
-                ->where('product.name', 'Kampala Cold Brew'));
+            ->assertRedirect(route('catalog.product.show', $product->id));
     }
 
     public function test_platform_settings_payouts_support_cases_reviews_and_messages_persist(): void
@@ -67,12 +65,23 @@ class DynamicPlatformModulesTest extends TestCase
         $this->actingAs($seller)->post(route('payouts.store'), [
             'amount' => 150000,
             'method' => 'Airtel Money',
-        ])->assertSessionHasNoErrors();
+        ])->assertSessionHasErrors('amount');
+        $this->assertDatabaseCount('payouts', 0);
 
-        $payout = Payout::query()->firstOrFail();
+        // A request created before payouts were paused cannot be approved.
+        $payout = Payout::query()->create([
+            'user_id' => $seller->id,
+            'amount' => '150000.00',
+            'method' => 'Airtel Money',
+            'status' => 'pending',
+        ]);
         $this->actingAs($finance)->post(route('admin.payouts.approve', $payout))
+            ->assertSessionHasErrors('payout');
+        $this->assertSame('pending', $payout->fresh()?->status);
+
+        $this->actingAs($finance)->post(route('admin.payouts.hold', $payout))
             ->assertSessionHasNoErrors();
-        $this->assertSame('approved', $payout->fresh()?->status);
+        $this->assertSame('on_hold', $payout->fresh()?->status);
 
         $this->actingAs($customer)->post(route('support-cases.store'), [
             'subject' => 'Late delivery',

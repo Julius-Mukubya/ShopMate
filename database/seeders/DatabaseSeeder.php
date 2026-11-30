@@ -15,15 +15,24 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // Demo accounts use a published password, so never create them live.
+        if (app()->isProduction()) {
+            $this->command?->warn('Demo data are not seeded in production.');
+
+            return;
+        }
+
         // User::factory(10)->create();
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        // Not a factory: seeding must be repeatable and work without dev packages.
+        User::query()->firstOrCreate(
+            ['email' => 'test@example.com'],
+            ['name' => 'Test User', 'password' => 'password'],
+        );
         $this->call([
             RoleUsersSeeder::class,
             FeaturedProductSeeder::class,
+            DemoMarketplaceSeeder::class,
         ]);
     }
 }

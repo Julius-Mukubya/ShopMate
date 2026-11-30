@@ -23,7 +23,7 @@ class OrderHistoryController extends Controller
             ->map(fn (Order $order): array => [
                 'id' => $order->id,
                 'orderNumber' => $order->order_number,
-                'productName' => $order->product->name,
+                'productName' => $order->product_name ?? $order->product->name,
                 'sellerName' => $order->seller->name,
                 'brokerName' => $order->broker?->name,
                 'quantity' => $order->quantity,

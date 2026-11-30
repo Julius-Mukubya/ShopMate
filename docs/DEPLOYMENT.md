@@ -1,0 +1,210 @@
+# Production deployment
+
+ShopMate runs at <https://shop.resnetsystems.com> on an Ubuntu VPS managed with HestiaCP.
+
+| Item                  | Value                                                            |
+| --------------------- | ---------------------------------------------------------------- |
+| Application directory | `/home/admin/web/shop.resnetsystems.com/private/shopmate`        |
+| Document root         | `<application directory>/public`                                 |
+| Deployment data       | `/home/admin/web/shop.resnetsystems.com/private/shopmate-deploy` |
+| User                  | `admin`                                                          |
+| PHP                   | `/usr/bin/php8.4`                                                |
+| Database              | MariaDB                                                          |
+
+The server needs no Node.js, Composer or Docker. It needs `rsync`, `flock`, `curl`, `gzip` and `mariadb-dump` (or `mysqldump`).
+
+## Starting a deployment
+
+Deployment is **manual** until production has been verified.
+
+1. Merge to `main` and wait for the `tests` workflow to succeed.
+2. On GitHub, open **Actions → deploy → Run workflow**, and choose `main`.
+
+The run refuses a commit whose `tests` run has not succeeded.
+
+To deploy automatically after every successful `tests` run on `main`, add a repository **variable** (Settings → Secrets and variables → Actions → Variables) named `AUTO_DEPLOY` with the value `true`. Remove it to go back to manual.
+
+## First deployment
+
+Before starting it:
+
+1. On the server, check for edits made by hand: `git -C <application directory> status`. Deployment overwrites them.
+2. Record what has been applied: `/usr/bin/php8.4 artisan migrate:status`.
+3. Check the website's PHP 8.4 settings listed under **Server settings**.
+4. Take a copy of the database and of `.env` to somewhere off the server.
+5. Check free space with `df -h`.
+
+Afterwards, sign in as the superadmin, open the homepage and a product page, add a product with a photo, and make one small real payment. Enable `AUTO_DEPLOY` only after this.
+
+A deployment never seeds the database and never creates, changes or disables an account. Do not run `shopmate:secure-default-accounts` on this server unless demonstration accounts were seeded on it.
+
+## What a deployment does
+
+1. The workflow confirms the commit passed `tests` and is still the newest on `main`.
+2. It never runs for pull requests.
+3. The runner checks out the exact tested commit, installs production Composer packages, and builds the frontend with Node.js 22.
+4. `deploy/upload.sh` packages the committed files, `vendor/` and `public/build/`, checks free space, and uploads with `rsync`. Files identical to the live ones are not sent again.
+5. `deploy/remote.sh` runs on the server under a lock:
+    1. Checks the tools, PHP version, free space, run order and that the site is reachable.
+    2. Takes a hard-linked snapshot of the current code.
+    3. Turns maintenance mode on.
+    4. Backs up the database, after checking there is room.
+    5. Copies the new code into place.
+    6. Runs `artisan migrate --force`.
+    7. Rebuilds the config, route, view and event caches, and restarts queue workers.
+    8. Turns maintenance mode off and checks `/` and `/login`.
+6. The runner checks `/` and `/login` again from outside.
+
+Seeders, `migrate:fresh` and other destructive database commands are never run.
+
+## GitHub secrets
+
+| Secret            | Content                                                                      |
+| ----------------- | ---------------------------------------------------------------------------- |
+| `VPS_HOST`        | Server hostname or IP address                                                |
+| `VPS_USER`        | `admin`                                                                      |
+| `VPS_PORT`        | SSH port                                                                     |
+| `VPS_SSH_KEY`     | Private key without a passphrase, whose public key `admin` accepts           |
+| `VPS_KNOWN_HOSTS` | The server's host key line. For a port other than 22 it starts `[host]:port` |
+
+Host key checking is always on. If the server's host key changes, confirm the new key with the server console before updating `VPS_KNOWN_HOSTS`.
+
+## Server settings
+
+The production `.env` stays on the server and is never changed by a deployment. It should contain at least `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://shop.resnetsystems.com`, `INERTIA_SSR_ENABLED=false`, the database settings and the Flutterwave keys.
+
+Product photos need the PHP `gd` (with WebP) and `exif` extensions, `upload_max_filesize` of at least 8M and `post_max_size` of at least 48M for the site's PHP 8.4 pool.
+
+The frontend is built on GitHub, so `VITE_*` values come from `deploy.yml`, not from the server's `.env`.
+
+The server directory is updated by file copy. Do not run `git pull` or `composer install` there: its `.git` directory no longer describes the files that are running.
+
+## What is never touched
+
+`.env` and `.env.*`, `storage/` (uploads, logs, sessions), `public/storage`, `public/hot`, `.git/`, `node_modules/`, `bootstrap/cache/` and SQLite files in `database/` are never uploaded, copied into the snapshot or restored. The server rebuilds its own compiled caches.
+
+`app/`, `bootstrap/`, `config/`, `database/`, `resources/`, `routes/`, `vendor/` and `public/build/` are made to match the release, so files added there by hand are removed. Elsewhere, files are added or updated but never deleted.
+
+A rollback puts back every file the snapshot holds and removes the files that releases added since, so old and new code are not mixed. Files that exist only on the server survive both.
+
+## Safety checks
+
+- `APP_DIR`, `DEPLOY_DIR` and the uploaded release must be canonical paths: no `..` and no symbolic links. Directories the release writes into may not be links, and a release may not contain a link leading outside itself.
+- `DEPLOY_DIR` must be empty or already created by this script.
+- Maintenance mode must be confirmed (Laravel's files exist and the site answers 503) before any file changes and again before migrating. Otherwise nothing is changed.
+- After going live, `/` and `/login` must name the new release in a `release` meta tag, and the JavaScript and CSS they load must be on disk and downloadable.
+- Abandoned uploads are removed after two hours, only under the deployment lock, and never while that release is being uploaded or deployed.
+- The upload is refused if `main` has moved on, checked before and after sending. For a deliberate manual deployment of another commit, set `ALLOW_OUTDATED=1`.
+
+## What happens when a deployment fails
+
+| Failure point                              | Result                                               |
+| ------------------------------------------ | ---------------------------------------------------- |
+| Checks before maintenance mode             | Nothing changes                                      |
+| Database backup                            | Site comes back up on the old code                   |
+| Copying files                              | Old code restored, site comes back up                |
+| A migration                                | **Site stays in maintenance mode**                   |
+| After migrations were applied              | **Site stays in maintenance mode**; new code is kept |
+| Cache or health check, no migration to run | Old code restored, site comes back up                |
+| SSH connection lost                        | The server finishes the job by itself                |
+
+Old code is never put back automatically once a migration has been applied, because it may not understand the new data. Migrations are never reversed.
+
+The log of every run is in `shopmate-deploy/deploy.log`.
+
+## Disk space
+
+Before changing anything, the server requires free space for:
+
+- the release copied into place (its full size, though usually much less is rewritten);
+- a database backup, assumed as large as the database itself;
+- the same again, in case a migration rebuilds tables;
+- 100 MB for temporary files, compiled caches, logs and the snapshot's directory entries;
+- 300 MB that stays free.
+
+The upload is checked first, for twice the release size plus the last two amounts. The log shows the figures for each run. If MariaDB keeps its data on another disk, check that disk separately.
+
+It keeps:
+
+- one previous release, which shares unchanged files with the live one;
+- up to three database backups, at most 500 MB in total (the newest is always kept);
+- one extra backup, set aside before migrating and kept until a deployment succeeds or a later one starts with the site up.
+
+Application logs in `storage/logs` are not managed by deployment. Set `LOG_STACK=daily` in `.env` to have Laravel remove old ones.
+
+Backups are on the same disk as the site, so they do not protect against losing the server.
+
+## Recovery
+
+All commands below run on the server as `admin`.
+
+```bash
+APP=/home/admin/web/shop.resnetsystems.com/private/shopmate
+DEPLOY=/home/admin/web/shop.resnetsystems.com/private/shopmate-deploy
+```
+
+### The site is in maintenance mode after migrations
+
+Read the error in `$DEPLOY/deploy.log` first. If the new code is fine and only the health check was wrong (for example, the server could not reach its own address), bring the site up:
+
+```bash
+/usr/bin/php8.4 $APP/artisan up
+```
+
+If the code is at fault, prefer fixing it in a new commit and deploying that manually with `FORCE=1`.
+
+### A migration failed
+
+MariaDB commits each schema change as it happens. A migration that fails part way leaves its earlier changes in place but is not recorded as applied, and migrations before it in the same run stay applied. The same applies if the server restarts during a migration. Do not run `artisan up`: the new code would run against a half-changed database.
+
+1. Read the error in `$DEPLOY/deploy.log`.
+2. See what was applied: `/usr/bin/php8.4 $APP/artisan migrate:status`.
+3. MariaDB cannot undo a half-finished schema change, so running the same migration again usually fails. Either:
+    - **Restore the database** from the backup taken just before (its name starts with `held-`), then roll back the code. Restoring overwrites anything written since the backup, so keep a copy of the current database first.
+
+        ```bash
+        ls -t $DEPLOY/backups
+        mariadb -u <user> -p -e 'DROP DATABASE <database>; CREATE DATABASE <database> CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;'
+        gunzip -c $DEPLOY/backups/<file>.sql.gz | mariadb -u <user> -p <database>
+        ```
+
+        Dropping the database removes tables the failed migration had already created, which a plain restore would leave behind. If the database user may not drop it, empty or recreate it in HestiaCP.
+
+    - **Fix the migration** in a new commit that copes with the partly applied state, and deploy it manually with `FORCE=1`.
+
+4. Check the site, then run `/usr/bin/php8.4 $APP/artisan up` if it is still in maintenance mode.
+
+### Go back to the previous release
+
+One previous release is kept. This restores code only, not the database.
+
+```bash
+APP_DIR=$APP DEPLOY_DIR=$DEPLOY APP_URL=https://shop.resnetsystems.com     bash $DEPLOY/remote.sh rollback
+```
+
+For anything older, revert the commit on `main` and deploy the revert.
+
+### Rolling back past a migration
+
+The command above refuses if migrations were applied since the previous release. Add `FORCE=1` only after either restoring the matching database backup, or confirming the old code works with the current data.
+
+For the release that adds product photos, stock and variants: the previous code cannot display an order marked as needing attention, shows archived products again, and ignores stock levels. It cannot add items to a cart, because it does not fill the new `line_key` column. It also lacks that release's security fixes.
+
+## Manual deployment
+
+Use this when GitHub Actions is unavailable. It needs Linux (or WSL) with PHP 8.4, Composer, Node.js 22, `rsync` and the deployment key. Only committed files are shipped. Run the tests first.
+
+```bash
+git switch main && git pull
+composer install --no-dev --prefer-dist --optimize-autoloader
+npm ci
+VITE_APP_NAME=ShopMate npm run build
+
+VPS_HOST=<host> VPS_USER=admin VPS_PORT=<port> \
+SSH_KEY_FILE=~/.ssh/<key> KNOWN_HOSTS_FILE=~/.ssh/known_hosts \
+    bash deploy/upload.sh
+```
+
+Add `FORCE=1` only to deploy while the site is already in maintenance mode, or to deploy over a newer run on purpose. A forced deployment during maintenance keeps the earlier snapshot. Afterwards, run `composer install` to restore your development packages.
+
+To redeploy the current commit from GitHub, open the `deploy` run and choose **Re-run all jobs**.

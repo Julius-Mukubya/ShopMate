@@ -65,11 +65,15 @@ Route::middleware(['auth'])->group(function () {
     Route::post('wishlist/toggle', [WishlistController::class, 'toggle'])->name('wishlist.toggle');
     Route::delete('wishlist/{wishlistItem}', [WishlistController::class, 'destroy'])->name('wishlist.destroy');
 
-    Route::middleware('role:seller')->prefix('seller')->name('seller.')->group(function () {
+    Route::middleware('capability:sell')->prefix('seller')->name('seller.')->group(function () {
         Route::get('dashboard', [ProductController::class, 'dashboard'])->name('dashboard');
-        Route::post('dashboard/products', [ProductController::class, 'store'])->name('dashboard.products.store');
         Route::get('products', [ProductController::class, 'index'])->name('products.index');
         Route::post('products', [ProductController::class, 'store'])->name('products.store');
+        Route::get('products/create', [ProductController::class, 'create'])->name('products.create');
+        Route::get('products/{product}/edit', [ProductController::class, 'edit'])->name('products.edit');
+        Route::patch('products/{product}', [ProductController::class, 'update'])->name('products.update');
+        Route::post('products/{product}/archive', [ProductController::class, 'archive'])->name('products.archive');
+        Route::post('products/{product}/restore', [ProductController::class, 'restore'])->name('products.restore');
         Route::patch('broker-settings', [SellerBrokerSettingsController::class, 'update'])->name('broker-settings.update');
         Route::post('brokers/{application}/approve', [SellerBrokerApplicationController::class, 'approve'])->name('brokers.approve');
         Route::post('brokers/{application}/reject', [SellerBrokerApplicationController::class, 'reject'])->name('brokers.reject');
@@ -80,7 +84,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::post('broker/applications', [BrokerApplicationController::class, 'store'])->name('broker.applications.store');
 
-    Route::middleware('role:broker')->prefix('broker')->name('broker.')->group(function () {
+    Route::middleware('capability:broker')->prefix('broker')->name('broker.')->group(function () {
         Route::get('dashboard', [BrokerWorkspaceController::class, 'dashboard'])->name('dashboard');
         Route::post('listings', [BrokerListingController::class, 'store'])->name('listings.store');
         Route::patch('listings/{listing}', [BrokerListingController::class, 'update'])->name('listings.update');

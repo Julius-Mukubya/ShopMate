@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -55,6 +54,17 @@ class User extends Authenticatable implements PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];
+    }
+
+    /** Whether this account may sell, whatever its main role is. */
+    public function canSell(): bool
+    {
+        return $this->role === UserRole::Seller || (bool) $this->getAttribute('can_sell');
+    }
+
+    public function canBroker(): bool
+    {
+        return $this->role === UserRole::Broker || (bool) $this->getAttribute('can_broker');
     }
 
     /** @return HasMany<Product, $this> */

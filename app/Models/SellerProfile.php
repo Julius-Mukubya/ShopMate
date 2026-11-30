@@ -36,6 +36,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class SellerProfile extends Model
 {
+    /** @var array<string, mixed> New profiles use markup terms. */
+    protected $attributes = [
+        'broker_pricing_model' => 'markup',
+    ];
+
     protected function casts(): array
     {
         return [

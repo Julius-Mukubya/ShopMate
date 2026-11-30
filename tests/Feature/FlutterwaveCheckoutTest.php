@@ -12,7 +12,6 @@ use App\Enums\UserRole;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
 use App\Models\Order;
-use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -93,6 +92,9 @@ class FlutterwaveCheckoutTest extends TestCase
             'product_id' => $product->id,
             'broker_listing_id' => $listing->id,
             'quantity' => 2,
+            'shipping_address' => 'Plot 14 Kyanja Road',
+            'shipping_city' => 'Kampala',
+            'shipping_phone' => '+256 700 000000',
         ]);
 
         $response->assertRedirect('https://checkout.flutterwave.com/v3/hosted/pay/test-123');
@@ -102,12 +104,12 @@ class FlutterwaveCheckoutTest extends TestCase
         $this->assertSame($broker->id, $order->broker_id);
         // 2 * 110,000 = 220,000 gross
         // Platform fee 5% of 220,000 = 11,000
-        // Broker: 10% commission on base (200,000 * 10% = 20,000) + markup (10,000 * 2 = 20,000) = 40,000
-        // Seller net: 220,000 - 11,000 - 40,000 = 169,000
+        // Broker: markup only (10,000 * 2 = 20,000), even on a legacy "both" partnership
+        // Seller net: 220,000 - 11,000 - 20,000 = 189,000
         $this->assertSame('220000.00', $order->gross_amount);
         $this->assertSame('11000.00', $order->platform_fee_amount);
-        $this->assertSame('40000.00', $order->broker_earning_amount);
-        $this->assertSame('169000.00', $order->seller_net_amount);
+        $this->assertSame('20000.00', $order->broker_earning_amount);
+        $this->assertSame('189000.00', $order->seller_net_amount);
         $this->assertSame(PaymentStatus::Pending, $order->payment_status);
 
         $this->actingAs($buyer)->get(route('payments.flutterwave.callback', [

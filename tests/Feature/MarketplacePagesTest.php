@@ -18,6 +18,7 @@ use Tests\TestCase;
 class MarketplacePagesTest extends TestCase
 {
     use RefreshDatabase;
+
     public function test_category_pages_render_the_requested_category(): void
     {
         $this->get(route('categories.index'))
@@ -51,22 +52,12 @@ class MarketplacePagesTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('marketplace/products'));
     }
 
-    public function test_product_supplier_and_request_details_render(): void
+    public function test_missing_products_suppliers_and_requests_are_not_found(): void
     {
-        $this->get(route('catalog.product.show', 1))
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('marketplace/product-detail')
-                ->where('productId', 1));
-
-        $this->get(route('suppliers.show', 5))
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('marketplace/supplier-detail')
-                ->where('supplierId', 5));
-
-        $this->get(route('requests.show', 1))
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('marketplace/request-detail')
-                ->where('requestId', 1));
+        // These ids used to show built-in sample pages.
+        $this->get(route('catalog.product.show', 1))->assertNotFound();
+        $this->get(route('suppliers.show', 5))->assertNotFound();
+        $this->get(route('requests.show', 1))->assertNotFound();
     }
 
     public function test_unknown_supplier_and_request_details_return_not_found(): void
@@ -118,24 +109,24 @@ class MarketplacePagesTest extends TestCase
         $this->get(route('catalog.index'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('marketplace/products')
-                ->has('dbProducts', 1)
-                ->where('dbProducts.0.name', 'Live Shea Butter'));
+                ->has('products.data', 1)
+                ->where('products.data.0.name', 'Live Shea Butter'));
 
         $this->get(route('catalog.product.show', $product->id))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('marketplace/product-detail')
-                ->where('dbProduct.name', 'Live Shea Butter')
-                ->has('dbProduct.offers', 2));
+                ->where('product.name', 'Live Shea Butter')
+                ->has('product.options.0.offers', 2));
 
         $this->get(route('suppliers.index'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('marketplace/suppliers')
-                ->has('dbSuppliers', 1)
-                ->where('dbSuppliers.0.name', 'Nile Valley Goods'));
+                ->has('shops.data', 1)
+                ->where('shops.data.0.name', 'Nile Valley Goods'));
 
         $this->get(route('suppliers.show', $seller->id))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('marketplace/supplier-detail')
-                ->where('dbSupplier.name', 'Nile Valley Goods'));
+                ->where('shop.name', 'Nile Valley Goods'));
     }
 }

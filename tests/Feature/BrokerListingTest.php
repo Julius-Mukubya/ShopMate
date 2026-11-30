@@ -8,7 +8,6 @@ use App\Enums\ProductStatus;
 use App\Enums\UserRole;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
-use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -17,7 +16,7 @@ class BrokerListingTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_commission_only_partnership_rejects_markup_and_computes_price(): void
+    public function test_commission_only_partnership_is_paused_until_markup_terms_are_approved(): void
     {
         $seller = User::factory()->create(['role' => UserRole::Seller]);
         $broker = User::factory()->create(['role' => UserRole::Broker]);
@@ -45,10 +44,9 @@ class BrokerListingTest extends TestCase
         $this->actingAs($broker)->post(route('broker.listings.store'), [
             'product_id' => $product->id,
             'markup_percent' => 0,
-        ])->assertSessionHasNoErrors();
+        ])->assertSessionHasErrors('markup_percent');
 
-        $listing = BrokerListing::query()->firstOrFail();
-        $this->assertSame('50000.00', $listing->listing_price);
+        $this->assertDatabaseCount('broker_listings', 0);
     }
 
     public function test_markup_partnership_enforces_cap_and_computes_listing_price(): void

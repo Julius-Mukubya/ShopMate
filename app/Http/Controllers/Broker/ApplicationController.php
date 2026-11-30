@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Broker;
 
 use App\Enums\BrokerApplicationStatus;
-use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreBrokerApplicationRequest;
 use App\Models\BrokerApplication;
@@ -22,9 +21,13 @@ class ApplicationController extends Controller
         $validated = $request->validated();
         $seller = User::query()
             ->with('sellerProfile')
-            ->findOrFail($validated['seller_id']);
+            ->findOrFail((int) $validated['seller_id']);
 
-        if ($seller->role !== UserRole::Seller) {
+        if ($seller->id === $broker->id) {
+            throw ValidationException::withMessages(['seller_id' => 'You cannot broker your own shop.']);
+        }
+
+        if (! $seller->canSell()) {
             throw ValidationException::withMessages([
                 'seller_id' => 'The selected user is not a seller.',
             ]);

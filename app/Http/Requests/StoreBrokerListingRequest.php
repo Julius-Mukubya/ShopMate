@@ -2,14 +2,13 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\UserRole;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreBrokerListingRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->role === UserRole::Broker;
+        return $this->user()?->canBroker() === true;
     }
 
     /**

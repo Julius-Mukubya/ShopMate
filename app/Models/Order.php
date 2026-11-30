@@ -29,6 +29,11 @@ use Illuminate\Support\Carbon;
  * @property OrderStatus $status
  * @property PaymentStatus $payment_status
  * @property string|null $flw_transaction_id
+ * @property string|null $payment_link
+ * @property int|null $cart_item_id
+ * @property int|null $product_variant_id
+ * @property string|null $product_name
+ * @property string|null $variant_label
  * @property Carbon|CarbonImmutable|null $paid_at
  * @property Carbon|CarbonImmutable|null $created_at
  * @property Carbon|CarbonImmutable|null $updated_at
@@ -55,6 +60,11 @@ use Illuminate\Support\Carbon;
     'payment_status',
     'flw_transaction_id',
     'paid_at',
+    'payment_link',
+    'cart_item_id',
+    'product_variant_id',
+    'product_name',
+    'variant_label',
 ])]
 class Order extends Model
 {

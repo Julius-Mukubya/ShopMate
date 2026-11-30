@@ -1,5 +1,10 @@
 const CACHE_NAME = 'shopmate-v1';
-const OFFLINE_ASSETS = ['/', '/manifest.webmanifest', '/images/logo.svg', '/favicon.svg'];
+const OFFLINE_ASSETS = [
+    '/',
+    '/manifest.webmanifest',
+    '/images/logo.svg',
+    '/favicon.svg',
+];
 
 const BYPASS_PREFIXES = [
     '/checkout',
@@ -58,7 +63,9 @@ self.addEventListener('fetch', (event) => {
                         url.pathname === '/favicon.svg')
                 ) {
                     const copy = response.clone();
-                    caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+                    caches
+                        .open(CACHE_NAME)
+                        .then((cache) => cache.put(request, copy));
                 }
                 return response;
             })

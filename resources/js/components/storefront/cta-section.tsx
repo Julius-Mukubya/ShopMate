@@ -19,9 +19,7 @@ export default function CTASection() {
                         Ready to Start Shopping?
                     </h2>
                     <p className="mx-auto mb-6 max-w-2xl text-sm text-gray-200 sm:mb-8 sm:text-lg">
-                        Join thousands of satisfied customers across Uganda.
-                        Find the best deals from verified sellers and trusted
-                        brokers.
+                        Browse products from shops and brokers across Uganda.
                     </p>
                     <div className="flex flex-col justify-center gap-3 sm:flex-row sm:gap-4">
                         <Link

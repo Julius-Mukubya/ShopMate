@@ -1,0 +1,148 @@
+name: deploy
+
+# Manual until production has been verified. Automatic deployment after a
+# successful "tests" run starts only when the repository variable AUTO_DEPLOY is
+# set to "true". See docs/DEPLOYMENT.md.
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [tests]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  production:
+    # Either started by hand on main, or, once enabled, by a successful run for a
+    # push to this repository's main branch. A pull request, including one from a
+    # fork's "main", never reaches production.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+      vars.AUTO_DEPLOY == 'true' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    # One production deployment at a time. A running one is never cancelled.
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+
+    env:
+      TESTED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+    steps:
+      - name: Check this commit passed tests and is still the newest
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          newest="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$newest" != "$TESTED_SHA" ]; then
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping $TESTED_SHA because main is now $newest."
+            exit 0
+          fi
+
+          # A manual start must meet the same bar as an automatic one.
+          run_number="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?head_sha=$TESTED_SHA&branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].run_number // empty')"
+          if [ -z "$run_number" ]; then
+            echo "::error::The tests workflow has not succeeded for $TESTED_SHA."
+            exit 1
+          fi
+
+          echo "current=true" >> "$GITHUB_OUTPUT"
+          echo "run_number=$run_number" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout the tested commit
+        if: steps.latest.outputs.current == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TESTED_SHA }}
+          persist-credentials: false
+
+      - name: Setup PHP
+        if: steps.latest.outputs.current == 'true'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, gd, exif, intl, zip
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        if: steps.latest.outputs.current == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      # No production secrets exist in these steps. The key below is a throwaway
+      # so Artisan can boot while the frontend build generates route helpers.
+      - name: Build the release
+        if: steps.latest.outputs.current == 'true'
+        env:
+          APP_ENV: production
+          APP_URL: https://shop.resnetsystems.com
+          VITE_APP_NAME: ShopMate
+        run: |
+          export APP_KEY="base64:$(openssl rand -base64 32)"
+          composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
+          npm ci
+          npm run build
+
+      - name: Deploy over SSH
+        id: deploy
+        if: steps.latest.outputs.current == 'true'
+        env:
+          # upload.sh uses this to recheck main just before uploading.
+          GH_TOKEN: ${{ github.token }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          RUN_NUMBER: ${{ steps.latest.outputs.run_number }}
+          RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          install -d -m 700 "$RUNNER_TEMP/ssh"
+          export SSH_KEY_FILE="$RUNNER_TEMP/ssh/key"
+          export KNOWN_HOSTS_FILE="$RUNNER_TEMP/ssh/known_hosts"
+          trap 'rm -rf "$RUNNER_TEMP/ssh"' EXIT
+          (umask 077 && printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$SSH_KEY_FILE")
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > "$KNOWN_HOSTS_FILE"
+          status=0
+          bash deploy/upload.sh || status=$?
+          if [ "$status" = "75" ]; then
+            echo "::notice::main moved on, so this release was not deployed."
+            exit 0
+          fi
+          [ "$status" = "0" ] || exit "$status"
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+
+      # Checked again from outside the server.
+      - name: Verify the live site
+        if: steps.deploy.outputs.deployed == 'true'
+        env:
+          SITE: https://shop.resnetsystems.com
+        run: |
+          fetch() { curl -sS --fail --max-time 30 --retry 3 --retry-delay 5 "$@"; }
+          for path in / /login; do
+            page="$(fetch "$SITE$path")"
+            grep -qF "<meta name=\"release\" content=\"$TESTED_SHA\">" <<< "$page" ||
+              { echo "::error::$path is not being served by $TESTED_SHA"; exit 1; }
+            assets="$(grep -oE '(src|href)="[^"]*/build/assets/[^"?]+\.(js|css)"' <<< "$page" | sed -E 's#.*/build/#build/#; s#"$##' | sort -u)"
+            grep -q '\.js$' <<< "$assets" && grep -q '\.css$' <<< "$assets" ||
+              { echo "::error::$path does not load compiled JavaScript and CSS"; exit 1; }
+            while read -r asset; do
+              fetch -o /dev/null "$SITE/$asset" || { echo "::error::$asset is unavailable"; exit 1; }
+            done <<< "$assets"
+            echo "$path is serving $TESTED_SHA"
+          done

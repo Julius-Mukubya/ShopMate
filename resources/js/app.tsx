@@ -4,7 +4,6 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
-import SettingsLayout from '@/layouts/settings/layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'ShopMate';
 
@@ -19,7 +18,7 @@ void createInertiaApp({
                 name === 'cart/index' ||
                 name === 'wishlist/index' ||
                 name === 'broker/dashboard' ||
-                name === 'seller/dashboard' ||
+                name.startsWith('seller/') ||
                 name === 'admin/dashboard' ||
                 name.startsWith('settings/') ||
                 name.startsWith('marketplace/'):

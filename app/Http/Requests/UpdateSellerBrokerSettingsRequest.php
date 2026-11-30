@@ -3,7 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\BrokerPricingModel;
-use App\Enums\UserRole;
+use App\Services\BrokerPricingService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -11,7 +11,7 @@ class UpdateSellerBrokerSettingsRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->role === UserRole::Seller;
+        return $this->user()?->canSell() === true;
     }
 
     /**
@@ -19,7 +19,7 @@ class UpdateSellerBrokerSettingsRequest extends FormRequest
      */
     public function rules(): array
     {
-        $platformCap = (float) config('marketplace.broker_markup_cap', 20);
+        $platformCap = app(BrokerPricingService::class)->platformMarkupCap();
 
         return [
             'business_name' => ['nullable', 'string', 'max:255'],
@@ -27,8 +27,7 @@ class UpdateSellerBrokerSettingsRequest extends FormRequest
             'location' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
             'is_accepting_brokers' => ['required', 'boolean'],
-            'broker_pricing_model' => ['required', Rule::enum(BrokerPricingModel::class)],
-            'default_commission_rate' => ['required', 'numeric', 'min:0', 'max:100'],
+            'broker_pricing_model' => ['sometimes', Rule::in([BrokerPricingModel::Markup->value])],
             'max_markup_percent' => ['required', 'numeric', 'min:0', "max:{$platformCap}"],
             'min_order_value' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
         ];

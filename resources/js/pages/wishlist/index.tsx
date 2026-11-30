@@ -1,5 +1,6 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { Heart, ShoppingCart, Trash2 } from 'lucide-react';
+import { Photo } from '@/lib/shop';
 import AccountSidebarLayout from '@/layouts/account-sidebar-layout';
 
 type WishlistItemRow = {
@@ -10,6 +11,8 @@ type WishlistItemRow = {
     slug: string | null;
     price: number;
     sellerName: string;
+    image: string | null;
+    available: boolean;
 };
 
 type Props = {
@@ -58,19 +61,23 @@ export default function WishlistIndexPage({ items }: Props) {
                                 className="flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
                             >
                                 <div>
-                                    <p className="text-xs font-medium text-gray-500 uppercase">
-                                        {item.category}
-                                    </p>
-                                    <Link
-                                        href={
-                                            item.slug
-                                                ? `/products/${item.slug}`
-                                                : `/product/${item.productId}`
-                                        }
-                                        className="mt-1 block font-semibold text-gray-900 hover:underline"
-                                    >
-                                        {item.name}
-                                    </Link>
+                                    <Photo
+                                        src={item.image}
+                                        alt={item.name}
+                                        className="mb-3 aspect-square w-full rounded-lg"
+                                    />
+                                    {item.available ? (
+                                        <Link
+                                            href={`/product/${item.productId}`}
+                                            className="block font-semibold text-gray-900 hover:underline"
+                                        >
+                                            {item.name}
+                                        </Link>
+                                    ) : (
+                                        <p className="font-semibold text-gray-500">
+                                            {item.name} (no longer sold)
+                                        </p>
+                                    )}
                                     <p className="mt-1 text-xs text-gray-500">
                                         Sold by {item.sellerName}
                                     </p>
@@ -84,7 +91,8 @@ export default function WishlistIndexPage({ items }: Props) {
                                         onClick={() =>
                                             addToCart(item.productId)
                                         }
-                                        className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary/90"
+                                        disabled={!item.available}
+                                        className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary/90 disabled:opacity-50"
                                     >
                                         <ShoppingCart className="h-3.5 w-3.5" />
                                         Add to Cart

@@ -28,6 +28,9 @@ return [
 
     'env' => env('APP_ENV', 'production'),
 
+    // Written into each deployed release; empty elsewhere.
+    'release' => is_file(base_path('REVISION')) ? trim((string) file_get_contents(base_path('REVISION'))) : '',
+
     /*
     |--------------------------------------------------------------------------
     | Application Debug Mode

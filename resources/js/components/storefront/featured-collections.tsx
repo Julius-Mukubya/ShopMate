@@ -2,33 +2,28 @@ import { Award, BadgeCheck, Headset, Lock, Truck } from 'lucide-react';
 
 const collections = [
     {
-        title: 'Trusted Sellers',
-        description:
-            'Shop with confidence from verified suppliers and brokers across Uganda.',
+        title: 'Local Sellers',
+        description: 'Buy from shops and brokers across Uganda.',
         icon: BadgeCheck,
     },
     {
-        title: 'Fast Delivery',
-        description:
-            'Get your orders delivered quickly to your doorstep anywhere in the country.',
+        title: 'Seller Delivery',
+        description: 'Each seller arranges delivery of its own orders.',
         icon: Truck,
     },
     {
         title: 'Secure Payments',
-        description:
-            'Your transactions are protected with secure payment processing.',
+        description: 'Payments are processed by Flutterwave.',
         icon: Lock,
     },
     {
-        title: 'Quality Products',
-        description:
-            'Browse curated selections of high-quality products from top sellers.',
+        title: 'Reviewed Products',
+        description: 'New listings are checked before they are published.',
         icon: Award,
     },
     {
-        title: '24/7 Support',
-        description:
-            'Our customer support team is always ready to help you with any issues.',
+        title: 'Help',
+        description: 'Report a problem with an order from your orders page.',
         icon: Headset,
     },
 ];

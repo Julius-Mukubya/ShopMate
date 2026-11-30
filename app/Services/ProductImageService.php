@@ -1,0 +1,138 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Product;
+use App\Models\ProductImage;
+use GdImage;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * All product photo handling goes through the configured filesystem disk, so
+ * product management does not care whether files are local or in S3.
+ *
+ * Uploads are decoded and re-encoded: the stored file is always one we wrote,
+ * with no camera location data or anything hidden in the original.
+ */
+class ProductImageService
+{
+    public function store(Product $product, UploadedFile $file): ProductImage
+    {
+        $source = $this->decode($file);
+
+        $disk = (string) config('catalog.images.disk', 'public');
+        $base = trim((string) config('catalog.images.directory', 'products'), '/')."/{$product->id}/".Str::random(32);
+        $extension = function_exists('imagewebp') ? 'webp' : 'jpg';
+        $path = "{$base}.{$extension}";
+        $thumbnailPath = "{$base}-thumb.{$extension}";
+
+        $full = $this->fit($source, (int) config('catalog.images.full_size', 1600));
+        $thumbnail = $this->fit($source, (int) config('catalog.images.thumbnail_size', 480));
+
+        Storage::disk($disk)->put($path, $this->encode($full, $extension), 'public');
+        Storage::disk($disk)->put($thumbnailPath, $this->encode($thumbnail, $extension), 'public');
+
+        $hasPrimary = $product->images()->where('is_primary', true)->exists();
+
+        return $product->images()->create([
+            'disk' => $disk,
+            'path' => $path,
+            'thumbnail_path' => $thumbnailPath,
+            'position' => (int) $product->images()->max('position') + 1,
+            'is_primary' => ! $hasPrimary,
+        ]);
+    }
+
+    public function delete(ProductImage $image): void
+    {
+        Storage::disk($image->disk)->delete([$image->path, $image->thumbnail_path]);
+        $image->delete();
+
+        if ($image->is_primary) {
+            ProductImage::query()
+                ->where('product_id', $image->product_id)
+                ->orderBy('position')
+                ->first()
+                ?->update(['is_primary' => true]);
+        }
+    }
+
+    public function makePrimary(Product $product, int $imageId): void
+    {
+        if (! $product->images()->whereKey($imageId)->exists()) {
+            return;
+        }
+
+        $product->images()->update(['is_primary' => false]);
+        $product->images()->whereKey($imageId)->update(['is_primary' => true]);
+    }
+
+    private function decode(UploadedFile $file): GdImage
+    {
+        $path = (string) $file->getRealPath();
+        $size = @getimagesize($path);
+        $maxPixels = (int) config('catalog.images.max_megapixels', 25) * 1_000_000;
+
+        // Checked before decoding, which is what uses the memory.
+        if ($size === false || $maxPixels < $size[0] * $size[1]) {
+            $this->reject('This photo is too large or could not be read.');
+        }
+
+        $image = @imagecreatefromstring((string) file_get_contents($path));
+
+        if ($image === false) {
+            $this->reject('This file is not a photo we can read.');
+        }
+
+        // Phones often store photos sideways and record the rotation separately.
+        if ($size[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+            $exif = @exif_read_data($path);
+            $angle = match ($exif['Orientation'] ?? 1) {
+                3 => 180,
+                6 => -90,
+                8 => 90,
+                default => 0,
+            };
+
+            if ($angle !== 0) {
+                $image = imagerotate($image, $angle, 0) ?: $image;
+            }
+        }
+
+        return $image;
+    }
+
+    /** Shrink so the longest side is at most $max. Never enlarges. */
+    private function fit(GdImage $source, int $max): GdImage
+    {
+        $width = imagesx($source);
+        $height = imagesy($source);
+        $scale = min(1, $max / max($width, $height));
+        $newWidth = max(1, (int) round($width * $scale));
+        $newHeight = max(1, (int) round($height * $scale));
+
+        $canvas = imagecreatetruecolor($newWidth, $newHeight);
+        imagefill($canvas, 0, 0, (int) imagecolorallocate($canvas, 255, 255, 255));
+        imagecopyresampled($canvas, $source, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
+
+        return $canvas;
+    }
+
+    private function encode(GdImage $image, string $extension): string
+    {
+        $quality = (int) config('catalog.images.quality', 80);
+
+        ob_start();
+        $extension === 'webp' ? imagewebp($image, null, $quality) : imagejpeg($image, null, $quality);
+
+        return (string) ob_get_clean();
+    }
+
+    private function reject(string $message): never
+    {
+        throw ValidationException::withMessages(['images' => $message]);
+    }
+}

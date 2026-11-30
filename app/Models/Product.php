@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -17,18 +18,32 @@ use Illuminate\Support\Str;
  * @property int $seller_id
  * @property string $name
  * @property string $category
+ * @property string|null $subcategory
  * @property string|null $slug
  * @property string|null $description
  * @property string $price
+ * @property int|null $stock_quantity
+ * @property int $min_order_quantity
+ * @property bool $is_resellable
  * @property ProductStatus $status
  * @property string|null $moderation_note
  * @property int|null $reviewed_by
  * @property Carbon|CarbonImmutable|null $reviewed_at
+ * @property Carbon|CarbonImmutable|null $archived_at
  * @property Carbon|CarbonImmutable|null $created_at
  */
-#[Fillable(['name', 'category', 'slug', 'description', 'price', 'status', 'moderation_note', 'reviewed_by', 'reviewed_at'])]
+#[Fillable([
+    'name', 'category', 'subcategory', 'slug', 'description', 'price', 'stock_quantity', 'min_order_quantity',
+    'is_resellable', 'status', 'moderation_note', 'reviewed_by', 'reviewed_at', 'archived_at',
+])]
 class Product extends Model
 {
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'min_order_quantity' => 1,
+        'is_resellable' => true,
+    ];
+
     protected static function booted(): void
     {
         static::creating(function (Product $product): void {
@@ -45,9 +60,25 @@ class Product extends Model
     {
         return [
             'price' => 'decimal:2',
+            'stock_quantity' => 'integer',
+            'min_order_quantity' => 'integer',
+            'is_resellable' => 'boolean',
             'status' => ProductStatus::class,
             'reviewed_at' => 'datetime',
+            'archived_at' => 'datetime',
         ];
+    }
+
+    /** Whether buyers may see and order this product. */
+    public function isPublished(): bool
+    {
+        return $this->status === ProductStatus::Approved && $this->archived_at === null;
+    }
+
+    /** @param Builder<Product> $query */
+    public function scopePublished(Builder $query): void
+    {
+        $query->where('products.status', ProductStatus::Approved)->whereNull('products.archived_at');
     }
 
     /** @return BelongsTo<User, $this> */
@@ -74,9 +105,68 @@ class Product extends Model
         return $this->hasMany(ProductReview::class);
     }
 
-    /** @param Builder<Product> $query */
-    public function scopeApproved(Builder $query): void
+    /** @return HasMany<ProductImage, $this> */
+    public function images(): HasMany
     {
-        $query->where('status', ProductStatus::Approved);
+        return $this->hasMany(ProductImage::class)->orderByDesc('is_primary')->orderBy('position');
+    }
+
+    /** @return HasOne<ProductImage, $this> */
+    public function primaryImage(): HasOne
+    {
+        return $this->hasOne(ProductImage::class)->where('is_primary', true);
+    }
+
+    /** @return HasMany<ProductVariant, $this> Variants currently on sale. */
+    public function variants(): HasMany
+    {
+        return $this->hasMany(ProductVariant::class)->whereNull('archived_at')->orderBy('id');
+    }
+
+    /** @return HasMany<StockReservation, $this> */
+    public function activeReservations(): HasMany
+    {
+        return $this->hasMany(StockReservation::class)
+            ->where('status', StockReservation::HELD)
+            ->where('expires_at', '>', now());
+    }
+
+    /**
+     * Free units for one variant, or the product itself. Null means untracked.
+     * Uses loaded relations, for listing pages.
+     */
+    public function freeStock(?ProductVariant $variant = null): ?int
+    {
+        $stock = $variant !== null ? $variant->stock_quantity : $this->stock_quantity;
+
+        if ($stock === null) {
+            return null;
+        }
+
+        $held = (int) $this->activeReservations->where('product_variant_id', $variant?->id)->sum('quantity');
+
+        return max(0, $stock - $held);
+    }
+
+    /** Free units across the whole product; null if any part is untracked. */
+    public function totalFreeStock(): ?int
+    {
+        if ($this->variants->isEmpty()) {
+            return $this->freeStock();
+        }
+
+        $total = 0;
+
+        foreach ($this->variants as $variant) {
+            $free = $this->freeStock($variant);
+
+            if ($free === null) {
+                return null;
+            }
+
+            $total += $free;
+        }
+
+        return $total;
     }
 }

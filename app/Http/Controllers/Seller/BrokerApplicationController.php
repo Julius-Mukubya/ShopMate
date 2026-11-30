@@ -10,37 +10,32 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ReviewBrokerApplicationRequest;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
-use App\Models\SellerProfile;
 use App\Models\User;
+use App\Services\BrokerPricingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class BrokerApplicationController extends Controller
 {
-    public function approve(ReviewBrokerApplicationRequest $request, BrokerApplication $application): RedirectResponse
-    {
+    public function approve(
+        ReviewBrokerApplicationRequest $request,
+        BrokerApplication $application,
+        BrokerPricingService $pricingService,
+    ): RedirectResponse {
         $seller = $request->user();
         abort_unless($seller instanceof User && $application->seller_id === $seller->id, 403);
 
         $profile = $seller->sellerProfile;
         $validated = $request->validated();
 
-        $pricingModel = isset($validated['pricing_model'])
-            ? BrokerPricingModel::from($validated['pricing_model'])
-            : ($profile?->broker_pricing_model ?? BrokerPricingModel::Commission);
-
-        $commissionRate = $validated['commission_rate']
-            ?? $profile?->default_commission_rate
-            ?? '10.00';
-
-        $platformCap = (float) config('marketplace.broker_markup_cap', 20);
+        $platformCap = $pricingService->platformMarkupCap();
         $rawMaxMarkup = isset($validated['max_markup_percent'])
             ? (float) $validated['max_markup_percent']
-            : (float) ($profile?->max_markup_percent ?? $platformCap);
+            : (float) ($profile->max_markup_percent ?? $platformCap);
         $maxMarkup = number_format(min($platformCap, max(0.0, $rawMaxMarkup)), 2, '.', '');
 
-        DB::transaction(function () use ($application, $seller, $pricingModel, $commissionRate, $maxMarkup, $validated): void {
+        DB::transaction(function () use ($application, $seller, $maxMarkup, $validated): void {
             $locked = BrokerApplication::query()
                 ->whereKey($application->getKey())
                 ->lockForUpdate()
@@ -53,8 +48,8 @@ class BrokerApplicationController extends Controller
             }
 
             $locked->status = BrokerApplicationStatus::Approved;
-            $locked->pricing_model = $pricingModel;
-            $locked->commission_rate = (string) $commissionRate;
+            $locked->pricing_model = BrokerPricingModel::Markup;
+            $locked->commission_rate = null;
             $locked->max_markup_percent = $maxMarkup;
             $locked->review_note = $validated['review_note'] ?? null;
             $locked->reviewed_by = $seller->id;
@@ -65,6 +60,9 @@ class BrokerApplicationController extends Controller
             if ($applicant instanceof User && $applicant->role === UserRole::Customer) {
                 $applicant->role = UserRole::Broker;
                 $applicant->save();
+            } elseif ($applicant instanceof User && ! $applicant->canBroker()) {
+                // A seller keeps selling and gains the broker workspace.
+                $applicant->forceFill(['can_broker' => true])->save();
             }
         });
 

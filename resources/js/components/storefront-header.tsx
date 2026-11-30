@@ -36,7 +36,7 @@ function SearchForm({
 }: Props & { mobile?: boolean }) {
     return (
         <form
-            action="/"
+            action="/products"
             method="get"
             role="search"
             className={`relative ${mobile ? 'pb-3 md:hidden' : 'hidden max-w-2xl flex-1 md:block'}`}
@@ -45,7 +45,7 @@ function SearchForm({
                 type="search"
                 name="search"
                 defaultValue={searchQuery}
-                placeholder="Search products, suppliers or brokers"
+                placeholder="Search products or shops"
                 aria-label="Search products"
                 className="w-full rounded-lg border border-gray-300 py-2 pr-4 pl-10 text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
             />
@@ -77,7 +77,9 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const { auth, cartCount = 0 } = usePage<{
         auth?: {
-            user?: (User & { role?: string; shipping_city?: string | null }) | null;
+            user?:
+                | (User & { role?: string; shipping_city?: string | null })
+                | null;
         };
         cartCount?: number;
     }>().props;
@@ -396,7 +398,10 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
                                         <ChevronDown className="hidden h-4 w-4 text-gray-500 sm:block" />
                                     </button>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-56">
+                                <DropdownMenuContent
+                                    align="end"
+                                    className="w-56"
+                                >
                                     <DropdownMenuLabel className="font-normal">
                                         <div className="flex flex-col space-y-1">
                                             <div className="flex items-center justify-between gap-2">

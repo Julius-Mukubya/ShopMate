@@ -47,21 +47,23 @@ class DashboardWorkspaceTest extends TestCase
                 ->component('seller/dashboard')
                 ->where('sellerName', $seller->name)
                 ->where('initialView', 'Overview')
-                ->has('products', 1)
-                ->where('products.0.name', 'Handwoven basket'));
+                ->where('summary.products', 1)
+                ->where('summary.pendingProducts', 1));
     }
 
-    public function test_seller_can_submit_a_product_from_the_copied_dashboard(): void
+    public function test_seller_can_submit_a_product(): void
     {
         $seller = $this->userWithRole(UserRole::Seller);
 
         $this->actingAs($seller)
-            ->post(route('seller.dashboard.products.store'), [
+            ->post(route('seller.products.store'), [
                 'name' => 'Handwoven basket',
                 'description' => 'Made in Uganda.',
                 'price' => '45000',
+                'category' => 'home-living',
+                'stock_quantity' => 4,
             ])
-            ->assertRedirect(route('seller.dashboard', ['view' => 'products']));
+            ->assertRedirect(route('seller.products.index'));
 
         $this->assertDatabaseHas('products', [
             'seller_id' => $seller->id,

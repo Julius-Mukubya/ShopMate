@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Product;
+use App\Models\SellerProfile;
+use App\Models\SourcingRequest;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * One place that decides what a product, shop or request looks like to a
+ * visitor, so every page shows the same facts about the same record.
+ */
+class Catalog
+{
+    /** @return Builder<Product> */
+    public static function products(): Builder
+    {
+        return Product::query()
+            ->published()
+            ->with(['seller:id,name', 'seller.sellerProfile', 'primaryImage', 'variants', 'activeReservations'])
+            ->withAvg('reviews', 'rating')
+            ->withCount('reviews');
+    }
+
+    /** @return array<string, mixed> */
+    public static function card(Product $product): array
+    {
+        $profile = $product->seller->sellerProfile;
+        $prices = $product->variants->isEmpty()
+            ? collect([(float) $product->price])
+            : $product->variants->map(fn ($variant): float => (float) ($variant->price ?? $product->price));
+        $free = $product->totalFreeStock();
+        $rating = $product->getAttribute('reviews_avg_rating');
+
+        return [
+            'id' => $product->id,
+            'name' => $product->name,
+            'price' => $prices->min(),
+            'priceVaries' => $prices->unique()->count() > 1,
+            'image' => $product->primaryImage?->thumbnailUrl(),
+            'seller' => $profile->business_name ?? $product->seller->name,
+            'sellerId' => $product->seller_id,
+            'isVerified' => (bool) $profile?->is_verified,
+            'rating' => $rating !== null ? round((float) $rating, 1) : null,
+            'reviewCount' => (int) $product->getAttribute('reviews_count'),
+            'stock' => self::stockLabel($free),
+            'inStock' => $free !== 0,
+            'hasOptions' => $product->variants->isNotEmpty(),
+            'minOrder' => $product->min_order_quantity,
+        ];
+    }
+
+    public static function stockLabel(?int $free): string
+    {
+        return match (true) {
+            $free === null => 'Available',
+            $free === 0 => 'Out of stock',
+            $free <= (int) config('catalog.inventory.low_stock_at', 5) => "Only {$free} left",
+            default => 'In stock',
+        };
+    }
+
+    /** @return Builder<SellerProfile> */
+    public static function shops(): Builder
+    {
+        return SellerProfile::query()->addSelect([
+            'products_count' => Product::query()
+                ->published()
+                ->selectRaw('count(*)')
+                ->whereColumn('products.seller_id', 'seller_profiles.user_id'),
+        ])->addSelect('seller_profiles.*');
+    }
+
+    /** @return array<string, mixed> */
+    public static function shop(SellerProfile $profile): array
+    {
+        return [
+            'id' => $profile->user_id,
+            'name' => $profile->business_name,
+            'category' => self::categoryName($profile->category),
+            'location' => $profile->location,
+            'description' => $profile->description,
+            'isVerified' => $profile->is_verified,
+            'isAcceptingBrokers' => $profile->is_accepting_brokers,
+            'maxMarkupPercent' => (float) $profile->max_markup_percent,
+            'productCount' => (int) $profile->getAttribute('products_count'),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function request(SourcingRequest $request): array
+    {
+        return [
+            'id' => $request->id,
+            'title' => $request->title,
+            'category' => self::categoryName($request->category),
+            'description' => $request->description,
+            'quantity' => $request->quantity,
+            'budgetMin' => (float) $request->budget_min,
+            'budgetMax' => (float) $request->budget_max,
+            'status' => $request->status,
+            'buyerName' => $request->buyer->name,
+            'offersCount' => (int) $request->getAttribute('offers_count'),
+            'createdAt' => $request->created_at?->toDateString(),
+        ];
+    }
+
+    public static function categoryName(?string $id): ?string
+    {
+        return $id === null ? null : (config("catalog.categories.{$id}.name") ?? ucfirst($id));
+    }
+
+    /** @return list<array{id: string, name: string, subcategories: list<string>}> */
+    public static function categories(): array
+    {
+        /** @var array<string, array{name: string, subcategories: list<string>}> $configured */
+        $configured = config('catalog.categories');
+        $categories = [];
+
+        foreach ($configured as $id => $category) {
+            $categories[] = [
+                'id' => $id,
+                'name' => $category['name'],
+                'subcategories' => $category['subcategories'],
+            ];
+        }
+
+        return $categories;
+    }
+}

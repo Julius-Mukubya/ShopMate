@@ -3,40 +3,22 @@
 namespace App\Http\Controllers;
 
 use App\Enums\BrokerListingStatus;
-use App\Enums\ProductStatus;
 use App\Enums\UserRole;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\RequestOffer;
-use App\Models\SellerProfile;
 use App\Models\SourcingRequest;
 use App\Models\WishlistItem;
+use App\Services\BrokerPricingService;
+use App\Support\Catalog;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class MarketplacePagesController extends Controller
 {
-    private const CATEGORY_IDS = [
-        'skincare',
-        'home-living',
-        'gadget',
-        'groceries',
-        'baby-kids',
-        'hobbies',
-        'pet-supplies',
-        'fashion',
-        'sports-fitness',
-        'automotive',
-        'books-stationery',
-        'health-wellness',
-        'tools-hardware',
-        'agri-farm',
-        'jewelry-watches',
-        'office-business',
-    ];
-
     public function helpCenter(): Response
     {
         return Inertia::render('marketplace/help');
@@ -44,284 +26,242 @@ class MarketplacePagesController extends Controller
 
     public function categoriesAll(): Response
     {
-        return Inertia::render('marketplace/categories');
+        $counts = Product::query()->published()
+            ->selectRaw('category, count(*) as total')
+            ->groupBy('category')
+            ->pluck('total', 'category');
+
+        return Inertia::render('marketplace/categories', [
+            'categories' => array_map(
+                fn (array $category): array => [...$category, 'productCount' => (int) ($counts[$category['id']] ?? 0)],
+                Catalog::categories(),
+            ),
+        ]);
     }
 
-    public function categoryIndex(): Response
+    public function categoryIndex(Request $request): Response
     {
-        return $this->renderCategory('skincare');
+        return $this->listing($request, 'skincare');
     }
 
-    public function category(string $category): Response
+    public function category(Request $request, string $category): Response
     {
-        abort_unless(in_array($category, self::CATEGORY_IDS, true), 404);
+        abort_unless(config("catalog.categories.{$category}") !== null, 404);
 
-        return $this->renderCategory($category);
+        return $this->listing($request, $category);
     }
 
-    public function suppliers(): Response
+    public function products(Request $request): Response
     {
-        $dbSuppliers = SellerProfile::query()
-            ->with('user:id,name')
-            ->where('is_accepting_brokers', true)
-            ->orderBy('business_name')
-            ->get()
-            ->map(fn (SellerProfile $profile): array => [
-                'id' => $profile->user_id,
-                'name' => $profile->business_name,
-                'category' => $profile->category ?? 'general',
-                'location' => $profile->location ?? 'Kampala, Uganda',
-                'description' => $profile->description ?? 'Verified marketplace supplier accepting broker applications.',
-                'commissionRate' => (float) $profile->default_commission_rate,
-                'maxMarkupPercent' => (float) $profile->max_markup_percent,
-                'pricingModel' => $profile->broker_pricing_model->value,
-                'minOrderValue' => number_format((float) $profile->min_order_value),
-                'isVerified' => $profile->is_verified,
-            ])
-            ->values()
-            ->all();
+        return $this->listing($request, null);
+    }
+
+    /** The all-products and category pages are the same list with filters. */
+    private function listing(Request $request, ?string $categoryId): Response
+    {
+        $text = fn (string $key): string => is_string($request->query($key)) ? trim($request->query($key)) : '';
+        $filters = [
+            'search' => mb_substr($text('search'), 0, 100),
+            'category' => $categoryId ?? $text('category'),
+            'subcategory' => $text('subcategory'),
+            'min' => is_numeric($text('min')) ? $text('min') : '',
+            'max' => is_numeric($text('max')) ? $text('max') : '',
+            'verified' => $request->boolean('verified'),
+            'sort' => in_array($text('sort'), ['price-asc', 'price-desc'], true) ? $text('sort') : 'newest',
+        ];
+
+        $query = Catalog::products()
+            ->when($filters['category'] !== '', fn ($q) => $q->where('category', $filters['category']))
+            ->when($filters['subcategory'] !== '', fn ($q) => $q->where('subcategory', $filters['subcategory']))
+            ->when($filters['min'] !== '', fn ($q) => $q->where('price', '>=', $filters['min']))
+            ->when($filters['max'] !== '', fn ($q) => $q->where('price', '<=', $filters['max']))
+            ->when($filters['verified'], fn ($q) => $q->whereHas('seller.sellerProfile', fn ($p) => $p->where('is_verified', true)));
+
+        if ($filters['search'] !== '') {
+            $like = '%'.mb_strtolower($filters['search']).'%';
+            $query->where(fn ($q) => $q
+                ->whereRaw('LOWER(products.name) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(products.description) LIKE ?', [$like])
+                ->orWhereHas('seller.sellerProfile', fn ($p) => $p->whereRaw('LOWER(business_name) LIKE ?', [$like])));
+        }
+
+        match ($filters['sort']) {
+            'price-asc' => $query->orderBy('price'),
+            'price-desc' => $query->orderByDesc('price'),
+            default => $query->latest(),
+        };
+
+        return Inertia::render($categoryId === null ? 'marketplace/products' : 'marketplace/category', [
+            'categoryId' => $categoryId,
+            'categories' => Catalog::categories(),
+            'filters' => $filters,
+            'products' => $query->orderByDesc('id')
+                ->paginate((int) config('catalog.per_page', 24))
+                ->withQueryString()
+                ->through(fn (Product $product): array => Catalog::card($product)),
+        ]);
+    }
+
+    public function suppliers(Request $request): Response
+    {
+        $accepting = $request->boolean('accepting');
 
         return Inertia::render('marketplace/suppliers', [
-            'dbSuppliers' => $dbSuppliers,
+            'accepting' => $accepting,
+            'shops' => Catalog::shops()
+                ->when($accepting, fn ($q) => $q->where('is_accepting_brokers', true))
+                ->orderBy('business_name')
+                ->paginate((int) config('catalog.per_page', 24))
+                ->withQueryString()
+                ->through(fn ($profile): array => Catalog::shop($profile)),
         ]);
     }
 
     public function supplierDetail(Request $request, int $supplierId): Response
     {
-        $profile = SellerProfile::query()
-            ->with('user:id,name')
-            ->where('user_id', $supplierId)
-            ->first();
-
-        if ($profile !== null) {
-            $user = $request->user();
-            $applicationStatus = null;
-
-            if ($user !== null && in_array($user->role, [UserRole::Broker, UserRole::Customer], true)) {
-                $applicationStatus = BrokerApplication::query()
-                    ->where('broker_id', $user->id)
-                    ->where('seller_id', $profile->user_id)
-                    ->value('status');
-            }
-
-            return Inertia::render('marketplace/supplier-detail', [
-                'supplierId' => $supplierId,
-                'dbSupplier' => [
-                    'sellerId' => $profile->user_id,
-                    'name' => $profile->business_name,
-                    'category' => $profile->category ?? 'general',
-                    'location' => $profile->location ?? 'Kampala, Uganda',
-                    'description' => $profile->description ?? 'Verified marketplace supplier.',
-                    'isAcceptingBrokers' => $profile->is_accepting_brokers,
-                    'pricingModel' => $profile->broker_pricing_model->value,
-                    'commissionRate' => (float) $profile->default_commission_rate,
-                    'maxMarkupPercent' => (float) $profile->max_markup_percent,
-                    'minOrderValue' => number_format((float) $profile->min_order_value),
-                    'isVerified' => $profile->is_verified,
-                    'applicationStatus' => $applicationStatus,
-                ],
-            ]);
-        }
-
-        abort_unless($supplierId >= 1 && $supplierId <= 6, 404);
+        $profile = Catalog::shops()->where('user_id', $supplierId)->firstOrFail();
+        $user = $request->user();
 
         return Inertia::render('marketplace/supplier-detail', [
             'supplierId' => $supplierId,
+            'shop' => Catalog::shop($profile),
+            'canApply' => $user !== null && $user->id !== $supplierId
+                && (in_array($user->role, [UserRole::Broker, UserRole::Customer], true) || $user->canSell()),
+            'applicationStatus' => $user === null ? null : BrokerApplication::query()
+                ->where('broker_id', $user->id)
+                ->where('seller_id', $supplierId)
+                ->value('status'),
+            'products' => Catalog::products()
+                ->where('seller_id', $supplierId)
+                ->latest()
+                ->paginate((int) config('catalog.per_page', 24))
+                ->through(fn (Product $product): array => Catalog::card($product)),
         ]);
     }
 
-    public function products(): Response
+    public function requests(Request $request): Response
     {
-        $dbProducts = Product::query()
-            ->with(['seller:id,name', 'seller.sellerProfile:id,user_id,business_name,category,is_verified'])
-            ->where('status', ProductStatus::Approved)
-            ->latest()
-            ->get()
-            ->map(fn (Product $product): array => [
-                'id' => $product->id,
-                'name' => $product->name,
-                'description' => $product->description,
-                'price' => number_format((float) $product->price),
-                'rawPrice' => (float) $product->price,
-                'seller' => $product->seller->sellerProfile?->business_name ?? $product->seller->name,
-                'categoryId' => $product->seller->sellerProfile?->category ?? 'general',
-                'isVerified' => $product->seller->sellerProfile?->is_verified ?? true,
-            ])
-            ->values()
-            ->all();
-
-        return Inertia::render('marketplace/products', [
-            'dbProducts' => $dbProducts,
-        ]);
-    }
-
-    public function requests(): Response
-    {
-        $dbRequests = SourcingRequest::query()
-            ->with('buyer:id,name')
-            ->withCount('offers')
-            ->latest()
-            ->get()
-            ->map(fn (SourcingRequest $item): array => [
-                'id' => $item->id,
-                'title' => $item->title,
-                'category' => $item->category,
-                'description' => $item->description,
-                'quantity' => $item->quantity,
-                'budgetMin' => number_format((float) $item->budget_min),
-                'budgetMax' => number_format((float) $item->budget_max),
-                'status' => $item->status,
-                'buyerName' => $item->buyer->name,
-                'offersCount' => $item->offers_count,
-                'createdAt' => $item->created_at?->toDateString(),
-            ])
-            ->values()
-            ->all();
+        $status = is_string($request->query('status')) ? $request->query('status') : '';
 
         return Inertia::render('marketplace/requests', [
-            'dbRequests' => $dbRequests,
+            'status' => $status,
+            'categories' => Catalog::categories(),
+            'requests' => SourcingRequest::query()
+                ->with('buyer:id,name')
+                ->withCount('offers')
+                ->when($status !== '', fn ($q) => $q->where('status', $status))
+                ->latest()
+                ->orderByDesc('id')
+                ->paginate((int) config('catalog.per_page', 24))
+                ->withQueryString()
+                ->through(fn (SourcingRequest $item): array => Catalog::request($item)),
         ]);
     }
 
-    public function requestDetail(Request $request, int $requestId): Response
+    public function requestDetail(int $requestId): Response
     {
-        $sourcingRequest = SourcingRequest::query()
+        $request = SourcingRequest::query()
             ->with(['buyer:id,name', 'offers.user:id,name'])
-            ->find($requestId);
-
-        if ($sourcingRequest !== null) {
-            return Inertia::render('marketplace/request-detail', [
-                'requestId' => $requestId,
-                'dbRequest' => [
-                    'id' => $sourcingRequest->id,
-                    'buyerId' => $sourcingRequest->buyer_id,
-                    'buyerName' => $sourcingRequest->buyer->name,
-                    'title' => $sourcingRequest->title,
-                    'category' => $sourcingRequest->category,
-                    'description' => $sourcingRequest->description,
-                    'quantity' => $sourcingRequest->quantity,
-                    'budgetMin' => number_format((float) $sourcingRequest->budget_min),
-                    'budgetMax' => number_format((float) $sourcingRequest->budget_max),
-                    'status' => $sourcingRequest->status,
-                    'createdAt' => $sourcingRequest->created_at?->toDateString(),
-                    'offers' => $sourcingRequest->offers->map(fn (RequestOffer $offer): array => [
-                        'id' => $offer->id,
-                        'sellerName' => $offer->user->name,
-                        'offererType' => $offer->offerer_type,
-                        'unitPrice' => number_format((float) $offer->unit_price),
-                        'deliveryEstimate' => $offer->delivery_estimate,
-                        'notes' => $offer->notes,
-                        'status' => $offer->status,
-                    ])->values()->all(),
-                ],
-            ]);
-        }
-
-        abort_unless($requestId >= 1 && $requestId <= 4, 404);
+            ->withCount('offers')
+            ->findOrFail($requestId);
 
         return Inertia::render('marketplace/request-detail', [
             'requestId' => $requestId,
+            'dbRequest' => [
+                ...Catalog::request($request),
+                'buyerId' => $request->buyer_id,
+                'offers' => $request->offers->map(fn (RequestOffer $offer): array => [
+                    'id' => $offer->id,
+                    'sellerName' => $offer->user->name,
+                    'offererType' => $offer->offerer_type,
+                    'unitPrice' => (float) $offer->unit_price,
+                    'deliveryEstimate' => $offer->delivery_estimate,
+                    'notes' => $offer->notes,
+                    'status' => $offer->status,
+                ])->values()->all(),
+            ],
         ]);
     }
 
-    public function productDetail(Request $request, int $productId): Response
+    public function productDetail(Request $request, int $productId, BrokerPricingService $pricing): Response
     {
-        $product = Product::query()
+        $product = Catalog::products()
             ->with([
-                'seller:id,name',
-                'seller.sellerProfile:id,user_id,business_name,is_verified',
+                'images',
                 'reviews.user:id,name',
                 'brokerListings' => fn ($query) => $query
                     ->where('status', BrokerListingStatus::Active)
-                    ->with('broker:id,name'),
+                    ->with(['broker:id,name', 'application']),
             ])
-            ->where('status', ProductStatus::Approved)
-            ->find($productId);
+            ->findOrFail($productId);
 
-        if ($product !== null) {
-            $sellerName = $product->seller->sellerProfile?->business_name ?? $product->seller->name;
-            $offers = [
-                [
-                    'id' => 'seller-'.$product->id,
-                    'brokerListingId' => null,
-                    'seller' => $sellerName,
-                    'sellerType' => 'supplier',
-                    'price' => number_format((float) $product->price),
-                    'rawPrice' => (float) $product->price,
-                    'isVerified' => $product->seller->sellerProfile?->is_verified ?? true,
-                    'fulfilledBy' => $sellerName,
-                ],
+        $card = Catalog::card($product);
+        $listings = $product->brokerListings
+            ->filter(fn (BrokerListing $listing): bool => $pricing->isListingSellable($listing, $product));
+
+        // The buyable choices: each variant, or the product itself.
+        $choices = $product->variants->isEmpty()
+            ? collect([null])
+            : $product->variants;
+
+        $options = $choices->map(function (?ProductVariant $variant) use ($product, $listings, $pricing, $card): array {
+            $free = $product->freeStock($variant);
+            $offers = collect([[
+                'brokerListingId' => null,
+                'seller' => $card['seller'],
+                'sellerType' => 'supplier',
+                'price' => (float) $pricing->unitPrice($product, null, $variant),
+            ]])->concat($listings->map(fn (BrokerListing $listing): array => [
+                'brokerListingId' => $listing->id,
+                'seller' => $listing->broker->name,
+                'sellerType' => 'broker',
+                'price' => (float) $pricing->unitPrice($product, $listing, $variant),
+            ]));
+
+            return [
+                'variantId' => $variant?->id,
+                'label' => $variant?->label(),
+                'available' => $free,
+                'stock' => Catalog::stockLabel($free),
+                'offers' => $offers->values()->all(),
             ];
+        });
 
-            /** @var BrokerListing $listing */
-            foreach ($product->brokerListings as $listing) {
-                $offers[] = [
-                    'id' => 'broker-'.$listing->id,
-                    'brokerListingId' => $listing->id,
-                    'seller' => $listing->broker->name,
-                    'sellerType' => 'broker',
-                    'price' => number_format((float) $listing->listing_price),
-                    'rawPrice' => (float) $listing->listing_price,
-                    'isVerified' => true,
-                    'fulfilledBy' => $sellerName,
-                ];
-            }
-
-            $user = $request->user();
-            $isWishlisted = $user !== null && WishlistItem::query()
-                ->where('user_id', $user->id)
-                ->where('product_id', $product->id)
-                ->exists();
-
-            return Inertia::render('marketplace/product-detail', [
-                'productId' => $productId,
-                'isWishlisted' => $isWishlisted,
-                'dbProduct' => [
-                    'id' => $product->id,
-                    'sellerId' => $product->seller_id,
-                    'name' => $product->name,
-                    'description' => $product->description,
-                    'price' => number_format((float) $product->price),
-                    'sellerName' => $sellerName,
-                    'offers' => $offers,
-                    'reviews' => $product->reviews->map(fn ($review): array => [
-                        'id' => $review->id,
-                        'author' => $review->user->name,
-                        'rating' => $review->rating,
-                        'comment' => $review->comment,
-                        'createdAt' => $review->created_at?->toDateString(),
-                    ])->values()->all(),
-                ],
-            ]);
-        }
+        $user = $request->user();
 
         return Inertia::render('marketplace/product-detail', [
             'productId' => $productId,
-        ]);
-    }
-
-    private function renderCategory(string $category): Response
-    {
-        $dbProducts = Product::query()
-            ->with(['seller:id,name', 'seller.sellerProfile:id,user_id,business_name,is_verified'])
-            ->where('status', ProductStatus::Approved)
-            ->where('category', $category)
-            ->latest()
-            ->get()
-            ->map(fn (Product $product): array => [
-                'id' => $product->id,
-                'name' => $product->name,
+            'isWishlisted' => $user !== null && WishlistItem::query()
+                ->where('user_id', $user->id)
+                ->where('product_id', $product->id)
+                ->exists(),
+            'product' => [
+                ...$card,
+                'sellerId' => $product->seller_id,
                 'description' => $product->description,
-                'price' => number_format((float) $product->price),
-                'seller' => $product->seller->sellerProfile?->business_name ?? $product->seller->name,
-                'isVerified' => $product->seller->sellerProfile?->is_verified ?? true,
-            ])
-            ->values()
-            ->all();
-
-        return Inertia::render('marketplace/category', [
-            'categoryId' => $category,
-            'dbProducts' => $dbProducts,
+                'categoryId' => $product->category,
+                'categoryName' => Catalog::categoryName($product->category),
+                'subcategory' => $product->subcategory,
+                'images' => $product->images->map(fn ($image): array => [
+                    'url' => $image->url(),
+                    'thumbnail' => $image->thumbnailUrl(),
+                ])->values()->all(),
+                'options' => $options->values()->all(),
+                'reviews' => $product->reviews->map(fn ($review): array => [
+                    'id' => $review->id,
+                    'author' => $review->user->name,
+                    'rating' => $review->rating,
+                    'comment' => $review->comment,
+                    'createdAt' => $review->created_at?->toDateString(),
+                ])->values()->all(),
+            ],
+            'related' => Catalog::products()
+                ->where('category', $product->category)
+                ->whereKeyNot($product->id)
+                ->latest()
+                ->limit(6)
+                ->get()
+                ->map(fn (Product $item): array => Catalog::card($item)),
         ]);
     }
 }
