@@ -17,6 +17,20 @@
     --radius-md: calc(var(--radius) - 2px);
     --radius-sm: calc(var(--radius) - 4px);
 
+    /* Storefront design tokens. */
+    --color-brand: #2563eb;
+    --color-brand-hover: #1d4ed8;
+    --color-brand-light: #eff6ff;
+    --color-brand-soft: #dbeafe;
+    --color-sky-brand: #0ea5e9;
+    --color-page: #f1f5f9;
+    --color-ink: #0f172a;
+    --color-muted-ink: #64748b;
+    --color-line: #e2e8f0;
+    --color-success: #16a34a;
+    --color-warning: #f59e0b;
+    --color-danger: #dc2626;
+
     --color-background: var(--background);
     --color-foreground: var(--foreground);
 
@@ -68,7 +82,7 @@
     --card-foreground: oklch(0.16 0.025 262);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.16 0.025 262);
-    --primary: oklch(0.546 0.245 262.881);
+    --primary: #2563eb;
     --primary-foreground: oklch(0.985 0 0);
     --secondary: oklch(0.962 0.018 254.604);
     --secondary-foreground: oklch(0.324 0.112 262.881);

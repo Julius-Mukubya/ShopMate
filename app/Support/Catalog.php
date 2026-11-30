@@ -41,6 +41,7 @@ class Catalog
             'image' => $product->primaryImage?->thumbnailUrl(),
             'seller' => $profile->business_name ?? $product->seller->name,
             'sellerId' => $product->seller_id,
+            'location' => $profile?->location,
             'isVerified' => (bool) $profile?->is_verified,
             'rating' => $rating !== null ? round((float) $rating, 1) : null,
             'reviewCount' => (int) $product->getAttribute('reviews_count'),

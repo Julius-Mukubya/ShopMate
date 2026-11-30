@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Models\SellerProfile;
 use App\Models\SourcingRequest;
 use App\Support\Catalog;
 use Illuminate\Http\RedirectResponse;
@@ -21,19 +22,37 @@ class HomeController extends Controller
             return to_route('catalog.index', $query);
         }
 
+        $newest = fn (?string $category, int $limit) => Catalog::products()
+            ->when($category !== null, fn ($q) => $q->where('category', $category))
+            ->latest()
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get()
+            ->map(fn (Product $product): array => Catalog::card($product));
+
         return Inertia::render('home', [
-            'products' => Catalog::products()
-                ->latest()
-                ->orderByDesc('id')
-                ->limit(12)
-                ->get()
-                ->map(fn (Product $product): array => Catalog::card($product)),
+            // The first twelve are "New arrivals", the rest "Discover more".
+            'products' => $newest(null, 24),
+            'collections' => collect(['gadget', 'fashion', 'home-living'])
+                ->mapWithKeys(fn (string $category): array => [$category => $newest($category, 6)]),
             'shops' => Catalog::shops()
                 ->orderByDesc('is_verified')
                 ->orderByDesc('products_count')
-                ->limit(4)
+                ->limit(5)
                 ->get()
-                ->map(fn ($profile): array => Catalog::shop($profile)),
+                ->map(fn (SellerProfile $profile): array => [
+                    ...Catalog::shop($profile),
+                    'previews' => Product::query()
+                        ->published()
+                        ->where('seller_id', $profile->user_id)
+                        ->whereHas('primaryImage')
+                        ->with('primaryImage')
+                        ->latest()
+                        ->limit(3)
+                        ->get()
+                        ->map(fn (Product $product): ?string => $product->primaryImage?->thumbnailUrl())
+                        ->all(),
+                ]),
             'requests' => SourcingRequest::query()
                 ->with('buyer:id,name')
                 ->withCount('offers')

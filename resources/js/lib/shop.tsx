@@ -9,6 +9,7 @@ export type ProductCardData = {
     image: string | null;
     seller: string;
     sellerId: number;
+    location: string | null;
     isVerified: boolean;
     rating: number | null;
     reviewCount: number;
@@ -28,6 +29,8 @@ export type ShopData = {
     isAcceptingBrokers: boolean;
     maxMarkupPercent: number;
     productCount: number;
+    /** Product thumbnails; sent by the homepage only. */
+    previews?: string[];
 };
 
 export type RequestData = {

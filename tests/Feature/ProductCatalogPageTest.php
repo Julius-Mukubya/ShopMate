@@ -86,4 +86,19 @@ class ProductCatalogPageTest extends TestCase
 
         $this->get(route('products.show', 'not-a-real-product'))->assertNotFound();
     }
+
+    public function test_the_homepage_groups_real_products_into_collections(): void
+    {
+        $phone = $this->product('Phone', ['category' => 'gadget']);
+        $this->product('Dress', ['category' => 'fashion']);
+        $this->product('Waiting Radio', ['category' => 'gadget', 'status' => ProductStatus::PendingReview]);
+
+        $this->get(route('home'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('products', 2)
+                ->has('collections.gadget', 1)
+                ->where('collections.gadget.0.id', $phone->id)
+                ->has('collections.fashion', 1)
+                ->has('collections.home-living', 0));
+    }
 }

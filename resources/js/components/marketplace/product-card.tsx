@@ -1,12 +1,108 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { Heart, ShoppingCart } from 'lucide-react';
+import { BadgeCheck, Heart, Plus, Star } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { money, Photo } from '@/lib/shop';
 import type { ProductCardData } from '@/lib/shop';
+
+/**
+ * The look of a product card, shared by real products and the illustrative
+ * preview. `open` wraps the image and text; `actions` sit over the image.
+ */
+export function ProductCardFrame({
+    image,
+    name,
+    price,
+    priceFrom = false,
+    shop,
+    location,
+    verified = false,
+    note,
+    open,
+    actions,
+}: {
+    image: string | null;
+    name: string;
+    price: number;
+    priceFrom?: boolean;
+    shop: string;
+    location?: string | null;
+    verified?: boolean;
+    note?: ReactNode;
+    open: (content: ReactNode) => ReactNode;
+    actions?: ReactNode;
+}) {
+    return (
+        <article className="relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white transition-shadow hover:shadow-md">
+            {open(
+                <>
+                    <Photo
+                        src={image}
+                        alt={name}
+                        className="aspect-square w-full bg-page"
+                    />
+                    <span className="block p-2.5">
+                        <span className="line-clamp-2 min-h-[2.5em] text-[13px] leading-tight text-ink md:text-sm md:leading-tight">
+                            {name}
+                        </span>
+                        <span className="mt-1 block text-base font-bold text-ink md:text-[17px]">
+                            {priceFrom && (
+                                <span className="text-xs font-medium text-muted-ink">
+                                    From{' '}
+                                </span>
+                            )}
+                            {money(price)}
+                        </span>
+                        <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-ink">
+                            <span className="truncate">{shop}</span>
+                            {verified && (
+                                <BadgeCheck
+                                    aria-label="Verified shop"
+                                    role="img"
+                                    className="h-3.5 w-3.5 shrink-0 text-brand"
+                                />
+                            )}
+                        </span>
+                        {location && (
+                            <span className="block truncate text-xs text-muted-ink">
+                                {location}
+                            </span>
+                        )}
+                        {note}
+                    </span>
+                </>,
+            )}
+            {actions}
+        </article>
+    );
+}
+
+export const cardActionClass =
+    'absolute flex h-11 w-11 items-center justify-center rounded-full active:scale-95 motion-safe:transition-transform';
+
+export function SaveButton({
+    name,
+    onClick,
+}: {
+    name: string;
+    onClick: () => void;
+}) {
+    return (
+        <button
+            type="button"
+            aria-label={`Save ${name}`}
+            onClick={onClick}
+            className={`${cardActionClass} top-0.5 right-0.5`}
+        >
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-ink shadow-sm">
+                <Heart aria-hidden="true" className="h-4 w-4" />
+            </span>
+        </button>
+    );
+}
 
 export default function ProductCard({ product }: { product: ProductCardData }) {
     const page = usePage<{ auth?: { user?: { id: number } | null } }>();
     const signedIn = Boolean(page.props.auth?.user);
-    const href = `/product/${product.id}`;
     // Options and minimum orders need a choice, made on the product page.
     const canQuickAdd =
         product.inStock && !product.hasOptions && product.minOrder <= 1;
@@ -17,84 +113,91 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
             : router.visit('/login');
 
     return (
-        <article className="flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white">
-            <Link href={href} className="block">
-                <Photo
-                    src={product.image}
-                    alt={product.name}
-                    className="aspect-square w-full"
-                />
-                <div className="p-3">
-                    <h3 className="line-clamp-2 min-h-10 text-sm text-gray-900">
-                        {product.name}
-                    </h3>
-                    <p className="mt-1 text-base font-bold text-primary">
-                        {product.priceVaries && (
-                            <span className="text-xs font-medium">From </span>
-                        )}
-                        {money(product.price)}
-                    </p>
-                    <p className="mt-1 truncate text-xs text-gray-600">
-                        {product.seller}
-                        {product.isVerified && (
-                            <span className="ml-1 font-semibold text-primary">
-                                ✓ Verified
+        <ProductCardFrame
+            image={product.image}
+            name={product.name}
+            price={product.price}
+            priceFrom={product.priceVaries}
+            shop={product.seller}
+            location={product.location}
+            verified={product.isVerified}
+            open={(content) => (
+                <Link
+                    href={`/product/${product.id}`}
+                    className="block flex-1 text-left active:opacity-80"
+                >
+                    {content}
+                </Link>
+            )}
+            note={
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
+                    {product.rating !== null && (
+                        <span className="flex items-center gap-0.5 text-ink">
+                            <Star
+                                aria-hidden="true"
+                                className="h-3 w-3 fill-warning text-warning"
+                            />
+                            {product.rating} ({product.reviewCount})
+                        </span>
+                    )}
+                    {product.stock !== 'Available' &&
+                        product.stock !== 'In stock' && (
+                            <span
+                                className={`font-medium ${product.inStock ? 'text-amber-700' : 'text-danger'}`}
+                            >
+                                {product.stock}
                             </span>
                         )}
-                    </p>
-                    <p className="mt-1 text-xs text-gray-600">
-                        {product.rating === null
-                            ? 'No reviews yet'
-                            : `★ ${product.rating} (${product.reviewCount})`}
-                    </p>
-                    <p
-                        className={`mt-1 text-xs font-medium ${product.inStock ? 'text-green-700' : 'text-red-600'}`}
-                    >
-                        {product.stock}
-                        {product.minOrder > 1 && ` · Min ${product.minOrder}`}
-                    </p>
-                </div>
-            </Link>
-            <div className="mt-auto flex gap-2 p-3 pt-0">
-                {canQuickAdd ? (
-                    <button
-                        type="button"
+                    {product.minOrder > 1 && (
+                        <span className="text-muted-ink">
+                            Min {product.minOrder}
+                        </span>
+                    )}
+                </span>
+            }
+            actions={
+                <>
+                    <SaveButton
+                        name={product.name}
                         onClick={() =>
-                            send('/cart', {
-                                product_id: product.id,
-                                quantity: 1,
-                            })
+                            send('/wishlist/toggle', { product_id: product.id })
                         }
-                        className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary text-sm font-semibold text-white"
-                    >
-                        <ShoppingCart className="h-4 w-4" /> Add
-                    </button>
-                ) : (
-                    <Link
-                        href={href}
-                        className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-gray-300 text-sm font-semibold text-gray-900"
-                    >
-                        View
-                    </Link>
-                )}
-                <button
-                    type="button"
-                    aria-label={`Save ${product.name}`}
-                    onClick={() =>
-                        send('/wishlist/toggle', { product_id: product.id })
-                    }
-                    className="flex min-h-11 w-11 items-center justify-center rounded-lg border border-gray-300 text-gray-700"
-                >
-                    <Heart className="h-4 w-4" />
-                </button>
-            </div>
-        </article>
+                    />
+                    {canQuickAdd && (
+                        // Anchored to the bottom edge of the square image.
+                        <div className="pointer-events-none absolute inset-x-0 top-0 aspect-square">
+                            <button
+                                type="button"
+                                aria-label={`Add ${product.name} to cart`}
+                                onClick={() =>
+                                    send('/cart', {
+                                        product_id: product.id,
+                                        quantity: 1,
+                                    })
+                                }
+                                className={`${cardActionClass} pointer-events-auto right-0.5 bottom-0.5`}
+                            >
+                                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand text-white shadow-sm">
+                                    <Plus
+                                        aria-hidden="true"
+                                        className="h-5 w-5"
+                                    />
+                                </span>
+                            </button>
+                        </div>
+                    )}
+                </>
+            }
+        />
     );
 }
 
+export const productGridClass =
+    'grid grid-cols-2 gap-x-2.5 gap-y-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5 min-[90rem]:grid-cols-6';
+
 export function ProductGrid({ products }: { products: ProductCardData[] }) {
     return (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+        <div className={productGridClass}>
             {products.map((product) => (
                 <ProductCard key={product.id} product={product} />
             ))}
