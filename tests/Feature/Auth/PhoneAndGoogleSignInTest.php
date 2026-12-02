@@ -21,6 +21,8 @@ class PhoneAndGoogleSignInTest extends TestCase
     {
         parent::setUp();
 
+        config(['sms.phone_sign_in' => true]);
+
         // Capture texts instead of sending them.
         $this->app->instance(SmsSender::class, new class($this->sent) implements SmsSender
         {
@@ -39,6 +41,15 @@ class PhoneAndGoogleSignInTest extends TestCase
         preg_match('/\b(\d{6})\b/', end($this->sent)[1], $match);
 
         return $match[1];
+    }
+
+    public function test_phone_sign_in_is_off_by_default(): void
+    {
+        config(['sms.phone_sign_in' => false]);
+
+        $this->get('/login')->assertInertia(fn (Assert $page) => $page->where('phoneEnabled', false));
+        $this->post('/auth/phone/code', ['phone' => '772123456', 'purpose' => 'login'])->assertNotFound();
+        $this->assertSame([], $this->sent);
     }
 
     public function test_ugandan_numbers_are_normalised(): void

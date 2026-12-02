@@ -175,6 +175,7 @@ Route::middleware('guest')->group(function () {
         ...AuthPage::props('signup', $request->session()->get('status')),
         'passwordRules' => Password::defaults()->toPasswordRulesString(),
     ]))->name('signup');
+    // SMS-code sign-in; answers 404 until PHONE_SIGN_IN is set.
     Route::post('auth/phone/code', [PhoneAuthController::class, 'sendCode'])->middleware('throttle:phone-code')->name('auth.phone.code');
     Route::post('auth/phone/login', [PhoneAuthController::class, 'login'])->middleware('throttle:phone-verify')->name('auth.phone.login');
     Route::post('auth/phone/register', [PhoneAuthController::class, 'register'])->middleware('throttle:phone-verify')->name('auth.phone.register');

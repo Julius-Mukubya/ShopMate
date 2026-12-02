@@ -130,11 +130,11 @@ export default function AuthShell({
                     alt=""
                     className="absolute inset-0 h-full w-full object-cover"
                 />
-                {/* Darkens the top for the logo and the bottom for the text. */}
-                <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent via-35% to-black/85" />
-                <div className="relative flex h-full min-h-svh flex-col justify-between p-10 xl:p-14">
-                    <Logo light />
+                {/* Darkens the bottom, where the logo and text sit. */}
+                <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent via-30% to-black/85" />
+                <div className="relative flex h-full min-h-svh flex-col justify-end p-10 xl:p-14">
                     <div className="space-y-7 text-white">
+                        <Logo light />
                         <h2 className="max-w-lg font-display text-[44px] leading-[1.05] font-extrabold tracking-tight xl:text-5xl">
                             Shop from trusted local stores across Uganda.
                         </h2>

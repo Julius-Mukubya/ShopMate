@@ -14,6 +14,13 @@ return [
     */
     'driver' => env('SMS_DRIVER', 'log'),
 
+    /*
+    | Signing in and creating accounts with an SMS code. Off for now: the
+    | pages show email and password only. Set PHONE_SIGN_IN=true (and a real
+    | driver above) to bring the Phone tab back.
+    */
+    'phone_sign_in' => (bool) env('PHONE_SIGN_IN', false),
+
     'africastalking' => [
         'username' => env('AFRICASTALKING_USERNAME'),
         'api_key' => env('AFRICASTALKING_API_KEY'),

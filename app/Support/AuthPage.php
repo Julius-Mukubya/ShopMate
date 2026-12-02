@@ -37,7 +37,7 @@ class AuthPage
             'mode' => $mode,
             'status' => $status,
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
-            'phoneEnabled' => config('sms.driver') !== 'log' || app()->isLocal(),
+            'phoneEnabled' => self::phoneEnabled(),
             'googleEnabled' => GoogleAuthController::enabled(),
             'photo' => self::PHOTOS[array_rand(self::PHOTOS)],
             'shop' => self::featuredShop(),
@@ -55,6 +55,13 @@ class AuthPage
                     ->all(),
             ] : null,
         ];
+    }
+
+    /** SMS-code sign-in: switched on, and able to send (or local). */
+    public static function phoneEnabled(): bool
+    {
+        return (bool) config('sms.phone_sign_in')
+            && (config('sms.driver') !== 'log' || app()->environment('local', 'testing'));
     }
 
     /**

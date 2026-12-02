@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\PhoneCodeService;
+use App\Support\AuthPage;
 use App\Support\UgandanPhone;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -19,7 +20,11 @@ use Illuminate\Validation\ValidationException;
  */
 class PhoneAuthController extends Controller
 {
-    public function __construct(private readonly PhoneCodeService $codes) {}
+    public function __construct(private readonly PhoneCodeService $codes)
+    {
+        // Switched off for now; see PHONE_SIGN_IN in config/sms.php.
+        abort_unless(AuthPage::phoneEnabled(), 404);
+    }
 
     public function sendCode(Request $request): RedirectResponse
     {
