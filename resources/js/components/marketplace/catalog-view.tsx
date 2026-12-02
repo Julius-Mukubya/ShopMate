@@ -184,20 +184,6 @@ export default function CatalogView({
                                     />
                                 </label>
                             ))}
-                            <label className="flex items-center gap-2 text-sm text-gray-700">
-                                <input
-                                    type="checkbox"
-                                    checked={form.verified}
-                                    onChange={(event) =>
-                                        setForm({
-                                            ...form,
-                                            verified: event.target.checked,
-                                        })
-                                    }
-                                    className="h-5 w-5"
-                                />
-                                Verified shops only
-                            </label>
                             <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
                                 <button className={buttonClass}>
                                     Show products

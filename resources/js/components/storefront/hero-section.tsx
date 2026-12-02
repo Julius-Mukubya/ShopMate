@@ -25,7 +25,7 @@ export default function HeroSection() {
                     </h1>
                     <p className="mb-6 text-base leading-relaxed text-gray-100 sm:mb-8 sm:text-lg lg:text-xl">
                         Buy, sell, and broker products across Kampala and
-                        beyond. Connect with verified suppliers and trusted
+                        beyond. Connect with local shops and independent
                         brokers.
                     </p>
                     <div className="flex flex-col gap-3 sm:flex-row sm:gap-4">

@@ -1,6 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
-    BadgeCheck,
     Check,
     CheckCheck,
     ChevronRight,
@@ -272,12 +271,8 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                 <span>Buyer protection</span>
                             </div>
                             <div className="flex flex-col items-center gap-2 border-x border-gray-100">
-                                <BadgeCheck className="size-5 text-gray-500" />
-                                <span>
-                                    {product.isVerified
-                                        ? 'Verified seller'
-                                        : 'Independent seller'}
-                                </span>
+                                <Store className="size-5 text-gray-500" />
+                                <span>Independent seller</span>
                             </div>
                             <div className="flex flex-col items-center gap-2">
                                 <Package className="size-5 text-gray-500" />
@@ -539,12 +534,6 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                         className="mt-0.5 inline-flex items-center gap-1.5 text-sm font-semibold"
                                     >
                                         {product.seller}
-                                        {product.isVerified && (
-                                            <BadgeCheck
-                                                className="size-4 shrink-0 text-primary"
-                                                aria-label="Verified seller"
-                                            />
-                                        )}
                                     </Link>
                                     <p className="mt-1 text-xs text-gray-500">
                                         {product.location ?? 'Uganda'}

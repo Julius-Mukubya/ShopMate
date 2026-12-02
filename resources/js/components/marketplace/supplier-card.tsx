@@ -11,11 +11,6 @@ export default function SupplierCard({ shop }: { shop: ShopData }) {
             <p className="mt-0.5 text-xs text-gray-600">
                 {[shop.category, shop.location].filter(Boolean).join(' · ')}
             </p>
-            {shop.isVerified && (
-                <p className="mt-1 text-xs font-semibold text-primary">
-                    ✓ Verified
-                </p>
-            )}
             <p className="mt-2 text-sm text-gray-700">
                 {shop.productCount}{' '}
                 {shop.productCount === 1 ? 'product' : 'products'}

@@ -48,11 +48,6 @@ export default function SupplierDetailPage({
                         {[shop.category, shop.location]
                             .filter(Boolean)
                             .join(' · ')}
-                        {shop.isVerified && (
-                            <span className="ml-2 font-semibold text-primary">
-                                ✓ Verified
-                            </span>
-                        )}
                     </p>
                     {shop.description && (
                         <p className="mt-2 text-sm text-gray-700">

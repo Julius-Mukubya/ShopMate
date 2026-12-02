@@ -1,0 +1,105 @@
+Shop-opening and workspace UI
+
+Scope: frontend only. No backend source, contracts, migrations or data models
+are changed by this branch. The local preview uses the already-existing
+backend in the Phase 4a checkout; that uncommitted backend is not included
+in this frontend commit and must be integrated separately before this UI
+can run on a main deployment which does not yet expose these contracts.
+
+Existing contracts used without changes
+- GET /sell -> marketplace/sell: signedIn, categories.
+- POST /sell: business_name, category, location, description.
+- GET /sell/start: existing login/registration return flow.
+- GET /workspace -> workspace/index: summary {products, pendingProducts} or null.
+- Shared workspaceContext: shop {id, name, ownerId} or null, canSell, canBroker.
+- GET /workspace/shop -> workspace/shop: shop {business_name, category,
+  location, description}, categories.
+- PATCH /seller/store-settings: existing shop detail update.
+- GET /seller/products -> seller/products: products, archived.
+- GET /seller/products/create and /seller/products/{product}/edit: existing
+  product form, categories, limits and product data.
+
+Screens and behavior
+- Single-column shop opening and settings forms with 48px field targets,
+  name/location guidance, inline server errors and submission feedback.
+- Desktop left navigation; accessible mobile drawer. Navigation: Overview,
+  Products, Orders (disabled, Coming soon), Shop settings.
+- Persistent Shop as customer link. No Finance or Payouts navigation.
+- Overview setup steps use shop existence/name and real product counts only.
+  Missing counts are not converted to zero. No invented completion percentage.
+- Existing product tools share the workspace shell. Shop verification badges
+  are removed from the relevant public components without changing data.
+- No terms checkbox, shop context switcher, seller-orders page, or unsupported
+  profile-completion rules have been added.
+
+Validation
+- TypeScript and targeted UI lint passed; the combined preview build passed.
+- Browser checks passed at 360px, 768px and 1280px for the opening form,
+  overview, settings and existing product tools, without horizontal overflow.
+- A real existing server validation response was tested by intercepting the
+  outgoing request to exceed the location limit. No shop was created by it.
+- Disabled submission, error associations, empty/product-populated checklist
+  states, mobile focus trap, Escape and focus return passed.
+- All 128 existing backend files matched their pre-task hashes. The combined
+  preview still exposes the separately committed cart drawer.
+
+Files in this frontend branch (relative to the repository)
+resources/css/app.css (limits automatic class scanning to application JS;
+existing explicit Blade sources and design tokens are retained)
+resources/js/app.tsx
+resources/js/components/shop-details-form.tsx
+resources/js/components/workspace-shell.tsx
+resources/js/components/workspace-profile-menu.tsx
+resources/js/components/seller/seller-shell.tsx
+resources/js/components/navigation/account-links.tsx
+resources/js/components/home/shop-discovery.tsx
+resources/js/components/marketplace/catalog-view.tsx
+resources/js/components/marketplace/product-card.tsx
+resources/js/components/marketplace/supplier-card.tsx
+resources/js/components/storefront/hero-section.tsx
+resources/js/components/storefront/marketplace-highlights.tsx
+resources/js/pages/marketplace/sell.tsx
+resources/js/pages/marketplace/help.tsx
+resources/js/pages/marketplace/product-detail.tsx
+resources/js/pages/marketplace/supplier-detail.tsx
+resources/js/pages/workspace/index.tsx
+resources/js/pages/workspace/shop.tsx
+resources/js/pages/workspace/brokering.tsx (existing page preserved)
+resources/js/types/workspace.ts
+docs/shop-workspace-ui-report.txt
+
+Cart separation
+Branch feat/cart-ui-restored, commit ae2bf0d, contains the cart layout and
+mini-cart drawer. Cart files and cart behavior are not part of this branch.
+The local combined preview retains that work so the cart does not regress.
+
+Backend requests (not implemented here)
+
+1. Shop opening: persisted terms acceptance
+   Provide GET /sell prop shopTerms {version, url}. Accept terms_accepted and
+   terms_version on POST /sell. Require acceptance of the current server
+   version and store accepted_at server-side against the authenticated
+   identity/shop. Until this exists, no checkbox should imply stored consent.
+
+2. Workspace Orders: seller order list
+   Provide GET /workspace/orders -> workspace/orders with paginated orders
+   {data, links, meta}; rows need id, orderNumber, productName, quantity,
+   fulfillment status and createdAt. Scope all results to the authenticated
+   shop owner, validate status filters against existing order statuses, and
+   reject unauthorized shop IDs. Do not use the buyer's GET /orders as the
+   seller order list. No financial fields or payout behavior are requested.
+
+3. Overview: additional profile-completion steps (optional)
+   Provide GET /workspace prop setup {category, location, description}, with
+   nullable values, or explicit completion flags plus agreed completion rules.
+   Preserve the existing optional-field rules and limits unless a separate
+   decision makes a field required. Do not mark absent/unreturned data complete.
+   The current UI intentionally checks only shop creation and product presence.
+
+4. Workspace context switching (optional future support)
+   Provide shared workspaceContext.shops [{id, name, canManage}], activeShopId,
+   and capabilities for the selected shop. If switching should persist, provide
+   PATCH /workspace/context accepting shop_id. Authorize canonical ownership
+   before selecting the context; never trust a supplied owner or beneficiary
+   ID or transfer stock ownership. No delegated manager access is requested.
+   The current UI has no shop context switcher.

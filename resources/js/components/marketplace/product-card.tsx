@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { BadgeCheck, Heart, Plus, Star } from 'lucide-react';
+import { Heart, Plus, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { money, Photo } from '@/lib/shop';
 import type { ProductCardData } from '@/lib/shop';
@@ -15,7 +15,6 @@ export function ProductCardFrame({
     priceFrom = false,
     shop,
     location,
-    verified = false,
     note,
     open,
     actions,
@@ -54,13 +53,6 @@ export function ProductCardFrame({
                         </span>
                         <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-ink">
                             <span className="truncate">{shop}</span>
-                            {verified && (
-                                <BadgeCheck
-                                    aria-label="Verified shop"
-                                    role="img"
-                                    className="h-3.5 w-3.5 shrink-0 text-brand"
-                                />
-                            )}
                         </span>
                         {location && (
                             <span className="block truncate text-xs text-muted-ink">

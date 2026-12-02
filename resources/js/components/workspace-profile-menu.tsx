@@ -34,7 +34,7 @@ export default function WorkspaceProfileMenu() {
                 <button
                     type="button"
                     aria-label="Open workspace account menu"
-                    className="flex items-center gap-1.5 rounded-full p-1 pr-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 focus:outline-none"
+                    className="flex min-h-11 items-center gap-1.5 rounded-full p-1 pr-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none"
                 >
                     <Avatar className="h-9 w-9">
                         <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">
@@ -63,6 +63,15 @@ export default function WorkspaceProfileMenu() {
                     </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                    <Link
+                        href="/workspace"
+                        className="flex min-h-11 w-full cursor-pointer items-center gap-2"
+                    >
+                        <Store className="size-4" />
+                        <span>My Workspace</span>
+                    </Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                     <Link
                         href="/"

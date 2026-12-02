@@ -25,17 +25,17 @@ const faqs = [
     {
         category: 'Sourcing Requests',
         question: 'How do Product Requests work?',
-        answer: 'If you cannot find a specific item or want competitive bulk quotes, post a sourcing request with your target budget and delivery location. Verified suppliers and brokers will submit offers you can compare and accept.',
+        answer: 'If you cannot find a specific item or want competitive bulk quotes, post a sourcing request with your target budget and delivery location. Shops and brokers can submit offers you can compare and accept.',
     },
     {
         category: 'Brokers',
         question: 'How do I become a broker on ShopMate?',
-        answer: 'Visit the Become a Broker page, pick verified suppliers whose products you want to promote, and apply. Once approved, you add your own markup within the supplier limit and earn it on each sale.',
+        answer: 'Visit Become a Broker to explore shops accepting broker applications and apply using your existing account. You can run your own shop and keep broker access on the same account.',
     },
     {
         category: 'Sellers',
         question: 'How do I start selling on ShopMate?',
-        answer: 'Sign up or open the Seller Dashboard to set up your storefront, list products, set broker markup limits, and track orders.',
+        answer: 'Open Sell on ShopMate, sign in with your existing account, and choose a shop name. Your shop opens in My Workspace, where you can add products and edit shop details. Your account and existing broker access stay the same.',
     },
     {
         category: 'Orders & Support',
@@ -59,15 +59,14 @@ const quickLinks = [
     },
     {
         title: 'Become a Broker',
-        description:
-            'Partner with verified suppliers and earn from your markup.',
+        description: 'Explore shops accepting broker applications.',
         href: '/suppliers',
         icon: Users,
     },
     {
         title: 'Sell on ShopMate',
-        description: 'Manage your store, products, and payouts.',
-        href: '/seller/dashboard',
+        description: 'Open your shop or return to My Workspace.',
+        href: '/sell',
         icon: Store,
     },
 ];

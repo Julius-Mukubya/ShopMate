@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { BadgeCheck, MapPin } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { PreviewShop } from '@/data/preview/preview-marketplace';
 import type { ShopData } from '@/lib/shop';
@@ -79,13 +79,6 @@ function ShopCard({ shop }: { shop: Shop }) {
                     <div className="min-w-0">
                         <h3 className="flex items-center gap-1 text-sm font-semibold text-ink">
                             <span className="truncate">{shop.name}</span>
-                            {shop.verified && (
-                                <BadgeCheck
-                                    role="img"
-                                    aria-label="Verified shop"
-                                    className="h-4 w-4 shrink-0 text-brand"
-                                />
-                            )}
                         </h3>
                         {shop.location && (
                             <p className="flex items-center gap-0.5 text-xs text-muted-ink">
