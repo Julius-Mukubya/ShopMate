@@ -23,13 +23,14 @@ Screens and behavior
 - Single-column shop opening and settings forms with 48px field targets,
   name/location guidance, inline server errors and submission feedback.
 - Desktop left navigation; accessible mobile drawer. Navigation: Overview,
-  Products, Orders (disabled, Coming soon), Shop settings.
+  Products, Orders, Shop settings. Orders opens the frontend view at
+  /workspace?view=orders using the existing /workspace route.
 - Persistent Shop as customer link. No Finance or Payouts navigation.
 - Overview setup steps use shop existence/name and real product counts only.
   Missing counts are not converted to zero. No invented completion percentage.
 - Existing product tools share the workspace shell. Shop verification badges
   are removed from the relevant public components without changing data.
-- No terms checkbox, shop context switcher, seller-orders page, or unsupported
+- No terms checkbox, shop context switcher, or unsupported
   profile-completion rules have been added.
 
 Validation
@@ -161,8 +162,12 @@ Availability and skipped work:
 The checked-in main backend serves seller/dashboard at
 GET /seller/dashboard?view=orders. The newer uncommitted Phase 4a backend in
 the combined local preview instead routes /seller/dashboard to the workspace
-overview and exposes no seller order feed. Workspace Orders therefore stays
-disabled. The table was tested with browser-only props matching the existing
+overview and exposes no seller order feed. Workspace Orders now opens at
+/workspace?view=orders through the existing workspace/index Inertia page.
+It renders the table with an explicit unavailable-data state and disabled
+search/export controls, rather than claiming that no orders exist. No PHP
+route or controller changes were made. The populated table was tested with
+browser-only props matching the existing
 seller dashboard contract; no fixtures were added to the application or DB.
 The buyer's /orders page is unchanged and was not repurposed for sellers.
 
@@ -170,8 +175,8 @@ Shipping configuration is not built: GET /workspace/shop returns only
 business_name/category/location/description, and the existing settings PATCH
 accepts only those fields. Uganda, dispatch address and return address are
 not persisted shop settings today. No unsaved form or fake save was added.
-An explicit frontend-preview option was requested from the user and is
-pending; the earlier instruction against unsupported UI remains in force.
+The user's follow-up authorized making the Orders interface reachable;
+shipping configuration remains pending backend support.
 
 Backend requests for this refinement (not implemented):
 1. Screen: Workspace > Orders.
@@ -212,3 +217,29 @@ table with browser-only fixtures: strict search, combined filters, sorting,
 pagination, filtered export across pages, CSV quoting/formula handling and
 empty states. The fulfilment PATCH was intercepted to check its payload;
 no order or shipping state was written. No application backend was changed.
+
+Orders navigation and notification bell follow-up
+- Enabled the sidebar Orders link at /workspace?view=orders. The frontend
+  selects that view inside the existing workspace/index page; refresh, back
+  navigation and the sidebar active state work without adding server routes.
+- Added resources/js/components/workspace-orders.tsx, updated
+  resources/js/pages/workspace/index.tsx and the workspace shell. The view
+  uses the existing shadcn orders table and honestly states that its seller
+  feed is not connected. It does not load buyer orders or invent shop data.
+- Reused resources/js/components/navigation/notifications-button.tsx in the
+  top bar beside the account menu. Its trigger now uses a shadcn Button with
+  a 44px target and focus styles. No unread badge or count is fabricated;
+  the dropdown states that notifications are unavailable. Escape closes it
+  and returns focus to the bell. The existing customer header also reuses
+  this component; its unavailable-state heading now says Notifications.
+- Additional backend request, only when enabling real notifications:
+  Workspace top bar needs shared prop notifications {unreadCount} and an
+  authenticated GET /notifications returning owner-scoped items
+  {id, title, body, createdAt, readAt, href}. Any future mark-read endpoint
+  must authorize ownership and validate notification IDs. No such endpoint,
+  unread count, or mark-read action was implemented in this frontend work.
+- Follow-up validation passed: TypeScript, targeted lint, production build
+  and real-route Chromium checks at 360/768/1280. Checked keyboard activation
+  of Orders, active navigation, refresh/back, unavailable-data state, bell
+  dropdown opening, Escape and focus return. No page overflow or browser
+  errors. All 128 backend files still match the pre-task hashes.

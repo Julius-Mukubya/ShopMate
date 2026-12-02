@@ -7,8 +7,8 @@ import {
     Store,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import NotificationsButton from '@/components/navigation/notifications-button';
 import WorkspaceProfileMenu from '@/components/workspace-profile-menu';
-import { Badge } from '@/components/ui/badge';
 import {
     Card,
     CardDescription,
@@ -59,7 +59,12 @@ function WorkspaceFrame({ title, active, children }: Props) {
                     ? '/seller/products'
                     : '/sell',
         },
-        { key: 'orders', label: 'Orders', icon: ShoppingBag, href: null },
+        {
+            key: 'orders',
+            label: 'Orders',
+            icon: ShoppingBag,
+            href: '/workspace?view=orders',
+        },
         {
             key: 'shop',
             label: 'Shop settings',
@@ -113,48 +118,27 @@ function WorkspaceFrame({ title, active, children }: Props) {
                                 <SidebarMenu>
                                     {links.map((item) => (
                                         <SidebarMenuItem key={item.key}>
-                                            {item.href ? (
-                                                <SidebarMenuButton
-                                                    asChild
-                                                    size="lg"
-                                                    isActive={
-                                                        active === item.key
+                                            <SidebarMenuButton
+                                                asChild
+                                                size="lg"
+                                                isActive={active === item.key}
+                                                className="rounded-lg data-[active=true]:bg-brand-light data-[active=true]:text-brand-hover"
+                                            >
+                                                <Link
+                                                    href={item.href}
+                                                    onClick={() =>
+                                                        setOpenMobile(false)
                                                     }
-                                                    className="rounded-lg data-[active=true]:bg-brand-light data-[active=true]:text-brand-hover"
-                                                >
-                                                    <Link
-                                                        href={item.href}
-                                                        onClick={() =>
-                                                            setOpenMobile(false)
-                                                        }
-                                                        aria-current={
-                                                            active === item.key
-                                                                ? 'page'
-                                                                : undefined
-                                                        }
-                                                    >
-                                                        <item.icon aria-hidden="true" />
-                                                        <span>
-                                                            {item.label}
-                                                        </span>
-                                                    </Link>
-                                                </SidebarMenuButton>
-                                            ) : (
-                                                <SidebarMenuButton
-                                                    size="lg"
-                                                    disabled
-                                                    className="rounded-lg"
+                                                    aria-current={
+                                                        active === item.key
+                                                            ? 'page'
+                                                            : undefined
+                                                    }
                                                 >
                                                     <item.icon aria-hidden="true" />
                                                     <span>{item.label}</span>
-                                                    <Badge
-                                                        variant="secondary"
-                                                        className="ml-auto text-[10px] font-normal"
-                                                    >
-                                                        Coming soon
-                                                    </Badge>
-                                                </SidebarMenuButton>
-                                            )}
+                                                </Link>
+                                            </SidebarMenuButton>
                                         </SidebarMenuItem>
                                     ))}
                                 </SidebarMenu>
@@ -199,6 +183,7 @@ function WorkspaceFrame({ title, active, children }: Props) {
                         </Link>
                     </div>
                     <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+                        <NotificationsButton description="Notifications are not available yet." />
                         <WorkspaceProfileMenu />
                     </div>
                 </header>

@@ -12,10 +12,22 @@ import {
 } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import WorkspaceShell from '@/components/workspace-shell';
+import WorkspaceOrders from '@/components/workspace-orders';
 import type { WorkspaceContext } from '@/types/workspace';
 
 type Summary = { products: number; pendingProducts: number } | null;
-export default function WorkspaceOverview({ summary }: { summary: Summary }) {
+export default function WorkspacePage({ summary }: { summary: Summary }) {
+    const { url } = usePage();
+    const view = new URLSearchParams(url.split('?')[1] ?? '').get('view');
+
+    return view === 'orders' ? (
+        <WorkspaceOrders />
+    ) : (
+        <WorkspaceOverview summary={summary} />
+    );
+}
+
+function WorkspaceOverview({ summary }: { summary: Summary }) {
     const { workspaceContext } = usePage<{
         workspaceContext?: WorkspaceContext | null;
     }>().props;
