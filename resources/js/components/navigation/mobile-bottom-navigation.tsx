@@ -1,12 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     ChevronRight,
-    ClipboardList,
     Download,
     Home,
     LayoutGrid,
     LogOut,
     ShoppingCart,
+    Store,
     UserRound,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -82,10 +82,10 @@ export default function MobileBottomNavigation() {
                     active={path.startsWith('/categor')}
                 />
                 <Item
-                    href="/requests"
-                    label="Requests"
-                    icon={ClipboardList}
-                    active={path.startsWith('/requests')}
+                    href="/suppliers"
+                    label="Shops"
+                    icon={Store}
+                    active={path.startsWith('/suppliers')}
                 />
                 <Item
                     href={user ? '/cart' : '/login'}

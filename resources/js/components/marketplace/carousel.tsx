@@ -8,9 +8,10 @@ import type { ReactNode } from 'react';
  */
 export const carouselSizes = {
     products:
-        'auto-cols-[44%] sm:auto-cols-[calc((100%-1.5rem)/3)] lg:auto-cols-[calc((100%-2.25rem)/4)] xl:auto-cols-[calc((100%-3rem)/5)] min-[90rem]:auto-cols-[calc((100%-3.75rem)/6)]',
+        'auto-cols-[44%] sm:auto-cols-[calc((100%-1.5rem)/3)] lg:auto-cols-[calc((100%-3rem)/5)]',
     cards: 'auto-cols-[80%] sm:auto-cols-[calc((100%-0.75rem)/2)] lg:auto-cols-[calc((100%-1.5rem)/3)]',
     groups: 'auto-cols-[80%] sm:auto-cols-[calc((100%-0.75rem)/2)] lg:auto-cols-[calc((100%-2.25rem)/4)]',
+    shops: 'auto-cols-[80%] sm:auto-cols-[calc((100%-0.75rem)/2)] lg:auto-cols-[calc((100%-2.25rem)/4)]',
     compact:
         'auto-cols-[75%] sm:auto-cols-[calc((100%-0.75rem)/2)] lg:auto-cols-[calc((100%-2.25rem)/4)]',
 } as const;

@@ -24,16 +24,16 @@ export default function CategoryGroups({
     }
 
     return (
-        <section aria-label={label}>
+        <div>
             <Carousel label={label} size="groups">
                 {groups.map((group) => (
                     <li
                         key={group.id}
                         className="flex flex-col rounded-xl border border-line bg-white p-3"
                     >
-                        <h2 className="text-[17px] font-bold text-ink">
+                        <h3 className="text-[17px] font-bold text-ink">
                             {group.name}
-                        </h2>
+                        </h3>
                         <ul className="mt-2 grid grid-cols-2 gap-2.5">
                             {group.tiles.map((tile) => (
                                 <li key={tile.name}>
@@ -66,6 +66,6 @@ export default function CategoryGroups({
                     </li>
                 ))}
             </Carousel>
-        </section>
+        </div>
     );
 }

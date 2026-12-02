@@ -1,5 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { BadgeCheck, Heart, MapPin, Star } from 'lucide-react';
+import { categoryPhoto } from '@/lib/category-photos';
 import { money } from '@/lib/shop';
 import type { ShopData } from '@/lib/shop';
 
@@ -17,6 +18,31 @@ export type DirectoryShop = ShopData & {
     /** A product photo for the cover; the page may swap it for another. */
     cover: string | null;
 };
+
+/**
+ * Every shop shown gets its own cover: its product photo, else its
+ * category's photo if no other shop on the page has it, else a plain tint.
+ */
+export function assignCovers(shops: DirectoryShop[]) {
+    const covers = new Map<number, string | null>();
+    const used = new Set<string>();
+
+    for (const shop of shops) {
+        if (covers.has(shop.id)) continue;
+
+        const choice = [
+            shop.cover,
+            categoryPhoto(shop.categoryId, 'wide'),
+        ].find(
+            (src): src is string => Boolean(src) && !used.has(src as string),
+        );
+
+        if (choice) used.add(choice);
+        covers.set(shop.id, choice ?? null);
+    }
+
+    return covers;
+}
 
 /** The shop's logo, or its first letter when it has none. */
 export function ShopLogo({
@@ -279,9 +305,11 @@ export function ShopListRow({
 export function FeaturedShopCard({
     shop,
     cover,
+    showTagline = true,
 }: {
     shop: DirectoryShop;
     cover: string | null;
+    showTagline?: boolean;
 }) {
     return (
         <article className="flex h-full flex-col overflow-hidden rounded-xl border border-line bg-white">
@@ -297,7 +325,7 @@ export function FeaturedShopCard({
                         <Location location={shop.location} />
                     </div>
                 </div>
-                {shop.tagline && (
+                {showTagline && shop.tagline && (
                     <p className="line-clamp-2 text-sm text-slate-600">
                         {shop.tagline}
                     </p>

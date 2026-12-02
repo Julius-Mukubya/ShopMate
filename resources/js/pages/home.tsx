@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 import {
     CategoryGrid,
     DesktopCategorySidebar,
@@ -18,19 +18,16 @@ import {
 import PromotionalCarousel from '@/components/home/promotional-carousel';
 import RecentlyViewed from '@/components/home/recently-viewed';
 import ShopByPrice from '@/components/home/shop-by-price';
-import ShopDiscovery, {
-    previewShop,
-    realShop,
-} from '@/components/home/shop-discovery';
-import {
-    QuickActionCards,
-    ShoppingShortcuts,
-} from '@/components/home/shopping-actions';
+import ShopDiscovery, { previewShop } from '@/components/home/shop-discovery';
+import { QuickActionCards } from '@/components/home/shopping-actions';
 import { MarketplaceEmptyState } from '@/components/home/supporting';
 import Carousel from '@/components/marketplace/carousel';
-import ProductCard, {
-    productGridClass,
-} from '@/components/marketplace/product-card';
+import ProductCard from '@/components/marketplace/product-card';
+import {
+    assignCovers,
+    FeaturedShopCard,
+} from '@/components/marketplace/shop-cards';
+import type { DirectoryShop } from '@/components/marketplace/shop-cards';
 import StorefrontFooter from '@/components/storefront-footer';
 import StorefrontHeader from '@/components/storefront-header';
 import {
@@ -40,32 +37,22 @@ import {
     priceBands,
 } from '@/data/home/home-content';
 import { previewMarketplace } from '@/data/preview/preview-marketplace';
-import type { PreviewProduct } from '@/data/preview/preview-marketplace';
 import type { CampaignCardData } from '@/lib/campaigns';
-import type { ProductCardData, RequestData, ShopData } from '@/lib/shop';
+import type { ProductCardData, RequestData } from '@/lib/shop';
 import { isNear, useShopperCity } from '@/lib/shopper';
 
 type Props = {
+    /** New arrivals. */
     products: ProductCardData[];
     deals: ProductCardData[];
-    campaigns: CampaignCardData[];
     madeInUganda: ProductCardData[];
+    /** Every product in the rows above, so no row repeats one. */
+    shownIds: number[];
+    campaigns: CampaignCardData[];
     categoryGroups: CategoryGroup[];
-    collections: Record<string, ProductCardData[]>;
-    shops: ShopData[];
+    shops: DirectoryShop[];
     requests: RequestData[];
 };
-
-const NEW_ARRIVALS = 12;
-
-const collectionTitles = [
-    { id: 'gadget', title: 'Electronics' },
-    { id: 'fashion', title: 'Fashion' },
-    { id: 'home-living', title: 'Home & Living' },
-];
-
-// Twelve cards fit 2, 3, 4 and 6 columns; five columns show ten.
-const twoRows = 'xl:max-[90rem]:[&>*:nth-child(n+11)]:hidden';
 
 // Written out here so that a build without the preview drops its data.
 const sample =
@@ -74,66 +61,52 @@ const sample =
 export default function Home({
     products,
     deals,
-    campaigns,
     madeInUganda,
+    shownIds,
+    campaigns,
     categoryGroups,
-    collections,
     shops,
     requests,
 }: Props) {
     const city = useShopperCity();
     const [previewItem, setPreviewItem] = useState<string | null>(null);
     const preview = sample !== null;
-    const previewProducts = sample?.products ?? [];
-
-    // Real records and preview items become the same kind of list, so the page
-    // layout does not change when the preview is switched off.
-    const realCards = (items: ProductCardData[]) =>
-        items.map((product) => (
-            <ProductCard key={product.id} product={product} />
-        ));
-    const previewCards = (items: PreviewProduct[]) =>
-        items.map((product) => (
-            <PreviewProductCard
-                key={product.id}
-                product={product}
-                onSelect={setPreviewItem}
-            />
-        ));
 
     // Carousel items are list items.
     const slides = (cards: ReactElement[]) =>
         cards.map((card) => <li key={card.key}>{card}</li>);
+    const realCards = (items: ProductCardData[]) =>
+        slides(
+            items.map((product) => (
+                <ProductCard key={product.id} product={product} />
+            )),
+        );
 
-    const arrivals: ReactNode[] = preview
-        ? previewCards(previewProducts.slice(0, NEW_ARRIVALS))
-        : realCards(products.slice(0, NEW_ARRIVALS));
-    const rows = collectionTitles
-        .map(({ id, title }) => ({
-            id,
-            title,
-            cards: preview
-                ? previewCards(
-                      previewProducts.filter((item) => item.category === id),
-                  ).slice(0, 6)
-                : realCards(collections[id] ?? []),
-        }))
-        .filter((row) => row.cards.length > 0);
-    // Shops in the shopper's town first, when they have set one.
+    const arrivals = sample
+        ? slides(
+              sample.products
+                  .slice(0, 5)
+                  .map((product) => (
+                      <PreviewProductCard
+                          key={product.id}
+                          product={product}
+                          onSelect={setPreviewItem}
+                      />
+                  )),
+          )
+        : realCards(products);
+
+    // Four shops: those in the shopper's town first, when they have set one.
     const nearby = city
         ? shops.filter((shop) => isNear(shop.location, city))
         : [];
-    const shopCards = sample
-        ? sample.shops.map((shop) => previewShop(shop, setPreviewItem))
-        : [...nearby, ...shops.filter((shop) => !nearby.includes(shop))]
-              .slice(0, 5)
-              .map(realShop);
+    const homeShops = [
+        ...nearby,
+        ...shops.filter((shop) => !nearby.includes(shop)),
+    ].slice(0, 4);
+    const covers = assignCovers(homeShops);
     const shopsTitle =
         nearby.length > 0 ? `Shops near ${city}` : 'Discover local shops';
-    // Two sets of category cards, placed apart to break up the product rows.
-    const firstGroups = preview ? [] : categoryGroups.slice(0, 4);
-    const moreGroups = preview ? [] : categoryGroups.slice(4, 8);
-    const badge = preview ? 'Preview' : undefined;
 
     return (
         <>
@@ -146,29 +119,63 @@ export default function Home({
             </Head>
             <div className="min-h-screen bg-page text-ink">
                 <StorefrontHeader showLocation />
-                <main className="mx-auto flex max-w-[1440px] flex-col gap-6 px-3.5 pt-3 pb-6 md:px-6 md:pt-5 lg:gap-9 lg:px-8">
+                {/* Wide gaps between sections keep the page calm. */}
+                <main className="mx-auto flex max-w-[1440px] flex-col gap-12 px-3.5 pt-3 pb-12 md:px-6 md:pt-5 lg:gap-16 lg:px-8">
                     <h1 className="sr-only">Shop on ShopMate</h1>
 
-                    <div className="grid min-w-0 gap-3 lg:grid-cols-[13.5rem_minmax(0,1fr)_14rem] xl:grid-cols-[15rem_minmax(0,1fr)_16.25rem]">
-                        <DesktopCategorySidebar tiles={desktopCategories} />
-                        <PromotionalCarousel banners={banners} />
-                        <QuickActionCards />
-                    </div>
-
-                    {/* Desktop lists the categories in the sidebar instead. */}
-                    <div className="rounded-xl bg-white p-2 lg:hidden">
-                        <CategoryGrid tiles={mobileCategories} />
+                    <div className="flex flex-col gap-4">
+                        <div className="grid min-w-0 gap-3 lg:grid-cols-[13.5rem_minmax(0,1fr)_14rem] xl:grid-cols-[15rem_minmax(0,1fr)_16.25rem]">
+                            <DesktopCategorySidebar tiles={desktopCategories} />
+                            <PromotionalCarousel banners={banners} />
+                            <QuickActionCards />
+                        </div>
+                        {/* Phones and tablets: categories in a sideways row. */}
+                        <CategoryGrid
+                            tiles={mobileCategories}
+                            className="rounded-xl bg-white p-2 lg:hidden"
+                        />
                     </div>
 
                     <HomeSection title="Shop by price" href="/products">
                         <ShopByPrice bands={priceBands} />
                     </HomeSection>
 
-                    <ShoppingShortcuts hasArrivals={arrivals.length > 0} />
+                    {sample ? (
+                        <HomeSection
+                            title="Discover local shops"
+                            badge="Preview"
+                        >
+                            <ShopDiscovery
+                                shops={sample.shops.map((shop) =>
+                                    previewShop(shop, setPreviewItem),
+                                )}
+                            />
+                        </HomeSection>
+                    ) : (
+                        homeShops.length > 0 && (
+                            <HomeSection title={shopsTitle} href="/suppliers">
+                                <Carousel label={shopsTitle} size="shops">
+                                    {homeShops.map((shop) => (
+                                        <li key={shop.id}>
+                                            <FeaturedShopCard
+                                                shop={shop}
+                                                cover={
+                                                    covers.get(shop.id) ?? null
+                                                }
+                                                showTagline={false}
+                                            />
+                                        </li>
+                                    ))}
+                                </Carousel>
+                            </HomeSection>
+                        )
+                    )}
 
                     {preview && <PreviewBanner />}
 
-                    {!preview && <RecentlyViewed />}
+                    {!preview && (
+                        <RecentlyViewed exclude={shownIds} minimum={4} />
+                    )}
 
                     {!preview && campaigns.length > 0 && (
                         <HomeSection title="Offers from shops">
@@ -182,19 +189,8 @@ export default function Home({
                             href="/products?deals=1&sort=discount"
                         >
                             <Carousel label="Deals" size="products">
-                                {slides(realCards(deals))}
+                                {realCards(deals)}
                             </Carousel>
-                        </HomeSection>
-                    )}
-
-                    {shopCards.length > 0 && (
-                        <HomeSection
-                            title={shopsTitle}
-                            href="/suppliers"
-                            badge={badge}
-                            className="min-w-0"
-                        >
-                            <ShopDiscovery shops={shopCards} />
                         </HomeSection>
                     )}
 
@@ -203,11 +199,11 @@ export default function Home({
                             id="new-arrivals"
                             title="New arrivals"
                             href="/products"
-                            badge={badge}
+                            badge={preview ? 'Preview' : undefined}
                         >
-                            <div className={`${productGridClass} ${twoRows}`}>
+                            <Carousel label="New arrivals" size="products">
                                 {arrivals}
-                            </div>
+                            </Carousel>
                         </HomeSection>
                     ) : (
                         <div id="new-arrivals">
@@ -215,54 +211,41 @@ export default function Home({
                         </div>
                     )}
 
-                    {/* A pause between product rows. */}
-                    <RequestBreak requests={requests} />
-
                     {!preview && madeInUganda.length > 0 && (
                         <HomeSection
                             title="Made in Uganda"
                             href="/products?feature=made-in-uganda"
                         >
                             <Carousel label="Made in Uganda" size="products">
-                                {slides(realCards(madeInUganda))}
+                                {realCards(madeInUganda)}
                             </Carousel>
                         </HomeSection>
                     )}
 
-                    <CategoryGroups
-                        groups={moreGroups}
-                        label="More to shop by type"
-                    />
-
-                    {rows.map((row) => (
+                    {!preview && categoryGroups.length > 0 && (
                         <HomeSection
-                            key={row.id}
-                            title={row.title}
-                            href={`/category/${row.id}`}
-                            badge={badge}
+                            title="Shop by category"
+                            href="/categories"
                         >
-                            <Carousel label={row.title} size="products">
-                                {slides(row.cards)}
-                            </Carousel>
+                            <CategoryGroups
+                                groups={categoryGroups}
+                                label="Shop by category"
+                            />
                         </HomeSection>
-                    ))}
+                    )}
 
-                    {/* The first set of category cards closes the page. */}
-                    <CategoryGroups groups={firstGroups} label="Shop by type" />
+                    <RequestBreak requests={requests} />
 
-                    {arrivals.length > 0 && (
-                        <div>
-                            <Link
-                                href="/products"
-                                className="mx-auto flex min-h-11 w-full max-w-sm items-center justify-center rounded-lg border border-brand bg-white text-sm font-semibold text-brand hover:bg-brand-light"
-                            >
-                                {preview
-                                    ? 'Browse real listings'
-                                    : 'See all products'}
-                            </Link>
-                        </div>
+                    {preview && (
+                        <Link
+                            href="/products"
+                            className="mx-auto flex min-h-11 w-full max-w-sm items-center justify-center rounded-lg border border-brand bg-white text-sm font-semibold text-brand hover:bg-brand-light"
+                        >
+                            Browse real listings
+                        </Link>
                     )}
                 </main>
+                {/* The trust bar is the top of the footer. */}
                 <StorefrontFooter />
             </div>
             <PreviewNotice

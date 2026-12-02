@@ -23,6 +23,7 @@ export function ProductCardFrame({
     note,
     open,
     actions,
+    footer,
 }: {
     image: string | null;
     name: string;
@@ -37,9 +38,11 @@ export function ProductCardFrame({
     note?: ReactNode;
     open: (content: ReactNode) => ReactNode;
     actions?: ReactNode;
+    /** Pinned to the bottom of the card, e.g. the add-to-cart button. */
+    footer?: ReactNode;
 }) {
     return (
-        <article className="relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white transition-shadow hover:shadow-md">
+        <article className="relative flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white transition-shadow hover:shadow-md">
             {open(
                 <>
                     <span className="relative block">
@@ -66,11 +69,13 @@ export function ProductCardFrame({
                             )}
                             {money(price)}
                         </span>
-                        {wasPrice !== null && (
-                            <span className="block text-xs text-muted-ink line-through">
-                                {money(wasPrice)}
-                            </span>
-                        )}
+                        {/* The line is kept when there is no discount, so cards line up. */}
+                        <span
+                            aria-hidden={wasPrice === null}
+                            className={`block h-4 text-xs text-muted-ink line-through ${wasPrice === null ? 'invisible' : ''}`}
+                        >
+                            {wasPrice !== null && money(wasPrice)}
+                        </span>
                         <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-ink">
                             <span className="truncate">{shop}</span>
                             {verified && (
@@ -86,14 +91,18 @@ export function ProductCardFrame({
                                 {location}
                             </span>
                         )}
-                        {note}
+                        <span className="mt-0.5 block h-4">{note}</span>
                     </span>
                 </>,
             )}
+            {footer && <div className="mt-auto px-2.5 pb-2.5">{footer}</div>}
             {actions}
         </article>
     );
 }
+
+const cartButtonClass =
+    'flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-brand bg-brand-light text-[13px] font-semibold text-brand hover:bg-brand hover:text-white';
 
 export const cardActionClass =
     'absolute flex h-11 w-11 items-center justify-center rounded-full active:scale-95 motion-safe:transition-transform';
@@ -149,7 +158,6 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
             wasPrice={product.compareAtPrice}
             discountPercent={product.discountPercent}
             shop={product.seller}
-            location={product.location}
             verified={product.isVerified}
             open={(content) => (
                 <Link
@@ -160,8 +168,10 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
                 </Link>
             )}
             note={
-                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
-                    {product.rating !== null && (
+                <span className="flex items-center gap-x-2 overflow-hidden text-xs whitespace-nowrap">
+                    {product.rating === null ? (
+                        <span className="text-muted-ink">No reviews yet</span>
+                    ) : (
                         <span className="flex items-center gap-0.5 text-ink">
                             <Star
                                 aria-hidden="true"
@@ -185,6 +195,41 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
                     )}
                 </span>
             }
+            footer={
+                canQuickAdd ? (
+                    <button
+                        type="button"
+                        aria-label={`Add ${product.name} to cart`}
+                        onClick={() =>
+                            send(
+                                '/cart',
+                                { product_id: product.id, quantity: 1 },
+                                () =>
+                                    toast.success('Added to your cart', {
+                                        action: {
+                                            label: 'View cart',
+                                            onClick: () =>
+                                                router.visit('/cart'),
+                                        },
+                                    }),
+                            )
+                        }
+                        className={cartButtonClass}
+                    >
+                        <ShoppingCart aria-hidden="true" className="h-4 w-4" />
+                        Add to cart
+                    </button>
+                ) : (
+                    // Options or a minimum order are chosen on the product page.
+                    <Link
+                        href={`/product/${product.id}`}
+                        className={`${cartButtonClass} ${product.inStock ? '' : 'pointer-events-none opacity-50'}`}
+                        aria-disabled={!product.inStock}
+                    >
+                        {product.inStock ? 'Choose options' : 'Out of stock'}
+                    </Link>
+                )
+            }
             actions={
                 <>
                     <SaveButton
@@ -193,42 +238,6 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
                             send('/wishlist/toggle', { product_id: product.id })
                         }
                     />
-                    {canQuickAdd && (
-                        // Anchored to the bottom edge of the square image.
-                        <div className="pointer-events-none absolute inset-x-0 top-0 aspect-square">
-                            <button
-                                type="button"
-                                aria-label={`Add ${product.name} to cart`}
-                                onClick={() =>
-                                    send(
-                                        '/cart',
-                                        { product_id: product.id, quantity: 1 },
-                                        () =>
-                                            toast.success(
-                                                'Added to your cart',
-                                                {
-                                                    action: {
-                                                        label: 'View cart',
-                                                        onClick: () =>
-                                                            router.visit(
-                                                                '/cart',
-                                                            ),
-                                                    },
-                                                },
-                                            ),
-                                    )
-                                }
-                                className={`${cardActionClass} pointer-events-auto right-0.5 bottom-0.5`}
-                            >
-                                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand text-white shadow-sm">
-                                    <ShoppingCart
-                                        aria-hidden="true"
-                                        className="h-4.5 w-4.5"
-                                    />
-                                </span>
-                            </button>
-                        </div>
-                    )}
                 </>
             }
         />

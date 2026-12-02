@@ -94,7 +94,12 @@ class ProductFiltersTest extends TestCase
 
     public function test_deals_show_only_real_discounts_with_the_percentage(): void
     {
-        $this->product('Sale Bag', ['price' => '75000.00', 'compare_at_price' => '100000.00']);
+        // The homepage only shows products with a photo.
+        $this->product('Sale Bag', ['price' => '75000.00', 'compare_at_price' => '100000.00'])
+            ->images()->create([
+                'path' => 'products/x/a.webp', 'thumbnail_path' => 'products/x/a-thumb.webp',
+                'disk' => 'public', 'is_primary' => true, 'position' => 0,
+            ]);
         $this->product('Full Price Bag', ['price' => '75000.00']);
 
         $this->get('/category/fashion?deals=1')->assertInertia(fn (Assert $page) => $page

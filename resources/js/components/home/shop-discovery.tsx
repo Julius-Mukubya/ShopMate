@@ -1,9 +1,6 @@
-import { Link } from '@inertiajs/react';
 import { BadgeCheck, MapPin } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { PreviewShop } from '@/data/preview/preview-marketplace';
-import { categoryPhoto } from '@/lib/category-photos';
-import type { ShopData } from '@/lib/shop';
 
 type Shop = {
     key: string;
@@ -17,21 +14,6 @@ type Shop = {
 
 const action =
     'mt-2.5 flex min-h-11 w-full items-center justify-center rounded-lg border border-brand-soft bg-brand-light text-sm font-semibold text-brand-hover hover:bg-brand-soft';
-
-export const realShop = (shop: ShopData): Shop => ({
-    key: String(shop.id),
-    name: shop.name,
-    location: shop.location,
-    // Shops cannot upload a cover yet, so their category's photo stands in.
-    cover: categoryPhoto(shop.categoryId, 'wide'),
-    previews: shop.previews ?? [],
-    verified: shop.isVerified,
-    action: (
-        <Link href={`/suppliers/${shop.id}`} className={action}>
-            Visit shop
-        </Link>
-    ),
-});
 
 export const previewShop = (
     shop: PreviewShop,

@@ -87,18 +87,35 @@ class ProductCatalogPageTest extends TestCase
         $this->get(route('products.show', 'not-a-real-product'))->assertNotFound();
     }
 
-    public function test_the_homepage_groups_real_products_into_collections(): void
+    public function test_homepage_rows_never_repeat_a_product(): void
     {
-        $phone = $this->product('Phone', ['category' => 'gadget']);
-        $this->product('Dress', ['category' => 'fashion']);
-        $this->product('Waiting Radio', ['category' => 'gadget', 'status' => ProductStatus::PendingReview]);
+        $photo = function (Product $product): Product {
+            $product->images()->create([
+                'path' => "products/{$product->id}/a.webp", 'thumbnail_path' => "products/{$product->id}/a-thumb.webp",
+                'disk' => 'public', 'is_primary' => true, 'position' => 0,
+            ]);
 
-        $this->get(route('home'))
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('products', 2)
-                ->has('collections.gadget', 1)
-                ->where('collections.gadget.0.id', $phone->id)
-                ->has('collections.fashion', 1)
-                ->has('collections.home-living', 0));
+            return $product;
+        };
+        for ($i = 1; $i <= 7; $i++) {
+            $photo($this->product("Deal {$i}", ['compare_at_price' => '60000.00']));
+        }
+        for ($i = 1; $i <= 3; $i++) {
+            $photo($this->product("Local {$i}"))->details()->create(['name' => 'feature', 'value' => 'made-in-uganda']);
+        }
+        $this->product('No photo');
+        $this->product('Waiting', ['status' => ProductStatus::PendingReview]);
+
+        $this->get(route('home'))->assertInertia(function (Assert $page): void {
+            $props = $page->toArray()['props'];
+            $ids = [...array_column($props['deals'], 'id'), ...array_column($props['products'], 'id'), ...array_column($props['madeInUganda'], 'id')];
+
+            $this->assertCount(5, $props['deals']);
+            $this->assertCount(3, $props['madeInUganda']);
+            // The two deals left over, then nothing else with a photo.
+            $this->assertCount(2, $props['products']);
+            $this->assertSame($ids, array_values(array_unique($ids)));
+            $this->assertEqualsCanonicalizing($ids, $props['shownIds']);
+        });
     }
 }

@@ -9,11 +9,20 @@ import { viewedIds } from '@/lib/shopper';
  * Products this shopper looked at on this device, with today's prices.
  * Nothing shows for a first visit.
  */
-export default function RecentlyViewed() {
+export default function RecentlyViewed({
+    exclude,
+    minimum,
+}: {
+    /** Products already in another row on the page. */
+    exclude: number[];
+    minimum: number;
+}) {
     const [products, setProducts] = useState<ProductCardData[]>([]);
+    const excluded = exclude.join(',');
 
     useEffect(() => {
-        const ids = viewedIds();
+        const skip = new Set(excluded.split(',').map(Number));
+        const ids = viewedIds().filter((id) => !skip.has(id));
 
         if (ids.length === 0) return;
 
@@ -27,9 +36,9 @@ export default function RecentlyViewed() {
             .catch(() => {});
 
         return () => controller.abort();
-    }, []);
+    }, [excluded]);
 
-    if (products.length === 0) {
+    if (products.length < minimum) {
         return null;
     }
 

@@ -12,9 +12,12 @@ export function CategoryGrid({
 }) {
     return (
         <nav aria-label="Categories" className={className}>
-            <ul className="grid grid-cols-4 gap-y-2 md:grid-cols-8 lg:grid-cols-[repeat(auto-fit,minmax(6rem,1fr))]">
+            <ul className="flex [scrollbar-width:none] gap-1 overflow-x-auto md:grid md:grid-cols-8 md:gap-y-2 md:overflow-visible lg:grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] [&::-webkit-scrollbar]:hidden">
                 {tiles.map((tile) => (
-                    <li key={tile.label} className="min-w-0">
+                    <li
+                        key={tile.label}
+                        className="w-19 shrink-0 md:w-auto md:min-w-0"
+                    >
                         <Link
                             href={tile.href}
                             className="group flex flex-col items-center gap-1 rounded-lg py-1 active:opacity-70"

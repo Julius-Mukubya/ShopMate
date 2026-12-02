@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import Carousel from '@/components/marketplace/carousel';
 import {
+    assignCovers,
     FeaturedShopCard,
     NewShopCard,
     ShopGridCard,
@@ -18,7 +19,6 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
-import { categoryPhoto } from '@/lib/category-photos';
 import { Pagination } from '@/lib/shop';
 import type { Paginated } from '@/lib/shop';
 
@@ -64,31 +64,6 @@ const toQuery = (filters: Filters, view: string) =>
             view: view === 'list' ? 'list' : '',
         }).filter(([, value]) => value !== ''),
     );
-
-/**
- * Every shop shown gets its own cover: its product photo, else its
- * category's photo if no other shop on the page has it, else a plain tint.
- */
-function assignCovers(shops: DirectoryShop[]) {
-    const covers = new Map<number, string | null>();
-    const used = new Set<string>();
-
-    for (const shop of shops) {
-        if (covers.has(shop.id)) continue;
-
-        const choice = [
-            shop.cover,
-            categoryPhoto(shop.categoryId, 'wide'),
-        ].find(
-            (src): src is string => Boolean(src) && !used.has(src as string),
-        );
-
-        if (choice) used.add(choice);
-        covers.set(shop.id, choice ?? null);
-    }
-
-    return covers;
-}
 
 function Switch({
     checked,
