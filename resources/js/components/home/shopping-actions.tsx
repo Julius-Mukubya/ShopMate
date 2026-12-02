@@ -8,7 +8,6 @@ import {
     Store,
 } from 'lucide-react';
 import { useAccount } from '@/components/navigation/account-links';
-import type { RequestData } from '@/lib/shop';
 
 const chip =
     'flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-line bg-white px-3.5 text-[13px] font-medium text-ink active:bg-brand-light';
@@ -60,32 +59,6 @@ export function ShoppingShortcuts({ hasArrivals }: { hasArrivals: boolean }) {
     );
 }
 
-export function ProductRequestBanner() {
-    return (
-        <Link
-            href="/requests"
-            className="flex items-center gap-3 rounded-xl border border-brand-soft bg-brand-light p-3 active:bg-brand-soft lg:hidden"
-        >
-            <img
-                src="/images/illustrations/banners/requests.svg"
-                alt=""
-                width={72}
-                height={56}
-                className="h-14 w-18 shrink-0 object-contain"
-            />
-            <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-bold text-ink">
-                    Can’t find a product?
-                </span>
-                <span className="block text-[13px] text-slate-600">
-                    Tell sellers what you’re looking for.
-                </span>
-            </span>
-            <ArrowRight aria-hidden="true" className="h-5 w-5 text-brand" />
-        </Link>
-    );
-}
-
 /** The two cards beside the desktop carousel; side by side on tablets. */
 export function QuickActionCards() {
     const { sellHref } = useAccount();
@@ -131,28 +104,6 @@ export function QuickActionCards() {
                         height={64}
                         className="absolute right-1 bottom-1 h-14 w-24 object-contain"
                     />
-                </Link>
-            ))}
-        </div>
-    );
-}
-
-/** Real open requests, so shoppers and sellers can see the feature working. */
-export function OpenRequests({ requests }: { requests: RequestData[] }) {
-    if (requests.length === 0) {
-        return null;
-    }
-
-    return (
-        <div className="flex [scrollbar-width:none] items-center gap-2 overflow-x-auto text-[13px] [&::-webkit-scrollbar]:hidden">
-            <span className="shrink-0 text-slate-600">Buyers want:</span>
-            {requests.map((request) => (
-                <Link
-                    key={request.id}
-                    href={`/requests/${request.id}`}
-                    className="flex h-9 max-w-60 shrink-0 items-center rounded-full border border-line bg-white px-3 text-ink hover:border-brand"
-                >
-                    <span className="truncate">{request.title}</span>
                 </Link>
             ))}
         </div>

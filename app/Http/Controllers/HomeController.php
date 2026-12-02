@@ -22,19 +22,29 @@ class HomeController extends Controller
             return to_route('catalog.index', $query);
         }
 
-        $newest = fn (?string $category, int $limit) => Catalog::products()
+        $newest = fn (?string $category, int $limit, array $except = []) => Catalog::products()
             ->when($category !== null, fn ($q) => $q->where('category', $category))
+            ->when($except !== [], fn ($q) => $q->whereNotIn('products.id', $except))
             ->latest()
             ->orderByDesc('id')
             ->limit($limit)
             ->get()
             ->map(fn (Product $product): array => Catalog::card($product));
 
+        $products = $newest(null, 24);
+        // Category rows skip what "New arrivals" already shows above them.
+        $arrivals = $products->take(12)->pluck('id')->all();
+
         return Inertia::render('home', [
             // The first twelve are "New arrivals", the rest "Discover more".
-            'products' => $newest(null, 24),
+            'products' => $products,
             'collections' => collect(['gadget', 'fashion', 'home-living'])
-                ->mapWithKeys(fn (string $category): array => [$category => $newest($category, 6)]),
+                ->mapWithKeys(function (string $category) use ($newest, $arrivals): array {
+                    $others = $newest($category, 6, $arrivals);
+
+                    // A small catalogue repeats rather than leaving the row empty.
+                    return [$category => $others->count() >= 4 ? $others : $newest($category, 6)];
+                }),
             // Biggest discounts first; the row is hidden when there are none.
             'deals' => Catalog::products()
                 ->whereColumn('compare_at_price', '>', 'price')
@@ -42,6 +52,8 @@ class HomeController extends Controller
                 ->limit(12)
                 ->get()
                 ->map(fn (Product $product): array => Catalog::card($product)),
+            // Approved shop campaigns running today (Christmas, Black Friday…).
+            'campaigns' => Catalog::runningCampaigns(3),
             'shops' => Catalog::shops()
                 ->orderByDesc('is_verified')
                 ->orderByDesc('products_count')

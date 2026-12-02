@@ -23,6 +23,8 @@ type DetailDefinition = {
     multiple: boolean;
     /** Null for free text, such as brand. */
     options: Record<string, string> | null;
+    /** Only these types have it, e.g. sleeves for clothes. */
+    types?: string[];
 };
 
 type Props = {
@@ -91,6 +93,13 @@ export default function ProductForm({
             // One-choice details are sent as text, the others as lists.
             details: Object.fromEntries(
                 (category?.details ?? []).map((name) => {
+                    const types = details[name]?.types;
+
+                    // A field hidden for this type is cleared, not kept.
+                    if (types && !types.includes(data.subcategory)) {
+                        return [name, details[name]?.multiple ? [] : ''];
+                    }
+
                     const values = data.details[name] ?? [];
 
                     return [
@@ -344,7 +353,15 @@ export default function ProductForm({
                         {category.details.map((name) => {
                             const detail = details[name];
 
-                            if (!detail) return null;
+                            if (
+                                !detail ||
+                                (detail.types &&
+                                    !detail.types.includes(
+                                        form.data.subcategory,
+                                    ))
+                            ) {
+                                return null;
+                            }
 
                             if (detail.options === null) {
                                 return (

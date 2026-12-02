@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Campaign;
 use App\Models\Product;
 use App\Models\SellerProfile;
 use App\Models\SourcingRequest;
@@ -112,6 +113,67 @@ class Catalog
             ->filter()
             ->values()
             ->all();
+    }
+
+    /**
+     * Running campaigns that still have something to show, ending soonest
+     * first, as homepage cards.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function runningCampaigns(int $limit): array
+    {
+        $campaigns = Campaign::query()
+            ->running()
+            ->with(['seller.sellerProfile', 'products' => fn ($query) => $query->published()->with('primaryImage')])
+            ->orderBy('ends_on')
+            ->orderBy('id')
+            ->get();
+        $cards = [];
+
+        foreach ($campaigns as $campaign) {
+            if ($campaign->products->isEmpty()) {
+                continue;
+            }
+
+            $discounts = $campaign->products->map(fn (Product $product): int => $product->discountPercent() ?? 0);
+            $cards[] = [
+                ...self::campaign($campaign),
+                'productCount' => $campaign->products->count(),
+                'bestDiscount' => $discounts->max() ?: null,
+                'previews' => $campaign->products
+                    ->map(fn (Product $product): ?string => $product->primaryImage?->thumbnailUrl())
+                    ->filter()
+                    ->take(3)
+                    ->values()
+                    ->all(),
+            ];
+
+            if (count($cards) === $limit) {
+                break;
+            }
+        }
+
+        return $cards;
+    }
+
+    /** @return array<string, mixed> */
+    public static function campaign(Campaign $campaign): array
+    {
+        $profile = $campaign->seller->sellerProfile;
+
+        return [
+            'id' => $campaign->id,
+            'title' => $campaign->title,
+            'occasion' => $campaign->occasion,
+            'occasionLabel' => $campaign->occasionLabel(),
+            'description' => $campaign->description,
+            'startsOn' => $campaign->starts_on->toDateString(),
+            'endsOn' => $campaign->ends_on->toDateString(),
+            'shopId' => $campaign->seller_id,
+            'shopName' => $profile->business_name ?? $campaign->seller->name,
+            'shopVerified' => (bool) ($profile->is_verified ?? false),
+        ];
     }
 
     /** @return array<string, mixed> */

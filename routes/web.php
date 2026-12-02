@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\WorkspaceController;
 use App\Http\Controllers\Broker\ApplicationController as BrokerApplicationController;
 use App\Http\Controllers\Broker\ListingController as BrokerListingController;
 use App\Http\Controllers\Broker\WorkspaceController as BrokerWorkspaceController;
+use App\Http\Controllers\CampaignController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\DashboardController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\ProductCatalogController;
 use App\Http\Controllers\ProductReviewController;
 use App\Http\Controllers\Seller\BrokerApplicationController as SellerBrokerApplicationController;
 use App\Http\Controllers\Seller\BrokerSettingsController as SellerBrokerSettingsController;
+use App\Http\Controllers\Seller\CampaignController as SellerCampaignController;
 use App\Http\Controllers\Seller\OrderController as SellerOrderController;
 use App\Http\Controllers\Seller\ProductController;
 use App\Http\Controllers\Seller\StoreSettingsController as SellerStoreSettingsController;
@@ -45,6 +47,7 @@ Route::get('requests', [MarketplacePagesController::class, 'requests'])->name('r
 Route::get('requests/{requestId}', [MarketplacePagesController::class, 'requestDetail'])
     ->whereNumber('requestId')
     ->name('requests.show');
+Route::get('deals/{campaign}', [CampaignController::class, 'show'])->whereNumber('campaign')->name('campaigns.show');
 Route::get('products', [MarketplacePagesController::class, 'products'])->name('catalog.index');
 Route::get('product/{productId}', [MarketplacePagesController::class, 'productDetail'])
     ->whereNumber('productId')
@@ -74,6 +77,10 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('products/{product}', [ProductController::class, 'update'])->name('products.update');
         Route::post('products/{product}/archive', [ProductController::class, 'archive'])->name('products.archive');
         Route::post('products/{product}/restore', [ProductController::class, 'restore'])->name('products.restore');
+        Route::get('campaigns', [SellerCampaignController::class, 'index'])->name('campaigns.index');
+        Route::post('campaigns', [SellerCampaignController::class, 'store'])->name('campaigns.store');
+        Route::patch('campaigns/{campaign}', [SellerCampaignController::class, 'update'])->name('campaigns.update');
+        Route::delete('campaigns/{campaign}', [SellerCampaignController::class, 'destroy'])->name('campaigns.destroy');
         Route::patch('broker-settings', [SellerBrokerSettingsController::class, 'update'])->name('broker-settings.update');
         Route::post('brokers/{application}/approve', [SellerBrokerApplicationController::class, 'approve'])->name('brokers.approve');
         Route::post('brokers/{application}/reject', [SellerBrokerApplicationController::class, 'reject'])->name('brokers.reject');
@@ -117,6 +124,10 @@ Route::middleware(['auth'])->group(function () {
                     ->name('products.approve');
                 Route::post('products/{product}/reject', [OperationsModerationController::class, 'reject'])
                     ->name('products.reject');
+                Route::post('campaigns/{campaign}/approve', [OperationsModerationController::class, 'approveCampaign'])
+                    ->name('campaigns.approve');
+                Route::post('campaigns/{campaign}/reject', [OperationsModerationController::class, 'rejectCampaign'])
+                    ->name('campaigns.reject');
                 Route::post('dashboard/products/{product}/approve', [OperationsModerationController::class, 'approve'])
                     ->name('dashboard.products.approve');
                 Route::post('dashboard/products/{product}/reject', [OperationsModerationController::class, 'reject'])

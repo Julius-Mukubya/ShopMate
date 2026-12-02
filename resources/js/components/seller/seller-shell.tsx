@@ -9,12 +9,13 @@ export default function SellerShell({
     children,
 }: {
     title: string;
-    active: 'shop' | 'products';
+    active: 'shop' | 'products' | 'campaigns';
     children: ReactNode;
 }) {
     const links = [
         ['shop', '/seller/dashboard', 'My Shop'],
         ['products', '/seller/products', 'My Products'],
+        ['campaigns', '/seller/campaigns', 'Campaigns'],
     ] as const;
 
     return (

@@ -5,7 +5,9 @@ import {
     CategoryGrid,
     DesktopCategorySidebar,
 } from '@/components/home/categories';
+import CampaignCards from '@/components/home/campaigns';
 import HomeSection from '@/components/home/home-section';
+import { RequestBreak } from '@/components/home/page-breaks';
 import {
     PreviewBanner,
     PreviewNotice,
@@ -18,8 +20,6 @@ import ShopDiscovery, {
     realShop,
 } from '@/components/home/shop-discovery';
 import {
-    OpenRequests,
-    ProductRequestBanner,
     QuickActionCards,
     ShoppingShortcuts,
 } from '@/components/home/shopping-actions';
@@ -37,11 +37,13 @@ import {
 } from '@/data/home/home-content';
 import { previewMarketplace } from '@/data/preview/preview-marketplace';
 import type { PreviewProduct } from '@/data/preview/preview-marketplace';
+import type { CampaignCardData } from '@/lib/campaigns';
 import type { ProductCardData, RequestData, ShopData } from '@/lib/shop';
 
 type Props = {
     products: ProductCardData[];
     deals: ProductCardData[];
+    campaigns: CampaignCardData[];
     collections: Record<string, ProductCardData[]>;
     shops: ShopData[];
     requests: RequestData[];
@@ -69,6 +71,7 @@ const sample =
 export default function Home({
     products,
     deals,
+    campaigns,
     collections,
     shops,
     requests,
@@ -141,10 +144,14 @@ export default function Home({
                     </HomeSection>
 
                     <ShoppingShortcuts hasArrivals={arrivals.length > 0} />
-                    <ProductRequestBanner />
-                    <OpenRequests requests={requests} />
 
                     {preview && <PreviewBanner />}
+
+                    {!preview && campaigns.length > 0 && (
+                        <HomeSection title="Offers from shops">
+                            <CampaignCards campaigns={campaigns} />
+                        </HomeSection>
+                    )}
 
                     {!preview && deals.length > 0 && (
                         <HomeSection
@@ -173,6 +180,9 @@ export default function Home({
                             <MarketplaceEmptyState />
                         </div>
                     )}
+
+                    {/* A pause between product rows, before the collections. */}
+                    <RequestBreak requests={requests} />
 
                     {/* Shops come second on phones, after the collections on desktop. */}
                     {shopCards.length > 0 && (

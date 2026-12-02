@@ -11,6 +11,7 @@ use App\Enums\ProductStatus;
 use App\Enums\UserRole;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
+use App\Models\Campaign;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductReview;
@@ -107,17 +108,17 @@ class DemoMarketplaceSeeder extends Seeder
     private function details(): array
     {
         return [
-            'Kitenge Wrap Dress' => [['audience' => ['women'], 'condition' => ['new'], 'material' => ['kitenge'], 'occasion' => ['introduction', 'church', 'party'], 'feature' => ['made-in-uganda']], 100000],
-            'Men\'s Linen Shirt' => [['audience' => ['men'], 'condition' => ['new'], 'material' => ['linen'], 'occasion' => ['office', 'church', 'casual']]],
+            'Kitenge Wrap Dress' => [['audience' => ['women'], 'fit' => ['flowy'], 'sleeve' => ['short'], 'condition' => ['new'], 'material' => ['kitenge'], 'occasion' => ['introduction', 'church', 'party'], 'feature' => ['made-in-uganda']], 100000],
+            'Men\'s Linen Shirt' => [['audience' => ['men'], 'fit' => ['regular'], 'sleeve' => ['long'], 'condition' => ['new'], 'material' => ['linen'], 'occasion' => ['office', 'church', 'casual']]],
             'Leather Sandals' => [['audience' => ['unisex'], 'condition' => ['new'], 'material' => ['leather'], 'occasion' => ['casual'], 'feature' => ['made-in-uganda', 'handmade']]],
             'Woven Market Bag' => [['audience' => ['women'], 'condition' => ['new'], 'occasion' => ['casual'], 'feature' => ['made-in-uganda', 'handmade']]],
-            'Floral Maxi Dress' => [['audience' => ['women'], 'condition' => ['new'], 'material' => ['polyester'], 'occasion' => ['party', 'church', 'casual'], 'brand' => ['Zuri Wear']], 60000],
-            'White Floral Dress' => [['audience' => ['women'], 'condition' => ['new'], 'material' => ['cotton'], 'occasion' => ['church', 'casual'], 'brand' => ['Zuri Wear']]],
+            'Floral Maxi Dress' => [['audience' => ['women'], 'fit' => ['flowy'], 'sleeve' => ['sleeveless'], 'condition' => ['new'], 'material' => ['polyester'], 'occasion' => ['party', 'church', 'casual'], 'brand' => ['Zuri Wear']], 60000],
+            'White Floral Dress' => [['audience' => ['women'], 'fit' => ['fitted'], 'sleeve' => ['short'], 'condition' => ['new'], 'material' => ['cotton'], 'occasion' => ['church', 'casual'], 'brand' => ['Zuri Wear']]],
             'Brown Leather Handbag' => [['audience' => ['women'], 'condition' => ['new'], 'material' => ['leather'], 'occasion' => ['office', 'party']], 150000],
-            'Mitumba Denim Jeans' => [['audience' => ['unisex'], 'condition' => ['used'], 'material' => ['denim'], 'occasion' => ['casual']]],
-            'Cotton T-Shirt' => [['audience' => ['unisex'], 'condition' => ['new'], 'material' => ['cotton'], 'occasion' => ['casual'], 'feature' => ['made-in-uganda']]],
+            'Mitumba Denim Jeans' => [['audience' => ['unisex'], 'fit' => ['slim'], 'condition' => ['used'], 'material' => ['denim'], 'occasion' => ['casual']]],
+            'Cotton T-Shirt' => [['audience' => ['unisex'], 'fit' => ['regular'], 'sleeve' => ['short'], 'condition' => ['new'], 'material' => ['cotton'], 'occasion' => ['casual'], 'feature' => ['made-in-uganda']]],
             'Canvas Sneakers' => [['audience' => ['unisex'], 'condition' => ['used'], 'occasion' => ['casual', 'school']]],
-            'Men\'s Navy Suit' => [['audience' => ['men'], 'condition' => ['new'], 'material' => ['wool'], 'occasion' => ['wedding', 'introduction', 'office', 'graduation']], 420000],
+            'Men\'s Navy Suit' => [['audience' => ['men'], 'fit' => ['tailored'], 'condition' => ['new'], 'material' => ['wool'], 'occasion' => ['wedding', 'introduction', 'office', 'graduation']], 420000],
             'Beaded Necklace' => [['audience' => ['women'], 'condition' => ['new'], 'material' => ['beads'], 'occasion' => ['introduction', 'wedding', 'party'], 'feature' => ['made-in-uganda', 'handmade']]],
             'School Uniform Set' => [['audience' => ['girls', 'boys'], 'condition' => ['new'], 'feature' => ['made-in-uganda']]],
             'Dual SIM Smartphone 128GB' => [['brand' => ['Tecno'], 'condition' => ['new']]],
@@ -211,8 +212,49 @@ class DemoMarketplaceSeeder extends Seeder
         );
 
         $this->reviews($customers);
+        $this->campaigns($sellers);
         $this->requests($customers, $sellers, $brokers);
         $this->orders($customers);
+    }
+
+    /**
+     * Seasonal campaigns: three running now, one waiting for review. Dates
+     * are relative to today so the demo always has something live.
+     *
+     * @param  array<string, User>  $sellers
+     */
+    private function campaigns(array $sellers): void
+    {
+        $admin = User::query()->where('role', UserRole::Superadmin)->first();
+        $campaigns = [
+            ['demo.fashion', 'Christmas outfits for the whole family', 'christmas', 'Kitenge, linen and leather for church, visits and parties. Delivery within Kampala in two days.',
+                -1, 24, ProductStatus::Approved, ['Kitenge Wrap Dress', 'Men\'s Linen Shirt', 'Leather Sandals', 'Woven Market Bag']],
+            ['demo.boutique', 'End of year sale', 'clearance', 'Dresses, suits and bags at lower prices until the end of the year.',
+                0, 29, ProductStatus::Approved, ['Floral Maxi Dress', 'Brown Leather Handbag', 'Men\'s Navy Suit', 'Beaded Necklace']],
+            ['demo.home', 'Christmas at home', 'christmas', 'Get the house ready for visitors: bedding, cooking and decor.',
+                -2, 22, ProductStatus::Approved, ['Charcoal Saving Stove', 'Cotton Bedsheet Set', 'Mahogany Coffee Table']],
+            ['demo.electronics', 'Back to school tech', 'back-to-school', 'Lamps and power banks for evening study.',
+                55, 14, ProductStatus::PendingReview, ['Rechargeable Solar Lamp', '20000mAh Power Bank']],
+        ];
+
+        foreach ($campaigns as [$shop, $title, $occasion, $description, $startIn, $days, $status, $products]) {
+            $seller = $sellers[$shop];
+            $campaign = Campaign::query()->firstOrNew(['seller_id' => $seller->id, 'title' => $title]);
+            $campaign->fill([
+                'occasion' => $occasion,
+                'description' => $description,
+                'starts_on' => today()->addDays($startIn)->toDateString(),
+                'ends_on' => today()->addDays($startIn + $days)->toDateString(),
+            ]);
+            $campaign->seller_id = $seller->id;
+            $campaign->status = $status;
+            $campaign->reviewed_by = $status === ProductStatus::Approved ? $admin?->id : null;
+            $campaign->reviewed_at = $status === ProductStatus::Approved ? now() : null;
+            $campaign->save();
+            $campaign->products()->sync(
+                Product::query()->where('seller_id', $seller->id)->whereIn('name', $products)->pluck('id'),
+            );
+        }
     }
 
     private function user(string $email, string $name, UserRole $role): User

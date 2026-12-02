@@ -14,7 +14,7 @@ return [
         'baby-kids' => ['name' => 'Baby & Kids', 'subcategories' => ['Baby care', 'Toys', 'Kids clothing', 'School'], 'details' => ['audience', 'condition', 'brand', 'feature']],
         'hobbies' => ['name' => 'Hobbies', 'subcategories' => ['Crafts', 'Music', 'Games', 'Gardening'], 'details' => ['condition', 'brand', 'feature']],
         'pet-supplies' => ['name' => 'Pet Supplies', 'subcategories' => ['Pet food', 'Pet care', 'Pet toys'], 'details' => ['brand']],
-        'fashion' => ['name' => 'Fashion', 'subcategories' => ['Dresses', 'Tops & shirts', 'Trousers & skirts', 'Traditional wear', 'Suits', 'Shoes', 'Bags', 'Accessories'], 'details' => ['audience', 'condition', 'material', 'occasion', 'brand', 'feature']],
+        'fashion' => ['name' => 'Fashion', 'subcategories' => ['Dresses', 'Tops & shirts', 'Trousers & skirts', 'Traditional wear', 'Suits', 'Shoes', 'Bags', 'Accessories'], 'details' => ['audience', 'condition', 'fit', 'sleeve', 'material', 'occasion', 'brand', 'feature']],
         'sports-fitness' => ['name' => 'Sports & Fitness', 'subcategories' => ['Fitness', 'Team sports', 'Outdoor'], 'details' => ['audience', 'condition', 'brand']],
         'automotive' => ['name' => 'Automotive', 'subcategories' => ['Car parts', 'Motorcycle parts', 'Car care'], 'details' => ['brand', 'condition']],
         'books-stationery' => ['name' => 'Books & Stationery', 'subcategories' => ['Books', 'Office supplies', 'School supplies'], 'details' => ['condition', 'brand']],
@@ -57,6 +57,25 @@ return [
             'options' => [
                 'introduction' => 'Kwanjula / Introduction', 'wedding' => 'Wedding', 'graduation' => 'Graduation',
                 'church' => 'Church', 'office' => 'Office', 'casual' => 'Casual', 'party' => 'Party', 'school' => 'School',
+            ],
+        ],
+        'fit' => [
+            'label' => 'Fit',
+            'multiple' => false,
+            // Only clothes have a fit or sleeves; shoes and bags do not.
+            'types' => ['Dresses', 'Tops & shirts', 'Trousers & skirts', 'Traditional wear', 'Suits'],
+            'options' => [
+                'regular' => 'Regular', 'slim' => 'Slim', 'fitted' => 'Fitted', 'loose' => 'Loose / Relaxed',
+                'flowy' => 'Flowy', 'oversized' => 'Oversized', 'tailored' => 'Tailored',
+            ],
+        ],
+        'sleeve' => [
+            'label' => 'Sleeves',
+            'multiple' => false,
+            'types' => ['Dresses', 'Tops & shirts', 'Traditional wear'],
+            'options' => [
+                'sleeveless' => 'Sleeveless', 'short' => 'Short sleeve', 'three-quarter' => '3/4 sleeve',
+                'long' => 'Long sleeve', 'off-shoulder' => 'Off-shoulder', 'cap' => 'Cap sleeve',
             ],
         ],
         'brand' => [
