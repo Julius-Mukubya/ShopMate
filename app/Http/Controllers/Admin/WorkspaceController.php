@@ -89,7 +89,9 @@ class WorkspaceController extends Controller
                     : $order->seller->name,
                 'total' => (float) $order->gross_amount,
                 'status' => ucfirst(str_replace('_', ' ', $order->status->value)),
+                'statusKey' => $order->status->value,
                 'paymentStatus' => $order->payment_status->value,
+                'createdAt' => $order->created_at?->toDateString(),
             ])
             ->values()
             ->all();
@@ -103,6 +105,7 @@ class WorkspaceController extends Controller
                 'name' => $account->name,
                 'email' => $account->email,
                 'role' => $account->role->label(),
+                'roleKey' => $account->role->value,
                 'joinedAt' => $account->created_at?->toDateString(),
             ])
             ->values()
@@ -153,12 +156,43 @@ class WorkspaceController extends Controller
             'supportEmail' => (string) PlatformSetting::getValue('support_email', 'support@shopmate.ug'),
         ];
 
+        // Paid sales per day for the last two weeks, oldest first.
+        $since = now()->subDays(13)->startOfDay();
+        $paidByDay = Order::query()
+            ->where('payment_status', PaymentStatus::Successful)
+            ->where(fn ($query) => $query->where('paid_at', '>=', $since)
+                ->orWhere(fn ($query) => $query->whereNull('paid_at')->where('created_at', '>=', $since)))
+            ->get(['paid_at', 'created_at', 'gross_amount'])
+            ->groupBy(fn (Order $order): string => ($order->paid_at ?? $order->created_at)?->toDateString() ?? '')
+            ->map(fn ($orders): float => (float) $orders->sum('gross_amount'));
+        $salesTrend = collect(range(13, 0))
+            ->map(function (int $daysAgo) use ($paidByDay): array {
+                $date = now()->subDays($daysAgo)->toDateString();
+
+                return ['date' => $date, 'amount' => (float) ($paidByDay[$date] ?? 0)];
+            })
+            ->values()
+            ->all();
+
+        $orderStatusCounts = Order::query()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status')
+            ->map(fn ($total): int => (int) $total)
+            ->all();
+
         return Inertia::render('admin/dashboard', [
             'workspace' => $workspace,
             'actorName' => $user->name,
-            'initialSection' => $request->query('section') === 'catalog'
-                ? 'Catalog & Moderation'
-                : 'Overview',
+            'initialSection' => match ($request->query('section')) {
+                'catalog' => 'Catalog & Moderation',
+                'orders' => 'Orders',
+                'users' => 'Users',
+                'payouts' => 'Payouts',
+                'support' => 'Support',
+                'settings' => 'Settings',
+                default => 'Overview',
+            },
             'moderationProducts' => $moderationProducts,
             'liveStats' => $liveStats,
             'recentOrders' => $recentOrders,
@@ -166,6 +200,8 @@ class WorkspaceController extends Controller
             'dbPayouts' => $dbPayouts,
             'dbSupportCases' => $dbSupportCases,
             'dbPlatformSettings' => $dbPlatformSettings,
+            'salesTrend' => $salesTrend,
+            'orderStatusCounts' => $orderStatusCounts,
         ]);
     }
 }
