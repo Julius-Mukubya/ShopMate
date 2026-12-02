@@ -88,7 +88,7 @@ export default function MobileBottomNavigation() {
                     active={path.startsWith('/suppliers')}
                 />
                 <Item
-                    href={user ? '/cart' : '/login'}
+                    href="/cart"
                     label="Cart"
                     icon={ShoppingCart}
                     active={path.startsWith('/cart')}
@@ -117,7 +117,7 @@ export default function MobileBottomNavigation() {
                     <SheetDescription className="truncate text-muted-ink">
                         {user
                             ? user.email
-                            : 'Sign in to use your cart and see your orders.'}
+                            : 'Sign in at checkout or to see your orders.'}
                     </SheetDescription>
                     {!user && (
                         <div className="mt-3 grid grid-cols-2 gap-2">

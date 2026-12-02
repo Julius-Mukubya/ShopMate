@@ -135,12 +135,14 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
     const canQuickAdd =
         product.inStock && !product.hasOptions && product.minOrder <= 1;
 
+    // Guests can fill a cart (it moves to their account at sign-in);
+    // saving to the wishlist needs an account.
     const send = (
         url: string,
         data: Record<string, number>,
         onSuccess?: () => void,
     ) =>
-        signedIn
+        signedIn || url === '/cart'
             ? router.post(url, data, { preserveScroll: true, onSuccess })
             : router.visit('/login');
 

@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\CartItem;
 use App\Models\WishlistItem;
+use App\Services\CartService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -47,7 +48,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'cartCount' => $user !== null
                 ? (int) CartItem::query()->where('user_id', $user->id)->sum('quantity')
-                : 0,
+                : array_sum(array_column(app(CartService::class)->guestLines($request->session()), 'quantity')),
             'wishlistCount' => $user !== null
                 ? WishlistItem::query()->where('user_id', $user->id)->count()
                 : 0,

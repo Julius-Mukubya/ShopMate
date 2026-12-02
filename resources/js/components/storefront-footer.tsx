@@ -96,8 +96,16 @@ function ContactItem({
     );
 }
 
-/** The site footer, and the bottom navigation on phones. */
-export default function StorefrontFooter() {
+/**
+ * The site footer, and the bottom navigation on phones. Pages with their own
+ * bar fixed above the bottom menu (the product page) pass hasMobileActions so
+ * the footer is not hidden behind it.
+ */
+export default function StorefrontFooter({
+    hasMobileActions = false,
+}: {
+    hasMobileActions?: boolean;
+}) {
     const { user, sellHref } = useAccount();
     const live = !contact.placeholder;
     const digits = (value: string) => value.replace(/\D/g, '');
@@ -146,7 +154,7 @@ export default function StorefrontFooter() {
         <>
             <footer
                 id="footer"
-                className="mt-6 bg-ink pb-[calc(4.5rem+env(safe-area-inset-bottom))] text-sm text-slate-300 md:pb-0"
+                className={`mt-6 bg-ink text-sm text-slate-300 md:pb-0 ${hasMobileActions ? 'pb-[calc(9.5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(4.5rem+env(safe-area-inset-bottom))]'}`}
             >
                 {/* Promises: a light band that closes the page above. */}
                 <div className="border-b border-white/10 bg-brand">
