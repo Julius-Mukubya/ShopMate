@@ -1,7 +1,10 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ProductGrid } from '@/components/marketplace/product-card';
+import {
+    ProductGrid,
+    ProductGridSkeleton,
+} from '@/components/marketplace/product-card';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import { categoryPhoto } from '@/lib/category-photos';
 import {
@@ -36,6 +39,24 @@ export default function CatalogView({
 }: CatalogProps) {
     const [form, setForm] = useState(filters);
     const [open, setOpen] = useState(false);
+    const [loading, setLoading] = useState(false);
+
+    // Filters, sorting and pages reload this list: show placeholders meanwhile.
+    useEffect(() => {
+        const stopStart = router.on('start', (event) => {
+            const { method, url } = event.detail.visit;
+
+            if (method === 'get' && url.pathname === window.location.pathname) {
+                setLoading(true);
+            }
+        });
+        const stopFinish = router.on('finish', () => setLoading(false));
+
+        return () => {
+            stopStart();
+            stopFinish();
+        };
+    }, []);
     const category = categories.find((item) => item.id === form.category);
     const title =
         categories.find((item) => item.id === categoryId)?.name ??
@@ -242,7 +263,9 @@ export default function CatalogView({
                     )}
 
                     <div className="mt-5">
-                        {products.data.length > 0 ? (
+                        {loading ? (
+                            <ProductGridSkeleton />
+                        ) : products.data.length > 0 ? (
                             <ProductGrid products={products.data} />
                         ) : (
                             <EmptyState title="No products found">

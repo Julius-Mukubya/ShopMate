@@ -1,6 +1,8 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { BadgeCheck, Heart, Plus, Star } from 'lucide-react';
+import { BadgeCheck, Heart, ShoppingCart, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { toast } from 'sonner';
+import { Skeleton } from '@/components/ui/skeleton';
 import { money, Photo } from '@/lib/shop';
 import type { ProductCardData } from '@/lib/shop';
 
@@ -107,10 +109,19 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
     const canQuickAdd =
         product.inStock && !product.hasOptions && product.minOrder <= 1;
 
-    const send = (url: string, data: Record<string, number>) =>
+    const send = (
+        url: string,
+        data: Record<string, number>,
+        onSuccess?: () => void,
+    ) =>
         signedIn
-            ? router.post(url, data, { preserveScroll: true })
+            ? router.post(url, data, { preserveScroll: true, onSuccess })
             : router.visit('/login');
+
+    // The guide's rule: never show a product without a real photo.
+    if (!product.image) {
+        return null;
+    }
 
     return (
         <ProductCardFrame
@@ -170,17 +181,30 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
                                 type="button"
                                 aria-label={`Add ${product.name} to cart`}
                                 onClick={() =>
-                                    send('/cart', {
-                                        product_id: product.id,
-                                        quantity: 1,
-                                    })
+                                    send(
+                                        '/cart',
+                                        { product_id: product.id, quantity: 1 },
+                                        () =>
+                                            toast.success(
+                                                'Added to your cart',
+                                                {
+                                                    action: {
+                                                        label: 'View cart',
+                                                        onClick: () =>
+                                                            router.visit(
+                                                                '/cart',
+                                                            ),
+                                                    },
+                                                },
+                                            ),
+                                    )
                                 }
                                 className={`${cardActionClass} pointer-events-auto right-0.5 bottom-0.5`}
                             >
                                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand text-white shadow-sm">
-                                    <Plus
+                                    <ShoppingCart
                                         aria-hidden="true"
-                                        className="h-5 w-5"
+                                        className="h-4.5 w-4.5"
                                     />
                                 </span>
                             </button>
@@ -194,6 +218,38 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
 
 export const productGridClass =
     'grid grid-cols-2 gap-x-2.5 gap-y-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5 min-[90rem]:grid-cols-6';
+
+/** Same size as a ProductCard, shown while a list of products loads. */
+export function ProductCardSkeleton() {
+    return (
+        <div
+            aria-hidden="true"
+            className="flex flex-col overflow-hidden rounded-xl border border-line bg-white"
+        >
+            <Skeleton className="aspect-square w-full rounded-none bg-page" />
+            <div className="space-y-1.5 p-2.5">
+                <Skeleton className="h-3.5 w-full bg-page" />
+                <Skeleton className="h-3.5 w-2/3 bg-page" />
+                <Skeleton className="h-5 w-1/2 bg-page" />
+                <Skeleton className="h-3 w-3/4 bg-page" />
+            </div>
+        </div>
+    );
+}
+
+export function ProductGridSkeleton({ count = 12 }: { count?: number }) {
+    return (
+        <div
+            role="status"
+            aria-label="Loading products"
+            className={productGridClass}
+        >
+            {Array.from({ length: count }, (_, index) => (
+                <ProductCardSkeleton key={index} />
+            ))}
+        </div>
+    );
+}
 
 export function ProductGrid({ products }: { products: ProductCardData[] }) {
     return (
