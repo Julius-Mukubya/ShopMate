@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import RequestProductButton from '@/components/marketplace/request-product-dialog';
 import type { RequestData } from '@/lib/shop';
 
 /**
@@ -46,12 +47,9 @@ export function RequestBreak({ requests }: { requests: RequestData[] }) {
                     </div>
                 )}
             </div>
-            <Link
-                href="/requests"
-                className="flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-hover"
-            >
+            <RequestProductButton className="flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-hover">
                 Request a product
-            </Link>
+            </RequestProductButton>
         </section>
     );
 }

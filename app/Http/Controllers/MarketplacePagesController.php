@@ -122,6 +122,11 @@ class MarketplacePagesController extends Controller
         return Inertia::render('marketplace/requests', [
             'status' => $status,
             'categories' => Catalog::categories(),
+            // Filled in from the "Request a product" box.
+            'draft' => [
+                'open' => $request->query('new') === '1',
+                'title' => is_string($request->query('title')) ? mb_substr($request->query('title'), 0, 255) : '',
+            ],
             'requests' => SourcingRequest::query()
                 ->with('buyer:id,name')
                 ->withCount('offers')

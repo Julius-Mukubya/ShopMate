@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import RequestProductButton from '@/components/marketplace/request-product-dialog';
 
 export function MarketplaceEmptyState() {
     return (
@@ -16,12 +16,9 @@ export function MarketplaceEmptyState() {
                     Can’t find what you need? Request a product.
                 </p>
             </div>
-            <Link
-                href="/requests"
-                className="flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover"
-            >
+            <RequestProductButton className="flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover">
                 Request a product
-            </Link>
+            </RequestProductButton>
         </div>
     );
 }

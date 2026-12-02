@@ -99,6 +99,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::post('orders/checkout', [CheckoutController::class, 'store'])->name('orders.checkout');
     Route::get('payments/flutterwave/callback', [FlutterwaveController::class, 'callback'])->name('payments.flutterwave.callback');
+    Route::get('requests/new', [SourcingRequestController::class, 'create'])->name('requests.create');
     Route::post('requests', [SourcingRequestController::class, 'store'])->name('requests.store');
     Route::post('requests/{sourcingRequest}/offers', [SourcingRequestController::class, 'storeOffer'])->name('requests.offers.store');
     Route::post('requests/{sourcingRequest}/offers/{offer}/accept', [SourcingRequestController::class, 'acceptOffer'])->name('requests.offers.accept');
