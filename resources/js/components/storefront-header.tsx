@@ -1,5 +1,6 @@
 import DesktopHeader from '@/components/navigation/desktop-header';
 import MobileHeader from '@/components/navigation/mobile-header';
+import MiniCart from '@/components/cart/mini-cart';
 
 type Props = {
     searchQuery?: string;
@@ -22,6 +23,7 @@ export default function StorefrontHeader({
                 showLocation={showLocation}
             />
             <DesktopHeader searchQuery={searchQuery} />
+            <MiniCart />
         </>
     );
 }

@@ -25,6 +25,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useInitials } from '@/hooks/use-initials';
+import { openMiniCart, useMiniCart } from '@/hooks/use-mini-cart';
 
 const secondary = [
     { label: 'All products', href: '/products' },
@@ -134,6 +135,7 @@ export default function DesktopHeader({
     searchQuery?: string;
 }) {
     const { cartCount, sellHref } = useAccount();
+    const cartOpen = useMiniCart();
     const install = useInstallApp();
     const path = usePage().url.split(/[?#]/)[0];
 
@@ -158,8 +160,13 @@ export default function DesktopHeader({
                         <LocationSelector variant="compact" />
                     </div>
                     <NotificationsButton />
-                    <Link
-                        href="/cart"
+                    <button
+                        type="button"
+                        data-cart-trigger
+                        aria-haspopup="dialog"
+                        aria-controls="mini-cart"
+                        aria-expanded={cartOpen}
+                        onClick={(event) => openMiniCart(event.currentTarget)}
                         aria-label={`Cart, ${cartCount} items`}
                         className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-page"
                     >
@@ -168,7 +175,7 @@ export default function DesktopHeader({
                             className="h-5.5 w-5.5"
                         />
                         <CountBadge count={cartCount} />
-                    </Link>
+                    </button>
                     <AccountMenu />
                 </div>
             </div>

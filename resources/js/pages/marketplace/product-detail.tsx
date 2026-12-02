@@ -2,7 +2,6 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     BadgeCheck,
     Check,
-    CheckCheck,
     ChevronRight,
     Heart,
     MapPin,
@@ -57,6 +56,7 @@ import { Errors, money } from '@/lib/shop';
 import type { ProductCardData } from '@/lib/shop';
 import { cn } from '@/lib/utils';
 import type { ProductDetail } from '@/types/product-detail';
+import { openMiniCart } from '@/hooks/use-mini-cart';
 
 type Props = {
     productId: number;
@@ -161,13 +161,7 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                     router.visit('/cart/checkout');
                     return;
                 }
-                toast.success('Added to your cart', {
-                    position: 'top-center',
-                    action: {
-                        label: 'View cart',
-                        onClick: () => router.visit('/cart'),
-                    },
-                });
+                openMiniCart();
             },
         });
     }
@@ -460,18 +454,6 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                             </Button>
                         </div>
                         <Errors errors={cartForm.errors} />
-                        {cartCount > 0 && (
-                            <Button
-                                asChild
-                                variant="link"
-                                className="mt-1 h-11 w-full text-sm"
-                            >
-                                <Link href="/cart">
-                                    <CheckCheck className="size-4" />
-                                    View cart ({cartCount})
-                                </Link>
-                            </Button>
-                        )}
 
                         <section
                             id="delivery"

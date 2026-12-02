@@ -3,6 +3,7 @@ import { BadgeCheck, Heart, Plus, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { money, Photo } from '@/lib/shop';
 import type { ProductCardData } from '@/lib/shop';
+import { openMiniCart } from '@/hooks/use-mini-cart';
 
 /**
  * The look of a product card, shared by real products and the illustrative
@@ -19,6 +20,7 @@ export function ProductCardFrame({
     note,
     open,
     actions,
+    imageContent,
 }: {
     image: string | null;
     name: string;
@@ -30,16 +32,19 @@ export function ProductCardFrame({
     note?: ReactNode;
     open: (content: ReactNode) => ReactNode;
     actions?: ReactNode;
+    imageContent?: ReactNode;
 }) {
     return (
         <article className="relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white transition-shadow hover:shadow-md">
             {open(
                 <>
-                    <Photo
-                        src={image}
-                        alt={name}
-                        className="aspect-square w-full bg-page"
-                    />
+                    {imageContent ?? (
+                        <Photo
+                            src={image}
+                            alt={name}
+                            className="aspect-square w-full bg-page"
+                        />
+                    )}
                     <span className="block p-2.5">
                         <span className="line-clamp-2 min-h-[2.5em] text-[13px] leading-tight text-ink md:text-sm md:leading-tight">
                             {name}
@@ -100,7 +105,13 @@ export function SaveButton({
     );
 }
 
-export default function ProductCard({ product }: { product: ProductCardData }) {
+export default function ProductCard({
+    product,
+    imageContent,
+}: {
+    product: ProductCardData;
+    imageContent?: ReactNode;
+}) {
     const page = usePage<{ auth?: { user?: { id: number } | null } }>();
     const signedIn = Boolean(page.props.auth?.user);
     // Options and minimum orders need a choice, made on the product page.
@@ -109,11 +120,17 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
 
     const send = (url: string, data: Record<string, number>) =>
         signedIn || url === '/cart'
-            ? router.post(url, data, { preserveScroll: true })
+            ? router.post(url, data, {
+                  preserveScroll: true,
+                  onSuccess: () => {
+                      if (url === '/cart') openMiniCart();
+                  },
+              })
             : router.visit('/login');
 
     return (
         <ProductCardFrame
+            imageContent={imageContent}
             image={product.image}
             name={product.name}
             price={product.price}

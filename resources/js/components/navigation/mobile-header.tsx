@@ -4,6 +4,7 @@ import { useAccount } from '@/components/navigation/account-links';
 import LocationSelector from '@/components/navigation/location-selector';
 import MarketplaceSearch from '@/components/navigation/marketplace-search';
 import NotificationsButton from '@/components/navigation/notifications-button';
+import { openMiniCart, useMiniCart } from '@/hooks/use-mini-cart';
 
 export function CountBadge({ count }: { count: number }) {
     return count > 0 ? (
@@ -25,6 +26,7 @@ export default function MobileHeader({
     showLocation?: boolean;
 }) {
     const { cartCount } = useAccount();
+    const cartOpen = useMiniCart();
 
     return (
         <>
@@ -37,8 +39,13 @@ export default function MobileHeader({
                 </Link>
                 <div className="flex items-center">
                     <NotificationsButton />
-                    <Link
-                        href="/cart"
+                    <button
+                        type="button"
+                        data-cart-trigger
+                        aria-haspopup="dialog"
+                        aria-controls="mini-cart"
+                        aria-expanded={cartOpen}
+                        onClick={(event) => openMiniCart(event.currentTarget)}
                         aria-label={`Cart, ${cartCount} items`}
                         className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink active:bg-page"
                     >
@@ -47,7 +54,7 @@ export default function MobileHeader({
                             className="h-5.5 w-5.5"
                         />
                         <CountBadge count={cartCount} />
-                    </Link>
+                    </button>
                 </div>
             </header>
             <div className="sticky top-0 z-40 border-b border-line bg-white px-3.5 pt-1 pb-2 md:hidden">
