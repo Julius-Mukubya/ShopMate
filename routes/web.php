@@ -28,6 +28,7 @@ use App\Http\Controllers\Seller\CampaignController as SellerCampaignController;
 use App\Http\Controllers\Seller\OrderController as SellerOrderController;
 use App\Http\Controllers\Seller\ProductController;
 use App\Http\Controllers\Seller\StoreSettingsController as SellerStoreSettingsController;
+use App\Http\Controllers\SellerEntryController;
 use App\Http\Controllers\ShopFollowController;
 use App\Http\Controllers\SourcingRequestController;
 use App\Http\Controllers\StoreMessageController;
@@ -41,6 +42,8 @@ use Inertia\Inertia;
 
 Route::get('/', HomeController::class)->name('home');
 Route::get('help', [MarketplacePagesController::class, 'helpCenter'])->name('help');
+Route::get('sell', SellerEntryController::class)->name('sell');
+Route::get('sell/start', fn () => redirect()->route('sell'))->middleware('auth')->name('sell.start');
 Route::get('categories', [MarketplacePagesController::class, 'categoriesAll'])->name('categories.all');
 Route::get('category', [MarketplacePagesController::class, 'categoryIndex'])->name('categories.index');
 Route::get('category/{category}', [MarketplacePagesController::class, 'category'])

@@ -35,7 +35,7 @@ const faqs = [
     {
         category: 'Sellers',
         question: 'How do I start selling on ShopMate?',
-        answer: 'Sign up or open the Seller Dashboard to set up your storefront, list products, set broker markup limits, and track orders.',
+        answer: 'Open Sell on ShopMate, sign in or create an account, and send your shop details for review. Creating an account does not activate selling. Once selling access is enabled, the same link opens your Seller Dashboard to manage your store and products.',
     },
     {
         category: 'Orders & Support',
@@ -66,8 +66,8 @@ const quickLinks = [
     },
     {
         title: 'Sell on ShopMate',
-        description: 'Manage your store, products, and payouts.',
-        href: '/seller/dashboard',
+        description: 'Request selling access or open your seller dashboard.',
+        href: '/sell',
         icon: Store,
     },
 ];

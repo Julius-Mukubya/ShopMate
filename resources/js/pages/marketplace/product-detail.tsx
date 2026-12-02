@@ -58,6 +58,7 @@ import { Errors, money } from '@/lib/shop';
 import type { ProductCardData } from '@/lib/shop';
 import { cn } from '@/lib/utils';
 import type { ProductDetail } from '@/types/product-detail';
+import { openMiniCart } from '@/hooks/use-mini-cart';
 
 type Props = {
     productId: number;
@@ -164,13 +165,7 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                     router.visit('/cart/checkout');
                     return;
                 }
-                toast.success('Added to your cart', {
-                    position: 'top-center',
-                    action: {
-                        label: 'View cart',
-                        onClick: () => router.visit('/cart'),
-                    },
-                });
+                openMiniCart();
             },
         });
     }

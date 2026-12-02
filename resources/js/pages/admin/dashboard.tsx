@@ -109,6 +109,8 @@ type Props = {
         id: string;
         subject: string;
         customer: string;
+        customerEmail?: string;
+        message?: string;
         orderId: string | null;
         priority: string;
         age: string;
@@ -339,6 +341,34 @@ export default function AdminDashboard(props: Props) {
                                         {item.orderId &&
                                             ` · Order ${item.orderId}`}
                                     </p>
+                                    {item.message && (
+                                        <details className="mt-3 rounded-lg border border-line bg-page/60 p-3 text-sm">
+                                            <summary className="cursor-pointer font-medium">
+                                                View request details · #
+                                                {item.id}
+                                            </summary>
+                                            {item.customerEmail && (
+                                                <a
+                                                    href={`mailto:${item.customerEmail}`}
+                                                    className="mt-3 block font-medium break-all text-brand hover:underline"
+                                                >
+                                                    {item.customerEmail}
+                                                </a>
+                                            )}
+                                            <p className="mt-3 break-words whitespace-pre-wrap text-ink">
+                                                {item.message}
+                                            </p>
+                                            {item.subject ===
+                                                'Seller access request' && (
+                                                <p className="mt-3 text-xs text-amber-800">
+                                                    Resolving this request does
+                                                    not enable selling. An
+                                                    administrator must enable
+                                                    selling access separately.
+                                                </p>
+                                            )}
+                                        </details>
+                                    )}
                                 </div>
                                 <select
                                     aria-label={`Status of ${item.subject}`}

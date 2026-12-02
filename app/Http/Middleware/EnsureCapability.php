@@ -16,11 +16,18 @@ class EnsureCapability
     {
         $user = $request->user();
 
-        abort_unless($user instanceof User && match ($capability) {
+        $allowed = $user instanceof User && match ($capability) {
             'sell' => $user->canSell(),
             'broker' => $user->canBroker(),
             default => false,
-        }, Response::HTTP_FORBIDDEN);
+        };
+
+        if (! $allowed && $user instanceof User && $capability === 'sell'
+            && $request->isMethod('GET') && ! $request->expectsJson()) {
+            return redirect()->route('sell')->with('seller_access_required', true);
+        }
+
+        abort_unless($allowed, Response::HTTP_FORBIDDEN);
 
         return $next($request);
     }

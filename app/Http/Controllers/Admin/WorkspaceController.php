@@ -131,13 +131,17 @@ class WorkspaceController extends Controller
             ->all();
 
         $dbSupportCases = SupportCase::query()
-            ->with('user:id,name')
+            ->with('user:id,name,email')
             ->latest()
             ->get()
             ->map(fn (SupportCase $case): array => [
                 'id' => (string) $case->id,
                 'subject' => $case->subject,
                 'customer' => $case->user->name,
+                ...(in_array($workspace, ['Superadmin', 'Support'], true) ? [
+                    'customerEmail' => $case->user->email,
+                    'message' => $case->message,
+                ] : []),
                 'orderId' => $case->order_id ? (string) $case->order_id : null,
                 'priority' => $case->priority === 'high' ? 'High' : 'Normal',
                 'age' => $case->created_at?->diffForHumans() ?? 'Recently',

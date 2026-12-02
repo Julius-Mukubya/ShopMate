@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { money, Photo } from '@/lib/shop';
 import type { ProductCardData } from '@/lib/shop';
+import { openMiniCart } from '@/hooks/use-mini-cart';
 
 /**
  * The look of a product card, shared by real products and the illustrative
@@ -23,6 +24,7 @@ export function ProductCardFrame({
     note,
     open,
     actions,
+    imageContent,
     footer,
 }: {
     image: string | null;
@@ -38,6 +40,7 @@ export function ProductCardFrame({
     note?: ReactNode;
     open: (content: ReactNode) => ReactNode;
     actions?: ReactNode;
+    imageContent?: ReactNode;
     /** Pinned to the bottom of the card, e.g. the add-to-cart button. */
     footer?: ReactNode;
 }) {
@@ -46,11 +49,13 @@ export function ProductCardFrame({
             {open(
                 <>
                     <span className="relative block">
-                        <Photo
-                            src={image}
-                            alt={name}
-                            className="aspect-square w-full bg-page"
-                        />
+                        {imageContent ?? (
+                            <Photo
+                                src={image}
+                                alt={name}
+                                className="aspect-square w-full bg-page"
+                            />
+                        )}
                         {discountPercent !== null && (
                             <span className="absolute top-2 left-2 rounded-md bg-orange-500 px-1.5 py-0.5 text-xs font-bold text-white">
                                 -{discountPercent}%
@@ -128,7 +133,13 @@ export function SaveButton({
     );
 }
 
-export default function ProductCard({ product }: { product: ProductCardData }) {
+export default function ProductCard({
+    product,
+    imageContent,
+}: {
+    product: ProductCardData;
+    imageContent?: ReactNode;
+}) {
     const page = usePage<{ auth?: { user?: { id: number } | null } }>();
     const signedIn = Boolean(page.props.auth?.user);
     // Every card offers "Add to cart". A size or colour has to be picked
@@ -143,7 +154,13 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
         onSuccess?: () => void,
     ) =>
         signedIn || url === '/cart'
-            ? router.post(url, data, { preserveScroll: true, onSuccess })
+            ? router.post(url, data, {
+                  preserveScroll: true,
+                  onSuccess: () => {
+                      if (url === '/cart') openMiniCart();
+                      onSuccess?.();
+                  },
+              })
             : router.visit('/login');
 
     // The guide's rule: never show a product without a real photo.
@@ -153,6 +170,7 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
 
     return (
         <ProductCardFrame
+            imageContent={imageContent}
             image={product.image}
             name={product.name}
             price={product.price}

@@ -25,14 +25,11 @@ export function useAccount() {
         cartCount?: number;
     }>().props;
     const user = auth?.user ?? null;
-    const sells = user?.role === 'seller' || Boolean(user?.can_sell);
 
     return {
         user,
         cartCount,
-        // There is no self-service way to open a shop yet, so people who do
-        // not sell are sent to the help page.
-        sellHref: sells ? '/seller/dashboard' : '/help',
+        sellHref: '/sell',
     };
 }
 
