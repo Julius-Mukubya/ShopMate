@@ -25,7 +25,7 @@
                 background-color: oklch(1 0 0);
             }
 
-            html.dark {
+            html.dark:has(body:not(.theme-light)) {
                 background-color: oklch(0.145 0.028 262);
             }
         </style>
@@ -59,7 +59,9 @@
             <title>{{ config('app.name', 'ShopMate') }}</title>
         </x-inertia::head>
     </head>
-    <body class="font-sans antialiased">
+    {{-- The shop is designed light. Only the Settings pages, where the appearance
+         is chosen, follow dark mode. Kept in step on visits by resources/js/app.tsx. --}}
+    <body @class(['font-sans antialiased', 'theme-light' => ! str_starts_with($page['component'] ?? '', 'settings/')])>
         <x-inertia::app />
         <script>
             if ('serviceWorker' in navigator) {
