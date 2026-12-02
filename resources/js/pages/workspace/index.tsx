@@ -1,6 +1,16 @@
 import { Link, usePage } from '@inertiajs/react';
 import { ArrowRight, Check, Circle, Package, Plus, Store } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
 import WorkspaceShell from '@/components/workspace-shell';
 import type { WorkspaceContext } from '@/types/workspace';
 
@@ -49,7 +59,7 @@ export default function WorkspaceOverview({ summary }: { summary: Summary }) {
                     <h1 className="mt-2 text-2xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">
                         {shop?.name ?? 'Welcome to your workspace'}
                     </h1>
-                    <p className="mt-2 text-sm leading-relaxed text-muted-ink">
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                         {shop
                             ? 'Keep your shop details and products up to date.'
                             : 'Open a shop using the account you already have.'}
@@ -73,129 +83,142 @@ export default function WorkspaceOverview({ summary }: { summary: Summary }) {
                             count: summary.pendingProducts,
                         },
                     ].map((item) => (
-                        <div
-                            key={item.label}
-                            className="rounded-xl border border-line bg-white p-5"
-                        >
-                            <p className="text-sm text-muted-ink">
-                                {item.label}
-                            </p>
-                            <p className="mt-3 text-3xl font-bold tabular-nums">
-                                {item.count}
-                            </p>
-                        </div>
+                        <Card key={item.label} className="shadow-none">
+                            <CardHeader>
+                                <CardDescription>{item.label}</CardDescription>
+                                <CardTitle className="text-3xl leading-normal tabular-nums">
+                                    {item.count}
+                                </CardTitle>
+                            </CardHeader>
+                        </Card>
                     ))}
                 </div>
             )}
-            <section
+            <Card
+                role="region"
                 aria-labelledby="setup-heading"
-                className="overflow-hidden rounded-2xl border border-line bg-white"
+                className="gap-0 overflow-hidden rounded-2xl py-0 shadow-none"
             >
-                <div className="border-b border-line p-5 sm:p-6">
-                    <h2 id="setup-heading" className="text-lg font-semibold">
-                        Set up your shop
-                    </h2>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-ink">
+                <CardHeader className="p-5 sm:p-6">
+                    <CardTitle>
+                        <h2
+                            id="setup-heading"
+                            className="text-lg leading-normal"
+                        >
+                            Set up your shop
+                        </h2>
+                    </CardTitle>
+                    <CardDescription>
                         Start with your shop, then add the products you sell.
-                    </p>
-                </div>
-                {steps.length ? (
-                    <ul className="divide-y divide-line">
-                        {steps.map((step) => (
-                            <li
-                                key={step.name}
-                                className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:gap-4 sm:p-6"
-                            >
-                                <div className="flex min-w-0 flex-1 gap-3">
-                                    {step.complete ? (
-                                        <span
-                                            className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-light text-primary"
-                                            aria-label="Complete"
-                                        >
-                                            <Check
-                                                className="size-4"
+                    </CardDescription>
+                </CardHeader>
+                <Separator />
+                <CardContent className="p-0">
+                    {steps.length ? (
+                        <ul className="divide-y divide-border">
+                            {steps.map((step) => (
+                                <li
+                                    key={step.name}
+                                    className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:gap-4 sm:p-6"
+                                >
+                                    <div className="flex min-w-0 flex-1 gap-3">
+                                        {step.complete ? (
+                                            <Badge
+                                                variant="secondary"
+                                                role="img"
+                                                aria-label="Complete"
+                                                className="mt-0.5 size-6 shrink-0 justify-center rounded-full bg-brand-light p-0 text-primary"
+                                            >
+                                                <Check
+                                                    className="size-4"
+                                                    aria-hidden="true"
+                                                />
+                                            </Badge>
+                                        ) : (
+                                            <Circle
+                                                className="mt-0.5 size-6 shrink-0 text-muted-foreground/40"
                                                 aria-hidden="true"
                                             />
-                                        </span>
-                                    ) : (
-                                        <Circle
-                                            className="mt-0.5 size-6 shrink-0 text-gray-300"
-                                            aria-hidden="true"
-                                        />
-                                    )}
-                                    <div className="min-w-0">
-                                        <h3 className="text-sm font-semibold">
-                                            {step.name}
-                                            <span className="sr-only">
-                                                {step.complete
-                                                    ? ', complete'
-                                                    : step.complete === null &&
-                                                        shop
-                                                      ? ', status unavailable'
-                                                      : ', not completed'}
-                                            </span>
-                                        </h3>
-                                        <p className="mt-1 text-sm leading-relaxed [overflow-wrap:anywhere] text-muted-ink">
-                                            {step.detail}
-                                        </p>
+                                        )}
+                                        <div className="min-w-0">
+                                            <h3 className="text-sm font-semibold">
+                                                {step.name}
+                                                <span className="sr-only">
+                                                    {step.complete
+                                                        ? ', complete'
+                                                        : step.complete ===
+                                                                null && shop
+                                                          ? ', status unavailable'
+                                                          : ', not completed'}
+                                                </span>
+                                            </h3>
+                                            <p className="mt-1 text-sm leading-relaxed [overflow-wrap:anywhere] text-muted-foreground">
+                                                {step.detail}
+                                            </p>
+                                        </div>
                                     </div>
-                                </div>
-                                {step.href && (
-                                    <Link
-                                        href={
-                                            step.name ===
-                                                'Add your first product' &&
-                                            productCount === 0
-                                                ? '/seller/products/create'
-                                                : step.href
-                                        }
-                                        className="inline-flex min-h-11 shrink-0 items-center gap-2 self-start rounded-lg px-2 text-sm font-semibold text-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-                                    >
-                                        {step.action}
-                                        <ArrowRight
-                                            className="size-4"
-                                            aria-hidden="true"
-                                        />
-                                    </Link>
-                                )}
-                            </li>
-                        ))}
-                    </ul>
-                ) : (
-                    <p className="p-6 text-sm text-muted-ink">
-                        Workspace details are currently unavailable. Refresh the
-                        page to try again.
-                    </p>
-                )}
-            </section>
+                                    {step.href && (
+                                        <Button
+                                            asChild
+                                            variant="link"
+                                            className="min-h-11 shrink-0 self-start px-2"
+                                        >
+                                            <Link
+                                                href={
+                                                    step.name ===
+                                                        'Add your first product' &&
+                                                    productCount === 0
+                                                        ? '/seller/products/create'
+                                                        : step.href
+                                                }
+                                            >
+                                                {step.action}
+                                                <ArrowRight aria-hidden="true" />
+                                            </Link>
+                                        </Button>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <Alert className="m-5 w-auto">
+                            <AlertTitle>Workspace unavailable</AlertTitle>
+                            <AlertDescription>
+                                Workspace details are currently unavailable.
+                                Refresh the page to try again.
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                </CardContent>
+            </Card>
             {workspaceContext && !shop && (
-                <section className="mt-6 flex items-start gap-4 rounded-xl border border-dashed border-line p-5">
-                    <Store
-                        className="mt-1 size-7 shrink-0 text-gray-400"
-                        aria-hidden="true"
-                    />
-                    <div>
-                        <h2 className="font-semibold">Your shop starts here</h2>
-                        <p className="mt-1 text-sm leading-relaxed text-muted-ink">
-                            Choose a name and tell customers what you offer. You
-                            can finish the optional details later.
-                        </p>
-                    </div>
-                </section>
+                <Alert
+                    role="status"
+                    className="mt-6 border-dashed bg-transparent"
+                >
+                    <Store aria-hidden="true" />
+                    <AlertTitle>
+                        <h2>Your shop starts here</h2>
+                    </AlertTitle>
+                    <AlertDescription>
+                        Choose a name and tell customers what you offer. You can
+                        finish the optional details later.
+                    </AlertDescription>
+                </Alert>
             )}
             {shop && productCount === 0 && (
-                <section className="mt-6 flex items-start gap-4 rounded-xl border border-dashed border-line p-5">
-                    <Package
-                        className="mt-1 size-7 shrink-0 text-gray-400"
-                        aria-hidden="true"
-                    />
-                    <div>
-                        <h2 className="font-semibold">No products yet</h2>
-                        <p className="mt-1 text-sm leading-relaxed text-muted-ink">
-                            Add your first product when you’re ready.
-                        </p>
-                    </div>
-                </section>
+                <Alert
+                    role="status"
+                    className="mt-6 border-dashed bg-transparent"
+                >
+                    <Package aria-hidden="true" />
+                    <AlertTitle>
+                        <h2>No products yet</h2>
+                    </AlertTitle>
+                    <AlertDescription>
+                        Add your first product when you’re ready.
+                    </AlertDescription>
+                </Alert>
             )}
         </WorkspaceShell>
     );

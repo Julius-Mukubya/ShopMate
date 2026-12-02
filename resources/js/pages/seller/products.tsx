@@ -1,13 +1,19 @@
 import { Link, router } from '@inertiajs/react';
+import { useRef, useState } from 'react';
 import SellerShell from '@/components/seller/seller-shell';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import {
-    buttonClass,
-    EmptyState,
-    label,
-    money,
-    Photo,
-    secondaryButtonClass,
-} from '@/lib/shop';
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { label, money, Photo } from '@/lib/shop';
 
 type Row = {
     id: number;
@@ -19,121 +25,197 @@ type Row = {
     stock: number | null;
     options: number;
 };
-
-type Props = {
+export default function SellerProducts({
+    products,
+    archived,
+}: {
     products: Row[];
     archived: boolean;
-};
-
-export default function SellerProducts({ products, archived }: Props) {
+}) {
+    const [archiveTarget, setArchiveTarget] = useState<Row | null>(null);
+    const archiveTrigger = useRef<HTMLButtonElement | null>(null);
     const change = (product: Row, action: 'archive' | 'restore') =>
         router.post(
             `/seller/products/${product.id}/${action}`,
             {},
             { preserveScroll: true },
         );
-
     return (
         <SellerShell title="My Products" active="products">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <h1 className="text-xl font-bold">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                <h1 className="text-2xl font-bold">
                     {archived ? 'Archived products' : 'My Products'}
                 </h1>
-                <div className="flex gap-2">
-                    <Link
-                        href={
-                            archived
-                                ? '/seller/products'
-                                : '/seller/products?archived=1'
-                        }
-                        className={secondaryButtonClass}
-                    >
-                        {archived ? 'Current' : 'Archived'}
-                    </Link>
-                    <Link
-                        href="/seller/products/create"
-                        className={buttonClass}
-                    >
-                        Add product
-                    </Link>
+                <div className="flex flex-wrap gap-2">
+                    <Button asChild variant="outline" className="min-h-11">
+                        <Link
+                            href={
+                                archived
+                                    ? '/seller/products'
+                                    : '/seller/products?archived=1'
+                            }
+                        >
+                            {archived ? 'Current' : 'Archived'}
+                        </Link>
+                    </Button>
+                    <Button asChild className="min-h-11">
+                        <Link href="/seller/products/create">Add product</Link>
+                    </Button>
                 </div>
             </div>
-
             {products.length === 0 && (
-                <EmptyState
-                    title={archived ? 'Nothing archived' : 'No products yet'}
-                />
+                <Alert role="status">
+                    <AlertTitle>
+                        <h2>
+                            {archived ? 'Nothing archived' : 'No products yet'}
+                        </h2>
+                    </AlertTitle>
+                    <AlertDescription>
+                        {archived
+                            ? 'Products you archive will appear here.'
+                            : 'Add a product when you’re ready to start your catalog.'}
+                    </AlertDescription>
+                </Alert>
             )}
-
-            <ul className="space-y-3">
+            <ul className="space-y-4">
                 {products.map((product) => (
-                    <li
-                        key={product.id}
-                        className="flex gap-3 rounded-xl border border-gray-200 bg-white p-3"
-                    >
-                        <Photo
-                            src={product.image}
-                            alt={product.name}
-                            className="h-20 w-20 shrink-0 rounded-lg"
-                        />
-                        <div className="min-w-0 flex-1">
-                            <p className="font-semibold">{product.name}</p>
-                            <p className="text-sm font-bold text-primary">
-                                {money(product.price)}
-                            </p>
-                            <p className="text-xs text-gray-600">
-                                {product.status === 'approved'
-                                    ? 'Published'
-                                    : label(product.status)}
-                                {' · '}
-                                {product.stock === null
-                                    ? 'Stock not entered'
-                                    : `${product.stock} available`}
-                                {product.options > 0 &&
-                                    ` · ${product.options} options`}
-                            </p>
-                            {product.moderationNote && (
-                                <p className="text-xs text-red-600">
-                                    {product.moderationNote}
-                                </p>
-                            )}
-                            <div className="mt-2 flex flex-wrap gap-2">
-                                {archived ? (
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            change(product, 'restore')
-                                        }
-                                        className={secondaryButtonClass}
-                                    >
-                                        Restore
-                                    </button>
-                                ) : (
-                                    <>
-                                        <Link
-                                            href={`/seller/products/${product.id}/edit`}
-                                            className={secondaryButtonClass}
-                                        >
-                                            Edit
-                                        </Link>
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                window.confirm(
-                                                    `Stop selling ${product.name}? Past orders are kept.`,
-                                                ) && change(product, 'archive')
+                    <li key={product.id}>
+                        <Card className="py-4 shadow-none">
+                            <CardContent className="flex gap-3 px-4 sm:gap-5">
+                                <Photo
+                                    src={product.image}
+                                    alt={product.name}
+                                    className="size-20 shrink-0 rounded-lg"
+                                />
+                                <div className="min-w-0 flex-1">
+                                    <h2 className="font-semibold [overflow-wrap:anywhere]">
+                                        {product.name}
+                                    </h2>
+                                    <p className="mt-1 text-sm font-bold text-primary">
+                                        {money(product.price)}
+                                    </p>
+                                    <div className="my-2 flex flex-wrap items-center gap-2">
+                                        <Badge
+                                            variant={
+                                                product.status === 'approved'
+                                                    ? 'secondary'
+                                                    : 'outline'
                                             }
-                                            className={secondaryButtonClass}
                                         >
-                                            Archive
-                                        </button>
-                                    </>
-                                )}
-                            </div>
-                        </div>
+                                            {product.status === 'approved'
+                                                ? 'Published'
+                                                : label(product.status)}
+                                        </Badge>
+                                        <span className="text-xs text-muted-foreground">
+                                            {product.stock === null
+                                                ? 'Stock not entered'
+                                                : `${product.stock} available`}
+                                            {product.options > 0 &&
+                                                ` · ${product.options} options`}
+                                        </span>
+                                    </div>
+                                    {product.moderationNote && (
+                                        <Alert
+                                            variant="destructive"
+                                            className="my-3"
+                                        >
+                                            <AlertDescription>
+                                                {product.moderationNote}
+                                            </AlertDescription>
+                                        </Alert>
+                                    )}
+                                    <div className="flex flex-wrap gap-2">
+                                        {archived ? (
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                className="min-h-11"
+                                                onClick={() =>
+                                                    change(product, 'restore')
+                                                }
+                                            >
+                                                Restore
+                                            </Button>
+                                        ) : (
+                                            <>
+                                                <Button
+                                                    asChild
+                                                    variant="outline"
+                                                    className="min-h-11"
+                                                >
+                                                    <Link
+                                                        href={`/seller/products/${product.id}/edit`}
+                                                    >
+                                                        Edit
+                                                    </Link>
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    className="min-h-11"
+                                                    onClick={(event) => {
+                                                        archiveTrigger.current =
+                                                            event.currentTarget;
+                                                        setArchiveTarget(
+                                                            product,
+                                                        );
+                                                    }}
+                                                >
+                                                    Archive
+                                                </Button>
+                                            </>
+                                        )}
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
                     </li>
                 ))}
             </ul>
+            <Dialog
+                open={archiveTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open) setArchiveTarget(null);
+                }}
+            >
+                <DialogContent
+                    onCloseAutoFocus={(event) => {
+                        if (archiveTrigger.current?.isConnected) {
+                            event.preventDefault();
+                            archiveTrigger.current.focus();
+                        }
+                    }}
+                >
+                    <DialogHeader>
+                        <DialogTitle>Archive product?</DialogTitle>
+                        <DialogDescription>
+                            Stop selling {archiveTarget?.name}? Past orders are
+                            kept.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            type="button"
+                            className="min-h-11"
+                            onClick={() => setArchiveTarget(null)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            className="min-h-11"
+                            onClick={() => {
+                                if (archiveTarget)
+                                    change(archiveTarget, 'archive');
+                                setArchiveTarget(null);
+                            }}
+                        >
+                            Archive product
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </SellerShell>
     );
 }

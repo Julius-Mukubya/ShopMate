@@ -6,6 +6,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import type { Category } from '@/lib/shop';
 
 export type ShopDetails = {
@@ -47,12 +56,12 @@ export default function ShopDetailsForm({
             className="space-y-6"
         >
             {Object.keys(form.errors).length > 0 && (
-                <p
-                    role="alert"
-                    className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-                >
-                    Please check the highlighted fields below.
-                </p>
+                <Alert variant="destructive">
+                    <AlertTitle>Check your shop details</AlertTitle>
+                    <AlertDescription>
+                        Please check the highlighted fields below.
+                    </AlertDescription>
+                </Alert>
             )}
             <div className="space-y-2">
                 <Label htmlFor="business-name">Shop name</Label>
@@ -90,32 +99,47 @@ export default function ShopDetailsForm({
                         (optional)
                     </span>
                 </Label>
-                <select
-                    id="shop-category"
+                <Select
                     name="category"
-                    value={form.data.category}
-                    onChange={(e) => form.setData('category', e.target.value)}
-                    className="min-h-12 w-full rounded-md border border-input bg-white px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    aria-invalid={Boolean(form.errors.category)}
-                    aria-describedby={
-                        form.errors.category ? 'shop-category-error' : undefined
+                    value={form.data.category || '__none__'}
+                    onValueChange={(value) =>
+                        form.setData(
+                            'category',
+                            value === '__none__' ? '' : value,
+                        )
                     }
                 >
-                    <option value="">Choose a category</option>
-                    {form.data.category &&
-                        !categories.some(
-                            (item) => item.id === form.data.category,
-                        ) && (
-                            <option value={form.data.category}>
-                                {form.data.category}
-                            </option>
-                        )}
-                    {categories.map((item) => (
-                        <option key={item.id} value={item.id}>
-                            {item.name}
-                        </option>
-                    ))}
-                </select>
+                    <SelectTrigger
+                        id="shop-category"
+                        className="min-h-12 w-full"
+                        aria-invalid={Boolean(form.errors.category)}
+                        aria-describedby={
+                            form.errors.category
+                                ? 'shop-category-error'
+                                : undefined
+                        }
+                    >
+                        <SelectValue placeholder="Choose a category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="__none__">
+                            Choose a category
+                        </SelectItem>
+                        {form.data.category &&
+                            !categories.some(
+                                (item) => item.id === form.data.category,
+                            ) && (
+                                <SelectItem value={form.data.category}>
+                                    {form.data.category}
+                                </SelectItem>
+                            )}
+                        {categories.map((item) => (
+                            <SelectItem key={item.id} value={item.id}>
+                                {item.name}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
                 <InputError
                     id="shop-category-error"
                     message={form.errors.category}
@@ -159,7 +183,7 @@ export default function ShopDetailsForm({
                         (optional)
                     </span>
                 </Label>
-                <textarea
+                <Textarea
                     id="shop-description"
                     name="description"
                     rows={4}
@@ -169,7 +193,7 @@ export default function ShopDetailsForm({
                         form.setData('description', e.target.value)
                     }
                     placeholder="Tell customers what your shop offers."
-                    className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="min-h-28"
                     aria-invalid={Boolean(form.errors.description)}
                     aria-describedby={
                         form.errors.description
@@ -196,13 +220,13 @@ export default function ShopDetailsForm({
                     <InputError key={key} message={error} />
                 ))}
             {form.recentlySuccessful && shop && (
-                <p
+                <Alert
                     role="status"
-                    className="flex items-center gap-2 text-sm text-green-700"
+                    className="border-primary/20 bg-brand-light"
                 >
-                    <Check className="size-4" aria-hidden="true" />
-                    Shop details saved.
-                </p>
+                    <Check aria-hidden="true" />
+                    <AlertDescription>Shop details saved.</AlertDescription>
+                </Alert>
             )}
             <Button
                 type="submit"

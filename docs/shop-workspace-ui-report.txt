@@ -73,6 +73,27 @@ Branch feat/cart-ui-restored, commit ae2bf0d, contains the cart layout and
 mini-cart drawer. Cart files and cart behavior are not part of this branch.
 The local combined preview retains that work so the cart does not regress.
 
+Shadcn component refactor
+
+The workspace now uses the existing SidebarProvider, Sidebar, SidebarInset,
+SidebarMenu and SidebarTrigger components. Cards use Card and its Header,
+Title, Description and Content components. Feedback and empty states use
+Alert; status labels use Badge. Forms use Input, Label, Select, Checkbox and
+the standard shadcn-style Textarea wrapper added locally without a package.
+The product list uses Cards and a Dialog for the existing archive confirmation.
+Product form values, validation limits, submission payloads and action URLs
+are preserved. Native file/radio inputs remain inside the Input component.
+The shared Sidebar's mobile title was moved inside SheetContent and close
+focus is restored to its previous control. No dependency was added.
+
+Additional refactor files: resources/js/components/ui/sidebar.tsx,
+resources/js/components/ui/textarea.tsx, resources/js/pages/seller/products.tsx,
+resources/js/pages/seller/product-form.tsx. The remaining form, shell and page
+files listed above now compose shadcn components instead of custom panels.
+The new Sidebar, Select, Checkbox and archive Dialog were checked at 360px,
+768px and 1280px, including keyboard behavior and focus restoration. Archive
+was cancelled during checks; no product or shop data was created or changed.
+
 Backend requests (not implemented here)
 
 1. Shop opening: persisted terms acceptance

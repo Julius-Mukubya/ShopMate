@@ -11,6 +11,13 @@ import {
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import type { Category } from '@/lib/shop';
 
 export default function OpenShopPage({
@@ -54,37 +61,46 @@ export default function OpenShopPage({
                             your products in one workspace.
                         </p>
                     </section>
-                    <section
+                    <Card
                         aria-labelledby="opening-heading"
-                        className="w-full min-w-0 rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-8"
+                        className="w-full min-w-0 rounded-2xl"
                     >
-                        <h2 id="opening-heading" className="text-xl font-bold">
-                            {signedIn
-                                ? 'Tell us about your shop'
-                                : 'Start with your ShopMate account'}
-                        </h2>
-                        <p className="mt-2 mb-6 text-sm leading-relaxed text-gray-600">
-                            {signedIn
-                                ? 'Choose a shop name to get started. You can add more details now or later.'
-                                : 'Sign in to open your shop. New here? Choose Sign up on the next screen and we’ll bring you back.'}
-                        </p>
-                        {signedIn ? (
-                            <ShopDetailsForm categories={categories} />
-                        ) : (
-                            <>
-                                <Button asChild className="min-h-11 w-full">
-                                    <Link href="/sell/start">
-                                        Continue with your account
-                                        <ArrowRight aria-hidden="true" />
-                                    </Link>
-                                </Button>
-                                <p className="mt-4 text-sm leading-relaxed text-gray-500">
-                                    Already have a shop? Sign in to open your
-                                    workspace.
-                                </p>
-                            </>
-                        )}
-                    </section>
+                        <CardHeader>
+                            <CardTitle>
+                                <h2
+                                    id="opening-heading"
+                                    className="text-xl font-bold"
+                                >
+                                    {signedIn
+                                        ? 'Tell us about your shop'
+                                        : 'Start with your ShopMate account'}
+                                </h2>
+                            </CardTitle>
+                            <CardDescription className="leading-relaxed">
+                                {signedIn
+                                    ? 'Choose a shop name to get started. You can add more details now or later.'
+                                    : 'Sign in to open your shop. New here? Choose Sign up on the next screen and we’ll bring you back.'}
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            {signedIn ? (
+                                <ShopDetailsForm categories={categories} />
+                            ) : (
+                                <>
+                                    <Button asChild className="min-h-11 w-full">
+                                        <Link href="/sell/start">
+                                            Continue with your account
+                                            <ArrowRight aria-hidden="true" />
+                                        </Link>
+                                    </Button>
+                                    <p className="mt-4 text-sm leading-relaxed text-gray-500">
+                                        Already have a shop? Sign in to open
+                                        your workspace.
+                                    </p>
+                                </>
+                            )}
+                        </CardContent>
+                    </Card>
                     <section
                         aria-label="One account for shopping and selling"
                         className="space-y-5"

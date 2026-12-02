@@ -2,6 +2,13 @@ import ShopDetailsForm from '@/components/shop-details-form';
 import type { ShopDetails } from '@/components/shop-details-form';
 import WorkspaceShell from '@/components/workspace-shell';
 import type { Category } from '@/lib/shop';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 
 export default function ShopSettings({
     shop,
@@ -18,19 +25,28 @@ export default function ShopSettings({
             <p className="mt-2 text-sm leading-relaxed text-gray-600">
                 Make it easy for customers to get to know your business.
             </p>
-            <section
+            <Card
                 aria-labelledby="details-heading"
-                className="mt-8 max-w-2xl rounded-2xl border border-gray-200 bg-white p-5 sm:p-8"
+                className="mt-8 max-w-2xl rounded-2xl"
             >
-                <h2 id="details-heading" className="text-lg font-semibold">
-                    Shop details
-                </h2>
-                <p className="mt-2 mb-6 text-sm leading-relaxed text-gray-600">
-                    You are the shop owner. Updating these details keeps
-                    ownership and stock with your account.
-                </p>
-                <ShopDetailsForm shop={shop} categories={categories} />
-            </section>
+                <CardHeader>
+                    <CardTitle>
+                        <h2
+                            id="details-heading"
+                            className="text-lg font-semibold"
+                        >
+                            Shop details
+                        </h2>
+                    </CardTitle>
+                    <CardDescription className="leading-relaxed">
+                        You are the shop owner. Updating these details keeps
+                        ownership and stock with your account.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <ShopDetailsForm shop={shop} categories={categories} />
+                </CardContent>
+            </Card>
         </WorkspaceShell>
     );
 }
