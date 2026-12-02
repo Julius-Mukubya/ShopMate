@@ -171,12 +171,13 @@ browser-only props matching the existing
 seller dashboard contract; no fixtures were added to the application or DB.
 The buyer's /orders page is unchanged and was not repurposed for sellers.
 
-Shipping configuration is not built: GET /workspace/shop returns only
+Shipping configuration now has an explicitly labelled frontend preview.
+GET /workspace/shop still returns only
 business_name/category/location/description, and the existing settings PATCH
 accepts only those fields. Uganda, dispatch address and return address are
-not persisted shop settings today. No unsaved form or fake save was added.
-The user's follow-up authorized making the Orders interface reachable;
-shipping configuration remains pending backend support.
+not persisted shop settings today. The user's follow-ups requested visible
+Orders and shipping interfaces. Their screens are now reachable, with honest
+unavailable-data/preview states; shipping persistence needs backend support.
 
 Backend requests for this refinement (not implemented):
 1. Screen: Workspace > Orders.
@@ -243,3 +244,27 @@ Orders navigation and notification bell follow-up
   of Orders, active navigation, refresh/back, unavailable-data state, bell
   dropdown opening, Escape and focus return. No page overflow or browser
   errors. All 128 backend files still match the pre-task hashes.
+
+Shipping and returns frontend preview follow-up
+- Added resources/js/components/shop-shipping-settings.tsx and rendered it
+  in resources/js/pages/workspace/shop.tsx on the existing Shop settings page.
+- Added section shortcuts at the top: Shop details and Shipping and returns.
+  Both use page anchors; they do not call new routes or submit any forms.
+- Shipping zone uses the existing shadcn Select with Uganda (UG) as its only
+  option. Dispatch and return addresses use labelled multiline Textareas.
+  The Checkbox can use the dispatch address for returns; its value updates
+  live and the separate draft address is retained when unchecked.
+- The card clearly says Frontend preview and explains that entries are not
+  saved and are cleared on refresh. Save shipping settings is disabled.
+  Drafts live only in React state: no localStorage, sessionStorage, requests,
+  fake success feedback, fees or changes to the shop details form payload.
+- Existing business fields keep their current backend save behavior. New
+  shipping controls sit outside that form and cannot submit through it.
+- Backend request 2 above remains required for real shipping persistence;
+  no migrations, models, policies, controllers, routes or seeders were edited.
+- Validation passed: TypeScript, targeted lint, production build and browser
+  checks at 360/768/1280. Checked the shipping section shortcut, Uganda-only
+  zone selection, editable addresses, checkbox keyboard interaction, live
+  address copying, separate-address restoration and clearing on refresh.
+  No page overflow, browser errors or write requests; the existing saved
+  shop name remained unchanged. All 128 backend hashes still match.
