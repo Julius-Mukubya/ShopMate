@@ -12,6 +12,7 @@ import {
     EmptyState,
     inputClass,
     Pagination,
+    priceRangeLabel,
     secondaryButtonClass,
 } from '@/lib/shop';
 import type { Category, Paginated, ProductCardData } from '@/lib/shop';
@@ -58,9 +59,11 @@ export default function CatalogView({
         };
     }, []);
     const category = categories.find((item) => item.id === form.category);
+    const range = priceRangeLabel(filters.min, filters.max);
+    // "Shop by price" opens all products in a range: name the page after it.
     const title =
         categories.find((item) => item.id === categoryId)?.name ??
-        'All products';
+        (range || 'All products');
     const base = categoryId ? `/category/${categoryId}` : '/products';
     const banner = categoryPhoto(categoryId, 'wide');
 

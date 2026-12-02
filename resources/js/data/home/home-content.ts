@@ -112,3 +112,37 @@ export const banners: Banner[] = [
         tint: 'bg-emerald-100',
     },
 ];
+
+export type PriceBand = {
+    label: string;
+    note: string;
+    min?: number;
+    max?: number;
+};
+
+/** Price ranges for "Shop by price"; each opens /products filtered to it. */
+export const priceBands: PriceBand[] = [
+    { label: '20,000 & below', note: 'Everyday basics', max: 20000 },
+    { label: '20,000 – 50,000', note: 'Small treats', min: 20000, max: 50000 },
+    {
+        label: '50,000 – 100,000',
+        note: 'Gifts and outfits',
+        min: 50000,
+        max: 100000,
+    },
+    {
+        label: '100,000 – 500,000',
+        note: 'Electronics and home',
+        min: 100000,
+        max: 500000,
+    },
+    { label: '500,000 & above', note: 'Big purchases', min: 500000 },
+];
+
+export const priceBandHref = ({ min, max }: PriceBand) => {
+    const query = new URLSearchParams();
+    if (min !== undefined) query.set('min', String(min));
+    if (max !== undefined) query.set('max', String(max));
+
+    return `/products?${query.toString()}`;
+};

@@ -12,6 +12,7 @@ import {
     PreviewProductCard,
 } from '@/components/home/preview';
 import PromotionalCarousel from '@/components/home/promotional-carousel';
+import ShopByPrice from '@/components/home/shop-by-price';
 import ShopDiscovery, {
     previewShop,
     realShop,
@@ -32,6 +33,7 @@ import {
     banners,
     desktopCategories,
     mobileCategories,
+    priceBands,
 } from '@/data/home/home-content';
 import { previewMarketplace } from '@/data/preview/preview-marketplace';
 import type { PreviewProduct } from '@/data/preview/preview-marketplace';
@@ -131,6 +133,10 @@ export default function Home({
                     <div className="rounded-xl bg-white p-2 lg:hidden">
                         <CategoryGrid tiles={mobileCategories} />
                     </div>
+
+                    <HomeSection title="Shop by price" href="/products">
+                        <ShopByPrice bands={priceBands} />
+                    </HomeSection>
 
                     <ShoppingShortcuts hasArrivals={arrivals.length > 0} />
                     <ProductRequestBanner />

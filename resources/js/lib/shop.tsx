@@ -68,6 +68,16 @@ export type Paginated<T> = {
 export const money = (amount: number | string) =>
     `UGX ${Number(amount).toLocaleString('en-UG', { maximumFractionDigits: 0 })}`;
 
+/** "UGX 20,000 – 50,000", "UGX 50,000 & below" or "UGX 500,000 & above". */
+export const priceRangeLabel = (min: string, max: string) => {
+    if (min !== '' && max !== '')
+        return `${money(min)} – ${Number(max).toLocaleString('en-UG')}`;
+    if (max !== '') return `${money(max)} & below`;
+    if (min !== '') return `${money(min)} & above`;
+
+    return '';
+};
+
 /** Turns stored values such as "needs_attention" into "Needs attention". */
 export const label = (value: string) => {
     const words = value.replaceAll('_', ' ');
