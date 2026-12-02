@@ -9,11 +9,14 @@ use App\Models\BrokerListing;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\RequestOffer;
+use App\Models\SellerProfile;
+use App\Models\ShopFollow;
 use App\Models\SourcingRequest;
 use App\Models\WishlistItem;
 use App\Services\BrokerPricingService;
 use App\Support\Catalog;
 use App\Support\ProductFilters;
+use App\Support\ShopDirectory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -78,19 +81,24 @@ class MarketplacePagesController extends Controller
 
     public function suppliers(Request $request): Response
     {
-        $accepting = $request->boolean('accepting');
+        $filters = ShopDirectory::fromRequest($request);
+        // Featured and new shops introduce the page; a filtered list skips them.
+        $intro = ! $filters->isFiltered() && $request->integer('page', 1) <= 1;
+        $user = $request->user();
 
         return Inertia::render('marketplace/suppliers', [
-            'accepting' => $accepting,
-            'shops' => Catalog::shops()
-                ->when($accepting, fn ($q) => $q->where('is_accepting_brokers', true))
-                ->orderBy('business_name')
+            'filters' => $filters->toArray(),
+            'categories' => collect(ShopDirectory::CATEGORIES)
+                ->map(fn (string $id): array => ['id' => $id, 'name' => Catalog::categoryName($id) ?? $id])
+                ->values(),
+            'locations' => ShopDirectory::LOCATIONS,
+            'shops' => $filters->results()
                 ->paginate((int) config('catalog.per_page', 24))
                 ->withQueryString()
-                ->through(fn ($profile): array => [
-                    ...Catalog::shop($profile),
-                    'previews' => Catalog::shopPreviews($profile->user_id),
-                ]),
+                ->through(fn (SellerProfile $profile): array => ShopDirectory::card($profile)),
+            'featured' => $intro ? ShopDirectory::featured() : [],
+            'newShops' => $intro ? ShopDirectory::newest() : [],
+            'following' => $user === null ? [] : ShopFollow::query()->where('user_id', $user->id)->pluck('seller_id'),
         ]);
     }
 

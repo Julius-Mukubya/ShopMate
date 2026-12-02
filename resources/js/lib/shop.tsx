@@ -25,6 +25,8 @@ export type ProductCardData = {
 export type ShopData = {
     id: number;
     name: string;
+    /** Uploaded by the shop; null shows its first letter. */
+    logo?: string | null;
     category: string | null;
     /** Catalogue category id, for categoryPhoto(). */
     categoryId: string | null;

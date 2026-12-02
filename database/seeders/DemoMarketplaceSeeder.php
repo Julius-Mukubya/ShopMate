@@ -104,6 +104,22 @@ class DemoMarketplaceSeeder extends Seeder
         ];
     }
 
+    /** @return array<string, string> */
+    private function taglines(): array
+    {
+        return [
+            'demo.fashion' => 'Kitenge, linen and leather made in Kampala. Same-day delivery in Nakawa and Ntinda.',
+            'demo.electronics' => 'Phones, speakers and solar from Kikuubo, with a 6-month warranty on every phone.',
+            'demo.farm' => 'Certified seed, feed and tools for farmers in Masaka and the central region.',
+            'demo.foods' => 'Honey, shea butter and snacks from northern Uganda, packed fresh in Gulu.',
+            'demo.home' => 'Bedding, stoves and furniture for the home, delivered across Jinja.',
+            'demo.hardware' => 'Building supplies and power tools for builders in western Uganda.',
+            'demo.beauty' => 'Skin care, makeup and natural oils, chosen for Ugandan skin.',
+            'demo.books' => 'Counter books, receipt books and school supplies near Makerere.',
+            'demo.boutique' => 'Dresses, suits and quality mitumba at fair prices in Ntinda.',
+        ];
+    }
+
     /**
      * Filterable details, and an original price for discounted products,
      * by product name.
@@ -165,7 +181,7 @@ class DemoMarketplaceSeeder extends Seeder
             $seller = $this->user("{$key}@shopmate.ug", $business, UserRole::Seller);
             $sellers[$key] = $seller;
 
-            SellerProfile::query()->firstOrCreate(['user_id' => $seller->id], [
+            $profile = SellerProfile::query()->firstOrCreate(['user_id' => $seller->id], [
                 'business_name' => $business,
                 'category' => $category,
                 'location' => $location,
@@ -175,6 +191,8 @@ class DemoMarketplaceSeeder extends Seeder
                 'max_markup_percent' => '20.00',
                 'is_verified' => $verified,
             ]);
+            // Kept current on every run, like the products.
+            $profile->update(['description' => $this->taglines()[$key] ?? $profile->description]);
 
             foreach ($products as $row) {
                 $this->product($seller, ++$number, ...$row);

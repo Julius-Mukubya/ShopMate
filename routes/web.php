@@ -26,6 +26,7 @@ use App\Http\Controllers\Seller\CampaignController as SellerCampaignController;
 use App\Http\Controllers\Seller\OrderController as SellerOrderController;
 use App\Http\Controllers\Seller\ProductController;
 use App\Http\Controllers\Seller\StoreSettingsController as SellerStoreSettingsController;
+use App\Http\Controllers\ShopFollowController;
 use App\Http\Controllers\SourcingRequestController;
 use App\Http\Controllers\StoreMessageController;
 use App\Http\Controllers\SupportCaseController;
@@ -88,6 +89,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('brokers/{application}/revoke', [SellerBrokerApplicationController::class, 'revoke'])->name('brokers.revoke');
         Route::patch('orders/{order}', [SellerOrderController::class, 'update'])->name('orders.update');
         Route::patch('store-settings', [SellerStoreSettingsController::class, 'update'])->name('store-settings.update');
+        Route::post('store-logo', [SellerStoreSettingsController::class, 'logo'])->name('store-logo.update');
     });
 
     Route::post('broker/applications', [BrokerApplicationController::class, 'store'])->name('broker.applications.store');
@@ -106,6 +108,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('requests/{sourcingRequest}/offers/{offer}/accept', [SourcingRequestController::class, 'acceptOffer'])->name('requests.offers.accept');
     Route::post('products/{product}/reviews', [ProductReviewController::class, 'store'])->name('products.reviews.store');
     Route::post('messages', [StoreMessageController::class, 'store'])->name('messages.store');
+    Route::post('shops/{sellerId}/follow', [ShopFollowController::class, 'toggle'])->whereNumber('sellerId')->name('shops.follow');
     Route::post('support-cases', [SupportCaseController::class, 'store'])->name('support-cases.store');
     Route::middleware('role:seller,broker')->post('payouts', [PayoutController::class, 'store'])->name('payouts.store');
 

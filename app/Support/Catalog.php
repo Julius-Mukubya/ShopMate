@@ -82,6 +82,7 @@ class Catalog
         return [
             'id' => $profile->user_id,
             'name' => $profile->business_name,
+            'logo' => $profile->logoUrl(),
             'category' => self::categoryName($profile->category),
             // The raw id, so pages can show the category's photo.
             'categoryId' => $profile->category,
@@ -101,7 +102,7 @@ class Catalog
      */
     public static function shopPreviews(int $sellerId, int $limit = 3): array
     {
-        return Product::query()
+        return array_values(Product::query()
             ->published()
             ->where('seller_id', $sellerId)
             ->whereHas('primaryImage')
@@ -111,8 +112,7 @@ class Catalog
             ->get()
             ->map(fn (Product $product): ?string => $product->primaryImage?->thumbnailUrl())
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

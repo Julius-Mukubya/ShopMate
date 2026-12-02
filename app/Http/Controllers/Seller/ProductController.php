@@ -58,6 +58,7 @@ class ProductController extends Controller
             'platformMarkupCap' => $this->pricing->platformMarkupCap(),
             'settings' => [
                 'businessName' => $profile->business_name ?? $seller->name,
+                'logo' => $profile?->logoUrl(),
                 'category' => $profile->category ?? '',
                 'location' => $profile->location ?? '',
                 'description' => $profile->description ?? '',
