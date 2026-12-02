@@ -22,10 +22,7 @@ import {
     QuickActionCards,
     ShoppingShortcuts,
 } from '@/components/home/shopping-actions';
-import {
-    CompactTrustIndicators,
-    MarketplaceEmptyState,
-} from '@/components/home/supporting';
+import { MarketplaceEmptyState } from '@/components/home/supporting';
 import ProductCard, {
     productGridClass,
 } from '@/components/marketplace/product-card';
@@ -184,8 +181,8 @@ export default function Home({
                         </HomeSection>
                     ))}
 
-                    <div className="flex flex-col gap-4 lg:order-3">
-                        {arrivals.length > 0 && (
+                    {arrivals.length > 0 && (
+                        <div className="lg:order-3">
                             <Link
                                 href="/products"
                                 className="mx-auto flex min-h-11 w-full max-w-sm items-center justify-center rounded-lg border border-brand bg-white text-sm font-semibold text-brand hover:bg-brand-light"
@@ -194,9 +191,8 @@ export default function Home({
                                     ? 'Browse real listings'
                                     : 'See all products'}
                             </Link>
-                        )}
-                        <CompactTrustIndicators />
-                    </div>
+                        </div>
+                    )}
                 </main>
                 <StorefrontFooter />
             </div>
