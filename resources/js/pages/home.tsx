@@ -25,7 +25,6 @@ import {
 import {
     CompactTrustIndicators,
     MarketplaceEmptyState,
-    PromoStrips,
 } from '@/components/home/supporting';
 import ProductCard, {
     productGridClass,
@@ -36,7 +35,6 @@ import {
     banners,
     desktopCategories,
     mobileCategories,
-    promoStrips,
 } from '@/data/home/home-content';
 import { previewMarketplace } from '@/data/preview/preview-marketplace';
 import type { PreviewProduct } from '@/data/preview/preview-marketplace';
@@ -52,9 +50,9 @@ type Props = {
 const NEW_ARRIVALS = 12;
 
 const collectionTitles = [
-    { id: 'gadget', title: 'Explore electronics' },
-    { id: 'fashion', title: 'Fashion finds' },
-    { id: 'home-living', title: 'Home essentials' },
+    { id: 'gadget', title: 'Electronics' },
+    { id: 'fashion', title: 'Fashion' },
+    { id: 'home-living', title: 'Home & Living' },
 ];
 
 // Whole rows at every width: 4 cards on phones, then 6, 4, 5 and 6. The ranges
@@ -107,9 +105,6 @@ export default function Home({
                 : realCards(collections[id] ?? []),
         }))
         .filter((row) => row.cards.length > 0);
-    const more: ReactNode[] = preview
-        ? previewCards(previewProducts.slice(NEW_ARRIVALS))
-        : realCards(products.slice(NEW_ARRIVALS));
     const shopCards = sample
         ? sample.shops.map((shop) => previewShop(shop, setPreviewItem))
         : shops.map(realShop);
@@ -121,7 +116,7 @@ export default function Home({
                 <meta
                     head-key="description"
                     name="description"
-                    content="Discover products, compare prices and find local shops on ShopMate in Uganda."
+                    content="Shop from trusted local stores across Uganda and compare prices on ShopMate."
                 />
             </Head>
             <div className="min-h-screen bg-page text-ink">
@@ -135,11 +130,9 @@ export default function Home({
                         <QuickActionCards />
                     </div>
 
+                    {/* Desktop lists the categories in the sidebar instead. */}
                     <div className="rounded-xl bg-white p-2 lg:hidden">
                         <CategoryGrid tiles={mobileCategories} />
-                    </div>
-                    <div className="hidden rounded-xl bg-white p-3 lg:block">
-                        <CategoryGrid tiles={desktopCategories} />
                     </div>
 
                     <ShoppingShortcuts hasArrivals={arrivals.length > 0} />
@@ -177,53 +170,21 @@ export default function Home({
                         </HomeSection>
                     )}
 
-                    {rows.map((row, index) => (
-                        <div
+                    {rows.map((row) => (
+                        <HomeSection
                             key={row.id}
-                            className="flex flex-col gap-6 lg:order-1 lg:gap-9"
+                            title={row.title}
+                            href={`/category/${row.id}`}
+                            badge={badge}
+                            className="lg:order-1"
                         >
-                            <HomeSection
-                                title={row.title}
-                                href={`/category/${row.id}`}
-                                badge={badge}
-                            >
-                                <div
-                                    className={`${productGridClass} ${oneRow}`}
-                                >
-                                    {row.cards}
-                                </div>
-                            </HomeSection>
-                            {index === 0 && (
-                                <PromoStrips
-                                    promos={[
-                                        promoStrips.fashion,
-                                        promoStrips.home,
-                                    ]}
-                                />
-                            )}
-                        </div>
+                            <div className={`${productGridClass} ${oneRow}`}>
+                                {row.cards}
+                            </div>
+                        </HomeSection>
                     ))}
 
-                    <div className="lg:order-3">
-                        <PromoStrips
-                            promos={[
-                                promoStrips.electronics,
-                                promoStrips.shops,
-                            ]}
-                        />
-                    </div>
-
-                    {more.length > 0 && (
-                        <HomeSection
-                            title="Discover more"
-                            badge={badge}
-                            className="lg:order-4"
-                        >
-                            <div className={productGridClass}>{more}</div>
-                        </HomeSection>
-                    )}
-
-                    <div className="flex flex-col gap-4 lg:order-5">
+                    <div className="flex flex-col gap-4 lg:order-3">
                         {arrivals.length > 0 && (
                             <Link
                                 href="/products"

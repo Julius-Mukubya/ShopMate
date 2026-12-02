@@ -1,47 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { LifeBuoy, PackageCheck, Store } from 'lucide-react';
 
-export function PromoStrips({
-    promos,
-}: {
-    promos: {
-        title: string;
-        message: string;
-        href: string;
-        image: string;
-        tint: string;
-    }[];
-}) {
-    return (
-        <div className="grid gap-3 md:grid-cols-2">
-            {promos.map((promo) => (
-                <Link
-                    key={promo.title}
-                    href={promo.href}
-                    className={`flex h-24 items-center justify-between gap-3 overflow-hidden rounded-xl border border-line pl-4 hover:border-brand md:h-28 ${promo.tint}`}
-                >
-                    <span>
-                        <span className="block font-bold text-ink md:text-lg">
-                            {promo.title}
-                        </span>
-                        <span className="block text-[13px] text-slate-600">
-                            {promo.message}
-                        </span>
-                    </span>
-                    <img
-                        src={promo.image}
-                        alt=""
-                        width={128}
-                        height={96}
-                        loading="lazy"
-                        className="h-full w-32 shrink-0 object-cover"
-                    />
-                </Link>
-            ))}
-        </div>
-    );
-}
-
 /** Only statements that are true today. */
 const facts = [
     {

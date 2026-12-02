@@ -92,16 +92,16 @@ export function QuickActionCards() {
     const cards = [
         {
             title: 'Can’t find a product?',
-            message: 'Request what you need and receive offers from sellers.',
+            message: 'Post what you need and shops send you offers.',
             action: 'Request it',
             href: '/requests',
             image: '/images/illustrations/banners/requests.svg',
             tint: 'bg-brand-light',
         },
         {
-            title: 'Grow your business',
-            message: 'Discover how to open a shop on ShopMate.',
-            action: 'Learn how',
+            title: 'Sell on ShopMate',
+            message: 'Open a shop and reach buyers across Uganda.',
+            action: 'Start selling',
             href: sellHref,
             image: '/images/illustrations/shops/tech.svg',
             tint: 'bg-emerald-50',

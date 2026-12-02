@@ -80,66 +80,35 @@ export type Banner = {
 
 export const banners: Banner[] = [
     {
-        title: 'Find your next great deal.',
-        message: 'Discover products from local shops.',
+        title: 'Shop from trusted local stores across Uganda.',
+        message: 'Delivered to you by the shop that sells it.',
         action: 'Shop now',
         href: '/products',
         image: photo('banners/deals'),
         tint: 'bg-blue-100',
     },
     {
-        title: 'Upgrade your everyday.',
-        message: 'Explore electronics and accessories.',
-        action: 'See electronics',
+        title: 'Phones, laptops and accessories.',
+        message: 'From electronics shops in Kampala and beyond.',
+        action: 'Shop electronics',
         href: '/category/gadget',
         image: photo('banners/electronics'),
         tint: 'bg-sky-100',
     },
     {
-        title: 'Can’t find what you need?',
-        message: 'Request a product and receive offers.',
+        title: 'Can’t find it? Request it.',
+        message: 'Post what you need and shops send you offers.',
         action: 'Request it',
         href: '/requests',
         image: photo('banners/requests'),
         tint: 'bg-amber-100',
     },
     {
-        title: 'Discover local shops.',
-        message: 'Explore businesses across Uganda.',
+        title: 'Meet the shops behind the products.',
+        message: 'Every listing shows who is selling it.',
         action: 'Browse shops',
         href: '/suppliers',
         image: photo('banners/shops'),
         tint: 'bg-emerald-100',
     },
 ];
-
-export const promoStrips = {
-    fashion: {
-        title: 'Explore fashion',
-        message: 'Clothes, shoes and bags.',
-        href: '/category/fashion',
-        image: fashion.image,
-        tint: 'bg-rose-50',
-    },
-    home: {
-        title: 'Home essentials',
-        message: 'Furniture, kitchen and decor.',
-        href: '/category/home-living',
-        image: home.image,
-        tint: 'bg-amber-50',
-    },
-    electronics: {
-        title: 'Find electronics',
-        message: 'Phones, audio and accessories.',
-        href: '/category/gadget',
-        image: electronics.image,
-        tint: 'bg-blue-50',
-    },
-    shops: {
-        title: 'Shop from local businesses',
-        message: 'See who is selling on ShopMate.',
-        href: '/suppliers',
-        image: photo('shops/tech'),
-        tint: 'bg-emerald-50',
-    },
-};
