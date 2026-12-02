@@ -173,8 +173,8 @@ function StrengthBar({ level }: { level: number }) {
     const colours = ['bg-line', 'bg-danger', 'bg-amber-500', 'bg-success'];
 
     return (
-        <div className="mt-2" aria-live="polite">
-            <div className="grid grid-cols-3 gap-1.5" aria-hidden="true">
+        <div className="mt-2 flex items-center gap-3" aria-live="polite">
+            <div className="grid flex-1 grid-cols-3 gap-1.5" aria-hidden="true">
                 {[1, 2, 3].map((step) => (
                     <span
                         key={step}
@@ -183,8 +183,8 @@ function StrengthBar({ level }: { level: number }) {
                 ))}
             </div>
             {level > 0 && (
-                <p className="mt-1 text-xs text-muted-ink">
-                    Password strength: {labels[level]}
+                <p className="w-16 shrink-0 text-right text-xs text-muted-ink">
+                    {labels[level]}
                 </p>
             )}
         </div>
@@ -298,7 +298,7 @@ function GoogleButton({ label }: { label: string }) {
 
 function Divider({ label }: { label: string }) {
     return (
-        <div className="my-6 flex items-center gap-3 text-sm text-muted-ink">
+        <div className="my-4 flex items-center gap-3 text-sm text-muted-ink">
             <span className="h-px flex-1 bg-line" />
             {label}
             <span className="h-px flex-1 bg-line" />
@@ -323,7 +323,7 @@ function Segmented<T extends string>({
         <div
             role="tablist"
             aria-label={label}
-            className={`grid grid-cols-2 rounded-xl bg-ink/[0.06] p-1 ${size === 'large' ? '' : 'mb-5'}`}
+            className={`grid grid-cols-2 rounded-xl bg-ink/[0.06] p-1 ${size === 'large' ? '' : 'mb-4'}`}
         >
             {options.map((option) => {
                 const active = option.value === value;
@@ -564,10 +564,10 @@ export default function Access({
                 ]}
             />
 
-            <h1 className="mt-7 text-[26px] leading-tight font-bold tracking-tight">
+            <h1 className="mt-5 text-[22px] leading-tight font-bold tracking-tight sm:text-[26px] lg:mt-7">
                 {title}
             </h1>
-            <p className="mt-1 text-[15px] text-muted-ink">
+            <p className="mt-1 hidden text-[15px] text-muted-ink sm:block">
                 {signup
                     ? 'Shop from local stores, track orders and save items.'
                     : 'Track your orders, save items and check out faster.'}
@@ -576,7 +576,7 @@ export default function Access({
             {status && status !== 'code-sent' && (
                 <p
                     role="status"
-                    className="mt-5 rounded-lg bg-green-50 px-3 py-2.5 text-sm font-medium text-green-800"
+                    className="mt-4 rounded-lg bg-green-50 px-3 py-2.5 text-sm font-medium text-green-800"
                 >
                     {status}
                 </p>
@@ -584,7 +584,7 @@ export default function Access({
 
             {/* Guests can fill a cart; it moves to the account on sign in. */}
             {cartCount > 0 && (
-                <p className="mt-5 flex items-center gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+                <p className="mt-4 flex items-center gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
                     <ShoppingCart
                         aria-hidden="true"
                         className="h-4 w-4 shrink-0"
@@ -595,7 +595,7 @@ export default function Access({
                 </p>
             )}
 
-            <div className="mt-6">
+            <div className="mt-4 lg:mt-6">
                 {googleEnabled && (
                     <>
                         <GoogleButton
@@ -632,7 +632,7 @@ export default function Access({
                             submit();
                         }
                     }}
-                    className="space-y-5"
+                    className="space-y-4"
                 >
                     {step === 'code' ? (
                         <div>
@@ -797,7 +797,7 @@ export default function Access({
                 </form>
 
                 {!signup && passkey.isSupported && step === 'number' && (
-                    <p className="mt-4 text-center text-sm">
+                    <p className="mt-3 text-center text-sm">
                         <button
                             type="button"
                             onClick={passkey.verify}
@@ -819,22 +819,17 @@ export default function Access({
                     </p>
                 )}
 
-                <p className="mt-6 text-center text-xs leading-relaxed text-muted-ink">
-                    {method === 'phone'
-                        ? 'Your number is only shared with the shops you order from, for delivery.'
-                        : 'Your details are only shared with the shops you order from, for delivery.'}
-                    <br />
-                    {signup
-                        ? 'By creating an account you agree to our '
-                        : 'Read our '}
+                <p className="mt-4 text-center text-xs leading-relaxed text-muted-ink">
+                    Only shops you order from see your{' '}
+                    {method === 'phone' ? 'number' : 'details'}, for delivery.{' '}
+                    {signup && 'By signing up you accept our '}
                     <a href={support('Terms')} className={accentLink}>
                         Terms
                     </a>{' '}
-                    and{' '}
+                    {signup ? 'and ' : '· '}
                     <a href={support('Privacy')} className={accentLink}>
-                        Privacy policy
+                        Privacy
                     </a>
-                    .
                 </p>
             </div>
         </AuthShell>

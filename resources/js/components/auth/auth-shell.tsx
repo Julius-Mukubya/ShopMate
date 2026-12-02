@@ -111,8 +111,8 @@ export default function AuthShell({
 }) {
     return (
         <div className="min-h-svh bg-warm text-ink lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            {/* Phones and tablets: a 160px strip. */}
-            <div className="relative h-40 overflow-hidden lg:hidden">
+            {/* Phones and tablets: a short photo strip with the logo. */}
+            <div className="relative h-24 overflow-hidden sm:h-40 lg:hidden">
                 <img
                     src={photo}
                     alt=""
@@ -189,7 +189,7 @@ export default function AuthShell({
                 </div>
             </aside>
 
-            <main className="flex flex-col px-4 pt-6 pb-10 sm:px-6 lg:min-h-svh lg:justify-center lg:px-12 lg:py-12">
+            <main className="flex flex-col px-4 pt-4 pb-6 sm:px-6 sm:pt-6 lg:min-h-svh lg:justify-center lg:px-12 lg:py-12">
                 <div className="mx-auto w-full max-w-[400px]">{children}</div>
             </main>
         </div>
