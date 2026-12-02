@@ -108,7 +108,7 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
         product.inStock && !product.hasOptions && product.minOrder <= 1;
 
     const send = (url: string, data: Record<string, number>) =>
-        signedIn
+        signedIn || url === '/cart'
             ? router.post(url, data, { preserveScroll: true })
             : router.visit('/login');
 

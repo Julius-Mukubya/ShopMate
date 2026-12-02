@@ -1,12 +1,13 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { useAccount } from '@/components/navigation/account-links';
 import { Errors, Photo } from '@/lib/shop';
 import AccountSidebarLayout from '@/layouts/account-sidebar-layout';
 
 type CartItemRow = {
-    id: number;
+    id: number | string;
     productId: number;
     brokerListingId: number | null;
     productName: string;
@@ -23,6 +24,7 @@ type CartItemRow = {
 
 type Props = {
     items: CartItemRow[];
+    notice?: string | null;
     shippingDefaults?: {
         address: string;
         city: string;
@@ -30,11 +32,20 @@ type Props = {
     };
 };
 
-export default function CartIndexPage({ items, shippingDefaults }: Props) {
-    const [checkoutOpen, setCheckoutOpen] = useState(false);
-    const [selectedItemId, setSelectedItemId] = useState<number | null>(
-        items[0]?.id ?? null,
+export default function CartIndexPage({
+    items,
+    shippingDefaults,
+    notice,
+}: Props) {
+    const { user } = useAccount();
+    const page = usePage();
+    const [checkoutOpen, setCheckoutOpen] = useState(
+        Boolean(user) &&
+            new URLSearchParams(page.url.split('?')[1]).get('checkout') === '1',
     );
+    const [selectedItemId, setSelectedItemId] = useState<
+        number | string | null
+    >(items[0]?.id ?? null);
     const actionForm = useForm({});
     const savedBrowserCity =
         typeof window !== 'undefined'
@@ -56,11 +67,15 @@ export default function CartIndexPage({ items, shippingDefaults }: Props) {
     const updateQuantity = (item: CartItemRow, quantity: number) => {
         if (quantity < 1) return;
         actionForm.transform(() => ({ quantity }));
-        actionForm.patch(`/cart/${item.id}`, { preserveScroll: true });
+        actionForm.patch(`/cart/${encodeURIComponent(item.id)}`, {
+            preserveScroll: true,
+        });
     };
 
-    const removeItem = (id: number) => {
-        actionForm.delete(`/cart/${id}`, { preserveScroll: true });
+    const removeItem = (id: number | string) => {
+        actionForm.delete(`/cart/${encodeURIComponent(id)}`, {
+            preserveScroll: true,
+        });
     };
 
     const submitCheckout = (event: FormEvent) => {
@@ -99,7 +114,11 @@ export default function CartIndexPage({ items, shippingDefaults }: Props) {
                         {items.length > 0 && (
                             <button
                                 type="button"
-                                onClick={() => setCheckoutOpen((open) => !open)}
+                                onClick={() =>
+                                    user
+                                        ? setCheckoutOpen((open) => !open)
+                                        : router.visit('/cart/checkout')
+                                }
                                 className="w-full rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary/90 sm:w-auto"
                             >
                                 {checkoutOpen
@@ -110,9 +129,24 @@ export default function CartIndexPage({ items, shippingDefaults }: Props) {
                     </div>
                 </div>
 
+                {notice && (
+                    <p
+                        role="status"
+                        className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+                    >
+                        {notice}
+                    </p>
+                )}
+
                 {items.length > 0 ? (
                     <div className="space-y-4">
                         <Errors errors={actionForm.errors} />
+                        {!user && (
+                            <p className="text-sm text-gray-600">
+                                Keep shopping freely. You’ll log in when you’re
+                                ready to checkout.
+                            </p>
+                        )}
                         {items.map((item) => (
                             <div
                                 key={item.id}
@@ -152,6 +186,12 @@ export default function CartIndexPage({ items, shippingDefaults }: Props) {
                                     <div className="flex items-center rounded-lg border border-gray-200">
                                         <button
                                             type="button"
+                                            aria-label={`Decrease quantity of ${item.productName}`}
+                                            disabled={
+                                                actionForm.processing ||
+                                                item.quantity <= 1 ||
+                                                item.unavailable
+                                            }
                                             onClick={() =>
                                                 updateQuantity(
                                                     item,
@@ -167,6 +207,11 @@ export default function CartIndexPage({ items, shippingDefaults }: Props) {
                                         </span>
                                         <button
                                             type="button"
+                                            aria-label={`Increase quantity of ${item.productName}`}
+                                            disabled={
+                                                actionForm.processing ||
+                                                item.unavailable
+                                            }
                                             onClick={() =>
                                                 updateQuantity(
                                                     item,
@@ -185,6 +230,12 @@ export default function CartIndexPage({ items, shippingDefaults }: Props) {
                                         <button
                                             type="button"
                                             onClick={() => {
+                                                if (!user) {
+                                                    router.visit(
+                                                        '/cart/checkout',
+                                                    );
+                                                    return;
+                                                }
                                                 setSelectedItemId(item.id);
                                                 setCheckoutOpen(true);
                                             }}
@@ -195,6 +246,7 @@ export default function CartIndexPage({ items, shippingDefaults }: Props) {
                                         <button
                                             type="button"
                                             onClick={() => removeItem(item.id)}
+                                            disabled={actionForm.processing}
                                             aria-label="Remove item"
                                             className="rounded-lg border border-gray-200 p-2 text-gray-500 hover:bg-gray-50 hover:text-red-600"
                                         >
@@ -205,7 +257,7 @@ export default function CartIndexPage({ items, shippingDefaults }: Props) {
                             </div>
                         ))}
 
-                        {checkoutOpen && checkoutItem && (
+                        {user && checkoutOpen && checkoutItem && (
                             <form
                                 onSubmit={submitCheckout}
                                 className="space-y-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"

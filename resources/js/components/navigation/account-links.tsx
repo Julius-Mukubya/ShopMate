@@ -29,7 +29,7 @@ export function useAccount() {
 
     return {
         user,
-        cartCount: user ? cartCount : 0,
+        cartCount,
         // There is no self-service way to open a shop yet, so people who do
         // not sell are sent to the help page.
         sellHref: sells ? '/seller/dashboard' : '/help',

@@ -133,7 +133,7 @@ export default function DesktopHeader({
 }: {
     searchQuery?: string;
 }) {
-    const { user, cartCount, sellHref } = useAccount();
+    const { cartCount, sellHref } = useAccount();
     const install = useInstallApp();
     const path = usePage().url.split(/[?#]/)[0];
 
@@ -159,12 +159,8 @@ export default function DesktopHeader({
                     </div>
                     <NotificationsButton />
                     <Link
-                        href={user ? '/cart' : '/login'}
-                        aria-label={
-                            user
-                                ? `Cart, ${cartCount} items`
-                                : 'Sign in to use your cart'
-                        }
+                        href="/cart"
+                        aria-label={`Cart, ${cartCount} items`}
                         className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-page"
                     >
                         <ShoppingCart

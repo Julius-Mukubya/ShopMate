@@ -17,12 +17,10 @@ use Inertia\Response;
 
 class CartController extends Controller
 {
-    public function index(Request $request, BrokerPricingService $pricing): Response
+    public function index(Request $request, BrokerPricingService $pricing, CartService $cart): Response
     {
         $user = $request->user();
-        abort_unless($user instanceof User, 403);
-
-        $items = CartItem::query()
+        $items = $user instanceof User ? CartItem::query()
             ->with([
                 'product',
                 'product.primaryImage',
@@ -54,10 +52,11 @@ class CartController extends Controller
                 ];
             })
             ->values()
-            ->all();
+            ->all() : $cart->guestItems($request->session(), $pricing);
 
         return Inertia::render('cart/index', [
             'items' => $items,
+            'notice' => $request->session()->get('cart_notice'),
             'shippingDefaults' => [
                 'address' => $user->shipping_address ?? '',
                 'city' => $user->shipping_city ?? '',
@@ -66,10 +65,14 @@ class CartController extends Controller
         ]);
     }
 
+    public function checkout(): RedirectResponse
+    {
+        return to_route('cart.index', ['checkout' => 1]);
+    }
+
     public function store(Request $request, BrokerPricingService $pricingService, InventoryService $inventory, CartService $cart): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user instanceof User, 403);
 
         $validated = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
@@ -97,19 +100,30 @@ class CartController extends Controller
 
         $variant = $inventory->variantFor($product, $validated['product_variant_id'] ?? null);
 
-        $cart->add($user, $product, $variant, $brokerListingId, (int) $validated['quantity']);
+        if ($user instanceof User) {
+            $cart->add($user, $product, $variant, $brokerListingId, (int) $validated['quantity']);
+        } else {
+            $cart->addGuest($request->session(), $product, $variant, $brokerListingId, (int) $validated['quantity']);
+        }
 
         return back()->with('success', 'Added to shopping cart.');
     }
 
-    public function update(Request $request, CartItem $cartItem, InventoryService $inventory): RedirectResponse
+    public function update(Request $request, string $cartItem, InventoryService $inventory, CartService $cart): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user instanceof User && $cartItem->user_id === $user->id, 403);
 
         $validated = $request->validate([
             'quantity' => ['required', 'integer', 'min:1', 'max:1000'],
         ]);
+
+        if (! $user instanceof User) {
+            $cart->updateGuest($request->session(), $cartItem, (int) $validated['quantity']);
+
+            return back();
+        }
+        $cartItem = CartItem::query()->findOrFail($cartItem);
+        abort_unless($cartItem->user_id === $user->id, 403);
 
         $inventory->assertCanBuy($cartItem->product, $cartItem->variant, (int) $validated['quantity']);
         $cartItem->quantity = (int) $validated['quantity'];
@@ -118,10 +132,16 @@ class CartController extends Controller
         return back();
     }
 
-    public function destroy(Request $request, CartItem $cartItem): RedirectResponse
+    public function destroy(Request $request, string $cartItem, CartService $cart): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user instanceof User && $cartItem->user_id === $user->id, 403);
+        if (! $user instanceof User) {
+            $cart->removeGuest($request->session(), $cartItem);
+
+            return back()->with('success', 'Item removed from cart.');
+        }
+        $cartItem = CartItem::query()->findOrFail($cartItem);
+        abort_unless($cartItem->user_id === $user->id, 403);
 
         $cartItem->delete();
 

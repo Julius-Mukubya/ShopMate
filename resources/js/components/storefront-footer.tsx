@@ -26,7 +26,11 @@ function FooterAnchor({ link }: { link: FooterLink }) {
 }
 
 /** A compact footer, and the bottom navigation on phones. */
-export default function StorefrontFooter() {
+export default function StorefrontFooter({
+    hasMobileActions = false,
+}: {
+    hasMobileActions?: boolean;
+}) {
     const { user, sellHref } = useAccount();
     const columns: { title: string; links: FooterLink[] }[] = [
         {
@@ -70,7 +74,7 @@ export default function StorefrontFooter() {
         <>
             <footer
                 id="footer"
-                className="border-t border-line bg-white pb-[calc(4.5rem+env(safe-area-inset-bottom))] text-sm md:pb-0"
+                className={`border-t border-line bg-white text-sm md:pb-0 ${hasMobileActions ? 'pb-[calc(9.5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(4.5rem+env(safe-area-inset-bottom))]'}`}
             >
                 <div className="mx-auto max-w-[1440px] px-3.5 py-5 md:px-6 md:py-8 lg:px-8">
                     <div className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-5 md:gap-6">

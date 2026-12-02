@@ -24,7 +24,7 @@ export default function MobileHeader({
     searchQuery?: string;
     showLocation?: boolean;
 }) {
-    const { user, cartCount } = useAccount();
+    const { cartCount } = useAccount();
 
     return (
         <>
@@ -38,12 +38,8 @@ export default function MobileHeader({
                 <div className="flex items-center">
                     <NotificationsButton />
                     <Link
-                        href={user ? '/cart' : '/login'}
-                        aria-label={
-                            user
-                                ? `Cart, ${cartCount} items`
-                                : 'Sign in to use your cart'
-                        }
+                        href="/cart"
+                        aria-label={`Cart, ${cartCount} items`}
                         className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink active:bg-page"
                     >
                         <ShoppingCart

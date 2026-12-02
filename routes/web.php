@@ -53,14 +53,16 @@ Route::get('products/{slug}', [ProductCatalogController::class, 'show'])
     ->where('slug', '[a-z0-9-]+')
     ->name('products.show');
 
+Route::get('cart', [CartController::class, 'index'])->name('cart.index');
+Route::post('cart', [CartController::class, 'store'])->block()->name('cart.store');
+Route::patch('cart/{cartItem}', [CartController::class, 'update'])->block()->name('cart.update');
+Route::delete('cart/{cartItem}', [CartController::class, 'destroy'])->block()->name('cart.destroy');
+
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::patch('location', [LocationController::class, 'update'])->name('location.update');
     Route::get('orders', OrderHistoryController::class)->name('orders.index');
-    Route::get('cart', [CartController::class, 'index'])->name('cart.index');
-    Route::post('cart', [CartController::class, 'store'])->name('cart.store');
-    Route::patch('cart/{cartItem}', [CartController::class, 'update'])->name('cart.update');
-    Route::delete('cart/{cartItem}', [CartController::class, 'destroy'])->name('cart.destroy');
+    Route::get('cart/checkout', [CartController::class, 'checkout'])->name('cart.checkout');
     Route::get('wishlist', [WishlistController::class, 'index'])->name('wishlist.index');
     Route::post('wishlist/toggle', [WishlistController::class, 'toggle'])->name('wishlist.toggle');
     Route::delete('wishlist/{wishlistItem}', [WishlistController::class, 'destroy'])->name('wishlist.destroy');

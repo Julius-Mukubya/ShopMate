@@ -1,0 +1,48 @@
+Product detail frontend preview photography
+
+These photo sets are static UI fixtures for the six existing sample products.
+Catalog records and backend behavior are unchanged.
+
+coco-noir-front.jpg
+Source: https://glam42.co.il/products/chanel-coco-noir-edp-100ml
+Image: https://glam42.co.il/cdn/shop/files/chanel-coco-noir-edp-100ml.jpg?v=1763370561&width=1600
+
+coco-noir-packaging.jpg
+Source: https://makeup.ro/product/34765/
+Image: https://i.makeup.ro/2/2k/2ky2rbvshii2.jpg
+
+coco-noir-lifestyle.webp
+Reused from storage/app/public/products/3/3G53WWZ42AEGzz8ZQKihOAuKzPUbDgML.webp
+
+no5-lifestyle.webp
+Reused from storage/app/public/products/1/8nZhYfTx57hgrYQwIguEjxPytIlOrrsp.webp
+
+no5-packaging.png
+Image: https://www.perfumenz.co.nz/cdn/shop/products/chanel-no.5-100ml-edp_700x700.png?v=1658095804
+
+sofa-front.jpg
+Image: https://www.ikea.com/ro/ro/images/products/friheten-coltar-extensibil-cu-depozitare-skiftebo-gri-inchis__0175610_pe328883_s5.jpg?f=l
+
+sofa-storage.jpg
+Image: https://image-ikea.mncdn.com/urunler/2000_2000/PE870567.jpg
+
+oven-front.webp
+Image: https://caest-imagenes.s3.us-east-2.amazonaws.com/products/local/1020963_8_z.webp
+
+oven-detail.webp
+Image: https://caest-imagenes.s3.us-east-2.amazonaws.com/products/local/1020963_6_z.webp
+
+toaster-side.jpg
+Image: https://media.johnlewiscontent.com/i/JohnLewis/234036681alt1?fmt=jpg&hei=1000&wid=1000
+
+toaster-profile.jpg
+Image: https://content.abt.com/image.php/5145b4e3ecb3d1fd5ffa4899cc418789?canvas=&ck=2&height=1000&image=%2Fimages%2Fproducts%2FBDP_Images%2FSmeg-50s-Retro-Style-Aesthetic-Black-2-Slice-Toaster-TSF01BLUS-Side-View.jpg&width=1000
+
+oven-clean.jpg
+Image: https://i5.walmartimages.com/seo/BLACK-DECKER-Natural-Convection-Toaster-Oven-Stainless-Steel-TO1755SB_db27962c-2c0f-4665-8beb-2b640387fee8_1.c7efa148f80799163b970f5851500ead.jpeg
+
+cookware-1.jpg
+Image: https://cdn.shopify.com/s/files/1/0745/3533/8294/files/80116_240_SAMS_12PC_TPC.jpg?v=1786401831&width=1200
+
+cookware-2.jpg
+Image: https://cdn.shopify.com/s/files/1/0745/3533/8294/files/80116_240_SAMS_12PC_4QT_Saute_TPC1.jpg?v=1786401831&width=1200
