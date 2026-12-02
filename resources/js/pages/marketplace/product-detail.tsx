@@ -267,7 +267,7 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                 </div>
 
                 <div className="grid items-start gap-8 lg:grid-cols-[1.06fr_1fr] lg:gap-12">
-                    <div className="min-w-0 space-y-6 lg:sticky lg:top-36">
+                    <div className="min-w-0 space-y-6">
                         <ProductGallery images={images} name={product.name} />
                         <div className="grid grid-cols-3 gap-2 rounded-xl border border-gray-100 px-2 py-4 text-center text-xs text-gray-600 sm:text-sm">
                             <div className="flex flex-col items-center gap-2">
@@ -419,7 +419,11 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                         </div>
 
                         {(fragrance || choices.length > 1) && (
-                            <fieldset className="mt-5">
+                            // Cards link here when a size or colour is needed.
+                            <fieldset
+                                id="options"
+                                className="mt-5 scroll-mt-40"
+                            >
                                 <legend className="text-sm text-gray-600">
                                     {fragrance
                                         ? 'Bottle size'
@@ -608,7 +612,7 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                     <div
                         role="tablist"
                         aria-label="Product information"
-                        className="flex gap-6 overflow-x-auto border-b border-gray-200 text-sm sm:gap-9"
+                        className="flex [scrollbar-width:none] gap-6 overflow-x-auto border-b border-gray-200 text-sm sm:gap-9 [&::-webkit-scrollbar]:hidden"
                         onKeyDown={(event) => {
                             const tabs = Array.from(
                                 event.currentTarget.querySelectorAll<HTMLButtonElement>(

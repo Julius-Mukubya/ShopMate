@@ -210,7 +210,7 @@ export default function CatalogView({
                     <div className="mt-4 grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
                         <aside
                             aria-label="Filters"
-                            className="hidden self-start lg:sticky lg:top-28 lg:block lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto lg:pr-2"
+                            className="hidden self-start lg:block lg:pr-2"
                         >
                             {panel}
                         </aside>

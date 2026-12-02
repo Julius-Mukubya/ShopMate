@@ -131,9 +131,9 @@ export function SaveButton({
 export default function ProductCard({ product }: { product: ProductCardData }) {
     const page = usePage<{ auth?: { user?: { id: number } | null } }>();
     const signedIn = Boolean(page.props.auth?.user);
-    // Options and minimum orders need a choice, made on the product page.
-    const canQuickAdd =
-        product.inStock && !product.hasOptions && product.minOrder <= 1;
+    // Every card offers "Add to cart". A size or colour has to be picked
+    // first, so those open the product page at its options.
+    const canQuickAdd = product.inStock && !product.hasOptions;
 
     // Guests can fill a cart (it moves to their account at sign-in);
     // saving to the wishlist needs an account.
@@ -205,7 +205,11 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
                         onClick={() =>
                             send(
                                 '/cart',
-                                { product_id: product.id, quantity: 1 },
+                                {
+                                    product_id: product.id,
+                                    // A minimum order goes in at that amount.
+                                    quantity: Math.max(1, product.minOrder),
+                                },
                                 () =>
                                     toast.success('Added to your cart', {
                                         action: {
@@ -222,13 +226,23 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
                         Add to cart
                     </button>
                 ) : (
-                    // Options or a minimum order are chosen on the product page.
                     <Link
-                        href={`/product/${product.id}`}
+                        href={`/product/${product.id}#options`}
+                        aria-label={
+                            product.inStock
+                                ? `Add ${product.name} to cart: choose a size or colour first`
+                                : `${product.name} is out of stock`
+                        }
                         className={`${cartButtonClass} ${product.inStock ? '' : 'pointer-events-none opacity-50'}`}
                         aria-disabled={!product.inStock}
                     >
-                        {product.inStock ? 'Choose options' : 'Out of stock'}
+                        {product.inStock && (
+                            <ShoppingCart
+                                aria-hidden="true"
+                                className="h-4 w-4"
+                            />
+                        )}
+                        {product.inStock ? 'Add to cart' : 'Out of stock'}
                     </Link>
                 )
             }

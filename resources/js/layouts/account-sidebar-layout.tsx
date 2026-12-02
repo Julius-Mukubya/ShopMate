@@ -161,7 +161,7 @@ export default function AccountSidebarLayout({
                 <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 sm:gap-6 sm:px-6 lg:flex-row lg:items-start lg:px-8">
                     <nav
                         aria-label="Account navigation"
-                        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden"
+                        className="-mx-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 pb-1 lg:hidden [&::-webkit-scrollbar]:hidden"
                     >
                         {allNavItems.map((item) => {
                             const isActive =
