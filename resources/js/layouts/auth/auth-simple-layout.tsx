@@ -3,7 +3,7 @@ import type { AuthLayoutProps } from '@/types';
 
 /**
  * Forgot password, reset password, two-step codes and the like: the same
- * photo panel and warm background as sign in, with the page's own form.
+ * blue side panel and warm background as sign in, with the page's own form.
  */
 export default function AuthSimpleLayout({
     children,

@@ -67,7 +67,7 @@ class PhoneAndGoogleSignInTest extends TestCase
             ->component('auth/access')
             ->where('mode', 'signin')
             ->where('googleEnabled', false)
-            ->has('photo'));
+            ->missing('photo'));
 
         $this->get('/signup')->assertInertia(fn (Assert $page) => $page
             ->component('auth/access')

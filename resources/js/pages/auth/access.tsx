@@ -4,7 +4,7 @@ import { Eye, EyeOff, ShoppingCart } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent, ReactNode } from 'react';
 import AuthShell from '@/components/auth/auth-shell';
-import type { Community, ShowcaseShop } from '@/components/auth/auth-shell';
+import type { Community } from '@/components/auth/auth-shell';
 import { useAccount } from '@/components/navigation/account-links';
 import { Spinner } from '@/components/ui/spinner';
 import { support } from '@/data/footer-content';
@@ -19,8 +19,6 @@ type Props = {
     phoneEnabled: boolean;
     googleEnabled: boolean;
     passwordRules: string;
-    photo: string;
-    shop: ShowcaseShop | null;
     community: Community | null;
 };
 
@@ -355,13 +353,9 @@ export default function Access({
     phoneEnabled,
     googleEnabled,
     passwordRules,
-    photo,
-    shop,
     community,
 }: Props) {
     const { cartCount } = useAccount();
-    // The server picks a photo on every load; keep the first one all visit.
-    const [shownPhoto] = useState(photo);
     const [mode, setMode] = useState<Mode>(initialMode);
     const [method, setMethod] = useState<Method>(
         phoneEnabled ? 'phone' : 'email',
@@ -551,7 +545,7 @@ export default function Access({
     const title = signup ? 'Create your account' : 'Welcome back';
 
     return (
-        <AuthShell photo={shownPhoto} shop={shop} community={community}>
+        <AuthShell community={community}>
             <Head title={signup ? 'Create an account' : 'Sign in'} />
 
             <Segmented

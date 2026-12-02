@@ -1,15 +1,7 @@
 import { Link } from '@inertiajs/react';
-import { BadgeCheck, Lock, MapPin, Star } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { paymentMethods } from '@/data/footer-content';
-
-export type ShowcaseShop = {
-    id: number;
-    name: string;
-    location: string | null;
-    logo: string | null;
-    rating: number | null;
-};
 
 export type Community = {
     shoppers: number;
@@ -17,174 +9,133 @@ export type Community = {
     initials: string[];
 };
 
-/** Used when a page does not send its own photo (forgot password, …). */
-export const DEFAULT_PHOTO = '/images/photos/auth/owino-shop.jpg';
-
 const count = new Intl.NumberFormat('en-UG');
 
-function Logo({ light = false }: { light?: boolean }) {
+/** Bright everyday products from the category pages, as small tiles. */
+const TILES = [
+    { name: 'Groceries', image: 'groceries' },
+    { name: 'Fashion', image: 'fashion' },
+    { name: 'Gadgets', image: 'gadget' },
+    { name: 'Skincare', image: 'skincare' },
+    { name: 'Home & living', image: 'home-living' },
+    { name: 'Sports', image: 'sports-fitness' },
+];
+
+function Logo() {
     return (
-        <Link href="/" className="flex min-h-11 items-center gap-2.5">
+        <Link href="/" className="flex min-h-11 w-fit items-center gap-2.5">
             <img
                 src="/images/logo.svg"
                 alt=""
                 width={34}
                 height={34}
-                className={light ? 'rounded-lg bg-white' : ''}
+                className="rounded-lg bg-white"
             />
-            <span
-                className={`text-xl font-bold tracking-tight ${light ? 'text-white' : 'text-ink'}`}
-            >
+            <span className="text-xl font-bold tracking-tight text-white">
                 ShopMate
             </span>
         </Link>
     );
 }
 
-/** A real verified shop from the marketplace, on frosted glass. */
-function ShopCard({ shop }: { shop: ShowcaseShop }) {
-    return (
-        <Link
-            href={`/suppliers/${shop.id}`}
-            className="flex max-w-sm items-center gap-3 rounded-2xl border border-white/30 bg-white/15 p-3 pr-4 text-white shadow-lg backdrop-blur-md transition-colors hover:bg-white/20"
-        >
-            {shop.logo ? (
-                <img
-                    src={shop.logo}
-                    alt=""
-                    className="h-12 w-12 shrink-0 rounded-full bg-white object-cover"
-                />
-            ) : (
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-lg font-bold text-brand">
-                    {shop.name.charAt(0).toUpperCase()}
-                </span>
-            )}
-            <span className="min-w-0">
-                <span className="flex items-center gap-1.5 font-semibold">
-                    <span className="truncate">{shop.name}</span>
-                    <BadgeCheck
-                        aria-label="Verified shop"
-                        role="img"
-                        className="h-4 w-4 shrink-0"
-                    />
-                </span>
-                <span className="mt-0.5 flex items-center gap-3 text-sm text-white/85">
-                    {shop.location && (
-                        <span className="flex min-w-0 items-center gap-1">
-                            <MapPin
-                                aria-hidden="true"
-                                className="h-3.5 w-3.5 shrink-0"
-                            />
-                            <span className="truncate">{shop.location}</span>
-                        </span>
-                    )}
-                    {shop.rating !== null && (
-                        <span className="flex shrink-0 items-center gap-1">
-                            <Star
-                                aria-hidden="true"
-                                className="h-3.5 w-3.5 fill-amber-400 text-amber-400"
-                            />
-                            {shop.rating.toFixed(1)}
-                        </span>
-                    )}
-                </span>
-            </span>
-        </Link>
-    );
-}
-
 /**
- * Sign-in pages. Desktop: the photo panel on the left, the form on a warm
- * background on the right. Phones: a short photo strip with the logo, then
- * the form.
+ * Sign-in pages. Desktop: a brand-blue panel on the left, the form on a
+ * warm background on the right. Phones: a short blue bar with the logo,
+ * then the form.
  */
 export default function AuthShell({
-    photo = DEFAULT_PHOTO,
-    shop = null,
     community = null,
     children,
 }: {
-    photo?: string;
-    shop?: ShowcaseShop | null;
     community?: Community | null;
     children: ReactNode;
 }) {
     return (
         <div className="min-h-svh bg-warm text-ink lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            {/* Phones and tablets: a short photo strip with the logo. */}
-            <div className="relative h-24 overflow-hidden sm:h-40 lg:hidden">
-                <img
-                    src={photo}
-                    alt=""
-                    className="absolute inset-0 h-full w-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/10 to-black/30" />
-                <div className="relative px-4 pt-3">
-                    <Logo light />
-                </div>
+            {/* Phones and tablets: a short blue bar with the logo. */}
+            <div className="bg-brand px-4 py-3 lg:hidden">
+                <Logo />
             </div>
 
-            <aside className="relative hidden overflow-hidden lg:block">
-                <img
-                    src={photo}
-                    alt=""
-                    className="absolute inset-0 h-full w-full object-cover"
+            <aside className="relative hidden overflow-hidden bg-brand lg:block">
+                {/* Soft light shapes so the blue is not flat. */}
+                <div
+                    aria-hidden="true"
+                    className="absolute -top-32 -right-32 h-96 w-96 rounded-full bg-white/10"
                 />
-                {/* Darkens the bottom, where the logo and text sit. */}
-                <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent via-30% to-black/85" />
-                <div className="relative flex h-full min-h-svh flex-col justify-end p-10 xl:p-14">
-                    <div className="space-y-7 text-white">
-                        <Logo light />
-                        <h2 className="max-w-lg font-display text-[44px] leading-[1.05] font-extrabold tracking-tight xl:text-5xl">
-                            Shop from trusted local stores across Uganda.
-                        </h2>
-                        {shop && <ShopCard shop={shop} />}
-                        {community && (
-                            <div className="flex items-center gap-3">
-                                <span
-                                    className="flex -space-x-2"
-                                    aria-hidden="true"
-                                >
-                                    {community.initials.map((letter, index) => (
-                                        <span
-                                            key={index}
-                                            className={`flex h-8 w-8 items-center justify-center rounded-full border-2 border-black/40 text-xs font-bold text-white ${['bg-brand', 'bg-amber-600', 'bg-emerald-600', 'bg-rose-600'][index % 4]}`}
-                                        >
-                                            {letter}
-                                        </span>
-                                    ))}
-                                </span>
-                                <p className="text-sm text-white/90">
-                                    Join {count.format(community.shoppers)}+
-                                    shoppers buying from{' '}
-                                    {count.format(community.shops)} local shops
-                                </p>
-                            </div>
-                        )}
-                        <div className="flex flex-wrap items-center gap-3 border-t border-white/20 pt-5">
-                            <p className="flex items-center gap-1.5 text-sm text-white/85">
-                                <Lock aria-hidden="true" className="h-4 w-4" />
-                                Secure payment through Flutterwave
-                            </p>
-                            <ul
-                                aria-label="Payment methods"
-                                className="flex gap-1.5"
+                <div
+                    aria-hidden="true"
+                    className="absolute -bottom-40 -left-24 h-[28rem] w-[28rem] rounded-full bg-white/5"
+                />
+                <div className="relative flex h-full min-h-svh flex-col justify-center gap-8 p-10 text-white xl:p-14">
+                    <Logo />
+                    <h2 className="max-w-lg font-display text-[40px] leading-[1.08] font-extrabold tracking-tight xl:text-[44px]">
+                        Shop from trusted local stores across Uganda.
+                    </h2>
+
+                    <ul className="grid max-w-lg grid-cols-3 gap-3">
+                        {TILES.map((tile) => (
+                            <li
+                                key={tile.image}
+                                className="overflow-hidden rounded-xl bg-white shadow-lg shadow-black/10"
                             >
-                                {paymentMethods
-                                    .filter(
-                                        (method) =>
-                                            method.name !== 'Mastercard',
-                                    )
-                                    .map((method) => (
-                                        <li
-                                            key={method.name}
-                                            className={`flex h-6 items-center rounded px-1.5 text-[10px] font-bold ${method.className}`}
-                                        >
-                                            {method.name}
-                                        </li>
-                                    ))}
-                            </ul>
+                                <img
+                                    src={`/images/photos/categories/${tile.image}.jpg`}
+                                    alt=""
+                                    className="aspect-[4/3] w-full object-cover"
+                                />
+                                <p className="px-2.5 py-1.5 text-xs font-semibold text-ink">
+                                    {tile.name}
+                                </p>
+                            </li>
+                        ))}
+                    </ul>
+
+                    {community && (
+                        <div className="flex items-center gap-3">
+                            <span
+                                className="flex -space-x-2"
+                                aria-hidden="true"
+                            >
+                                {community.initials.map((letter, index) => (
+                                    <span
+                                        key={index}
+                                        className={`flex h-8 w-8 items-center justify-center rounded-full border-2 border-brand text-xs font-bold text-white ${['bg-amber-600', 'bg-emerald-600', 'bg-rose-600', 'bg-sky-700'][index % 4]}`}
+                                    >
+                                        {letter}
+                                    </span>
+                                ))}
+                            </span>
+                            <p className="text-sm text-white/90">
+                                Join {count.format(community.shoppers)}+
+                                shoppers buying from{' '}
+                                {count.format(community.shops)} local shops
+                            </p>
                         </div>
+                    )}
+
+                    <div className="flex max-w-lg flex-wrap items-center gap-3 border-t border-white/20 pt-5">
+                        <p className="flex items-center gap-1.5 text-sm text-white/90">
+                            <Lock aria-hidden="true" className="h-4 w-4" />
+                            Secure payment through Flutterwave
+                        </p>
+                        <ul
+                            aria-label="Payment methods"
+                            className="flex gap-1.5"
+                        >
+                            {paymentMethods
+                                .filter(
+                                    (method) => method.name !== 'Mastercard',
+                                )
+                                .map((method) => (
+                                    <li
+                                        key={method.name}
+                                        className={`flex h-6 items-center rounded px-1.5 text-[10px] font-bold ${method.className}`}
+                                    >
+                                        {method.name}
+                                    </li>
+                                ))}
+                        </ul>
                     </div>
                 </div>
             </aside>
