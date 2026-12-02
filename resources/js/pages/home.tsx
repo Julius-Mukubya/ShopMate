@@ -197,8 +197,6 @@ export default function Home({
                         </HomeSection>
                     )}
 
-                    <CategoryGroups groups={firstGroups} label="Shop by type" />
-
                     {arrivals.length > 0 ? (
                         <HomeSection
                             id="new-arrivals"
@@ -247,6 +245,9 @@ export default function Home({
                             </div>
                         </HomeSection>
                     ))}
+
+                    {/* The first set of category cards closes the page. */}
+                    <CategoryGroups groups={firstGroups} label="Shop by type" />
 
                     {arrivals.length > 0 && (
                         <div>
