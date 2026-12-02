@@ -14,6 +14,7 @@ use App\Models\WishlistItem;
 use App\Services\BrokerPricingService;
 use App\Support\Catalog;
 use App\Support\ProductFilters;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -113,6 +114,30 @@ class MarketplacePagesController extends Controller
                 ->paginate((int) config('catalog.per_page', 24))
                 ->through(fn (Product $product): array => Catalog::card($product)),
         ]);
+    }
+
+    /**
+     * Cards for the products a shopper viewed, kept in their browser as ids,
+     * in the order given. Unpublished ones are left out.
+     */
+    public function viewed(Request $request): JsonResponse
+    {
+        $ids = array_slice(array_values(array_unique(array_filter(
+            array_map('intval', explode(',', is_string($request->query('ids')) ? $request->query('ids') : '')),
+            fn (int $id): bool => $id > 0,
+        ))), 0, 12);
+        $products = Catalog::products()->whereIn('products.id', $ids)->get()->keyBy('id');
+        $cards = [];
+
+        foreach ($ids as $id) {
+            $product = $products->get($id);
+
+            if ($product instanceof Product) {
+                $cards[] = Catalog::card($product);
+            }
+        }
+
+        return response()->json($cards);
     }
 
     public function requests(Request $request): Response

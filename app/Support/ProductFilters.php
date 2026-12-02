@@ -89,7 +89,8 @@ class ProductFilters
     /** @return list<string> */
     public static function detailNamesFor(string $category): array
     {
-        return $category === '' ? [] : self::strings(config("catalog.categories.{$category}.details", []));
+        // Across all categories only the features (Made in Uganda, handmade) apply.
+        return $category === '' ? ['feature'] : self::strings(config("catalog.categories.{$category}.details", []));
     }
 
     /**
@@ -167,6 +168,8 @@ class ProductFilters
         $this->applyScope($scope);
         $ids = (clone $scope)->select('products.id');
 
+        $facets = [];
+
         if ($this->category === '') {
             $counts = $this->counts((clone $scope)->selectRaw('category as value, count(*) as total')->groupBy('category'));
             $options = [];
@@ -175,19 +178,18 @@ class ProductFilters
                 $options[] = self::option($category['id'], $category['name'], $counts[$category['id']] ?? 0);
             }
 
-            return $this->withoutEmpty([$this->facet('category', 'Category', $options)]);
+            $facets[] = $this->facet('category', 'Category', $options);
+        } else {
+            $counts = $this->counts((clone $scope)->whereNotNull('subcategory')
+                ->selectRaw('subcategory as value, count(*) as total')->groupBy('subcategory'));
+            $options = [];
+
+            foreach (self::strings(config("catalog.categories.{$this->category}.subcategories", [])) as $name) {
+                $options[] = self::option($name, $name, $counts[$name] ?? 0);
+            }
+
+            $facets[] = $this->facet('subcategory', 'Type', $options);
         }
-
-        $facets = [];
-        $counts = $this->counts((clone $scope)->whereNotNull('subcategory')
-            ->selectRaw('subcategory as value, count(*) as total')->groupBy('subcategory'));
-        $options = [];
-
-        foreach (self::strings(config("catalog.categories.{$this->category}.subcategories", [])) as $name) {
-            $options[] = self::option($name, $name, $counts[$name] ?? 0);
-        }
-
-        $facets[] = $this->facet('subcategory', 'Type', $options);
 
         /** Detail name => value => number of products. */
         $found = [];
@@ -219,7 +221,8 @@ class ProductFilters
             $facets[] = $this->facet($name, is_string($label) ? $label : $name, $options);
         }
 
-        foreach (['color' => 'Colour', 'size' => 'Size'] as $column => $label) {
+        // Colours and sizes only mean something within one category.
+        foreach ($this->category === '' ? [] : ['color' => 'Colour', 'size' => 'Size'] as $column => $label) {
             $counts = $this->counts(ProductVariant::query()
                 ->whereNull('archived_at')
                 ->whereIn('product_id', $ids)

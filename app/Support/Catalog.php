@@ -176,6 +176,56 @@ class Catalog
         ];
     }
 
+    /**
+     * Categories as a big card holding up to four of their types, each with
+     * the photo of its newest product, e.g. Fashion: Dresses, Shoes, Bags
+     * and Suits. Categories with fewer than two such types are left out.
+     *
+     * @return list<array{id: string, name: string, tiles: list<array{name: string, image: string, href: string}>}>
+     */
+    public static function categoryGroups(): array
+    {
+        $rows = Product::query()
+            ->published()
+            ->whereNotNull('subcategory')
+            ->whereHas('primaryImage')
+            ->selectRaw('category, subcategory, max(products.id) as newest, count(*) as total')
+            ->groupBy('category', 'subcategory')
+            ->toBase()
+            ->get();
+        $images = Product::query()
+            ->whereIn('id', $rows->pluck('newest'))
+            ->with('primaryImage')
+            ->get()
+            ->mapWithKeys(fn (Product $product): array => [$product->id => $product->primaryImage?->thumbnailUrl()]);
+        $groups = [];
+
+        foreach (self::categories() as $category) {
+            $tiles = [];
+
+            foreach ($rows->where('category', $category['id'])->sortByDesc('total') as $row) {
+                $image = $images[(int) $row->newest] ?? null;
+
+                if (is_string($image) && count($tiles) < 4) {
+                    $tiles[] = [
+                        'name' => (string) $row->subcategory,
+                        'image' => $image,
+                        'href' => '/category/'.$category['id'].'?subcategory='.rawurlencode((string) $row->subcategory),
+                    ];
+                }
+            }
+
+            if (count($tiles) >= 2) {
+                $groups[] = ['id' => $category['id'], 'name' => $category['name'], 'tiles' => $tiles];
+            }
+        }
+
+        // Fullest cards first.
+        usort($groups, fn (array $a, array $b): int => count($b['tiles']) <=> count($a['tiles']));
+
+        return $groups;
+    }
+
     /** @return array<string, mixed> */
     public static function request(SourcingRequest $request): array
     {

@@ -48,6 +48,7 @@ Route::get('requests/{requestId}', [MarketplacePagesController::class, 'requestD
     ->whereNumber('requestId')
     ->name('requests.show');
 Route::get('deals/{campaign}', [CampaignController::class, 'show'])->whereNumber('campaign')->name('campaigns.show');
+Route::get('recently-viewed', [MarketplacePagesController::class, 'viewed'])->name('catalog.viewed');
 Route::get('products', [MarketplacePagesController::class, 'products'])->name('catalog.index');
 Route::get('product/{productId}', [MarketplacePagesController::class, 'productDetail'])
     ->whereNumber('productId')

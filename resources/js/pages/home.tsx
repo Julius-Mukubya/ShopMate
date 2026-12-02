@@ -6,6 +6,8 @@ import {
     DesktopCategorySidebar,
 } from '@/components/home/categories';
 import CampaignCards from '@/components/home/campaigns';
+import CategoryGroups from '@/components/home/category-groups';
+import type { CategoryGroup } from '@/components/home/category-groups';
 import HomeSection from '@/components/home/home-section';
 import { RequestBreak } from '@/components/home/page-breaks';
 import {
@@ -14,6 +16,7 @@ import {
     PreviewProductCard,
 } from '@/components/home/preview';
 import PromotionalCarousel from '@/components/home/promotional-carousel';
+import RecentlyViewed from '@/components/home/recently-viewed';
 import ShopByPrice from '@/components/home/shop-by-price';
 import ShopDiscovery, {
     previewShop,
@@ -39,11 +42,14 @@ import { previewMarketplace } from '@/data/preview/preview-marketplace';
 import type { PreviewProduct } from '@/data/preview/preview-marketplace';
 import type { CampaignCardData } from '@/lib/campaigns';
 import type { ProductCardData, RequestData, ShopData } from '@/lib/shop';
+import { isNear, useShopperCity } from '@/lib/shopper';
 
 type Props = {
     products: ProductCardData[];
     deals: ProductCardData[];
     campaigns: CampaignCardData[];
+    madeInUganda: ProductCardData[];
+    categoryGroups: CategoryGroup[];
     collections: Record<string, ProductCardData[]>;
     shops: ShopData[];
     requests: RequestData[];
@@ -72,10 +78,13 @@ export default function Home({
     products,
     deals,
     campaigns,
+    madeInUganda,
+    categoryGroups,
     collections,
     shops,
     requests,
 }: Props) {
+    const city = useShopperCity();
     const [previewItem, setPreviewItem] = useState<string | null>(null);
     const preview = sample !== null;
     const previewProducts = sample?.products ?? [];
@@ -109,9 +118,20 @@ export default function Home({
                 : realCards(collections[id] ?? []),
         }))
         .filter((row) => row.cards.length > 0);
+    // Shops in the shopper's town first, when they have set one.
+    const nearby = city
+        ? shops.filter((shop) => isNear(shop.location, city))
+        : [];
     const shopCards = sample
         ? sample.shops.map((shop) => previewShop(shop, setPreviewItem))
-        : shops.map(realShop);
+        : [...nearby, ...shops.filter((shop) => !nearby.includes(shop))]
+              .slice(0, 5)
+              .map(realShop);
+    const shopsTitle =
+        nearby.length > 0 ? `Shops near ${city}` : 'Discover local shops';
+    // Two sets of category cards, placed apart to break up the product rows.
+    const firstGroups = preview ? [] : categoryGroups.slice(0, 4);
+    const moreGroups = preview ? [] : categoryGroups.slice(4, 8);
     const badge = preview ? 'Preview' : undefined;
 
     return (
@@ -147,6 +167,8 @@ export default function Home({
 
                     {preview && <PreviewBanner />}
 
+                    {!preview && <RecentlyViewed rowClass={oneRow} />}
+
                     {!preview && campaigns.length > 0 && (
                         <HomeSection title="Offers from shops">
                             <CampaignCards campaigns={campaigns} />
@@ -163,6 +185,19 @@ export default function Home({
                             </div>
                         </HomeSection>
                     )}
+
+                    {shopCards.length > 0 && (
+                        <HomeSection
+                            title={shopsTitle}
+                            href="/suppliers"
+                            badge={badge}
+                            className="min-w-0"
+                        >
+                            <ShopDiscovery shops={shopCards} />
+                        </HomeSection>
+                    )}
+
+                    <CategoryGroups groups={firstGroups} label="Shop by type" />
 
                     {arrivals.length > 0 ? (
                         <HomeSection
@@ -181,20 +216,24 @@ export default function Home({
                         </div>
                     )}
 
-                    {/* A pause between product rows, before the collections. */}
+                    {/* A pause between product rows. */}
                     <RequestBreak requests={requests} />
 
-                    {/* Shops come second on phones, after the collections on desktop. */}
-                    {shopCards.length > 0 && (
+                    {!preview && madeInUganda.length > 0 && (
                         <HomeSection
-                            title="Discover local shops"
-                            href="/suppliers"
-                            badge={badge}
-                            className="min-w-0 lg:order-2"
+                            title="Made in Uganda"
+                            href="/products?feature=made-in-uganda"
                         >
-                            <ShopDiscovery shops={shopCards} />
+                            <div className={`${productGridClass} ${oneRow}`}>
+                                {realCards(madeInUganda)}
+                            </div>
                         </HomeSection>
                     )}
+
+                    <CategoryGroups
+                        groups={moreGroups}
+                        label="More to shop by type"
+                    />
 
                     {rows.map((row) => (
                         <HomeSection
@@ -202,7 +241,6 @@ export default function Home({
                             title={row.title}
                             href={`/category/${row.id}`}
                             badge={badge}
-                            className="lg:order-1"
                         >
                             <div className={`${productGridClass} ${oneRow}`}>
                                 {row.cards}
@@ -211,7 +249,7 @@ export default function Home({
                     ))}
 
                     {arrivals.length > 0 && (
-                        <div className="lg:order-3">
+                        <div>
                             <Link
                                 href="/products"
                                 className="mx-auto flex min-h-11 w-full max-w-sm items-center justify-center rounded-lg border border-brand bg-white text-sm font-semibold text-brand hover:bg-brand-light"

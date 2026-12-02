@@ -8,6 +8,7 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { LOCATION_EVENT } from '@/lib/shopper';
 import type { User } from '@/types';
 
 const STORAGE_KEY = 'shopmate_location';
@@ -45,6 +46,8 @@ export default function LocationSelector({
 
         window.localStorage.setItem(STORAGE_KEY, trimmed);
         setStored(trimmed);
+        // The homepage puts shops in this town first.
+        window.dispatchEvent(new Event(LOCATION_EVENT));
 
         if (user) {
             form.transform(() => ({ shipping_city: trimmed }));

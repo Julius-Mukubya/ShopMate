@@ -52,12 +52,23 @@ class HomeController extends Controller
                 ->limit(12)
                 ->get()
                 ->map(fn (Product $product): array => Catalog::card($product)),
+            // Made in Uganda: a local hook, from the sellers' own product details.
+            'madeInUganda' => Catalog::products()
+                ->whereHas('details', fn ($query) => $query->where('name', 'feature')->where('value', 'made-in-uganda'))
+                ->latest()
+                ->orderByDesc('id')
+                ->limit(12)
+                ->get()
+                ->map(fn (Product $product): array => Catalog::card($product)),
+            // Big cards with four types each, shown in two places on the page.
+            'categoryGroups' => array_slice(Catalog::categoryGroups(), 0, 8),
             // Approved shop campaigns running today (Christmas, Black Friday…).
             'campaigns' => Catalog::runningCampaigns(3),
             'shops' => Catalog::shops()
                 ->orderByDesc('is_verified')
                 ->orderByDesc('products_count')
-                ->limit(5)
+                // More than are shown, so the page can put shops near the shopper first.
+                ->limit(20)
                 ->get()
                 ->map(fn (SellerProfile $profile): array => [
                     ...Catalog::shop($profile),

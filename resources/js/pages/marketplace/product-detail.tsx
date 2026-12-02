@@ -1,6 +1,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Heart, ShoppingCart } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { toast } from 'sonner';
 import { ProductGrid } from '@/components/marketplace/product-card';
@@ -14,6 +14,7 @@ import {
     secondaryButtonClass,
 } from '@/lib/shop';
 import type { ProductCardData } from '@/lib/shop';
+import { rememberViewed } from '@/lib/shopper';
 
 type Offer = {
     brokerListingId: number | null;
@@ -70,6 +71,9 @@ export default function ProductDetailPage({
         };
     }>();
     const user = page.props.auth?.user;
+
+    // For "Recently viewed" on the homepage; stays on this device.
+    useEffect(() => rememberViewed(product.id), [product.id]);
     const [imageIndex, setImageIndex] = useState(0);
     const [optionIndex, setOptionIndex] = useState(() =>
         Math.max(
