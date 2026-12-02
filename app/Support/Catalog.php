@@ -38,6 +38,8 @@ class Catalog
             'name' => $product->name,
             'price' => $prices->min(),
             'priceVaries' => $prices->unique()->count() > 1,
+            'compareAtPrice' => $product->discountPercent() !== null ? (float) $product->compare_at_price : null,
+            'discountPercent' => $product->discountPercent(),
             'image' => $product->primaryImage?->thumbnailUrl(),
             'seller' => $profile->business_name ?? $product->seller->name,
             'sellerId' => $product->seller_id,
@@ -131,15 +133,48 @@ class Catalog
         ];
     }
 
+    /**
+     * Every detail a seller can set, with its options, for forms and labels.
+     *
+     * @return array<string, array{label: string, multiple: bool, options: array<string, string>|null}>
+     */
+    public static function detailDefinitions(): array
+    {
+        return config('catalog.details');
+    }
+
+    /**
+     * A product's details as readable rows, e.g. ['label' => 'Material', 'value' => 'Cotton, Linen'].
+     *
+     * @return list<array{label: string, value: string}>
+     */
+    public static function detailRows(Product $product): array
+    {
+        $rows = [];
+
+        foreach ($product->detailValues() as $name => $values) {
+            $config = config("catalog.details.{$name}");
+
+            if ($config === null) {
+                continue;
+            }
+
+            $labels = array_map(fn (string $value): string => $config['options'][$value] ?? $value, $values);
+            $rows[] = ['label' => $config['label'], 'value' => implode(', ', $labels)];
+        }
+
+        return $rows;
+    }
+
     public static function categoryName(?string $id): ?string
     {
         return $id === null ? null : (config("catalog.categories.{$id}.name") ?? ucfirst($id));
     }
 
-    /** @return list<array{id: string, name: string, subcategories: list<string>}> */
+    /** @return list<array{id: string, name: string, subcategories: list<string>, details: list<string>}> */
     public static function categories(): array
     {
-        /** @var array<string, array{name: string, subcategories: list<string>}> $configured */
+        /** @var array<string, array{name: string, subcategories: list<string>, details?: list<string>}> $configured */
         $configured = config('catalog.categories');
         $categories = [];
 
@@ -148,6 +183,7 @@ class Catalog
                 'id' => $id,
                 'name' => $category['name'],
                 'subcategories' => $category['subcategories'],
+                'details' => $category['details'] ?? [],
             ];
         }
 

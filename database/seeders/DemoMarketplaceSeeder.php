@@ -37,8 +37,8 @@ class DemoMarketplaceSeeder extends Seeder
     {
         return [
             'demo.fashion' => ['Nakawa Style House', 'fashion', 'Nakawa, Kampala', true, true, [
-                ['Kitenge Wrap Dress', 'fashion', 'Women', 85000, null, [['S', 'Blue', 6], ['M', 'Blue', 12], ['L', 'Red', 0]]],
-                ['Men\'s Linen Shirt', 'fashion', 'Men', 55000, null, [['M', 'White', 9], ['L', 'Sky blue', 4]]],
+                ['Kitenge Wrap Dress', 'fashion', 'Dresses', 85000, null, [['S', 'Blue', 6], ['M', 'Blue', 12], ['L', 'Red', 0]]],
+                ['Men\'s Linen Shirt', 'fashion', 'Tops & shirts', 55000, null, [['M', 'White', 9], ['L', 'Sky blue', 4]]],
                 ['Leather Sandals', 'fashion', 'Shoes', 48000, null, [['40', 'Brown', 7], ['42', 'Brown', 3], ['44', 'Black', 5]]],
                 ['Woven Market Bag', 'fashion', 'Bags', 32000, 25],
                 ['School Uniform Set', 'baby-kids', 'Kids clothing', 42000, 40],
@@ -84,6 +84,57 @@ class DemoMarketplaceSeeder extends Seeder
                 ['Receipt Books Pack', 'books-stationery', 'Office supplies', 17000, 40],
                 ['Branded Packaging Bags (100)', 'office-business', 'Packaging', 36000, 24],
             ]],
+            // Added last: products are matched by their position in this list.
+            'demo.boutique' => ['Ntinda Fashion Corner', 'fashion', 'Ntinda, Kampala', true, true, [
+                ['Floral Maxi Dress', 'fashion', 'Dresses', 45000, null, [['S', 'Pink', 5], ['M', 'Pink', 8], ['L', 'Pink', 3]]],
+                ['White Floral Dress', 'fashion', 'Dresses', 48000, null, [['M', 'White', 6], ['L', 'White', 4]]],
+                ['Brown Leather Handbag', 'fashion', 'Bags', 120000, 7],
+                ['Mitumba Denim Jeans', 'fashion', 'Trousers & skirts', 25000, null, [['30', 'Blue', 10], ['32', 'Blue', 14], ['34', 'Blue', 9]]],
+                ['Cotton T-Shirt', 'fashion', 'Tops & shirts', 15000, null, [['M', 'White', 20], ['L', 'White', 15], ['L', 'Black', 12]]],
+                ['Canvas Sneakers', 'fashion', 'Shoes', 35000, null, [['40', 'Red', 4], ['42', 'Red', 6]]],
+                ['Men\'s Navy Suit', 'fashion', 'Suits', 350000, null, [['M', 'Navy', 3], ['L', 'Navy', 2]]],
+                ['Beaded Necklace', 'fashion', 'Accessories', 18000, 30],
+            ]],
+        ];
+    }
+
+    /**
+     * Filterable details, and an original price for discounted products,
+     * by product name.
+     *
+     * @return array<string, array{0: array<string, list<string>>, 1?: int}>
+     */
+    private function details(): array
+    {
+        return [
+            'Kitenge Wrap Dress' => [['audience' => ['women'], 'condition' => ['new'], 'material' => ['kitenge'], 'occasion' => ['introduction', 'church', 'party'], 'feature' => ['made-in-uganda']], 100000],
+            'Men\'s Linen Shirt' => [['audience' => ['men'], 'condition' => ['new'], 'material' => ['linen'], 'occasion' => ['office', 'church', 'casual']]],
+            'Leather Sandals' => [['audience' => ['unisex'], 'condition' => ['new'], 'material' => ['leather'], 'occasion' => ['casual'], 'feature' => ['made-in-uganda', 'handmade']]],
+            'Woven Market Bag' => [['audience' => ['women'], 'condition' => ['new'], 'occasion' => ['casual'], 'feature' => ['made-in-uganda', 'handmade']]],
+            'Floral Maxi Dress' => [['audience' => ['women'], 'condition' => ['new'], 'material' => ['polyester'], 'occasion' => ['party', 'church', 'casual'], 'brand' => ['Zuri Wear']], 60000],
+            'White Floral Dress' => [['audience' => ['women'], 'condition' => ['new'], 'material' => ['cotton'], 'occasion' => ['church', 'casual'], 'brand' => ['Zuri Wear']]],
+            'Brown Leather Handbag' => [['audience' => ['women'], 'condition' => ['new'], 'material' => ['leather'], 'occasion' => ['office', 'party']], 150000],
+            'Mitumba Denim Jeans' => [['audience' => ['unisex'], 'condition' => ['used'], 'material' => ['denim'], 'occasion' => ['casual']]],
+            'Cotton T-Shirt' => [['audience' => ['unisex'], 'condition' => ['new'], 'material' => ['cotton'], 'occasion' => ['casual'], 'feature' => ['made-in-uganda']]],
+            'Canvas Sneakers' => [['audience' => ['unisex'], 'condition' => ['used'], 'occasion' => ['casual', 'school']]],
+            'Men\'s Navy Suit' => [['audience' => ['men'], 'condition' => ['new'], 'material' => ['wool'], 'occasion' => ['wedding', 'introduction', 'office', 'graduation']], 420000],
+            'Beaded Necklace' => [['audience' => ['women'], 'condition' => ['new'], 'material' => ['beads'], 'occasion' => ['introduction', 'wedding', 'party'], 'feature' => ['made-in-uganda', 'handmade']]],
+            'School Uniform Set' => [['audience' => ['girls', 'boys'], 'condition' => ['new'], 'feature' => ['made-in-uganda']]],
+            'Dual SIM Smartphone 128GB' => [['brand' => ['Tecno'], 'condition' => ['new']]],
+            'Bluetooth Speaker' => [['brand' => ['Oraimo'], 'condition' => ['new']], 120000],
+            'Rechargeable Solar Lamp' => [['brand' => ['Sun King'], 'condition' => ['new']]],
+            '20000mAh Power Bank' => [['brand' => ['Oraimo'], 'condition' => ['new']]],
+            'Wired Earphones' => [['condition' => ['new']]],
+            'Shea Butter 500g' => [['feature' => ['made-in-uganda', 'handmade']]],
+            'Pure Honey 1kg' => [['feature' => ['made-in-uganda']]],
+            'Arabica Ground Coffee 250g' => [['feature' => ['made-in-uganda']]],
+            'Roasted Sesame Snacks' => [['feature' => ['made-in-uganda']]],
+            'Charcoal Saving Stove' => [['material' => ['metal'], 'condition' => ['new'], 'feature' => ['made-in-uganda', 'handmade']], 55000],
+            'Cotton Bedsheet Set' => [['material' => ['cotton'], 'condition' => ['new']], 95000],
+            'Plastic Water Drum 100L' => [['material' => ['plastic'], 'condition' => ['new']]],
+            'Mahogany Coffee Table' => [['material' => ['wood'], 'condition' => ['new'], 'feature' => ['made-in-uganda', 'handmade']]],
+            'Black Soap Bar' => [['feature' => ['handmade']]],
+            'Cordless Drill Kit' => [['condition' => ['new']], 320000],
         ];
     }
 
@@ -202,6 +253,17 @@ class DemoMarketplaceSeeder extends Seeder
             'min_order_quantity' => $name === 'Roasted Sesame Snacks' ? 5 : 1,
             'status' => $status,
         ]);
+
+        // Kept in step with the lists above on every run.
+        [$details, $was] = ($this->details()[$name] ?? []) + [[], null];
+        $product->update(['subcategory' => $subcategory, 'compare_at_price' => $was]);
+        $product->details()->delete();
+
+        foreach ($details as $detail => $values) {
+            foreach ($values as $value) {
+                $product->details()->create(['name' => $detail, 'value' => $value]);
+            }
+        }
 
         if ($product->wasRecentlyCreated) {
             foreach ($options as [$size, $color, $quantity]) {

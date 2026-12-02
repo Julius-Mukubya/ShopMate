@@ -22,6 +22,7 @@ use Illuminate\Support\Str;
  * @property string|null $slug
  * @property string|null $description
  * @property string $price
+ * @property string|null $compare_at_price
  * @property int|null $stock_quantity
  * @property int $min_order_quantity
  * @property bool $is_resellable
@@ -33,7 +34,7 @@ use Illuminate\Support\Str;
  * @property Carbon|CarbonImmutable|null $created_at
  */
 #[Fillable([
-    'name', 'category', 'subcategory', 'slug', 'description', 'price', 'stock_quantity', 'min_order_quantity',
+    'name', 'category', 'subcategory', 'slug', 'description', 'price', 'compare_at_price', 'stock_quantity', 'min_order_quantity',
     'is_resellable', 'status', 'moderation_note', 'reviewed_by', 'reviewed_at', 'archived_at',
 ])]
 class Product extends Model
@@ -60,6 +61,7 @@ class Product extends Model
     {
         return [
             'price' => 'decimal:2',
+            'compare_at_price' => 'decimal:2',
             'stock_quantity' => 'integer',
             'min_order_quantity' => 'integer',
             'is_resellable' => 'boolean',
@@ -115,6 +117,37 @@ class Product extends Model
     public function primaryImage(): HasOne
     {
         return $this->hasOne(ProductImage::class)->where('is_primary', true);
+    }
+
+    /** @return HasMany<ProductDetail, $this> Brand, condition, material and similar facts. */
+    public function details(): HasMany
+    {
+        return $this->hasMany(ProductDetail::class);
+    }
+
+    /**
+     * Details grouped by name, e.g. ['brand' => ['Tecno'], 'occasion' => ['wedding', 'party']].
+     *
+     * @return array<string, list<string>>
+     */
+    public function detailValues(): array
+    {
+        $values = [];
+
+        foreach ($this->details as $detail) {
+            $values[$detail->name][] = $detail->value;
+        }
+
+        return $values;
+    }
+
+    /** Whole-number percentage off the original price, or null when not discounted. */
+    public function discountPercent(): ?int
+    {
+        $was = (float) $this->compare_at_price;
+        $now = (float) $this->price;
+
+        return $was > $now && $now > 0 ? (int) round(($was - $now) / $was * 100) : null;
     }
 
     /** @return HasMany<ProductVariant, $this> Variants currently on sale. */

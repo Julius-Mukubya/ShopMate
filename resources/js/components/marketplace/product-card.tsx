@@ -15,6 +15,8 @@ export function ProductCardFrame({
     name,
     price,
     priceFrom = false,
+    wasPrice = null,
+    discountPercent = null,
     shop,
     location,
     verified = false,
@@ -26,6 +28,9 @@ export function ProductCardFrame({
     name: string;
     price: number;
     priceFrom?: boolean;
+    /** The price before a discount, shown struck through. */
+    wasPrice?: number | null;
+    discountPercent?: number | null;
     shop: string;
     location?: string | null;
     verified?: boolean;
@@ -37,11 +42,18 @@ export function ProductCardFrame({
         <article className="relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white transition-shadow hover:shadow-md">
             {open(
                 <>
-                    <Photo
-                        src={image}
-                        alt={name}
-                        className="aspect-square w-full bg-page"
-                    />
+                    <span className="relative block">
+                        <Photo
+                            src={image}
+                            alt={name}
+                            className="aspect-square w-full bg-page"
+                        />
+                        {discountPercent !== null && (
+                            <span className="absolute top-2 left-2 rounded-md bg-orange-500 px-1.5 py-0.5 text-xs font-bold text-white">
+                                -{discountPercent}%
+                            </span>
+                        )}
+                    </span>
                     <span className="block p-2.5">
                         <span className="line-clamp-2 min-h-[2.5em] text-[13px] leading-tight text-ink md:text-sm md:leading-tight">
                             {name}
@@ -54,6 +66,11 @@ export function ProductCardFrame({
                             )}
                             {money(price)}
                         </span>
+                        {wasPrice !== null && (
+                            <span className="block text-xs text-muted-ink line-through">
+                                {money(wasPrice)}
+                            </span>
+                        )}
                         <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-ink">
                             <span className="truncate">{shop}</span>
                             {verified && (
@@ -129,6 +146,8 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
             name={product.name}
             price={product.price}
             priceFrom={product.priceVaries}
+            wasPrice={product.compareAtPrice}
+            discountPercent={product.discountPercent}
             shop={product.seller}
             location={product.location}
             verified={product.isVerified}
@@ -237,13 +256,15 @@ export function ProductCardSkeleton() {
     );
 }
 
-export function ProductGridSkeleton({ count = 12 }: { count?: number }) {
+export function ProductGridSkeleton({
+    count = 12,
+    className = productGridClass,
+}: {
+    count?: number;
+    className?: string;
+}) {
     return (
-        <div
-            role="status"
-            aria-label="Loading products"
-            className={productGridClass}
-        >
+        <div role="status" aria-label="Loading products" className={className}>
             {Array.from({ length: count }, (_, index) => (
                 <ProductCardSkeleton key={index} />
             ))}
@@ -251,9 +272,15 @@ export function ProductGridSkeleton({ count = 12 }: { count?: number }) {
     );
 }
 
-export function ProductGrid({ products }: { products: ProductCardData[] }) {
+export function ProductGrid({
+    products,
+    className = productGridClass,
+}: {
+    products: ProductCardData[];
+    className?: string;
+}) {
     return (
-        <div className={productGridClass}>
+        <div className={className}>
             {products.map((product) => (
                 <ProductCard key={product.id} product={product} />
             ))}

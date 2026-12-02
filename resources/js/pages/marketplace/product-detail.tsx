@@ -35,6 +35,7 @@ type Product = ProductCardData & {
     categoryId: string;
     categoryName: string | null;
     subcategory: string | null;
+    details: { label: string; value: string }[];
     images: { url: string; thumbnail: string }[];
     options: Option[];
     reviews: {
@@ -175,8 +176,26 @@ export default function ProductDetailPage({
                                     ? 'No reviews yet'
                                     : `★ ${product.rating} (${product.reviewCount})`}
                             </p>
-                            <p className="mt-2 text-2xl font-bold text-primary">
+                            <p className="mt-2 flex flex-wrap items-baseline gap-x-2 text-2xl font-bold text-primary">
                                 {money(offer.price)}
+                                {product.compareAtPrice !== null &&
+                                    product.compareAtPrice > offer.price && (
+                                        <>
+                                            <span className="text-base font-normal text-muted-ink line-through">
+                                                {money(product.compareAtPrice)}
+                                            </span>
+                                            <span className="rounded-md bg-orange-500 px-1.5 py-0.5 text-sm text-white">
+                                                -
+                                                {Math.round(
+                                                    ((product.compareAtPrice -
+                                                        offer.price) /
+                                                        product.compareAtPrice) *
+                                                        100,
+                                                )}
+                                                %
+                                            </span>
+                                        </>
+                                    )}
                             </p>
                             <p
                                 className={`text-sm font-medium ${soldOut ? 'text-red-600' : 'text-green-700'}`}
@@ -385,6 +404,23 @@ export default function ProductDetailPage({
                     <p className="mt-2 text-sm whitespace-pre-line text-gray-700">
                         {product.description || 'No description yet.'}
                     </p>
+                    {product.details.length > 0 && (
+                        <dl className="mt-4 grid max-w-xl overflow-hidden rounded-lg border border-line text-sm">
+                            {product.details.map((detail) => (
+                                <div
+                                    key={detail.label}
+                                    className="grid grid-cols-[8rem_1fr] border-b border-line last:border-b-0"
+                                >
+                                    <dt className="bg-page px-3 py-2 font-medium text-ink">
+                                        {detail.label}
+                                    </dt>
+                                    <dd className="px-3 py-2 text-ink">
+                                        {detail.value}
+                                    </dd>
+                                </div>
+                            ))}
+                        </dl>
+                    )}
                 </section>
 
                 <section className="mt-8 space-y-3">

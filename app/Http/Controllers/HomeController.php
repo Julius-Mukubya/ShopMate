@@ -35,6 +35,13 @@ class HomeController extends Controller
             'products' => $newest(null, 24),
             'collections' => collect(['gadget', 'fashion', 'home-living'])
                 ->mapWithKeys(fn (string $category): array => [$category => $newest($category, 6)]),
+            // Biggest discounts first; the row is hidden when there are none.
+            'deals' => Catalog::products()
+                ->whereColumn('compare_at_price', '>', 'price')
+                ->orderByRaw('(compare_at_price - price) / price DESC')
+                ->limit(12)
+                ->get()
+                ->map(fn (Product $product): array => Catalog::card($product)),
             'shops' => Catalog::shops()
                 ->orderByDesc('is_verified')
                 ->orderByDesc('products_count')

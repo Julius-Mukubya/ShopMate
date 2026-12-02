@@ -29,11 +29,14 @@ class StoreProductRequest extends FormRequest
         $category = (string) $this->input('category');
 
         return [
+            ...$this->detailRules(),
             'name' => ['required', 'string', 'max:255'],
             'category' => ['required', Rule::in(array_keys(config('catalog.categories')))],
             'subcategory' => ['nullable', Rule::in(config("catalog.categories.{$category}.subcategories", []))],
             'description' => ['nullable', 'string', 'max:5000'],
             'price' => ['required', 'numeric', 'min:1', 'max:9999999999'],
+            // The price before a discount; shown struck through.
+            'compare_at_price' => ['nullable', 'numeric', 'gt:price', 'max:9999999999'],
             // New products need a count. Older untracked ones may stay blank.
             'stock_quantity' => [
                 Rule::requiredIf(fn (): bool => ! $this->filled('variants')
@@ -57,6 +60,30 @@ class StoreProductRequest extends FormRequest
             'remove_image_ids.*' => ['integer'],
             'primary_image_id' => ['nullable', 'integer'],
         ];
+    }
+
+    /**
+     * Rules for each detail in config/catalog.php: fixed options must be one
+     * of their keys; brand is short free text.
+     *
+     * @return array<string, mixed>
+     */
+    private function detailRules(): array
+    {
+        $rules = ['details' => ['nullable', 'array']];
+
+        foreach (config('catalog.details') as $name => $detail) {
+            if (! is_array($detail['options'])) {
+                $rules["details.{$name}"] = ['nullable', 'string', 'max:60'];
+            } elseif ($detail['multiple']) {
+                $rules["details.{$name}"] = ['nullable', 'array', 'max:'.count($detail['options'])];
+                $rules["details.{$name}.*"] = ['string', Rule::in(array_keys($detail['options']))];
+            } else {
+                $rules["details.{$name}"] = ['nullable', 'string', Rule::in(array_keys($detail['options']))];
+            }
+        }
+
+        return $rules;
     }
 
     /** @return array<int, callable> */
@@ -86,6 +113,7 @@ class StoreProductRequest extends FormRequest
     {
         return [
             'category.required' => 'Choose a category.',
+            'compare_at_price.gt' => 'The original price must be higher than the selling price.',
             'stock_quantity.required' => 'Enter how many you have in stock.',
             'variants.*.stock_quantity.required' => 'Enter the stock for each option.',
             'images.*.max' => 'Each photo must be smaller than '.round(config('catalog.images.max_kilobytes', 5120) / 1024).' MB.',

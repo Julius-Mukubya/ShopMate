@@ -1,46 +1,66 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
+import CatalogFilterPanel, {
+    multiKeys,
+    selectedValues,
+    toQuery,
+    withValues,
+} from '@/components/marketplace/catalog-filters';
+import type {
+    CatalogFilters,
+    Facet,
+} from '@/components/marketplace/catalog-filters';
 import {
     ProductGrid,
     ProductGridSkeleton,
 } from '@/components/marketplace/product-card';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
-import { categoryPhoto } from '@/lib/category-photos';
 import {
-    buttonClass,
-    EmptyState,
-    inputClass,
-    Pagination,
-    priceRangeLabel,
-    secondaryButtonClass,
-} from '@/lib/shop';
+    Sheet,
+    SheetContent,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
+import { categoryPhoto } from '@/lib/category-photos';
+import { EmptyState, Pagination, priceRangeLabel } from '@/lib/shop';
 import type { Category, Paginated, ProductCardData } from '@/lib/shop';
 
 export type CatalogProps = {
     categoryId: string | null;
     categories: Category[];
-    filters: {
-        search: string;
-        category: string;
-        subcategory: string;
-        min: string;
-        max: string;
-        verified: boolean;
-        sort: string;
-    };
+    filters: CatalogFilters;
+    facets: Facet[];
     products: Paginated<ProductCardData>;
 };
+
+const sorts = [
+    { value: 'newest', label: 'Newest first' },
+    { value: 'price-asc', label: 'Price: low to high' },
+    { value: 'price-desc', label: 'Price: high to low' },
+    { value: 'discount', label: 'Biggest discount' },
+];
+
+// The filter column takes room on desktop, so one column fewer than elsewhere.
+const catalogGridClass =
+    'grid grid-cols-2 gap-x-2.5 gap-y-3 sm:grid-cols-3 md:gap-4 xl:grid-cols-4 min-[90rem]:grid-cols-5';
 
 export default function CatalogView({
     categoryId,
     categories,
     filters,
+    facets,
     products,
 }: CatalogProps) {
-    const [form, setForm] = useState(filters);
-    const [open, setOpen] = useState(false);
+    const [sheetOpen, setSheetOpen] = useState(false);
     const [loading, setLoading] = useState(false);
+    const categoryName =
+        categories.find((item) => item.id === categoryId)?.name ?? null;
+    const range = priceRangeLabel(filters.min, filters.max);
+    // "Shop by price" opens all products in a range: name the page after it.
+    const title = categoryName ?? (range || 'All products');
+    const base = categoryId ? `/category/${categoryId}` : '/products';
+    const banner = categoryPhoto(categoryId, 'wide');
 
     // Filters, sorting and pages reload this list: show placeholders meanwhile.
     useEffect(() => {
@@ -58,46 +78,113 @@ export default function CatalogView({
             stopFinish();
         };
     }, []);
-    const category = categories.find((item) => item.id === form.category);
-    const range = priceRangeLabel(filters.min, filters.max);
-    // "Shop by price" opens all products in a range: name the page after it.
-    const title =
-        categories.find((item) => item.id === categoryId)?.name ??
-        (range || 'All products');
-    const base = categoryId ? `/category/${categoryId}` : '/products';
-    const banner = categoryPhoto(categoryId, 'wide');
 
-    const apply = (next = form) => {
-        const query: Record<string, string> = {};
+    const apply = (next: CatalogFilters) =>
+        router.get(base, toQuery(next), { preserveScroll: true });
 
-        for (const [key, value] of Object.entries(next)) {
-            const isDefault =
-                value === '' ||
-                value === false ||
-                value === 'newest' ||
-                (key === 'category' && categoryId !== null);
+    const label = (key: string, value: string) =>
+        facets
+            .find((facet) => facet.key === key)
+            ?.options.find((option) => option.value === value)?.label ?? value;
 
-            if (!isDefault) {
-                query[key] = value === true ? '1' : String(value);
-            }
+    // Every active filter as a removable chip.
+    const chips: { key: string; text: string; remove: CatalogFilters }[] = [];
+
+    if (filters.subcategory) {
+        chips.push({
+            key: 'subcategory',
+            text: filters.subcategory,
+            remove: { ...filters, subcategory: '' },
+        });
+    }
+
+    // On "Shop by price" pages the range is already the page title.
+    if (range && categoryName) {
+        chips.push({
+            key: 'price',
+            text: range,
+            remove: { ...filters, min: '', max: '' },
+        });
+    }
+
+    if (filters.deals) {
+        chips.push({
+            key: 'deals',
+            text: 'On sale',
+            remove: { ...filters, deals: false },
+        });
+    }
+
+    for (const key of multiKeys(filters)) {
+        const values = selectedValues(filters, key);
+
+        for (const value of values) {
+            chips.push({
+                key: `${key}-${value}`,
+                text: label(key, value),
+                remove: withValues(
+                    filters,
+                    key,
+                    values.filter((item) => item !== value),
+                ),
+            });
         }
+    }
 
-        router.get(base, query, { preserveScroll: true });
+    if (filters.rating) {
+        chips.push({
+            key: 'rating',
+            text: `${filters.rating}★ & up`,
+            remove: { ...filters, rating: 0 },
+        });
+    }
+
+    if (filters.verified) {
+        chips.push({
+            key: 'verified',
+            text: 'Verified shops',
+            remove: { ...filters, verified: false },
+        });
+    }
+
+    const cleared: CatalogFilters = {
+        ...filters,
+        subcategory: '',
+        min: categoryName ? '' : filters.min,
+        max: categoryName ? '' : filters.max,
+        deals: false,
+        rating: 0,
+        verified: false,
+        details: {},
+        color: [],
+        size: [],
     };
 
-    const submit = (event: FormEvent) => {
-        event.preventDefault();
-        apply();
-    };
+    const panel = (
+        <CatalogFilterPanel
+            // Resets the typed price when the range changes elsewhere.
+            key={`${filters.min}-${filters.max}`}
+            filters={filters}
+            facets={facets}
+            categoryId={categoryId}
+            categoryName={categoryName}
+            onChange={(next) => {
+                setSheetOpen(false);
+                apply(next);
+            }}
+        />
+    );
+
+    const count = `${products.total.toLocaleString('en-UG')} ${products.total === 1 ? 'result' : 'results'}`;
 
     return (
         <>
             <Head title={`${title} — ShopMate`} />
             <StorefrontPageLayout searchQuery={filters.search}>
-                <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
+                <div className="mx-auto max-w-[1440px] px-3.5 py-4 md:px-6 lg:px-8">
                     {banner && !filters.search ? (
                         // Category pages open on the category's photo.
-                        <div className="relative h-32 overflow-hidden rounded-xl bg-gray-200 sm:h-44 lg:h-52">
+                        <div className="relative h-28 overflow-hidden rounded-xl bg-gray-200 sm:h-40">
                             <img
                                 src={banner}
                                 alt=""
@@ -110,187 +197,157 @@ export default function CatalogView({
                                 <h1 className="text-2xl font-bold text-white sm:text-3xl">
                                     {title}
                                 </h1>
-                                <p className="text-sm text-white/90">
-                                    {products.total}{' '}
-                                    {products.total === 1
-                                        ? 'product'
-                                        : 'products'}
-                                </p>
                             </div>
                         </div>
                     ) : (
-                        <>
-                            <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
-                                {filters.search
-                                    ? `Results for “${filters.search}”`
-                                    : title}
-                            </h1>
-                            <p className="text-sm text-gray-600">
-                                {products.total}{' '}
-                                {products.total === 1 ? 'product' : 'products'}
-                            </p>
-                        </>
+                        <h1 className="text-xl font-bold text-ink sm:text-2xl">
+                            {filters.search
+                                ? `Results for “${filters.search}”`
+                                : title}
+                        </h1>
                     )}
 
-                    <div className="mt-3 flex gap-2">
-                        <button
-                            type="button"
-                            aria-expanded={open}
-                            onClick={() => setOpen(!open)}
-                            className={secondaryButtonClass}
+                    <div className="mt-4 grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+                        <aside
+                            aria-label="Filters"
+                            className="hidden self-start lg:sticky lg:top-28 lg:block lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto lg:pr-2"
                         >
-                            Filters
-                        </button>
-                        <select
-                            aria-label="Sort products"
-                            value={form.sort}
-                            onChange={(event) => {
-                                const next = {
-                                    ...form,
-                                    sort: event.target.value,
-                                };
-                                setForm(next);
-                                apply(next);
-                            }}
-                            className={`${inputClass} max-w-56`}
-                        >
-                            <option value="newest">Newest first</option>
-                            <option value="price-asc">
-                                Price: low to high
-                            </option>
-                            <option value="price-desc">
-                                Price: high to low
-                            </option>
-                        </select>
-                    </div>
+                            {panel}
+                        </aside>
 
-                    {open && (
-                        <form
-                            onSubmit={submit}
-                            className="mt-3 grid gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2 lg:grid-cols-4"
-                        >
-                            {categoryId === null && (
-                                <label className="text-sm text-gray-700">
-                                    Category
-                                    <select
-                                        value={form.category}
-                                        onChange={(event) =>
-                                            setForm({
-                                                ...form,
-                                                category: event.target.value,
-                                                subcategory: '',
-                                            })
-                                        }
-                                        className={inputClass}
-                                    >
-                                        <option value="">All</option>
-                                        {categories.map((item) => (
-                                            <option
-                                                key={item.id}
-                                                value={item.id}
-                                            >
-                                                {item.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
-                            )}
-                            {category && (
-                                <label className="text-sm text-gray-700">
-                                    Type
-                                    <select
-                                        value={form.subcategory}
-                                        onChange={(event) =>
-                                            setForm({
-                                                ...form,
-                                                subcategory: event.target.value,
-                                            })
-                                        }
-                                        className={inputClass}
-                                    >
-                                        <option value="">All</option>
-                                        {category.subcategories.map((item) => (
-                                            <option key={item}>{item}</option>
-                                        ))}
-                                    </select>
-                                </label>
-                            )}
-                            {(['min', 'max'] as const).map((key) => (
-                                <label
-                                    key={key}
-                                    className="text-sm text-gray-700"
+                        <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setSheetOpen(true)}
+                                    className="flex h-10 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-sm font-semibold text-ink lg:hidden"
                                 >
-                                    {key === 'min'
-                                        ? 'Lowest price (UGX)'
-                                        : 'Highest price (UGX)'}
-                                    <input
-                                        type="number"
-                                        min={0}
-                                        value={form[key]}
-                                        onChange={(event) =>
-                                            setForm({
-                                                ...form,
-                                                [key]: event.target.value,
-                                            })
-                                        }
-                                        className={inputClass}
+                                    <SlidersHorizontal
+                                        aria-hidden="true"
+                                        className="h-4 w-4"
                                     />
-                                </label>
-                            ))}
-                            <label className="flex items-center gap-2 text-sm text-gray-700">
-                                <input
-                                    type="checkbox"
-                                    checked={form.verified}
+                                    Filters
+                                    {chips.length > 0 && (
+                                        <span className="rounded-full bg-brand px-1.5 text-xs text-white">
+                                            {chips.length}
+                                        </span>
+                                    )}
+                                </button>
+                                <p
+                                    className="text-sm text-muted-ink"
+                                    aria-live="polite"
+                                >
+                                    {count}
+                                </p>
+                                <select
+                                    aria-label="Sort products"
+                                    value={filters.sort}
                                     onChange={(event) =>
-                                        setForm({
-                                            ...form,
-                                            verified: event.target.checked,
+                                        apply({
+                                            ...filters,
+                                            sort: event.target.value,
                                         })
                                     }
-                                    className="h-5 w-5"
-                                />
-                                Verified shops only
-                            </label>
-                            <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
-                                <button className={buttonClass}>
-                                    Show products
-                                </button>
-                                <Link
-                                    href={base}
-                                    className={secondaryButtonClass}
+                                    className="ml-auto h-10 rounded-lg border border-line bg-white px-3 text-sm text-ink focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none"
                                 >
-                                    Clear
-                                </Link>
+                                    {sorts.map((sort) => (
+                                        <option
+                                            key={sort.value}
+                                            value={sort.value}
+                                        >
+                                            {sort.label}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
-                        </form>
-                    )}
 
-                    <div className="mt-5">
-                        {loading ? (
-                            <ProductGridSkeleton />
-                        ) : products.data.length > 0 ? (
-                            <ProductGrid products={products.data} />
-                        ) : (
-                            <EmptyState title="No products found">
-                                <Link
-                                    href="/products"
-                                    className="font-semibold text-primary underline"
-                                >
-                                    See all products
-                                </Link>{' '}
-                                or{' '}
-                                <Link
-                                    href="/requests"
-                                    className="font-semibold text-primary underline"
-                                >
-                                    request a product
-                                </Link>
-                                .
-                            </EmptyState>
-                        )}
+                            {chips.length > 0 && (
+                                <ul className="mt-3 flex flex-wrap items-center gap-2">
+                                    {chips.map((chip) => (
+                                        <li key={chip.key}>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    apply(chip.remove)
+                                                }
+                                                aria-label={`Remove filter: ${chip.text}`}
+                                                className="flex h-8 items-center gap-1 rounded-full border border-brand-soft bg-brand-light pr-2 pl-3 text-[13px] font-medium text-ink hover:border-brand"
+                                            >
+                                                {chip.text}
+                                                <X
+                                                    aria-hidden="true"
+                                                    className="h-3.5 w-3.5 text-muted-ink"
+                                                />
+                                            </button>
+                                        </li>
+                                    ))}
+                                    <li>
+                                        <button
+                                            type="button"
+                                            onClick={() => apply(cleared)}
+                                            className="h-8 px-2 text-[13px] font-semibold text-brand hover:underline"
+                                        >
+                                            Clear all
+                                        </button>
+                                    </li>
+                                </ul>
+                            )}
+
+                            <div className="mt-4">
+                                {loading ? (
+                                    <ProductGridSkeleton
+                                        className={catalogGridClass}
+                                    />
+                                ) : products.data.length > 0 ? (
+                                    <ProductGrid
+                                        products={products.data}
+                                        className={catalogGridClass}
+                                    />
+                                ) : (
+                                    <EmptyState title="No products match these filters">
+                                        {chips.length > 0 ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => apply(cleared)}
+                                                className="font-semibold text-primary underline"
+                                            >
+                                                Clear the filters
+                                            </button>
+                                        ) : (
+                                            <Link
+                                                href="/products"
+                                                className="font-semibold text-primary underline"
+                                            >
+                                                See all products
+                                            </Link>
+                                        )}{' '}
+                                        or{' '}
+                                        <Link
+                                            href="/requests"
+                                            className="font-semibold text-primary underline"
+                                        >
+                                            request a product
+                                        </Link>
+                                        .
+                                    </EmptyState>
+                                )}
+                            </div>
+                            <Pagination page={products} />
+                        </div>
                     </div>
-                    <Pagination page={products} />
                 </div>
+
+                <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+                    <SheetContent
+                        side="left"
+                        className="w-[88%] gap-0 overflow-y-auto bg-white p-0"
+                    >
+                        <SheetHeader className="border-b border-line p-4">
+                            <SheetTitle>Filters</SheetTitle>
+                        </SheetHeader>
+                        <div className="p-4">{panel}</div>
+                    </SheetContent>
+                </Sheet>
             </StorefrontPageLayout>
         </>
     );

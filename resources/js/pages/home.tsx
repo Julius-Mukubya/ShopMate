@@ -41,6 +41,7 @@ import type { ProductCardData, RequestData, ShopData } from '@/lib/shop';
 
 type Props = {
     products: ProductCardData[];
+    deals: ProductCardData[];
     collections: Record<string, ProductCardData[]>;
     shops: ShopData[];
     requests: RequestData[];
@@ -67,6 +68,7 @@ const sample =
 
 export default function Home({
     products,
+    deals,
     collections,
     shops,
     requests,
@@ -143,6 +145,17 @@ export default function Home({
                     <OpenRequests requests={requests} />
 
                     {preview && <PreviewBanner />}
+
+                    {!preview && deals.length > 0 && (
+                        <HomeSection
+                            title="Deals"
+                            href="/products?deals=1&sort=discount"
+                        >
+                            <div className={`${productGridClass} ${oneRow}`}>
+                                {realCards(deals)}
+                            </div>
+                        </HomeSection>
+                    )}
 
                     {arrivals.length > 0 ? (
                         <HomeSection

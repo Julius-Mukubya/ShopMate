@@ -6,6 +6,9 @@ export type ProductCardData = {
     name: string;
     price: number;
     priceVaries: boolean;
+    /** Original price when discounted, else null. */
+    compareAtPrice: number | null;
+    discountPercent: number | null;
     image: string | null;
     seller: string;
     sellerId: number;
@@ -54,6 +57,8 @@ export type Category = {
     id: string;
     name: string;
     subcategories: string[];
+    /** Detail names from config/catalog.php that apply to this category. */
+    details?: string[];
 };
 
 export type Paginated<T> = {
