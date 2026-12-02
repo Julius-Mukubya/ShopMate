@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import HomeSection from '@/components/home/home-section';
-import ProductCard, {
-    productGridClass,
-} from '@/components/marketplace/product-card';
+import Carousel from '@/components/marketplace/carousel';
+import ProductCard from '@/components/marketplace/product-card';
 import type { ProductCardData } from '@/lib/shop';
 import { viewedIds } from '@/lib/shopper';
 
@@ -10,12 +9,7 @@ import { viewedIds } from '@/lib/shopper';
  * Products this shopper looked at on this device, with today's prices.
  * Nothing shows for a first visit.
  */
-export default function RecentlyViewed({
-    rowClass,
-}: {
-    /** Limits the grid to one row at each width. */
-    rowClass: string;
-}) {
+export default function RecentlyViewed() {
     const [products, setProducts] = useState<ProductCardData[]>([]);
 
     useEffect(() => {
@@ -41,11 +35,13 @@ export default function RecentlyViewed({
 
     return (
         <HomeSection title="Recently viewed">
-            <div className={`${productGridClass} ${rowClass}`}>
+            <Carousel label="Recently viewed" size="products">
                 {products.map((product) => (
-                    <ProductCard key={product.id} product={product} />
+                    <li key={product.id}>
+                        <ProductCard product={product} />
+                    </li>
                 ))}
-            </div>
+            </Carousel>
         </HomeSection>
     );
 }

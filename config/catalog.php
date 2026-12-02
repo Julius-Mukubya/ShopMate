@@ -7,11 +7,11 @@ return [
      * needs a data migration.
      */
     'categories' => [
-        'skincare' => ['name' => 'Beauty & Care', 'subcategories' => ['Skin care', 'Hair care', 'Perfumes', 'Makeup'], 'details' => ['brand', 'audience', 'feature']],
-        'home-living' => ['name' => 'Home & Living', 'subcategories' => ['Furniture', 'Kitchen', 'Bedding', 'Decor'], 'details' => ['material', 'condition', 'brand', 'feature']],
-        'gadget' => ['name' => 'Electronics', 'subcategories' => ['Phones', 'Audio', 'Appliances', 'Accessories'], 'details' => ['brand', 'condition']],
-        'groceries' => ['name' => 'Groceries', 'subcategories' => ['Food staples', 'Drinks', 'Snacks', 'Household'], 'details' => ['brand', 'feature']],
-        'baby-kids' => ['name' => 'Baby & Kids', 'subcategories' => ['Baby care', 'Toys', 'Kids clothing', 'School'], 'details' => ['audience', 'condition', 'brand', 'feature']],
+        'skincare' => ['name' => 'Beauty & Care', 'subcategories' => ['Lipstick', 'Foundation & powder', 'Makeup brushes', 'Makeup', 'Face oils & serums', 'Skin care', 'Body lotion & oils', 'Hair care', 'Wigs & braids', 'Perfumes', 'Nail care'], 'details' => ['brand', 'audience', 'feature']],
+        'home-living' => ['name' => 'Home & Living', 'subcategories' => ['Furniture', 'Kitchen', 'Cookware', 'Bedding', 'Decor', 'Lighting', 'Cleaning & laundry', 'Storage'], 'details' => ['material', 'condition', 'brand', 'feature']],
+        'gadget' => ['name' => 'Electronics', 'subcategories' => ['Phones', 'Laptops & computers', 'TVs', 'Audio', 'Appliances', 'Solar & power', 'Accessories'], 'details' => ['brand', 'condition']],
+        'groceries' => ['name' => 'Groceries', 'subcategories' => ['Food staples', 'Cooking oil', 'Spices & sauces', 'Fresh produce', 'Drinks', 'Snacks', 'Household'], 'details' => ['brand', 'feature']],
+        'baby-kids' => ['name' => 'Baby & Kids', 'subcategories' => ['Baby care', 'Diapers', 'Feeding', 'Baby clothing', 'Kids clothing', 'Toys', 'School'], 'details' => ['audience', 'condition', 'brand', 'feature']],
         'hobbies' => ['name' => 'Hobbies', 'subcategories' => ['Crafts', 'Music', 'Games', 'Gardening'], 'details' => ['condition', 'brand', 'feature']],
         'pet-supplies' => ['name' => 'Pet Supplies', 'subcategories' => ['Pet food', 'Pet care', 'Pet toys'], 'details' => ['brand']],
         'fashion' => ['name' => 'Fashion', 'subcategories' => ['Dresses', 'Tops & shirts', 'Trousers & skirts', 'Traditional wear', 'Suits', 'Shoes', 'Bags', 'Accessories'], 'details' => ['audience', 'condition', 'fit', 'sleeve', 'material', 'occasion', 'brand', 'feature']],

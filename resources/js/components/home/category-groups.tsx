@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import Carousel from '@/components/marketplace/carousel';
 
 export type CategoryGroup = {
     id: string;
@@ -24,12 +25,11 @@ export default function CategoryGroups({
 
     return (
         <section aria-label={label}>
-            {/* A swipe row on phones; a grid from tablets up. */}
-            <ul className="-mx-3.5 flex snap-x [scrollbar-width:none] gap-3 overflow-x-auto px-3.5 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4 [&::-webkit-scrollbar]:hidden">
+            <Carousel label={label} size="groups">
                 {groups.map((group) => (
                     <li
                         key={group.id}
-                        className="flex w-[78%] shrink-0 snap-start flex-col rounded-xl border border-line bg-white p-3 sm:w-auto"
+                        className="flex flex-col rounded-xl border border-line bg-white p-3"
                     >
                         <h2 className="text-[17px] font-bold text-ink">
                             {group.name}
@@ -65,7 +65,7 @@ export default function CategoryGroups({
                         </Link>
                     </li>
                 ))}
-            </ul>
+            </Carousel>
         </section>
     );
 }

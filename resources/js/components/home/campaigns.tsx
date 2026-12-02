@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { BadgeCheck } from 'lucide-react';
+import Carousel from '@/components/marketplace/carousel';
 import { campaignEnds, defaultTone, occasionTone } from '@/lib/campaigns';
 import type { CampaignCardData } from '@/lib/campaigns';
 
@@ -10,16 +11,12 @@ export default function CampaignCards({
     campaigns: CampaignCardData[];
 }) {
     return (
-        // A swipe row on phones; a grid from tablets up.
-        <ul className="-mx-3.5 flex snap-x [scrollbar-width:none] gap-3 overflow-x-auto px-3.5 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3 [&::-webkit-scrollbar]:hidden">
+        <Carousel label="Offers from shops" size="cards">
             {campaigns.map((campaign) => {
                 const tone = occasionTone[campaign.occasion] ?? defaultTone;
 
                 return (
-                    <li
-                        key={campaign.id}
-                        className="w-[82%] shrink-0 snap-start sm:w-auto"
-                    >
+                    <li key={campaign.id}>
                         <Link
                             href={`/deals/${campaign.id}`}
                             className="flex h-full flex-col rounded-xl border border-line bg-white p-3 hover:border-brand"
@@ -73,6 +70,6 @@ export default function CampaignCards({
                     </li>
                 );
             })}
-        </ul>
+        </Carousel>
     );
 }

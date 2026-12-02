@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Services\BrokerPricingService;
 use Database\Seeders\Support\DemoPhoto;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 /**
  * Development data only. Safe to run repeatedly.
@@ -79,6 +80,10 @@ class DemoMarketplaceSeeder extends Seeder
                 ['Aloe Vera Body Lotion', 'skincare', 'Skin care', 18000, 33],
                 ['Black Soap Bar', 'skincare', 'Skin care', 7000, 150],
                 ['Hair Growth Oil', 'skincare', 'Hair care', 16000, 2],
+                ['Matte Pink Lipstick', 'skincare', 'Lipstick', 15000, 40],
+                ['Makeup Brush Set', 'skincare', 'Makeup brushes', 28000, 18],
+                ['Rosehip Face Oil', 'skincare', 'Face oils & serums', 24000, 25],
+                ['Eyeshadow Palette', 'skincare', 'Makeup', 32000, 12],
             ]],
             'demo.books' => ['Wandegeya Stationers', 'books-stationery', 'Wandegeya, Kampala', true, false, [
                 ['Counter Book Pack of 6', 'books-stationery', 'School supplies', 21000, 75],
@@ -283,8 +288,12 @@ class DemoMarketplaceSeeder extends Seeder
         array $options = [],
         ProductStatus $status = ProductStatus::Approved,
     ): void {
-        $slug = "demo-{$number}";
-        $product = Product::query()->where('slug', $slug)->first() ?? $seller->products()->create([
+        // Found by shop and name, never by position: adding a product to a list
+        // must not turn an existing one into it.
+        $slug = Product::query()->where('slug', "demo-{$number}")->exists()
+            ? 'demo-'.Str::slug($name)
+            : "demo-{$number}";
+        $product = $seller->products()->where('name', $name)->oldest('id')->first() ?? $seller->products()->create([
             'name' => $name,
             'slug' => $slug,
             'category' => $category,

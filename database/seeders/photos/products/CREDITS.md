@@ -27,6 +27,7 @@ kept here anyway. Cropped and resized for the site.
 | counter-book-pack-of-6.jpg | [stocksnap](https://stocksnap.io/photo/notebook-paper-JLXDNN5BNE) | Angelina Litvin | CC0 1.0 |
 | dual-sim-smartphone-128gb.jpg | [stocksnap](https://stocksnap.io/photo/smartphone-mobile-O4V3KXZI1T) | Negative Space | CC0 1.0 |
 | elair-signature-eau-de-parfum-100ml.jpg | [rawpixel](https://www.rawpixel.com/image/6033978/perfume-free-public-domain-cc0-photo) | unknown | CC0 1.0 |
+| eyeshadow-palette.jpg | [flickr](https://www.flickr.com/photos/135396164@N05/32111986214) | freestocks.org | CC0 1.0 |
 | floral-maxi-dress.jpg | [stocksnap](https://stocksnap.io/photo/nature-mountains-8KCJTVYHYF) | Edwin Andrade | CC0 1.0 |
 | hair-growth-oil.jpg | [rawpixel](https://www.rawpixel.com/image/11524368/back-side-beard-oil-bottle) | unknown | CC0 1.0 |
 | hand-hoe.jpg | [flickr](https://www.flickr.com/photos/52342716@N08/29221242791) | PaulBlake1957 | Public Domain Mark 1.0 |
@@ -37,6 +38,8 @@ kept here anyway. Cropped and resized for the site.
 | layers-mash-50kg.jpg | [stocksnap](https://stocksnap.io/photo/rooster-chicken-QO1T5C5HPY) | Ashes Sitoula | CC0 1.0 |
 | leather-sandals.jpg | [rawpixel](https://www.rawpixel.com/image/5908527/image-background-public-domain-wooden) | unknown | CC0 1.0 |
 | mahogany-coffee-table.jpg | [stocksnap](https://stocksnap.io/photo/coffee-table-L4SNGYZWL4) | Kristin Hardwick | CC0 1.0 |
+| makeup-brush-set.jpg | [flickr](https://www.flickr.com/photos/135396164@N05/35675834556) | freestocks.org | CC0 1.0 |
+| matte-pink-lipstick.jpg | [flickr](https://www.flickr.com/photos/134585064@N05/24063425450) | waluntain | PDM 1.0 |
 | maxicook-oven-pro-50l-digital.jpg | [stocksnap](https://stocksnap.io/photo/technology-electronics-0VPHDKU2FJ) | WDnet Studio | CC0 1.0 |
 | mens-linen-shirt.jpg | [rawpixel](https://www.rawpixel.com/image/3298583/free-photo-image-apparel-cc0-clothing) | unknown | CC0 1.0 |
 | mens-navy-suit.jpg | [stocksnap](https://stocksnap.io/photo/suit-jacket-J18ZCO3IPA) | Olu Eletu | CC0 1.0 |
@@ -47,6 +50,7 @@ kept here anyway. Cropped and resized for the site.
 | receipt-books-pack.jpg | [stocksnap](https://stocksnap.io/photo/notepad-pen-U68NITW3EI) | Negative Space | CC0 1.0 |
 | rechargeable-solar-lamp.jpg | [stocksnap](https://stocksnap.io/photo/lantern-plants-RRHZANVQZM) | Lisa Fotios | CC0 1.0 |
 | roasted-sesame-snacks.jpg | [rawpixel](https://www.rawpixel.com/image/3259338/free-photo-image-sesame-seeds-lentil) | U.S. Department of Agriculture | CC0 1.0 |
+| rosehip-face-oil.jpg | [rawpixel](https://www.rawpixel.com/image/11515770/dropper-bottle-blank-retro-label) | unknown | CC0 1.0 |
 | school-uniform-set.jpg | [rawpixel](https://www.rawpixel.com/image/8734099/paul-soliai-foundation-samoa-tour-2014) | usembassynewzealand | CC0 1.0 |
 | shea-butter-500g.jpg | [rawpixel](https://www.rawpixel.com/image/5947874/free-public-domain-cc0-photo) | unknown | CC0 1.0 |
 | toastmate-classic-2-slice-toaster.jpg | [stocksnap](https://stocksnap.io/photo/toaster-toast-0UTZ00FWC6) | %u0141ukasz%20Popardowski | CC0 1.0 |

@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import {
     CategoryGrid,
     DesktopCategorySidebar,
@@ -27,6 +27,7 @@ import {
     ShoppingShortcuts,
 } from '@/components/home/shopping-actions';
 import { MarketplaceEmptyState } from '@/components/home/supporting';
+import Carousel from '@/components/marketplace/carousel';
 import ProductCard, {
     productGridClass,
 } from '@/components/marketplace/product-card';
@@ -63,10 +64,6 @@ const collectionTitles = [
     { id: 'home-living', title: 'Home & Living' },
 ];
 
-// Whole rows at every width: 4 cards on phones, then 6, 4, 5 and 6. The ranges
-// do not overlap, so their order in the stylesheet does not matter.
-const oneRow =
-    'max-sm:[&>*:nth-child(n+5)]:hidden sm:max-lg:[&>*:nth-child(n+7)]:hidden lg:max-xl:[&>*:nth-child(n+5)]:hidden xl:max-[90rem]:[&>*:nth-child(n+6)]:hidden';
 // Twelve cards fit 2, 3, 4 and 6 columns; five columns show ten.
 const twoRows = 'xl:max-[90rem]:[&>*:nth-child(n+11)]:hidden';
 
@@ -103,6 +100,10 @@ export default function Home({
                 onSelect={setPreviewItem}
             />
         ));
+
+    // Carousel items are list items.
+    const slides = (cards: ReactElement[]) =>
+        cards.map((card) => <li key={card.key}>{card}</li>);
 
     const arrivals: ReactNode[] = preview
         ? previewCards(previewProducts.slice(0, NEW_ARRIVALS))
@@ -167,7 +168,7 @@ export default function Home({
 
                     {preview && <PreviewBanner />}
 
-                    {!preview && <RecentlyViewed rowClass={oneRow} />}
+                    {!preview && <RecentlyViewed />}
 
                     {!preview && campaigns.length > 0 && (
                         <HomeSection title="Offers from shops">
@@ -180,9 +181,9 @@ export default function Home({
                             title="Deals"
                             href="/products?deals=1&sort=discount"
                         >
-                            <div className={`${productGridClass} ${oneRow}`}>
-                                {realCards(deals)}
-                            </div>
+                            <Carousel label="Deals" size="products">
+                                {slides(realCards(deals))}
+                            </Carousel>
                         </HomeSection>
                     )}
 
@@ -222,9 +223,9 @@ export default function Home({
                             title="Made in Uganda"
                             href="/products?feature=made-in-uganda"
                         >
-                            <div className={`${productGridClass} ${oneRow}`}>
-                                {realCards(madeInUganda)}
-                            </div>
+                            <Carousel label="Made in Uganda" size="products">
+                                {slides(realCards(madeInUganda))}
+                            </Carousel>
                         </HomeSection>
                     )}
 
@@ -240,9 +241,9 @@ export default function Home({
                             href={`/category/${row.id}`}
                             badge={badge}
                         >
-                            <div className={`${productGridClass} ${oneRow}`}>
-                                {row.cards}
-                            </div>
+                            <Carousel label={row.title} size="products">
+                                {slides(row.cards)}
+                            </Carousel>
                         </HomeSection>
                     ))}
 
