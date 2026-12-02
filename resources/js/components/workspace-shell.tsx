@@ -9,7 +9,6 @@ import {
 import type { ReactNode } from 'react';
 import WorkspaceProfileMenu from '@/components/workspace-profile-menu';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import {
     Card,
     CardDescription,
@@ -200,16 +199,6 @@ function WorkspaceFrame({ title, active, children }: Props) {
                         </Link>
                     </div>
                     <div className="flex shrink-0 items-center gap-1 sm:gap-3">
-                        <Button
-                            asChild
-                            variant="ghost"
-                            className="min-h-11 px-2 text-xs text-primary sm:text-sm"
-                        >
-                            <Link href="/">
-                                Shop as customer
-                                <ArrowUpRight aria-hidden="true" />
-                            </Link>
-                        </Button>
                         <WorkspaceProfileMenu />
                     </div>
                 </header>

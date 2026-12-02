@@ -124,3 +124,91 @@ Backend requests (not implemented here)
    before selecting the context; never trust a supplied owner or beneficiary
    ID or transfer stock ownership. No delegated manager access is requested.
    The current UI has no shop context switcher.
+
+Orders refinement - 3 December 2026
+
+Branch: feat/workspace-orders-shipping-ui, based on feat/shop-workspace-shadcn.
+Frontend only. The restored cart remains in feat/cart-ui-restored / ae2bf0d.
+
+Implemented:
+- Existing seller/dashboard Orders view now composes a shadcn Table with
+  TanStack React Table 8.21.3, using its existing SellerOrder payload.
+- Order-number-only partial/case-insensitive search. Product/customer names
+  are never searched. Fulfilment/payment status filters use existing enum
+  values; From/To date filters are inclusive. Invalid ranges show an error.
+- Sort order number, date (newest first by default) and seller net amount.
+  The payload has sellerNetAmount, not a customer order total; labels and
+  exports preserve that distinction. Ten rows per page.
+- Export filtered CSV includes all filtered loaded pages in the current sort
+  order, not just the visible page. It cannot export beyond the existing
+  backend's latest-100 limit. Quotes, commas and spreadsheet formulas are
+  handled; empty exports are disabled. No export API was added.
+- Existing fulfilment next-step selection and PATCH /seller/orders/{order}
+  payload are unchanged. Payment/stock/business rules remain server-side.
+- Removed Shop as customer from the workspace top bar; kept sidebar footer.
+
+Files changed for this refinement:
+package.json
+package-lock.json (only TanStack React Table and its headless core added)
+resources/js/components/ui/table.tsx
+resources/js/components/seller/orders-data-table.tsx
+resources/js/types/seller-order.ts
+resources/js/pages/seller/dashboard.tsx
+resources/js/components/workspace-shell.tsx
+docs/shop-workspace-ui-report.txt
+
+Availability and skipped work:
+The checked-in main backend serves seller/dashboard at
+GET /seller/dashboard?view=orders. The newer uncommitted Phase 4a backend in
+the combined local preview instead routes /seller/dashboard to the workspace
+overview and exposes no seller order feed. Workspace Orders therefore stays
+disabled. The table was tested with browser-only props matching the existing
+seller dashboard contract; no fixtures were added to the application or DB.
+The buyer's /orders page is unchanged and was not repurposed for sellers.
+
+Shipping configuration is not built: GET /workspace/shop returns only
+business_name/category/location/description, and the existing settings PATCH
+accepts only those fields. Uganda, dispatch address and return address are
+not persisted shop settings today. No unsaved form or fake save was added.
+An explicit frontend-preview option was requested from the user and is
+pending; the earlier instruction against unsupported UI remains in force.
+
+Backend requests for this refinement (not implemented):
+1. Screen: Workspace > Orders.
+   Expose GET /workspace/orders -> workspace/orders with owner-scoped orders,
+   preferably reusing the existing seller dashboard projection. Supply
+   {id, orderNumber, productName, variantLabel, buyerName, brokerName,
+    quantity, sellerNetAmount, delivery, status, paymentStatus, createdAt}.
+   Authorize the authenticated shop owner on list requests. Preserve the
+   existing fulfilment PATCH and its payment, transition and stock rules.
+   For larger histories, return orders {data, links, meta} and filters
+   {orderNumber, status, paymentStatus, from, to, sort}; orderNumber must
+   search only order_number. Validate statuses against existing enums,
+   inclusive ISO dates with to >= from, and whitelist sorting fields.
+   Reconcile the old /seller/dashboard redirect with this order route.
+
+2. Screen: Shop settings > Shipping and returns.
+   Add GET /workspace/shop prop shippingSettings:
+   {shippingZone: 'UG' | null, dispatchAddress: string | null,
+    returnAddress: string | null}. Suggested save endpoint:
+   PATCH /seller/shipping-settings accepting shipping_zone,
+   dispatch_address and return_address. Restrict shipping_zone to UG for
+   this phase; require nonblank dispatch/return addresses when saving,
+   with an agreed limit (suggested 1,000 characters each). Authorize the
+   current shop owner, persist to the existing shop identity, return field
+   validation errors and the saved values. Do not overwrite the shop's
+   public location or buyer delivery addresses. No shipping fees proposed.
+
+3. Screen: Orders export (only if exporting beyond loaded orders is needed).
+   Provide authenticated GET /workspace/orders/export with the same
+   order-number-only search, filters and sorting, applying identical shop
+   ownership restrictions. Return CSV for the full filtered set. Current
+   frontend export deliberately covers only loaded data; no new export
+   endpoint is needed for that behavior.
+
+Validation: TypeScript, targeted lint and combined production build passed.
+Browser checks at 360/768/1280 covered real shop settings navigation and the
+table with browser-only fixtures: strict search, combined filters, sorting,
+pagination, filtered export across pages, CSV quoting/formula handling and
+empty states. The fulfilment PATCH was intercepted to check its payload;
+no order or shipping state was written. No application backend was changed.

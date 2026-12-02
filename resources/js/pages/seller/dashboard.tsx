@@ -2,6 +2,9 @@ import { Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import SellerShell from '@/components/seller/seller-shell';
+import OrdersDataTable from '@/components/seller/orders-data-table';
+import { Button } from '@/components/ui/button';
+import type { SellerOrder as Order } from '@/types/seller-order';
 import {
     buttonClass,
     EmptyState,
@@ -20,21 +23,6 @@ type View =
     | 'Messages'
     | 'Reviews'
     | 'Settings';
-
-type Order = {
-    id: number;
-    orderNumber: string;
-    productName: string;
-    variantLabel: string | null;
-    buyerName: string;
-    brokerName: string | null;
-    quantity: number;
-    sellerNetAmount: number;
-    delivery: string;
-    status: string;
-    paymentStatus: string;
-    createdAt: string | null;
-};
 
 type Application = {
     id: number;
@@ -198,49 +186,22 @@ export default function SellerDashboard(props: Props) {
             {view === 'Orders' && (
                 <div className="space-y-3">
                     <Errors errors={action.errors} />
-                    {orders.length === 0 && (
-                        <EmptyState title="No orders yet" />
-                    )}
-                    {orders.map((order) => {
-                        const step = nextStep(order);
-
-                        return (
-                            <div key={order.id} className={card}>
-                                <p className="font-semibold">
-                                    {order.productName}
-                                    {order.variantLabel &&
-                                        ` (${order.variantLabel})`}{' '}
-                                    × {order.quantity}
-                                </p>
-                                <p className="text-sm text-gray-700">
-                                    {order.orderNumber} · {order.createdAt} ·{' '}
-                                    {order.buyerName}
-                                    {order.brokerName &&
-                                        ` via ${order.brokerName}`}
-                                </p>
-                                <p className="text-sm text-gray-700">
-                                    Deliver to: {order.delivery || 'Not given'}
-                                </p>
-                                <p className="text-sm font-medium">
-                                    You earn {money(order.sellerNetAmount)} ·{' '}
-                                    {order.paymentStatus === 'successful' ||
-                                    order.status === 'cancelled'
-                                        ? label(order.status)
-                                        : 'Awaiting payment'}
-                                </p>
-                                {step && (
-                                    <button
-                                        type="button"
-                                        disabled={action.processing}
-                                        onClick={() => advance(order, step[0])}
-                                        className={`${buttonClass} mt-2`}
-                                    >
-                                        {step[1]}
-                                    </button>
-                                )}
-                            </div>
-                        );
-                    })}
+                    <OrdersDataTable
+                        orders={orders}
+                        renderAction={(order) => {
+                            const step = nextStep(order);
+                            return step ? (
+                                <Button
+                                    variant="outline"
+                                    className="h-auto min-h-11 whitespace-normal"
+                                    disabled={action.processing}
+                                    onClick={() => advance(order, step[0])}
+                                >
+                                    {step[1]}
+                                </Button>
+                            ) : null;
+                        }}
+                    />
                 </div>
             )}
 
