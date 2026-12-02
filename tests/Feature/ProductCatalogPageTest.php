@@ -30,7 +30,7 @@ class ProductCatalogPageTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('home')
                 ->has('products', 0)
-                ->has('shops', 0)
+                ->missing('shops')
                 ->has('requests', 0));
 
         $this->get(route('catalog.index'))

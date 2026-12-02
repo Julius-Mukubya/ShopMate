@@ -3,10 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
-use App\Models\SellerProfile;
 use App\Models\SourcingRequest;
 use App\Support\Catalog;
-use App\Support\ShopDirectory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -65,15 +63,6 @@ class HomeController extends Controller
             'categoryGroups' => Catalog::categoryGroups(),
             // Approved shop campaigns running today (Christmas, Black Friday…).
             'campaigns' => Catalog::runningCampaigns(3),
-            // More than the four shown, so the page can put nearby shops first.
-            'shops' => ShopDirectory::query()
-                ->orderByDesc('is_verified')
-                ->orderByRaw('rating_avg IS NULL')
-                ->orderByDesc('rating_avg')
-                ->orderByDesc('products_count')
-                ->limit(20)
-                ->get()
-                ->map(fn (SellerProfile $profile): array => ShopDirectory::card($profile)),
             'requests' => SourcingRequest::query()
                 ->with('buyer:id,name')
                 ->withCount('offers')

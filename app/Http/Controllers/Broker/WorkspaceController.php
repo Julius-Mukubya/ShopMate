@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\SellerProfile;
 use App\Models\User;
 use App\Services\BrokerPricingService;
+use App\Support\ShopDirectory;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -147,8 +148,23 @@ class WorkspaceController extends Controller
             'createdAt' => $app->created_at?->toDateString(),
         ])->values()->all();
 
+        // Shops a broker can work with: open to brokers, verified and best
+        // rated first, as on the shops page.
+        $discoverShops = ShopDirectory::query()
+            ->where('seller_profiles.is_accepting_brokers', true)
+            ->orderByDesc('is_verified')
+            ->orderByRaw('rating_avg IS NULL')
+            ->orderByDesc('rating_avg')
+            ->orderByDesc('products_count')
+            ->limit(4)
+            ->get()
+            ->map(fn (SellerProfile $profile): array => ShopDirectory::card($profile))
+            ->values()
+            ->all();
+
         return Inertia::render('broker/dashboard', [
             'brokerName' => $broker->name,
+            'discoverShops' => $discoverShops,
             'brokerEmail' => $broker->email,
             'platformMarkupCap' => $this->pricingService->platformMarkupCap(),
             'openSuppliers' => $openSuppliers,

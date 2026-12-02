@@ -17,29 +17,20 @@ import {
 } from '@/components/home/preview';
 import PromotionalCarousel from '@/components/home/promotional-carousel';
 import RecentlyViewed from '@/components/home/recently-viewed';
-import ShopByPrice from '@/components/home/shop-by-price';
-import ShopDiscovery, { previewShop } from '@/components/home/shop-discovery';
 import { QuickActionCards } from '@/components/home/shopping-actions';
 import { MarketplaceEmptyState } from '@/components/home/supporting';
 import Carousel from '@/components/marketplace/carousel';
 import ProductCard from '@/components/marketplace/product-card';
-import {
-    assignCovers,
-    FeaturedShopCard,
-} from '@/components/marketplace/shop-cards';
-import type { DirectoryShop } from '@/components/marketplace/shop-cards';
 import StorefrontFooter from '@/components/storefront-footer';
 import StorefrontHeader from '@/components/storefront-header';
 import {
     banners,
     desktopCategories,
     mobileCategories,
-    priceBands,
 } from '@/data/home/home-content';
 import { previewMarketplace } from '@/data/preview/preview-marketplace';
 import type { CampaignCardData } from '@/lib/campaigns';
 import type { ProductCardData, RequestData } from '@/lib/shop';
-import { isNear, useShopperCity } from '@/lib/shopper';
 
 type Props = {
     /** New arrivals. */
@@ -50,7 +41,6 @@ type Props = {
     shownIds: number[];
     campaigns: CampaignCardData[];
     categoryGroups: CategoryGroup[];
-    shops: DirectoryShop[];
     requests: RequestData[];
 };
 
@@ -65,10 +55,8 @@ export default function Home({
     shownIds,
     campaigns,
     categoryGroups,
-    shops,
     requests,
 }: Props) {
-    const city = useShopperCity();
     const [previewItem, setPreviewItem] = useState<string | null>(null);
     const preview = sample !== null;
 
@@ -95,18 +83,6 @@ export default function Home({
                   )),
           )
         : realCards(products);
-
-    // Four shops: those in the shopper's town first, when they have set one.
-    const nearby = city
-        ? shops.filter((shop) => isNear(shop.location, city))
-        : [];
-    const homeShops = [
-        ...nearby,
-        ...shops.filter((shop) => !nearby.includes(shop)),
-    ].slice(0, 4);
-    const covers = assignCovers(homeShops);
-    const shopsTitle =
-        nearby.length > 0 ? `Shops near ${city}` : 'Discover local shops';
 
     return (
         <>
@@ -135,41 +111,6 @@ export default function Home({
                             className="rounded-xl bg-white p-2 lg:hidden"
                         />
                     </div>
-
-                    <HomeSection title="Shop by price" href="/products">
-                        <ShopByPrice bands={priceBands} />
-                    </HomeSection>
-
-                    {sample ? (
-                        <HomeSection
-                            title="Discover local shops"
-                            badge="Preview"
-                        >
-                            <ShopDiscovery
-                                shops={sample.shops.map((shop) =>
-                                    previewShop(shop, setPreviewItem),
-                                )}
-                            />
-                        </HomeSection>
-                    ) : (
-                        homeShops.length > 0 && (
-                            <HomeSection title={shopsTitle} href="/suppliers">
-                                <Carousel label={shopsTitle} size="shops">
-                                    {homeShops.map((shop) => (
-                                        <li key={shop.id}>
-                                            <FeaturedShopCard
-                                                shop={shop}
-                                                cover={
-                                                    covers.get(shop.id) ?? null
-                                                }
-                                                showTagline={false}
-                                            />
-                                        </li>
-                                    ))}
-                                </Carousel>
-                            </HomeSection>
-                        )
-                    )}
 
                     {preview && <PreviewBanner />}
 
