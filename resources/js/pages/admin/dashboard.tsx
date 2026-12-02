@@ -7,7 +7,6 @@ import {
     ClipboardCheck,
     LayoutDashboard,
     LifeBuoy,
-    Search,
     Settings,
     ShoppingBag,
     Store,
@@ -15,7 +14,24 @@ import {
     Wallet,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent } from 'react';
+import {
+    Avatar,
+    Badge,
+    card,
+    Chips,
+    formatDate,
+    Notice,
+    orderTone,
+    paymentTone,
+    roleTone,
+    SalesChart,
+    SearchBox,
+    SectionHead,
+    Stat,
+    statusTone,
+    Table,
+} from '@/components/workspace/ui';
 import WorkspaceShell from '@/components/workspace/workspace-shell';
 import type { WorkspaceNavItem } from '@/components/workspace/workspace-shell';
 import {
@@ -143,73 +159,6 @@ const sectionKeys: Record<Section, string> = {
     Support: 'support',
     Settings: 'settings',
 };
-
-const card = 'rounded-2xl border border-line bg-white';
-const shortDate = new Intl.DateTimeFormat('en-UG', {
-    day: 'numeric',
-    month: 'short',
-});
-const formatDate = (value: string | null) =>
-    value ? shortDate.format(new Date(value)) : '—';
-const compactMoney = (amount: number) =>
-    amount >= 1_000_000
-        ? `UGX ${(amount / 1_000_000).toFixed(1)}M`
-        : amount >= 1_000
-          ? `UGX ${Math.round(amount / 1_000)}K`
-          : money(amount);
-
-const tones = {
-    green: 'bg-green-50 text-green-700 ring-green-600/20',
-    blue: 'bg-brand-light text-brand ring-brand/20',
-    amber: 'bg-amber-50 text-amber-800 ring-amber-600/20',
-    red: 'bg-red-50 text-red-700 ring-red-600/20',
-    grey: 'bg-gray-100 text-gray-700 ring-gray-500/20',
-} as const;
-type Tone = keyof typeof tones;
-
-function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
-    return (
-        <span
-            className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ring-1 ring-inset ${tones[tone]}`}
-        >
-            {children}
-        </span>
-    );
-}
-
-const orderTone = (statusKey: string): Tone =>
-    (
-        {
-            delivered: 'green',
-            shipped: 'blue',
-            processing: 'blue',
-            pending_payment: 'amber',
-            needs_attention: 'red',
-            disputed: 'red',
-            cancelled: 'grey',
-        } as Record<string, Tone>
-    )[statusKey] ?? 'grey';
-const paymentTone = (status: string): Tone =>
-    status === 'successful' ? 'green' : status === 'failed' ? 'red' : 'amber';
-const statusTone = (status: string): Tone =>
-    (
-        {
-            Approved: 'green',
-            Resolved: 'green',
-            Pending: 'amber',
-            Open: 'amber',
-            Investigating: 'blue',
-            'On hold': 'grey',
-        } as Record<string, Tone>
-    )[status] ?? 'grey';
-const roleTone = (roleKey: string): Tone =>
-    roleKey === 'customer'
-        ? 'grey'
-        : roleKey === 'seller'
-          ? 'blue'
-          : roleKey === 'broker'
-            ? 'green'
-            : 'amber';
 
 export default function AdminDashboard(props: Props) {
     const available = sections[props.workspace];
@@ -527,7 +476,10 @@ function Overview({
             </div>
 
             <div className="grid gap-5 lg:grid-cols-3">
-                <SalesChart trend={props.salesTrend} />
+                <SalesChart
+                    trend={props.salesTrend}
+                    className="lg:col-span-2"
+                />
 
                 <section className={`${card} min-w-0 p-5`}>
                     <h2 className="font-bold">Needs your attention</h2>
@@ -672,275 +624,6 @@ function Overview({
                     </ul>
                 </section>
             </div>
-        </div>
-    );
-}
-
-function Stat({
-    icon: Icon,
-    label,
-    value,
-    note,
-    highlight = false,
-    onClick,
-}: {
-    icon: typeof Banknote;
-    label: string;
-    value: string;
-    note: string;
-    highlight?: boolean;
-    onClick?: () => void;
-}) {
-    const body = (
-        <>
-            <span
-                className={`flex h-10 w-10 items-center justify-center rounded-xl ${highlight ? 'bg-amber-100 text-amber-700' : 'bg-brand-light text-brand'}`}
-            >
-                <Icon aria-hidden="true" className="h-5 w-5" />
-            </span>
-            <p className="mt-3 text-sm text-muted-ink">{label}</p>
-            <p className="mt-0.5 text-xl font-bold tracking-tight sm:text-2xl">
-                {value}
-            </p>
-            <p className="mt-1 line-clamp-2 text-xs text-muted-ink">{note}</p>
-        </>
-    );
-    const className = `${card} block w-full p-4 text-left sm:p-5 ${highlight ? 'border-amber-300 bg-amber-50/40' : ''}`;
-
-    return onClick ? (
-        <button
-            type="button"
-            onClick={onClick}
-            className={`${className} transition-shadow hover:shadow-md`}
-        >
-            {body}
-        </button>
-    ) : (
-        <div className={className}>{body}</div>
-    );
-}
-
-/** Paid sales per day over two weeks, as plain bars. */
-function SalesChart({ trend }: { trend: Props['salesTrend'] }) {
-    const total = trend.reduce((sum, day) => sum + day.amount, 0);
-    const peak = Math.max(...trend.map((day) => day.amount), 1);
-    const dayLabel = new Intl.DateTimeFormat('en-UG', { weekday: 'narrow' });
-
-    return (
-        <section className={`${card} min-w-0 p-5 lg:col-span-2`}>
-            <div className="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                    <h2 className="font-bold">Sales, last 14 days</h2>
-                    <p className="text-sm text-muted-ink">
-                        Successful payments only
-                    </p>
-                </div>
-                <p className="text-2xl font-bold tracking-tight">
-                    {money(total)}
-                </p>
-            </div>
-            {total === 0 ? (
-                <p className="mt-10 mb-8 text-center text-sm text-muted-ink">
-                    No paid orders in the last two weeks.
-                </p>
-            ) : (
-                <ol
-                    className="mt-6 flex h-44 items-end gap-1.5 sm:gap-2"
-                    aria-label="Paid sales per day"
-                >
-                    {trend.map((day) => (
-                        <li
-                            key={day.date}
-                            className="group relative flex h-full flex-1 flex-col items-center justify-end gap-1.5"
-                        >
-                            <span className="pointer-events-none absolute -top-1 z-10 hidden -translate-y-full rounded-md bg-ink px-2 py-1 text-xs whitespace-nowrap text-white group-hover:block">
-                                {formatDate(day.date)}: {money(day.amount)}
-                            </span>
-                            <span
-                                className={`w-full rounded-t-md ${day.amount > 0 ? 'bg-brand' : 'bg-line'}`}
-                                style={{
-                                    height: `${Math.max((day.amount / peak) * 100, 3)}%`,
-                                }}
-                            />
-                            <span
-                                className="text-[10px] text-muted-ink"
-                                aria-hidden="true"
-                            >
-                                {dayLabel.format(new Date(day.date))}
-                            </span>
-                            <span className="sr-only">
-                                {formatDate(day.date)}:{' '}
-                                {compactMoney(day.amount)}
-                            </span>
-                        </li>
-                    ))}
-                </ol>
-            )}
-        </section>
-    );
-}
-
-function SectionHead({ title, action }: { title: string; action?: ReactNode }) {
-    return (
-        <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3">
-            <h2 className="font-bold">{title}</h2>
-            {action}
-        </div>
-    );
-}
-
-function Avatar({ name }: { name: string }) {
-    return (
-        <span
-            aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-light text-sm font-bold text-brand"
-        >
-            {name.trim().charAt(0).toUpperCase()}
-        </span>
-    );
-}
-
-function Notice({ children }: { children: ReactNode }) {
-    return (
-        <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <AlertTriangle
-                aria-hidden="true"
-                className="mt-0.5 h-4 w-4 shrink-0"
-            />
-            {children}
-        </p>
-    );
-}
-
-function SearchBox({
-    value,
-    onChange,
-    label,
-}: {
-    value: string;
-    onChange: (value: string) => void;
-    label: string;
-}) {
-    return (
-        <label className="relative block w-full sm:max-w-xs">
-            <span className="sr-only">{label}</span>
-            <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-ink"
-            />
-            <input
-                type="search"
-                value={value}
-                onChange={(event) => onChange(event.target.value)}
-                placeholder={label}
-                className={`${inputClass} min-h-11 pl-9`}
-            />
-        </label>
-    );
-}
-
-function Chips<T extends string>({
-    options,
-    value,
-    onChange,
-}: {
-    options: { value: T; label: string; count?: number }[];
-    value: T;
-    onChange: (value: T) => void;
-}) {
-    return (
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-            {options.map((option) => (
-                <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={option.value === value}
-                    onClick={() => onChange(option.value)}
-                    className={`min-h-9 shrink-0 rounded-full border px-3 text-sm font-medium ${
-                        option.value === value
-                            ? 'border-brand bg-brand text-white'
-                            : 'border-line bg-white text-ink hover:bg-page'
-                    }`}
-                >
-                    {option.label}
-                    {option.count !== undefined && (
-                        <span className="ml-1.5 opacity-70">
-                            {option.count}
-                        </span>
-                    )}
-                </button>
-            ))}
-        </div>
-    );
-}
-
-/** A table on wide screens; each row becomes a small card on phones. */
-function Table({
-    head,
-    rows,
-    phone,
-}: {
-    head: string[];
-    rows: ReactNode[][];
-    /** A compact card per row on phones; default lists every column. */
-    phone?: ReactNode[];
-}) {
-    return (
-        <div className={`${card} overflow-hidden`}>
-            <table className="hidden w-full text-left text-sm md:table">
-                <thead className="border-b border-line bg-page/60 text-xs font-semibold tracking-wide text-muted-ink uppercase">
-                    <tr>
-                        {head.map((cell, index) => (
-                            <th key={index} className="px-4 py-3 font-semibold">
-                                {cell}
-                            </th>
-                        ))}
-                    </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                    {rows.map((row, index) => (
-                        <tr key={index} className="hover:bg-page/50">
-                            {row.map((cell, cellIndex) => (
-                                <td
-                                    key={cellIndex}
-                                    className="px-4 py-3 align-middle"
-                                >
-                                    {cell}
-                                </td>
-                            ))}
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-            <ul className="divide-y divide-line md:hidden">
-                {phone?.map((item, index) => (
-                    <li key={index} className="p-4 text-sm">
-                        {item}
-                    </li>
-                ))}
-                {!phone &&
-                    rows.map((row, index) => (
-                        <li key={index} className="space-y-1.5 p-4 text-sm">
-                            {row.map((cell, cellIndex) =>
-                                cell === null || cell === '' ? null : (
-                                    <div
-                                        key={cellIndex}
-                                        className="flex items-center justify-between gap-3"
-                                    >
-                                        {head[cellIndex] && (
-                                            <span className="text-xs text-muted-ink">
-                                                {head[cellIndex]}
-                                            </span>
-                                        )}
-                                        <span className="min-w-0 text-right">
-                                            {cell}
-                                        </span>
-                                    </div>
-                                ),
-                            )}
-                        </li>
-                    ))}
-            </ul>
         </div>
     );
 }

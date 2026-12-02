@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\SellerProfile;
 use App\Models\User;
 use App\Services\BrokerPricingService;
+use App\Support\SalesTrend;
 use App\Support\ShopDirectory;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -166,6 +167,10 @@ class WorkspaceController extends Controller
             'brokerName' => $broker->name,
             'discoverShops' => $discoverShops,
             'brokerEmail' => $broker->email,
+            'earningsTrend' => SalesTrend::lastTwoWeeks(
+                Order::query()->where('broker_id', $broker->id),
+                'broker_earning_amount',
+            ),
             'platformMarkupCap' => $this->pricingService->platformMarkupCap(),
             'openSuppliers' => $openSuppliers,
             'applications' => $formattedApplications,

@@ -141,9 +141,6 @@ export default function ProductForm({
             title={product ? 'Edit product' : 'Add product'}
             active="products"
         >
-            <h1 className="mb-4 text-xl font-bold">
-                {product ? 'Edit product' : 'Add a product'}
-            </h1>
             <form onSubmit={submit} className="max-w-2xl space-y-5">
                 <fieldset className="space-y-2 rounded-xl border border-gray-200 bg-white p-4">
                     <legend className="px-1 font-semibold">Photos</legend>

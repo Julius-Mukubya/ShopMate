@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\BrokerPricingService;
 use App\Services\ProductImageService;
 use App\Support\Catalog;
+use App\Support\SalesTrend;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -46,8 +47,15 @@ class ProductController extends Controller
             'initialView' => match ($request->query('view')) {
                 'brokers' => 'Brokers',
                 'orders' => 'Orders',
+                'messages' => 'Messages',
+                'reviews' => 'Reviews',
+                'settings' => 'Settings',
                 default => 'Overview',
             },
+            'earningsTrend' => SalesTrend::lastTwoWeeks(
+                Order::query()->where('seller_id', $seller->id),
+                'seller_net_amount',
+            ),
             'summary' => [
                 'products' => $seller->products()->whereNull('archived_at')->count(),
                 'pendingProducts' => $seller->products()->whereNull('archived_at')->where('status', ProductStatus::PendingReview)->count(),

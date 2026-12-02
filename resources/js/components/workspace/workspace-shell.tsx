@@ -11,6 +11,8 @@ export type WorkspaceNavItem<T extends string> = {
     icon: LucideIcon;
     /** A count worth acting on, such as products waiting for review. */
     badge?: number;
+    /** Another page; without it the item calls onSelect on this page. */
+    href?: string;
 };
 
 /**
@@ -31,7 +33,7 @@ export default function WorkspaceShell<T extends string>({
     workspace: string;
     items: WorkspaceNavItem<T>[];
     active: T;
-    onSelect: (id: T) => void;
+    onSelect?: (id: T) => void;
     title: string;
     subtitle?: string;
     children: ReactNode;
@@ -72,21 +74,13 @@ export default function WorkspaceShell<T extends string>({
                 {items.map((item) => {
                     const current = item.id === active;
                     const Icon = item.icon;
-                    return (
-                        <button
-                            key={item.id}
-                            type="button"
-                            aria-current={current ? 'page' : undefined}
-                            onClick={() => {
-                                onSelect(item.id);
-                                setMenuOpen(false);
-                            }}
-                            className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition-colors ${
-                                current
-                                    ? 'bg-brand-light text-brand'
-                                    : 'text-muted-ink hover:bg-page hover:text-ink'
-                            }`}
-                        >
+                    const className = `flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition-colors ${
+                        current
+                            ? 'bg-brand-light text-brand'
+                            : 'text-muted-ink hover:bg-page hover:text-ink'
+                    }`;
+                    const body = (
+                        <>
                             <Icon
                                 aria-hidden="true"
                                 className="h-5 w-5 shrink-0"
@@ -97,6 +91,31 @@ export default function WorkspaceShell<T extends string>({
                                     {item.badge}
                                 </span>
                             ) : null}
+                        </>
+                    );
+
+                    return item.href || !onSelect ? (
+                        <Link
+                            key={item.id}
+                            href={item.href ?? '#'}
+                            aria-current={current ? 'page' : undefined}
+                            onClick={() => setMenuOpen(false)}
+                            className={className}
+                        >
+                            {body}
+                        </Link>
+                    ) : (
+                        <button
+                            key={item.id}
+                            type="button"
+                            aria-current={current ? 'page' : undefined}
+                            onClick={() => {
+                                onSelect(item.id);
+                                setMenuOpen(false);
+                            }}
+                            className={className}
+                        >
+                            {body}
                         </button>
                     );
                 })}

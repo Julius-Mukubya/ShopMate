@@ -69,7 +69,6 @@ export default function SellerCampaigns({
         <SellerShell title="Campaigns" active="campaigns">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h1 className="text-xl font-bold">Campaigns</h1>
                     <p className="text-sm text-gray-600">
                         Promote products for Christmas, Black Friday, back to
                         school and other occasions. We check each campaign

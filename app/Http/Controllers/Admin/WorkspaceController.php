@@ -12,6 +12,7 @@ use App\Models\PlatformSetting;
 use App\Models\Product;
 use App\Models\SupportCase;
 use App\Models\User;
+use App\Support\SalesTrend;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -156,23 +157,7 @@ class WorkspaceController extends Controller
             'supportEmail' => (string) PlatformSetting::getValue('support_email', 'support@shopmate.ug'),
         ];
 
-        // Paid sales per day for the last two weeks, oldest first.
-        $since = now()->subDays(13)->startOfDay();
-        $paidByDay = Order::query()
-            ->where('payment_status', PaymentStatus::Successful)
-            ->where(fn ($query) => $query->where('paid_at', '>=', $since)
-                ->orWhere(fn ($query) => $query->whereNull('paid_at')->where('created_at', '>=', $since)))
-            ->get(['paid_at', 'created_at', 'gross_amount'])
-            ->groupBy(fn (Order $order): string => ($order->paid_at ?? $order->created_at)?->toDateString() ?? '')
-            ->map(fn ($orders): float => (float) $orders->sum('gross_amount'));
-        $salesTrend = collect(range(13, 0))
-            ->map(function (int $daysAgo) use ($paidByDay): array {
-                $date = now()->subDays($daysAgo)->toDateString();
-
-                return ['date' => $date, 'amount' => (float) ($paidByDay[$date] ?? 0)];
-            })
-            ->values()
-            ->all();
+        $salesTrend = SalesTrend::lastTwoWeeks(Order::query());
 
         $orderStatusCounts = Order::query()
             ->selectRaw('status, count(*) as total')
