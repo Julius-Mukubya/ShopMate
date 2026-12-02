@@ -23,6 +23,9 @@ void createInertiaApp({
                 name.startsWith('settings/') ||
                 name.startsWith('marketplace/'):
                 return null;
+            // Sign in / create account draws its own two-column page.
+            case name === 'auth/access':
+                return null;
             case name.startsWith('auth/'):
                 return AuthLayout;
             default:

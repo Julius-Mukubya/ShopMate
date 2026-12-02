@@ -43,4 +43,11 @@ return [
         'currency' => env('FLW_CURRENCY', 'UGX'),
     ],
 
+    // "Continue with Google" on the sign-in page; hidden until both are set.
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI', '/auth/google/callback'),
+    ],
+
 ];

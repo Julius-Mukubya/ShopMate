@@ -30,6 +30,13 @@
     --color-success: #16a34a;
     --color-warning: #f59e0b;
     --color-danger: #dc2626;
+    /* Sign-in pages: warm background and one amber accent for links. */
+    --color-warm: #faf7f2;
+    --color-amber-accent: #b45309;
+
+    --font-display:
+        'Bricolage Grotesque', 'Instrument Sans', ui-sans-serif, system-ui,
+        sans-serif;
 }
 
 /* Inline: each class reads the variable where it is used, so .theme-light

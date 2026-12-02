@@ -5,6 +5,8 @@ use App\Http\Controllers\Admin\PayoutController as AdminPayoutController;
 use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
 use App\Http\Controllers\Admin\SupportCaseController as AdminSupportCaseController;
 use App\Http\Controllers\Admin\WorkspaceController;
+use App\Http\Controllers\Auth\GoogleAuthController;
+use App\Http\Controllers\Auth\PhoneAuthController;
 use App\Http\Controllers\Broker\ApplicationController as BrokerApplicationController;
 use App\Http\Controllers\Broker\ListingController as BrokerListingController;
 use App\Http\Controllers\Broker\WorkspaceController as BrokerWorkspaceController;
@@ -31,7 +33,11 @@ use App\Http\Controllers\SourcingRequestController;
 use App\Http\Controllers\StoreMessageController;
 use App\Http\Controllers\SupportCaseController;
 use App\Http\Controllers\WishlistController;
+use App\Support\AuthPage;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\Rules\Password;
+use Inertia\Inertia;
 
 Route::get('/', HomeController::class)->name('home');
 Route::get('help', [MarketplacePagesController::class, 'helpCenter'])->name('help');
@@ -161,3 +167,17 @@ Route::middleware(['auth'])->group(function () {
 Route::post('webhooks/flutterwave', [FlutterwaveController::class, 'webhook'])->name('webhooks.flutterwave');
 
 require __DIR__.'/settings.php';
+
+// Sign in by phone (SMS code) or Google; email sign-in is Fortify's /login.
+// /signup is the "Create account" side of the same page as /login.
+Route::middleware('guest')->group(function () {
+    Route::get('signup', fn (Request $request) => Inertia::render('auth/access', [
+        ...AuthPage::props('signup', $request->session()->get('status')),
+        'passwordRules' => Password::defaults()->toPasswordRulesString(),
+    ]))->name('signup');
+    Route::post('auth/phone/code', [PhoneAuthController::class, 'sendCode'])->middleware('throttle:phone-code')->name('auth.phone.code');
+    Route::post('auth/phone/login', [PhoneAuthController::class, 'login'])->middleware('throttle:phone-verify')->name('auth.phone.login');
+    Route::post('auth/phone/register', [PhoneAuthController::class, 'register'])->middleware('throttle:phone-verify')->name('auth.phone.register');
+    Route::get('auth/google/redirect', [GoogleAuthController::class, 'redirect'])->name('auth.google.redirect');
+    Route::get('auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
+});
