@@ -269,24 +269,10 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                 <div className="grid items-start gap-8 lg:grid-cols-[1.06fr_1fr] lg:gap-12">
                     <div className="min-w-0 space-y-6">
                         <ProductGallery images={images} name={product.name} />
-                        <div className="grid grid-cols-3 gap-2 rounded-xl border border-gray-100 px-2 py-4 text-center text-xs text-gray-600 sm:text-sm">
-                            <div className="flex flex-col items-center gap-2">
-                                <ShieldCheck className="size-5 text-gray-500" />
-                                <span>Buyer protection</span>
-                            </div>
-                            <div className="flex flex-col items-center gap-2 border-x border-gray-100">
-                                <BadgeCheck className="size-5 text-gray-500" />
-                                <span>
-                                    {product.isVerified
-                                        ? 'Verified seller'
-                                        : 'Independent seller'}
-                                </span>
-                            </div>
-                            <div className="flex flex-col items-center gap-2">
-                                <Package className="size-5 text-gray-500" />
-                                <span>Carefully packed</span>
-                            </div>
-                        </div>
+                        <TrustStrip
+                            verified={product.isVerified}
+                            className="hidden lg:grid"
+                        />
                     </div>
 
                     <div className="min-w-0">
@@ -486,6 +472,12 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                             </Button>
                         </div>
                         <Errors errors={cartForm.errors} />
+                        {/* Phones: below the buttons, so name, price and
+                            Add to cart come straight after the photos. */}
+                        <TrustStrip
+                            verified={product.isVerified}
+                            className="mt-4 grid lg:hidden"
+                        />
                         {cartCount > 0 && (
                             <Button
                                 asChild
@@ -1163,5 +1155,35 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                 </DialogContent>
             </Dialog>
         </StorefrontPageLayout>
+    );
+}
+
+/** Three promises shown with the photos on desktop, under Add to cart on phones. */
+function TrustStrip({
+    verified,
+    className,
+}: {
+    verified: boolean;
+    className: string;
+}) {
+    return (
+        <div
+            className={`grid-cols-3 gap-2 rounded-xl border border-gray-100 px-2 py-4 text-center text-xs text-gray-600 sm:text-sm ${className}`}
+        >
+            <div className="flex flex-col items-center gap-2">
+                <ShieldCheck className="size-5 text-gray-500" />
+                <span>Buyer protection</span>
+            </div>
+            <div className="flex flex-col items-center gap-2 border-x border-gray-100">
+                <BadgeCheck className="size-5 text-gray-500" />
+                <span>
+                    {verified ? 'Verified seller' : 'Independent seller'}
+                </span>
+            </div>
+            <div className="flex flex-col items-center gap-2">
+                <Package className="size-5 text-gray-500" />
+                <span>Carefully packed</span>
+            </div>
+        </div>
     );
 }
