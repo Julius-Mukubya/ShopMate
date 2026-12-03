@@ -129,4 +129,18 @@ class MarketplacePagesTest extends TestCase
                 ->component('marketplace/supplier-detail')
                 ->where('shop.name', 'Nile Valley Goods'));
     }
+
+    public function test_the_request_box_signs_guests_in_then_opens_the_form_filled_in(): void
+    {
+        $this->get(route('requests.create', ['title' => 'Kitenge fabric']))->assertRedirect(route('login'));
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('requests.create', ['title' => '  Kitenge fabric ']))
+            ->assertRedirect(route('requests.index', ['new' => 1, 'title' => 'Kitenge fabric']));
+
+        $this->get(route('requests.index', ['new' => 1, 'title' => 'Kitenge fabric']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('draft.open', true)
+                ->where('draft.title', 'Kitenge fabric'));
+    }
 }

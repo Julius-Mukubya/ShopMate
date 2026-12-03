@@ -30,7 +30,10 @@ class FlutterwaveService
                 'currency' => $order->currency,
                 'redirect_url' => $redirectUrl,
                 'customer' => [
-                    'email' => $buyer->email,
+                    // Flutterwave requires an email; phone-only accounts get a
+                    // placeholder so payment works (receipts go by SMS/app).
+                    'email' => $buyer->email ?? 'customer-'.$buyer->id.'@shopmate.ug',
+                    'phone_number' => $buyer->mobile_number ?? $buyer->phone,
                     'name' => $buyer->name,
                 ],
                 'customizations' => [

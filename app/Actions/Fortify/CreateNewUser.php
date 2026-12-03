@@ -21,7 +21,8 @@ class CreateNewUser implements CreatesNewUsers
     {
         Validator::make($input, [
             ...$this->profileRules(),
-            'password' => $this->passwordRules(),
+            // No "confirm password" box: the field has a show/hide eye instead.
+            'password' => array_values(array_filter($this->passwordRules(), fn ($rule) => $rule !== 'confirmed')),
         ])->validate();
 
         return User::create([

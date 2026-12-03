@@ -12,6 +12,7 @@ use App\Models\BrokerListing;
 use App\Models\SellerProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class BrokerApplicationTest extends TestCase
@@ -142,5 +143,28 @@ class BrokerApplicationTest extends TestCase
         $this->actingAs($customer)
             ->get(route('broker.dashboard'))
             ->assertOk();
+    }
+
+    public function test_broker_dashboard_suggests_shops_open_to_brokers(): void
+    {
+        $broker = User::factory()->create(['role' => UserRole::Broker]);
+
+        foreach (['Open Store' => true, 'Closed Store' => false] as $name => $open) {
+            $seller = User::factory()->create(['role' => UserRole::Seller]);
+            SellerProfile::query()->create([
+                'user_id' => $seller->id,
+                'business_name' => $name,
+                'is_accepting_brokers' => $open,
+                'broker_pricing_model' => BrokerPricingModel::Commission,
+            ]);
+            $seller->products()->create(['name' => "{$name} item", 'price' => '10000.00', 'status' => ProductStatus::Approved]);
+        }
+
+        $this->actingAs($broker)
+            ->get(route('broker.dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('broker/dashboard')
+                ->has('discoverShops', 1)
+                ->where('discoverShops.0.name', 'Open Store'));
     }
 }

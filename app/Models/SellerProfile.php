@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use App\Enums\BrokerPricingModel;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
@@ -14,12 +17,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $category
  * @property string|null $location
  * @property string|null $description
+ * @property string|null $logo_path
  * @property bool $is_accepting_brokers
  * @property BrokerPricingModel $broker_pricing_model
  * @property string $default_commission_rate
  * @property string $max_markup_percent
  * @property string $min_order_value
  * @property bool $is_verified
+ * @property Carbon|CarbonImmutable|null $created_at
  */
 #[Fillable([
     'user_id',
@@ -27,6 +32,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'category',
     'location',
     'description',
+    'logo_path',
     'is_accepting_brokers',
     'broker_pricing_model',
     'default_commission_rate',
@@ -57,5 +63,12 @@ class SellerProfile extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function logoUrl(): ?string
+    {
+        return $this->logo_path === null
+            ? null
+            : Storage::disk((string) config('catalog.images.disk', 'public'))->url($this->logo_path);
     }
 }

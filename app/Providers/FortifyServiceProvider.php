@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Support\AuthPage;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -11,7 +12,6 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
-use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 
 class FortifyServiceProvider extends ServiceProvider
@@ -48,9 +48,10 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureViews(): void
     {
-        Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
-            'canResetPassword' => Features::enabled(Features::resetPasswords()),
-            'status' => $request->session()->get('status'),
+        // Sign in and create an account are one page with a switch (/login, /signup).
+        Fortify::loginView(fn (Request $request) => Inertia::render('auth/access', [
+            ...AuthPage::props('signin', $request->session()->get('status')),
+            'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ]));
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', [
@@ -67,7 +68,8 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => $request->session()->get('status'),
         ]));
 
-        Fortify::registerView(fn () => Inertia::render('auth/register', [
+        Fortify::registerView(fn (Request $request) => Inertia::render('auth/access', [
+            ...AuthPage::props('signup', $request->session()->get('status')),
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ]));
 
@@ -81,6 +83,14 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureRateLimiting(): void
     {
+        // Phone sign-in: texts cost money, so few per number; code checks
+        // are also limited per number (on top of 5 tries per code).
+        RateLimiter::for('phone-code', fn (Request $request) => [
+            Limit::perMinute(3)->by('phone-code|'.preg_replace('/\D/', '', (string) $request->input('phone'))),
+            Limit::perHour(20)->by('phone-code-ip|'.$request->ip()),
+        ]);
+        RateLimiter::for('phone-verify', fn (Request $request) => Limit::perMinute(10)->by('phone-verify|'.$request->ip()));
+
         RateLimiter::for('two-factor', function (Request $request) {
             return Limit::perMinute(5)->by($request->session()->get('login.id'));
         });

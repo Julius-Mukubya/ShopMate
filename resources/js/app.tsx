@@ -1,4 +1,4 @@
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
@@ -23,6 +23,9 @@ void createInertiaApp({
                 name.startsWith('settings/') ||
                 name.startsWith('marketplace/'):
                 return null;
+            // Sign in / create account draws its own two-column page.
+            case name === 'auth/access':
+                return null;
             case name.startsWith('auth/'):
                 return AuthLayout;
             default:
@@ -45,3 +48,12 @@ void createInertiaApp({
 
 // This will set light / dark mode on load...
 initializeTheme();
+
+// The shop is designed light; only the Settings pages follow dark mode.
+// The server sets this on the first page (app.blade.php), this on later visits.
+router.on('navigate', (event) => {
+    document.body.classList.toggle(
+        'theme-light',
+        !event.detail.page.component.startsWith('settings/'),
+    );
+});

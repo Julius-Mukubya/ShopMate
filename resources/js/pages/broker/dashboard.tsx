@@ -1,6 +1,12 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import Carousel from '@/components/marketplace/carousel';
+import {
+    assignCovers,
+    FeaturedShopCard,
+} from '@/components/marketplace/shop-cards';
+import type { DirectoryShop } from '@/components/marketplace/shop-cards';
 import WorkspaceProfileMenu from '@/components/workspace-profile-menu';
 
 type BrokerTab =
@@ -78,6 +84,8 @@ type BrokerOrderItem = {
 
 type Props = {
     brokerName: string;
+    /** Up to four shops open to brokers, best first. */
+    discoverShops: DirectoryShop[];
     brokerEmail: string;
     platformMarkupCap: number;
     openSuppliers: OpenSupplier[];
@@ -107,6 +115,7 @@ const pricingModelLabel = (model: string | null) => {
 
 export default function BrokerDashboard({
     brokerName,
+    discoverShops,
     brokerEmail,
     platformMarkupCap,
     openSuppliers,
@@ -138,6 +147,7 @@ export default function BrokerDashboard({
         status: 'active',
     });
 
+    const shopCovers = assignCovers(discoverShops);
     const approvedApps = applications.filter((a) => a.status === 'approved');
     const activeListings = listings.filter((l) => l.status === 'active');
     const paidEarnings = orders
@@ -364,6 +374,53 @@ export default function BrokerDashboard({
                                         </p>
                                     </div>
                                 </div>
+
+                                {discoverShops.length > 0 && (
+                                    <section
+                                        aria-labelledby="discover-shops"
+                                        className="space-y-3"
+                                    >
+                                        <div className="flex items-baseline justify-between gap-3">
+                                            <div>
+                                                <h2
+                                                    id="discover-shops"
+                                                    className="text-lg font-bold"
+                                                >
+                                                    Discover local shops
+                                                </h2>
+                                                <p className="text-sm text-gray-500">
+                                                    Shops open to brokers.
+                                                    Resell their products and
+                                                    earn your markup.
+                                                </p>
+                                            </div>
+                                            <Link
+                                                href="/suppliers?brokers=1"
+                                                className="shrink-0 text-sm font-semibold text-primary hover:underline"
+                                            >
+                                                See all
+                                            </Link>
+                                        </div>
+                                        <Carousel
+                                            label="Discover local shops"
+                                            size="shops"
+                                        >
+                                            {discoverShops.map((shop) => (
+                                                <li key={shop.id}>
+                                                    <FeaturedShopCard
+                                                        shop={shop}
+                                                        cover={
+                                                            shopCovers.get(
+                                                                shop.id,
+                                                            ) ?? null
+                                                        }
+                                                        showTagline={false}
+                                                    />
+                                                </li>
+                                            ))}
+                                        </Carousel>
+                                    </section>
+                                )}
 
                                 <div className="rounded-xl border border-gray-200 bg-white p-5">
                                     <h2 className="text-base font-semibold">

@@ -18,16 +18,22 @@ type Props = {
     requests: Paginated<RequestData>;
     status: string;
     categories: Category[];
+    draft: { open: boolean; title: string };
 };
 
 const statuses = ['', 'open', 'offers_received', 'accepted', 'closed'];
 
-export default function RequestsPage({ requests, status, categories }: Props) {
+export default function RequestsPage({
+    requests,
+    status,
+    categories,
+    draft,
+}: Props) {
     const page = usePage<{ auth?: { user?: { id: number } | null } }>();
     const signedIn = Boolean(page.props.auth?.user);
-    const [creating, setCreating] = useState(false);
+    const [creating, setCreating] = useState(draft.open && signedIn);
     const form = useForm({
-        title: '',
+        title: draft.title,
         category: categories[0]?.id ?? 'general',
         description: '',
         quantity: 1,

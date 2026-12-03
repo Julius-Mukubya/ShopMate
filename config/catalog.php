@@ -7,22 +7,87 @@ return [
      * needs a data migration.
      */
     'categories' => [
-        'skincare' => ['name' => 'Beauty & Care', 'subcategories' => ['Skin care', 'Hair care', 'Perfumes', 'Makeup']],
-        'home-living' => ['name' => 'Home & Living', 'subcategories' => ['Furniture', 'Kitchen', 'Bedding', 'Decor']],
-        'gadget' => ['name' => 'Electronics', 'subcategories' => ['Phones', 'Audio', 'Appliances', 'Accessories']],
-        'groceries' => ['name' => 'Groceries', 'subcategories' => ['Food staples', 'Drinks', 'Snacks', 'Household']],
-        'baby-kids' => ['name' => 'Baby & Kids', 'subcategories' => ['Baby care', 'Toys', 'Kids clothing', 'School']],
-        'hobbies' => ['name' => 'Hobbies', 'subcategories' => ['Crafts', 'Music', 'Games', 'Gardening']],
-        'pet-supplies' => ['name' => 'Pet Supplies', 'subcategories' => ['Pet food', 'Pet care', 'Pet toys']],
-        'fashion' => ['name' => 'Fashion', 'subcategories' => ['Women', 'Men', 'Shoes', 'Bags']],
-        'sports-fitness' => ['name' => 'Sports & Fitness', 'subcategories' => ['Fitness', 'Team sports', 'Outdoor']],
-        'automotive' => ['name' => 'Automotive', 'subcategories' => ['Car parts', 'Motorcycle parts', 'Car care']],
-        'books-stationery' => ['name' => 'Books & Stationery', 'subcategories' => ['Books', 'Office supplies', 'School supplies']],
-        'health-wellness' => ['name' => 'Health & Wellness', 'subcategories' => ['Supplements', 'Personal care', 'Medical supplies']],
-        'tools-hardware' => ['name' => 'Tools & Hardware', 'subcategories' => ['Hand tools', 'Power tools', 'Building supplies']],
-        'agri-farm' => ['name' => 'Agri & Farm', 'subcategories' => ['Seeds', 'Farm tools', 'Animal feed']],
-        'jewelry-watches' => ['name' => 'Jewelry & Watches', 'subcategories' => ['Jewelry', 'Watches']],
-        'office-business' => ['name' => 'Office & Business', 'subcategories' => ['Office furniture', 'Packaging', 'Point of sale']],
+        'skincare' => ['name' => 'Beauty & Care', 'subcategories' => ['Lipstick', 'Foundation & powder', 'Makeup brushes', 'Makeup', 'Face oils & serums', 'Skin care', 'Body lotion & oils', 'Hair care', 'Wigs & braids', 'Perfumes', 'Nail care'], 'details' => ['brand', 'audience', 'feature']],
+        'home-living' => ['name' => 'Home & Living', 'subcategories' => ['Furniture', 'Kitchen', 'Cookware', 'Bedding', 'Decor', 'Lighting', 'Cleaning & laundry', 'Storage'], 'details' => ['material', 'condition', 'brand', 'feature']],
+        'gadget' => ['name' => 'Electronics', 'subcategories' => ['Phones', 'Laptops & computers', 'TVs', 'Audio', 'Appliances', 'Solar & power', 'Accessories'], 'details' => ['brand', 'condition']],
+        'groceries' => ['name' => 'Groceries', 'subcategories' => ['Food staples', 'Cooking oil', 'Spices & sauces', 'Fresh produce', 'Drinks', 'Snacks', 'Household'], 'details' => ['brand', 'feature']],
+        'baby-kids' => ['name' => 'Baby & Kids', 'subcategories' => ['Baby care', 'Diapers', 'Feeding', 'Baby clothing', 'Kids clothing', 'Toys', 'School'], 'details' => ['audience', 'condition', 'brand', 'feature']],
+        'hobbies' => ['name' => 'Hobbies', 'subcategories' => ['Crafts', 'Music', 'Games', 'Gardening'], 'details' => ['condition', 'brand', 'feature']],
+        'pet-supplies' => ['name' => 'Pet Supplies', 'subcategories' => ['Pet food', 'Pet care', 'Pet toys'], 'details' => ['brand']],
+        'fashion' => ['name' => 'Fashion', 'subcategories' => ['Dresses', 'Tops & shirts', 'Trousers & skirts', 'Traditional wear', 'Suits', 'Shoes', 'Bags', 'Accessories'], 'details' => ['audience', 'condition', 'fit', 'sleeve', 'material', 'occasion', 'brand', 'feature']],
+        'sports-fitness' => ['name' => 'Sports & Fitness', 'subcategories' => ['Fitness', 'Team sports', 'Outdoor'], 'details' => ['audience', 'condition', 'brand']],
+        'automotive' => ['name' => 'Automotive', 'subcategories' => ['Car parts', 'Motorcycle parts', 'Car care'], 'details' => ['brand', 'condition']],
+        'books-stationery' => ['name' => 'Books & Stationery', 'subcategories' => ['Books', 'Office supplies', 'School supplies'], 'details' => ['condition', 'brand']],
+        'health-wellness' => ['name' => 'Health & Wellness', 'subcategories' => ['Supplements', 'Personal care', 'Medical supplies'], 'details' => ['brand', 'feature']],
+        'tools-hardware' => ['name' => 'Tools & Hardware', 'subcategories' => ['Hand tools', 'Power tools', 'Building supplies'], 'details' => ['brand', 'condition']],
+        'agri-farm' => ['name' => 'Agri & Farm', 'subcategories' => ['Seeds', 'Farm tools', 'Animal feed'], 'details' => ['brand', 'condition']],
+        'jewelry-watches' => ['name' => 'Jewelry & Watches', 'subcategories' => ['Jewelry', 'Watches'], 'details' => ['audience', 'material', 'occasion', 'brand', 'feature']],
+        'office-business' => ['name' => 'Office & Business', 'subcategories' => ['Office furniture', 'Packaging', 'Point of sale'], 'details' => ['condition', 'brand', 'feature']],
+    ],
+
+    /*
+     * Details a seller can give a product and a shopper can filter by. Each
+     * category above lists the ones that apply to it. Option keys are stored;
+     * labels can change freely. "multiple" lets a product have several values.
+     * Brand has no fixed options: sellers type it.
+     */
+    'details' => [
+        'audience' => [
+            'label' => 'For',
+            'multiple' => false,
+            'options' => ['women' => 'Women', 'men' => 'Men', 'girls' => 'Girls', 'boys' => 'Boys', 'unisex' => 'Unisex', 'babies' => 'Babies'],
+        ],
+        'condition' => [
+            'label' => 'Condition',
+            'multiple' => false,
+            'options' => ['new' => 'New', 'used' => 'Used / Mitumba'],
+        ],
+        'material' => [
+            'label' => 'Material',
+            'multiple' => true,
+            'options' => [
+                'cotton' => 'Cotton', 'kitenge' => 'Kitenge / Ankara', 'bark-cloth' => 'Bark cloth', 'leather' => 'Leather',
+                'denim' => 'Denim', 'linen' => 'Linen', 'polyester' => 'Polyester', 'wool' => 'Wool', 'beads' => 'Beads',
+                'gold' => 'Gold', 'silver' => 'Silver', 'wood' => 'Wood', 'metal' => 'Metal', 'plastic' => 'Plastic', 'glass' => 'Glass',
+            ],
+        ],
+        'occasion' => [
+            'label' => 'Occasion',
+            'multiple' => true,
+            'options' => [
+                'introduction' => 'Kwanjula / Introduction', 'wedding' => 'Wedding', 'graduation' => 'Graduation',
+                'church' => 'Church', 'office' => 'Office', 'casual' => 'Casual', 'party' => 'Party', 'school' => 'School',
+            ],
+        ],
+        'fit' => [
+            'label' => 'Fit',
+            'multiple' => false,
+            // Only clothes have a fit or sleeves; shoes and bags do not.
+            'types' => ['Dresses', 'Tops & shirts', 'Trousers & skirts', 'Traditional wear', 'Suits'],
+            'options' => [
+                'regular' => 'Regular', 'slim' => 'Slim', 'fitted' => 'Fitted', 'loose' => 'Loose / Relaxed',
+                'flowy' => 'Flowy', 'oversized' => 'Oversized', 'tailored' => 'Tailored',
+            ],
+        ],
+        'sleeve' => [
+            'label' => 'Sleeves',
+            'multiple' => false,
+            'types' => ['Dresses', 'Tops & shirts', 'Traditional wear'],
+            'options' => [
+                'sleeveless' => 'Sleeveless', 'short' => 'Short sleeve', 'three-quarter' => '3/4 sleeve',
+                'long' => 'Long sleeve', 'off-shoulder' => 'Off-shoulder', 'cap' => 'Cap sleeve',
+            ],
+        ],
+        'brand' => [
+            'label' => 'Brand',
+            'multiple' => false,
+            'options' => null,
+        ],
+        'feature' => [
+            'label' => 'Features',
+            'multiple' => true,
+            'options' => ['made-in-uganda' => 'Made in Uganda', 'handmade' => 'Handmade'],
+        ],
     ],
 
     'per_page' => (int) env('CATALOG_PER_PAGE', 24),

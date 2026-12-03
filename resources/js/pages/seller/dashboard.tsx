@@ -68,6 +68,7 @@ type Props = {
     platformMarkupCap: number;
     settings: {
         businessName: string;
+        logo: string | null;
         category: string;
         location: string;
         description: string;
@@ -418,88 +419,151 @@ function Settings({ settings, categories, platformMarkupCap }: Props) {
     };
 
     return (
-        <form onSubmit={save} className={`${card} max-w-xl space-y-3`}>
-            {(
-                [
-                    ['business_name', 'Shop name'],
-                    ['location', 'Location'],
-                ] as const
-            ).map(([field, text]) => (
-                <label key={field} className="block text-sm font-medium">
-                    {text}
-                    <input
-                        value={form.data[field]}
+        <div className="max-w-xl space-y-3">
+            <LogoForm name={settings.businessName} logo={settings.logo} />
+            <form onSubmit={save} className={`${card} space-y-3`}>
+                {(
+                    [
+                        ['business_name', 'Shop name'],
+                        ['location', 'Location'],
+                    ] as const
+                ).map(([field, text]) => (
+                    <label key={field} className="block text-sm font-medium">
+                        {text}
+                        <input
+                            value={form.data[field]}
+                            onChange={(event) =>
+                                form.setData(field, event.target.value)
+                            }
+                            className={inputClass}
+                        />
+                    </label>
+                ))}
+                <label className="block text-sm font-medium">
+                    Main category
+                    <select
+                        value={form.data.category}
                         onChange={(event) =>
-                            form.setData(field, event.target.value)
+                            form.setData('category', event.target.value)
+                        }
+                        className={inputClass}
+                    >
+                        <option value="">Choose…</option>
+                        {categories.map((category) => (
+                            <option key={category.id} value={category.id}>
+                                {category.name}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                <label className="block text-sm font-medium">
+                    About the shop
+                    <textarea
+                        value={form.data.description}
+                        onChange={(event) =>
+                            form.setData('description', event.target.value)
                         }
                         className={inputClass}
                     />
                 </label>
-            ))}
-            <label className="block text-sm font-medium">
-                Main category
-                <select
-                    value={form.data.category}
-                    onChange={(event) =>
-                        form.setData('category', event.target.value)
-                    }
-                    className={inputClass}
+                <label className="flex items-center gap-2 text-sm">
+                    <input
+                        type="checkbox"
+                        checked={form.data.is_accepting_brokers}
+                        onChange={(event) =>
+                            form.setData(
+                                'is_accepting_brokers',
+                                event.target.checked,
+                            )
+                        }
+                        className="h-5 w-5"
+                    />
+                    Let brokers apply to resell my products
+                </label>
+                <label className="block text-sm font-medium">
+                    Highest markup brokers may add (%, up to {platformMarkupCap}
+                    )
+                    <input
+                        type="number"
+                        min={0}
+                        max={platformMarkupCap}
+                        step="0.01"
+                        value={form.data.max_markup_percent}
+                        onChange={(event) =>
+                            form.setData(
+                                'max_markup_percent',
+                                event.target.value,
+                            )
+                        }
+                        className={inputClass}
+                    />
+                </label>
+                <Errors errors={form.errors} />
+                <button disabled={form.processing} className={buttonClass}>
+                    Save settings
+                </button>
+                {form.recentlySuccessful && (
+                    <p role="status" className="text-sm text-green-700">
+                        Saved.
+                    </p>
+                )}
+            </form>
+        </div>
+    );
+}
+
+/** The logo shown on shop cards and the shop page. */
+function LogoForm({ name, logo }: { name: string; logo: string | null }) {
+    const form = useForm<{ logo: File | null }>({ logo: null });
+
+    return (
+        <form
+            onSubmit={(event) => {
+                event.preventDefault();
+                form.post('/seller/store-logo', {
+                    forceFormData: true,
+                    preserveScroll: true,
+                    onSuccess: () => form.reset(),
+                });
+            }}
+            className={`${card} flex flex-wrap items-center gap-3`}
+        >
+            {logo ? (
+                <img
+                    src={logo}
+                    alt={`${name} logo`}
+                    className="h-16 w-16 rounded-full border border-gray-200 object-cover"
+                />
+            ) : (
+                <span
+                    aria-hidden="true"
+                    className="flex h-16 w-16 items-center justify-center rounded-full bg-primary text-2xl font-bold text-white"
                 >
-                    <option value="">Choose…</option>
-                    {categories.map((category) => (
-                        <option key={category.id} value={category.id}>
-                            {category.name}
-                        </option>
-                    ))}
-                </select>
-            </label>
-            <label className="block text-sm font-medium">
-                About the shop
-                <textarea
-                    value={form.data.description}
-                    onChange={(event) =>
-                        form.setData('description', event.target.value)
-                    }
-                    className={inputClass}
-                />
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-                <input
-                    type="checkbox"
-                    checked={form.data.is_accepting_brokers}
-                    onChange={(event) =>
-                        form.setData(
-                            'is_accepting_brokers',
-                            event.target.checked,
-                        )
-                    }
-                    className="h-5 w-5"
-                />
-                Let brokers apply to resell my products
-            </label>
-            <label className="block text-sm font-medium">
-                Highest markup brokers may add (%, up to {platformMarkupCap})
-                <input
-                    type="number"
-                    min={0}
-                    max={platformMarkupCap}
-                    step="0.01"
-                    value={form.data.max_markup_percent}
-                    onChange={(event) =>
-                        form.setData('max_markup_percent', event.target.value)
-                    }
-                    className={inputClass}
-                />
-            </label>
-            <Errors errors={form.errors} />
-            <button disabled={form.processing} className={buttonClass}>
-                Save settings
-            </button>
-            {form.recentlySuccessful && (
-                <p role="status" className="text-sm text-green-700">
-                    Saved.
-                </p>
+                    {name.charAt(0).toUpperCase()}
+                </span>
             )}
+            <label className="min-w-0 flex-1 text-sm font-medium">
+                Shop logo
+                <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(event) =>
+                        form.setData('logo', event.target.files?.[0] ?? null)
+                    }
+                    className="mt-1 block w-full text-sm"
+                />
+                <span className="block text-xs font-normal text-gray-500">
+                    A square picture works best. Without one, shoppers see the
+                    first letter of your shop name.
+                </span>
+            </label>
+            <button
+                disabled={!form.data.logo || form.processing}
+                className={buttonClass}
+            >
+                {form.processing ? 'Uploading…' : 'Save logo'}
+            </button>
+            <Errors errors={form.errors} />
         </form>
     );
 }

@@ -11,6 +11,7 @@ use App\Enums\ProductStatus;
 use App\Enums\UserRole;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
+use App\Models\Campaign;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductReview;
@@ -21,6 +22,7 @@ use App\Models\User;
 use App\Services\BrokerPricingService;
 use Database\Seeders\Support\DemoPhoto;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 /**
  * Development data only. Safe to run repeatedly.
@@ -37,8 +39,8 @@ class DemoMarketplaceSeeder extends Seeder
     {
         return [
             'demo.fashion' => ['Nakawa Style House', 'fashion', 'Nakawa, Kampala', true, true, [
-                ['Kitenge Wrap Dress', 'fashion', 'Women', 85000, null, [['S', 'Blue', 6], ['M', 'Blue', 12], ['L', 'Red', 0]]],
-                ['Men\'s Linen Shirt', 'fashion', 'Men', 55000, null, [['M', 'White', 9], ['L', 'Sky blue', 4]]],
+                ['Kitenge Wrap Dress', 'fashion', 'Dresses', 85000, null, [['S', 'Blue', 6], ['M', 'Blue', 12], ['L', 'Red', 0]]],
+                ['Men\'s Linen Shirt', 'fashion', 'Tops & shirts', 55000, null, [['M', 'White', 9], ['L', 'Sky blue', 4]]],
                 ['Leather Sandals', 'fashion', 'Shoes', 48000, null, [['40', 'Brown', 7], ['42', 'Brown', 3], ['44', 'Black', 5]]],
                 ['Woven Market Bag', 'fashion', 'Bags', 32000, 25],
                 ['School Uniform Set', 'baby-kids', 'Kids clothing', 42000, 40],
@@ -78,12 +80,83 @@ class DemoMarketplaceSeeder extends Seeder
                 ['Aloe Vera Body Lotion', 'skincare', 'Skin care', 18000, 33],
                 ['Black Soap Bar', 'skincare', 'Skin care', 7000, 150],
                 ['Hair Growth Oil', 'skincare', 'Hair care', 16000, 2],
+                ['Matte Pink Lipstick', 'skincare', 'Lipstick', 15000, 40],
+                ['Makeup Brush Set', 'skincare', 'Makeup brushes', 28000, 18],
+                ['Rosehip Face Oil', 'skincare', 'Face oils & serums', 24000, 25],
+                ['Eyeshadow Palette', 'skincare', 'Makeup', 32000, 12],
             ]],
             'demo.books' => ['Wandegeya Stationers', 'books-stationery', 'Wandegeya, Kampala', true, false, [
                 ['Counter Book Pack of 6', 'books-stationery', 'School supplies', 21000, 75],
                 ['Receipt Books Pack', 'books-stationery', 'Office supplies', 17000, 40],
                 ['Branded Packaging Bags (100)', 'office-business', 'Packaging', 36000, 24],
             ]],
+            // Added last: products are matched by their position in this list.
+            'demo.boutique' => ['Ntinda Fashion Corner', 'fashion', 'Ntinda, Kampala', true, true, [
+                ['Floral Maxi Dress', 'fashion', 'Dresses', 45000, null, [['S', 'Pink', 5], ['M', 'Pink', 8], ['L', 'Pink', 3]]],
+                ['White Floral Dress', 'fashion', 'Dresses', 48000, null, [['M', 'White', 6], ['L', 'White', 4]]],
+                ['Brown Leather Handbag', 'fashion', 'Bags', 120000, 7],
+                ['Mitumba Denim Jeans', 'fashion', 'Trousers & skirts', 25000, null, [['30', 'Blue', 10], ['32', 'Blue', 14], ['34', 'Blue', 9]]],
+                ['Cotton T-Shirt', 'fashion', 'Tops & shirts', 15000, null, [['M', 'White', 20], ['L', 'White', 15], ['L', 'Black', 12]]],
+                ['Canvas Sneakers', 'fashion', 'Shoes', 35000, null, [['40', 'Red', 4], ['42', 'Red', 6]]],
+                ['Men\'s Navy Suit', 'fashion', 'Suits', 350000, null, [['M', 'Navy', 3], ['L', 'Navy', 2]]],
+                ['Beaded Necklace', 'fashion', 'Accessories', 18000, 30],
+            ]],
+        ];
+    }
+
+    /** @return array<string, string> */
+    private function taglines(): array
+    {
+        return [
+            'demo.fashion' => 'Kitenge, linen and leather made in Kampala. Same-day delivery in Nakawa and Ntinda.',
+            'demo.electronics' => 'Phones, speakers and solar from Kikuubo, with a 6-month warranty on every phone.',
+            'demo.farm' => 'Certified seed, feed and tools for farmers in Masaka and the central region.',
+            'demo.foods' => 'Honey, shea butter and snacks from northern Uganda, packed fresh in Gulu.',
+            'demo.home' => 'Bedding, stoves and furniture for the home, delivered across Jinja.',
+            'demo.hardware' => 'Building supplies and power tools for builders in western Uganda.',
+            'demo.beauty' => 'Skin care, makeup and natural oils, chosen for Ugandan skin.',
+            'demo.books' => 'Counter books, receipt books and school supplies near Makerere.',
+            'demo.boutique' => 'Dresses, suits and quality mitumba at fair prices in Ntinda.',
+        ];
+    }
+
+    /**
+     * Filterable details, and an original price for discounted products,
+     * by product name.
+     *
+     * @return array<string, array{0: array<string, list<string>>, 1?: int}>
+     */
+    private function details(): array
+    {
+        return [
+            'Kitenge Wrap Dress' => [['audience' => ['women'], 'fit' => ['flowy'], 'sleeve' => ['short'], 'condition' => ['new'], 'material' => ['kitenge'], 'occasion' => ['introduction', 'church', 'party'], 'feature' => ['made-in-uganda']], 100000],
+            'Men\'s Linen Shirt' => [['audience' => ['men'], 'fit' => ['regular'], 'sleeve' => ['long'], 'condition' => ['new'], 'material' => ['linen'], 'occasion' => ['office', 'church', 'casual']]],
+            'Leather Sandals' => [['audience' => ['unisex'], 'condition' => ['new'], 'material' => ['leather'], 'occasion' => ['casual'], 'feature' => ['made-in-uganda', 'handmade']]],
+            'Woven Market Bag' => [['audience' => ['women'], 'condition' => ['new'], 'occasion' => ['casual'], 'feature' => ['made-in-uganda', 'handmade']]],
+            'Floral Maxi Dress' => [['audience' => ['women'], 'fit' => ['flowy'], 'sleeve' => ['sleeveless'], 'condition' => ['new'], 'material' => ['polyester'], 'occasion' => ['party', 'church', 'casual'], 'brand' => ['Zuri Wear']], 60000],
+            'White Floral Dress' => [['audience' => ['women'], 'fit' => ['fitted'], 'sleeve' => ['short'], 'condition' => ['new'], 'material' => ['cotton'], 'occasion' => ['church', 'casual'], 'brand' => ['Zuri Wear']]],
+            'Brown Leather Handbag' => [['audience' => ['women'], 'condition' => ['new'], 'material' => ['leather'], 'occasion' => ['office', 'party']], 150000],
+            'Mitumba Denim Jeans' => [['audience' => ['unisex'], 'fit' => ['slim'], 'condition' => ['used'], 'material' => ['denim'], 'occasion' => ['casual']]],
+            'Cotton T-Shirt' => [['audience' => ['unisex'], 'fit' => ['regular'], 'sleeve' => ['short'], 'condition' => ['new'], 'material' => ['cotton'], 'occasion' => ['casual'], 'feature' => ['made-in-uganda']]],
+            'Canvas Sneakers' => [['audience' => ['unisex'], 'condition' => ['used'], 'occasion' => ['casual', 'school']]],
+            'Men\'s Navy Suit' => [['audience' => ['men'], 'fit' => ['tailored'], 'condition' => ['new'], 'material' => ['wool'], 'occasion' => ['wedding', 'introduction', 'office', 'graduation']], 420000],
+            'Beaded Necklace' => [['audience' => ['women'], 'condition' => ['new'], 'material' => ['beads'], 'occasion' => ['introduction', 'wedding', 'party'], 'feature' => ['made-in-uganda', 'handmade']]],
+            'School Uniform Set' => [['audience' => ['girls', 'boys'], 'condition' => ['new'], 'feature' => ['made-in-uganda']]],
+            'Dual SIM Smartphone 128GB' => [['brand' => ['Tecno'], 'condition' => ['new']]],
+            'Bluetooth Speaker' => [['brand' => ['Oraimo'], 'condition' => ['new']], 120000],
+            'Rechargeable Solar Lamp' => [['brand' => ['Sun King'], 'condition' => ['new']]],
+            '20000mAh Power Bank' => [['brand' => ['Oraimo'], 'condition' => ['new']]],
+            'Wired Earphones' => [['condition' => ['new']]],
+            'Shea Butter 500g' => [['feature' => ['made-in-uganda', 'handmade']]],
+            'Pure Honey 1kg' => [['feature' => ['made-in-uganda']]],
+            'Arabica Ground Coffee 250g' => [['feature' => ['made-in-uganda']]],
+            'Roasted Sesame Snacks' => [['feature' => ['made-in-uganda']]],
+            'Charcoal Saving Stove' => [['material' => ['metal'], 'condition' => ['new'], 'feature' => ['made-in-uganda', 'handmade']], 55000],
+            'Cotton Bedsheet Set' => [['material' => ['cotton'], 'condition' => ['new']], 95000],
+            'Plastic Water Drum 100L' => [['material' => ['plastic'], 'condition' => ['new']]],
+            'Mahogany Coffee Table' => [['material' => ['wood'], 'condition' => ['new'], 'feature' => ['made-in-uganda', 'handmade']]],
+            'Black Soap Bar' => [['feature' => ['handmade']]],
+            'Cordless Drill Kit' => [['condition' => ['new']], 320000],
         ];
     }
 
@@ -108,7 +181,7 @@ class DemoMarketplaceSeeder extends Seeder
             $seller = $this->user("{$key}@shopmate.ug", $business, UserRole::Seller);
             $sellers[$key] = $seller;
 
-            SellerProfile::query()->firstOrCreate(['user_id' => $seller->id], [
+            $profile = SellerProfile::query()->firstOrCreate(['user_id' => $seller->id], [
                 'business_name' => $business,
                 'category' => $category,
                 'location' => $location,
@@ -118,6 +191,8 @@ class DemoMarketplaceSeeder extends Seeder
                 'max_markup_percent' => '20.00',
                 'is_verified' => $verified,
             ]);
+            // Kept current on every run, like the products.
+            $profile->update(['description' => $this->taglines()[$key] ?? $profile->description]);
 
             foreach ($products as $row) {
                 $this->product($seller, ++$number, ...$row);
@@ -160,8 +235,49 @@ class DemoMarketplaceSeeder extends Seeder
         );
 
         $this->reviews($customers);
+        $this->campaigns($sellers);
         $this->requests($customers, $sellers, $brokers);
         $this->orders($customers);
+    }
+
+    /**
+     * Seasonal campaigns: three running now, one waiting for review. Dates
+     * are relative to today so the demo always has something live.
+     *
+     * @param  array<string, User>  $sellers
+     */
+    private function campaigns(array $sellers): void
+    {
+        $admin = User::query()->where('role', UserRole::Superadmin)->first();
+        $campaigns = [
+            ['demo.fashion', 'Christmas outfits for the whole family', 'christmas', 'Kitenge, linen and leather for church, visits and parties. Delivery within Kampala in two days.',
+                -1, 24, ProductStatus::Approved, ['Kitenge Wrap Dress', 'Men\'s Linen Shirt', 'Leather Sandals', 'Woven Market Bag']],
+            ['demo.boutique', 'End of year sale', 'clearance', 'Dresses, suits and bags at lower prices until the end of the year.',
+                0, 29, ProductStatus::Approved, ['Floral Maxi Dress', 'Brown Leather Handbag', 'Men\'s Navy Suit', 'Beaded Necklace']],
+            ['demo.home', 'Christmas at home', 'christmas', 'Get the house ready for visitors: bedding, cooking and decor.',
+                -2, 22, ProductStatus::Approved, ['Charcoal Saving Stove', 'Cotton Bedsheet Set', 'Mahogany Coffee Table']],
+            ['demo.electronics', 'Back to school tech', 'back-to-school', 'Lamps and power banks for evening study.',
+                55, 14, ProductStatus::PendingReview, ['Rechargeable Solar Lamp', '20000mAh Power Bank']],
+        ];
+
+        foreach ($campaigns as [$shop, $title, $occasion, $description, $startIn, $days, $status, $products]) {
+            $seller = $sellers[$shop];
+            $campaign = Campaign::query()->firstOrNew(['seller_id' => $seller->id, 'title' => $title]);
+            $campaign->fill([
+                'occasion' => $occasion,
+                'description' => $description,
+                'starts_on' => today()->addDays($startIn)->toDateString(),
+                'ends_on' => today()->addDays($startIn + $days)->toDateString(),
+            ]);
+            $campaign->seller_id = $seller->id;
+            $campaign->status = $status;
+            $campaign->reviewed_by = $status === ProductStatus::Approved ? $admin?->id : null;
+            $campaign->reviewed_at = $status === ProductStatus::Approved ? now() : null;
+            $campaign->save();
+            $campaign->products()->sync(
+                Product::query()->where('seller_id', $seller->id)->whereIn('name', $products)->pluck('id'),
+            );
+        }
     }
 
     private function user(string $email, string $name, UserRole $role): User
@@ -190,8 +306,12 @@ class DemoMarketplaceSeeder extends Seeder
         array $options = [],
         ProductStatus $status = ProductStatus::Approved,
     ): void {
-        $slug = "demo-{$number}";
-        $product = Product::query()->where('slug', $slug)->first() ?? $seller->products()->create([
+        // Found by shop and name, never by position: adding a product to a list
+        // must not turn an existing one into it.
+        $slug = Product::query()->where('slug', "demo-{$number}")->exists()
+            ? 'demo-'.Str::slug($name)
+            : "demo-{$number}";
+        $product = $seller->products()->where('name', $name)->oldest('id')->first() ?? $seller->products()->create([
             'name' => $name,
             'slug' => $slug,
             'category' => $category,
@@ -202,6 +322,17 @@ class DemoMarketplaceSeeder extends Seeder
             'min_order_quantity' => $name === 'Roasted Sesame Snacks' ? 5 : 1,
             'status' => $status,
         ]);
+
+        // Kept in step with the lists above on every run.
+        [$details, $was] = ($this->details()[$name] ?? []) + [[], null];
+        $product->update(['subcategory' => $subcategory, 'compare_at_price' => $was]);
+        $product->details()->delete();
+
+        foreach ($details as $detail => $values) {
+            foreach ($values as $value) {
+                $product->details()->create(['name' => $detail, 'value' => $value]);
+            }
+        }
 
         if ($product->wasRecentlyCreated) {
             foreach ($options as [$size, $color, $quantity]) {

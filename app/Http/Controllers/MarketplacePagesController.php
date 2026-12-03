@@ -9,10 +9,15 @@ use App\Models\BrokerListing;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\RequestOffer;
+use App\Models\SellerProfile;
+use App\Models\ShopFollow;
 use App\Models\SourcingRequest;
 use App\Models\WishlistItem;
 use App\Services\BrokerPricingService;
 use App\Support\Catalog;
+use App\Support\ProductFilters;
+use App\Support\ShopDirectory;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -59,43 +64,15 @@ class MarketplacePagesController extends Controller
     /** The all-products and category pages are the same list with filters. */
     private function listing(Request $request, ?string $categoryId): Response
     {
-        $text = fn (string $key): string => is_string($request->query($key)) ? trim($request->query($key)) : '';
-        $filters = [
-            'search' => mb_substr($text('search'), 0, 100),
-            'category' => $categoryId ?? $text('category'),
-            'subcategory' => $text('subcategory'),
-            'min' => is_numeric($text('min')) ? $text('min') : '',
-            'max' => is_numeric($text('max')) ? $text('max') : '',
-            'verified' => $request->boolean('verified'),
-            'sort' => in_array($text('sort'), ['price-asc', 'price-desc'], true) ? $text('sort') : 'newest',
-        ];
-
-        $query = Catalog::products()
-            ->when($filters['category'] !== '', fn ($q) => $q->where('category', $filters['category']))
-            ->when($filters['subcategory'] !== '', fn ($q) => $q->where('subcategory', $filters['subcategory']))
-            ->when($filters['min'] !== '', fn ($q) => $q->where('price', '>=', $filters['min']))
-            ->when($filters['max'] !== '', fn ($q) => $q->where('price', '<=', $filters['max']))
-            ->when($filters['verified'], fn ($q) => $q->whereHas('seller.sellerProfile', fn ($p) => $p->where('is_verified', true)));
-
-        if ($filters['search'] !== '') {
-            $like = '%'.mb_strtolower($filters['search']).'%';
-            $query->where(fn ($q) => $q
-                ->whereRaw('LOWER(products.name) LIKE ?', [$like])
-                ->orWhereRaw('LOWER(products.description) LIKE ?', [$like])
-                ->orWhereHas('seller.sellerProfile', fn ($p) => $p->whereRaw('LOWER(business_name) LIKE ?', [$like])));
-        }
-
-        match ($filters['sort']) {
-            'price-asc' => $query->orderBy('price'),
-            'price-desc' => $query->orderByDesc('price'),
-            default => $query->latest(),
-        };
+        $filters = ProductFilters::fromRequest($request, $categoryId);
 
         return Inertia::render($categoryId === null ? 'marketplace/products' : 'marketplace/category', [
             'categoryId' => $categoryId,
             'categories' => Catalog::categories(),
-            'filters' => $filters,
-            'products' => $query->orderByDesc('id')
+            'filters' => $filters->toArray(),
+            'facets' => $filters->facets(),
+            'products' => $filters->apply(Catalog::products())
+                ->orderByDesc('products.id')
                 ->paginate((int) config('catalog.per_page', 24))
                 ->withQueryString()
                 ->through(fn (Product $product): array => Catalog::card($product)),
@@ -104,16 +81,24 @@ class MarketplacePagesController extends Controller
 
     public function suppliers(Request $request): Response
     {
-        $accepting = $request->boolean('accepting');
+        $filters = ShopDirectory::fromRequest($request);
+        // Featured and new shops introduce the page; a filtered list skips them.
+        $intro = ! $filters->isFiltered() && $request->integer('page', 1) <= 1;
+        $user = $request->user();
 
         return Inertia::render('marketplace/suppliers', [
-            'accepting' => $accepting,
-            'shops' => Catalog::shops()
-                ->when($accepting, fn ($q) => $q->where('is_accepting_brokers', true))
-                ->orderBy('business_name')
+            'filters' => $filters->toArray(),
+            'categories' => collect(ShopDirectory::CATEGORIES)
+                ->map(fn (string $id): array => ['id' => $id, 'name' => Catalog::categoryName($id) ?? $id])
+                ->values(),
+            'locations' => ShopDirectory::LOCATIONS,
+            'shops' => $filters->results()
                 ->paginate((int) config('catalog.per_page', 24))
                 ->withQueryString()
-                ->through(fn ($profile): array => Catalog::shop($profile)),
+                ->through(fn (SellerProfile $profile): array => ShopDirectory::card($profile)),
+            'featured' => $intro ? ShopDirectory::featured() : [],
+            'newShops' => $intro ? ShopDirectory::newest() : [],
+            'following' => $user === null ? [] : ShopFollow::query()->where('user_id', $user->id)->pluck('seller_id'),
         ]);
     }
 
@@ -139,6 +124,30 @@ class MarketplacePagesController extends Controller
         ]);
     }
 
+    /**
+     * Cards for the products a shopper viewed, kept in their browser as ids,
+     * in the order given. Unpublished ones are left out.
+     */
+    public function viewed(Request $request): JsonResponse
+    {
+        $ids = array_slice(array_values(array_unique(array_filter(
+            array_map('intval', explode(',', is_string($request->query('ids')) ? $request->query('ids') : '')),
+            fn (int $id): bool => $id > 0,
+        ))), 0, 12);
+        $products = Catalog::products()->whereIn('products.id', $ids)->get()->keyBy('id');
+        $cards = [];
+
+        foreach ($ids as $id) {
+            $product = $products->get($id);
+
+            if ($product instanceof Product) {
+                $cards[] = Catalog::card($product);
+            }
+        }
+
+        return response()->json($cards);
+    }
+
     public function requests(Request $request): Response
     {
         $status = is_string($request->query('status')) ? $request->query('status') : '';
@@ -146,6 +155,11 @@ class MarketplacePagesController extends Controller
         return Inertia::render('marketplace/requests', [
             'status' => $status,
             'categories' => Catalog::categories(),
+            // Filled in from the "Request a product" box.
+            'draft' => [
+                'open' => $request->query('new') === '1',
+                'title' => is_string($request->query('title')) ? mb_substr($request->query('title'), 0, 255) : '',
+            ],
             'requests' => SourcingRequest::query()
                 ->with('buyer:id,name')
                 ->withCount('offers')
@@ -188,6 +202,7 @@ class MarketplacePagesController extends Controller
         $product = Catalog::products()
             ->with([
                 'images',
+                'details',
                 'reviews.user:id,name',
                 'brokerListings' => fn ($query) => $query
                     ->where('status', BrokerListingStatus::Active)
@@ -242,6 +257,7 @@ class MarketplacePagesController extends Controller
                 'categoryId' => $product->category,
                 'categoryName' => Catalog::categoryName($product->category),
                 'subcategory' => $product->subcategory,
+                'details' => Catalog::detailRows($product),
                 'images' => $product->images->map(fn ($image): array => [
                     'url' => $image->url(),
                     'thumbnail' => $image->thumbnailUrl(),

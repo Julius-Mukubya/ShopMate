@@ -2,6 +2,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     BadgeCheck,
     Check,
+    CheckCheck,
     ChevronRight,
     Heart,
     MapPin,
@@ -17,7 +18,7 @@ import {
     Store,
     Truck,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import ProductGallery from '@/components/marketplace/product-gallery';
 import { useAccount } from '@/components/navigation/account-links';
@@ -30,6 +31,7 @@ import {
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
+import { rememberViewed } from '@/lib/shopper';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -94,6 +96,8 @@ export default function ProductDetailPage(props: Props) {
 }
 
 function ProductDetailView({ product, isWishlisted, related }: Props) {
+    // For "Recently viewed" on the homepage; stays on this device.
+    useEffect(() => rememberViewed(product.id), [product.id]);
     const fragrance = product.id === 3;
     const { cartCount } = useAccount();
     const sizes = product.options.map((option) => ({
@@ -258,26 +262,12 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                 </div>
 
                 <div className="grid items-start gap-8 lg:grid-cols-[1.06fr_1fr] lg:gap-12">
-                    <div className="min-w-0 space-y-6 lg:sticky lg:top-36">
+                    <div className="min-w-0 space-y-6">
                         <ProductGallery images={images} name={product.name} />
-                        <div className="grid grid-cols-3 gap-2 rounded-xl border border-gray-100 px-2 py-4 text-center text-xs text-gray-600 sm:text-sm">
-                            <div className="flex flex-col items-center gap-2">
-                                <ShieldCheck className="size-5 text-gray-500" />
-                                <span>Buyer protection</span>
-                            </div>
-                            <div className="flex flex-col items-center gap-2 border-x border-gray-100">
-                                <BadgeCheck className="size-5 text-gray-500" />
-                                <span>
-                                    {product.isVerified
-                                        ? 'Verified seller'
-                                        : 'Independent seller'}
-                                </span>
-                            </div>
-                            <div className="flex flex-col items-center gap-2">
-                                <Package className="size-5 text-gray-500" />
-                                <span>Carefully packed</span>
-                            </div>
-                        </div>
+                        <TrustStrip
+                            verified={product.isVerified}
+                            className="hidden lg:grid"
+                        />
                     </div>
 
                     <div className="min-w-0">
@@ -382,8 +372,27 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                         </div>
 
                         <div className="mt-5 border-y border-gray-100 py-5">
-                            <p className="text-[32px] leading-tight font-bold tracking-tight text-gray-950">
+                            <p className="flex flex-wrap items-baseline gap-x-2 text-[32px] leading-tight font-bold tracking-tight text-gray-950">
                                 {money(selected.price)}
+                                {/* Only real discounts show the old price. */}
+                                {product.compareAtPrice !== null &&
+                                    product.compareAtPrice > selected.price && (
+                                        <>
+                                            <span className="text-base font-normal text-gray-500 line-through">
+                                                {money(product.compareAtPrice)}
+                                            </span>
+                                            <span className="rounded-md bg-orange-500 px-1.5 py-0.5 text-sm text-white">
+                                                -
+                                                {Math.round(
+                                                    ((product.compareAtPrice -
+                                                        selected.price) /
+                                                        product.compareAtPrice) *
+                                                        100,
+                                                )}
+                                                %
+                                            </span>
+                                        </>
+                                    )}
                             </p>
                             <p className="mt-1.5 text-xs text-gray-500">
                                 Price includes taxes. Delivery calculated below.
@@ -391,7 +400,11 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                         </div>
 
                         {(fragrance || choices.length > 1) && (
-                            <fieldset className="mt-5">
+                            // Cards link here when a size or colour is needed.
+                            <fieldset
+                                id="options"
+                                className="mt-5 scroll-mt-40"
+                            >
                                 <legend className="text-sm text-gray-600">
                                     {fragrance
                                         ? 'Bottle size'
@@ -454,6 +467,24 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                             </Button>
                         </div>
                         <Errors errors={cartForm.errors} />
+                        {/* Phones: below the buttons, so name, price and
+                            Add to cart come straight after the photos. */}
+                        <TrustStrip
+                            verified={product.isVerified}
+                            className="mt-4 grid lg:hidden"
+                        />
+                        {cartCount > 0 && (
+                            <Button
+                                asChild
+                                variant="link"
+                                className="mt-1 h-11 w-full text-sm"
+                            >
+                                <Link href="/cart">
+                                    <CheckCheck className="size-4" />
+                                    View cart ({cartCount})
+                                </Link>
+                            </Button>
+                        )}
 
                         <section
                             id="delivery"
@@ -568,7 +599,7 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                     <div
                         role="tablist"
                         aria-label="Product information"
-                        className="flex gap-6 overflow-x-auto border-b border-gray-200 text-sm sm:gap-9"
+                        className="flex [scrollbar-width:none] gap-6 overflow-x-auto border-b border-gray-200 text-sm sm:gap-9 [&::-webkit-scrollbar]:hidden"
                         onKeyDown={(event) => {
                             const tabs = Array.from(
                                 event.currentTarget.querySelectorAll<HTMLButtonElement>(
@@ -1119,5 +1150,35 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                 </DialogContent>
             </Dialog>
         </StorefrontPageLayout>
+    );
+}
+
+/** Three promises shown with the photos on desktop, under Add to cart on phones. */
+function TrustStrip({
+    verified,
+    className,
+}: {
+    verified: boolean;
+    className: string;
+}) {
+    return (
+        <div
+            className={`grid-cols-3 gap-2 rounded-xl border border-gray-100 px-2 py-4 text-center text-xs text-gray-600 sm:text-sm ${className}`}
+        >
+            <div className="flex flex-col items-center gap-2">
+                <ShieldCheck className="size-5 text-gray-500" />
+                <span>Buyer protection</span>
+            </div>
+            <div className="flex flex-col items-center gap-2 border-x border-gray-100">
+                <BadgeCheck className="size-5 text-gray-500" />
+                <span>
+                    {verified ? 'Verified seller' : 'Independent seller'}
+                </span>
+            </div>
+            <div className="flex flex-col items-center gap-2">
+                <Package className="size-5 text-gray-500" />
+                <span>Carefully packed</span>
+            </div>
+        </div>
     );
 }

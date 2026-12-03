@@ -58,6 +58,7 @@ class ProductController extends Controller
             'platformMarkupCap' => $this->pricing->platformMarkupCap(),
             'settings' => [
                 'businessName' => $profile->business_name ?? $seller->name,
+                'logo' => $profile?->logoUrl(),
                 'category' => $profile->category ?? '',
                 'location' => $profile->location ?? '',
                 'description' => $profile->description ?? '',
@@ -171,7 +172,7 @@ class ProductController extends Controller
     {
         $this->authorizeOwner($request, $product);
 
-        return $this->form($product->load(['images', 'variants']));
+        return $this->form($product->load(['images', 'variants', 'details']));
     }
 
     public function store(StoreProductRequest $request): RedirectResponse
@@ -183,6 +184,7 @@ class ProductController extends Controller
                 ...$this->attributes($request),
                 'status' => ProductStatus::PendingReview,
             ]);
+            $this->saveDetails($product, $request);
             $this->saveVariants($product, $request);
             $this->saveImages($product, $request);
         });
@@ -194,6 +196,7 @@ class ProductController extends Controller
     {
         DB::transaction(function () use ($request, $product): void {
             $product->fill($this->attributes($request));
+            $oldBrand = $product->detailValues()['brand'] ?? [];
 
             // What buyers read or see is reviewed again; price and stock are not.
             $needsReview = $product->isDirty(['name', 'description', 'category', 'subcategory'])
@@ -207,6 +210,14 @@ class ProductController extends Controller
             }
 
             $product->save();
+            $this->saveDetails($product, $request);
+
+            // A brand is typed by the seller, so a new one is reviewed too.
+            if (($product->load('details')->detailValues()['brand'] ?? []) !== $oldBrand
+                && $product->status !== ProductStatus::PendingReview) {
+                $product->update(['status' => ProductStatus::PendingReview, 'moderation_note' => null]);
+            }
+
             $this->saveVariants($product, $request);
             $this->saveImages($product, $request);
 
@@ -257,6 +268,7 @@ class ProductController extends Controller
     {
         return Inertia::render('seller/product-form', [
             'categories' => Catalog::categories(),
+            'details' => Catalog::detailDefinitions(),
             'limits' => [
                 'maxImages' => (int) config('catalog.images.max_per_product', 6),
                 'maxMegabytes' => round(config('catalog.images.max_kilobytes', 5120) / 1024),
@@ -268,6 +280,8 @@ class ProductController extends Controller
                 'subcategory' => $product->subcategory,
                 'description' => $product->description,
                 'price' => (float) $product->price,
+                'compareAtPrice' => $product->compare_at_price !== null ? (float) $product->compare_at_price : null,
+                'details' => (object) $product->detailValues(),
                 'stockQuantity' => $product->stock_quantity,
                 'minOrderQuantity' => $product->min_order_quantity,
                 'isResellable' => $product->is_resellable,
@@ -292,10 +306,35 @@ class ProductController extends Controller
     {
         $data = $request->safe()->only(['name', 'category', 'subcategory', 'description', 'price', 'stock_quantity']);
         $data['subcategory'] ??= null;
+        $data['compare_at_price'] = $request->validated('compare_at_price');
         $data['min_order_quantity'] = (int) ($request->validated('min_order_quantity') ?? 1);
         $data['is_resellable'] = $request->boolean('is_resellable', true);
 
         return $data;
+    }
+
+    /** Replaces the product's details with those that apply to its category. */
+    private function saveDetails(Product $product, StoreProductRequest $request): void
+    {
+        $given = (array) ($request->validated('details') ?? []);
+        $rows = [];
+
+        foreach ((array) config("catalog.categories.{$product->category}.details", []) as $name) {
+            $values = $given[$name] ?? null;
+            $values = is_array($values) ? $values : [$values];
+
+            foreach ($values as $value) {
+                // Brand: trimmed, single spaces, so "Tecno " and "Tecno" match.
+                $value = is_string($value) ? trim((string) preg_replace('/\s+/', ' ', $value)) : '';
+
+                if ($value !== '') {
+                    $rows[$name.'|'.mb_strtolower($value)] = ['name' => $name, 'value' => $value];
+                }
+            }
+        }
+
+        $product->details()->delete();
+        $product->details()->createMany(array_values($rows));
     }
 
     /** Options left out of the form are archived, so past orders still resolve. */

@@ -6,6 +6,9 @@ export type ProductCardData = {
     name: string;
     price: number;
     priceVaries: boolean;
+    /** Original price when discounted, else null. */
+    compareAtPrice: number | null;
+    discountPercent: number | null;
     image: string | null;
     seller: string;
     sellerId: number;
@@ -22,14 +25,18 @@ export type ProductCardData = {
 export type ShopData = {
     id: number;
     name: string;
+    /** Uploaded by the shop; null shows its first letter. */
+    logo?: string | null;
     category: string | null;
+    /** Catalogue category id, for categoryPhoto(). */
+    categoryId: string | null;
     location: string | null;
     description: string | null;
     isVerified: boolean;
     isAcceptingBrokers: boolean;
     maxMarkupPercent: number;
     productCount: number;
-    /** Product thumbnails; sent by the homepage only. */
+    /** Newest product thumbnails; sent by the homepage and the shops list. */
     previews?: string[];
 };
 
@@ -37,6 +44,7 @@ export type RequestData = {
     id: number;
     title: string;
     category: string | null;
+    categoryId: string | null;
     description: string | null;
     quantity: number;
     budgetMin: number;
@@ -51,6 +59,8 @@ export type Category = {
     id: string;
     name: string;
     subcategories: string[];
+    /** Detail names from config/catalog.php that apply to this category. */
+    details?: string[];
 };
 
 export type Paginated<T> = {
@@ -64,6 +74,16 @@ export type Paginated<T> = {
 
 export const money = (amount: number | string) =>
     `UGX ${Number(amount).toLocaleString('en-UG', { maximumFractionDigits: 0 })}`;
+
+/** "UGX 20,000 – 50,000", "UGX 50,000 & below" or "UGX 500,000 & above". */
+export const priceRangeLabel = (min: string, max: string) => {
+    if (min !== '' && max !== '')
+        return `${money(min)} – ${Number(max).toLocaleString('en-UG')}`;
+    if (max !== '') return `${money(max)} & below`;
+    if (min !== '') return `${money(min)} & above`;
+
+    return '';
+};
 
 /** Turns stored values such as "needs_attention" into "Needs attention". */
 export const label = (value: string) => {
