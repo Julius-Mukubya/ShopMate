@@ -40,6 +40,7 @@ class WorkspaceController extends Controller
         $applicationBySellerId = $applications->keyBy('seller_id');
 
         $openSuppliers = SellerProfile::query()
+            ->open()
             ->with('user:id,name,email')
             ->where('is_accepting_brokers', true)
             ->orderBy('business_name')

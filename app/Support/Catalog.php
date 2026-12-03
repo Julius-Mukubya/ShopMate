@@ -68,7 +68,7 @@ class Catalog
     /** @return Builder<SellerProfile> */
     public static function shops(): Builder
     {
-        return SellerProfile::query()->addSelect([
+        return SellerProfile::query()->open()->addSelect([
             'products_count' => Product::query()
                 ->published()
                 ->selectRaw('count(*)')

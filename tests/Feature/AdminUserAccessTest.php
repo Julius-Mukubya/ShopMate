@@ -185,6 +185,25 @@ class AdminUserAccessTest extends TestCase
         );
     }
 
+    public function test_suspended_shops_leave_the_shops_page(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Superadmin]);
+        $seller = User::factory()->create(['role' => UserRole::Seller]);
+        $seller->sellerProfile()->create(['business_name' => 'Ntinda Crafts']);
+
+        // Listed on the shops page (featured, newest or the list) and open.
+        $this->get(route('suppliers.index'))->assertSee('Ntinda Crafts');
+        $this->get(route('suppliers.show', $seller->id))->assertOk();
+
+        $this->actingAs($admin)
+            ->post(route('admin.users.suspend', $seller), ['suspended' => true, 'reason' => 'Testing'])
+            ->assertSessionHasNoErrors();
+
+        auth()->logout();
+        $this->get(route('suppliers.index'))->assertOk()->assertDontSee('Ntinda Crafts');
+        $this->get(route('suppliers.show', $seller->id))->assertNotFound();
+    }
+
     public function test_people_list_searches_filters_and_pages(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Superadmin, 'name' => 'Admin Person']);

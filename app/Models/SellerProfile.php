@@ -3,8 +3,10 @@
 namespace App\Models;
 
 use App\Enums\BrokerPricingModel;
+use App\Enums\UserRole;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -57,6 +59,20 @@ class SellerProfile extends Model
             'min_order_value' => 'decimal:2',
             'is_verified' => 'boolean',
         ];
+    }
+
+    /**
+     * Shops whose owner may sell now: not suspended, selling not turned off.
+     *
+     * @param  Builder<SellerProfile>  $query
+     */
+    public function scopeOpen(Builder $query): void
+    {
+        $query->whereHas('user', fn (Builder $owner) => $owner
+            ->whereNull('suspended_at')
+            ->where(fn (Builder $access) => $access
+                ->where('role', UserRole::Seller)
+                ->orWhere('can_sell', true)));
     }
 
     /** @return BelongsTo<User, $this> */
