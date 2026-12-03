@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { useAccount } from '@/components/navigation/account-links';
 import MobileBottomNavigation from '@/components/navigation/mobile-bottom-navigation';
 
@@ -32,6 +32,7 @@ export default function StorefrontFooter({
     hasMobileActions?: boolean;
 }) {
     const { user, sellHref } = useAccount();
+    const isSellPage = usePage().component === 'marketplace/sell';
     const columns: { title: string; links: FooterLink[] }[] = [
         {
             title: 'Shop',
@@ -55,7 +56,9 @@ export default function StorefrontFooter({
             title: 'Sell',
             links: [
                 { label: 'Sell on ShopMate', href: sellHref },
-                { label: 'Become a broker', href: '/suppliers' },
+                ...(!isSellPage
+                    ? [{ label: 'Become a broker', href: '/suppliers' }]
+                    : []),
                 mail('Seller agreements', 'Seller agreements'),
             ],
         },
@@ -92,8 +95,9 @@ export default function StorefrontFooter({
                                 </span>
                             </div>
                             <p className="mt-1 max-w-56 text-muted-ink">
-                                A marketplace for shops, brokers and shoppers in
-                                Uganda.
+                                {isSellPage
+                                    ? 'A marketplace for shops and shoppers across Uganda.'
+                                    : 'A marketplace for shops, brokers and shoppers in Uganda.'}
                             </p>
                         </div>
                         {columns.map((column) => (

@@ -1,5 +1,6 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { ArrowRight, Check, Store } from 'lucide-react';
+import { useRef, useState } from 'react';
 import ShopDetailsForm from '@/components/shop-details-form';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import {
@@ -11,6 +12,8 @@ import {
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Spinner } from '@/components/ui/spinner';
 import {
     Card,
     CardContent,
@@ -27,6 +30,43 @@ export default function OpenShopPage({
     signedIn: boolean;
     categories: Category[];
 }) {
+    const authStarting = useRef(false);
+    const [authDestination, setAuthDestination] = useState<string | null>(null);
+    const [authError, setAuthError] = useState('');
+
+    async function startAuthentication(destination: 'register' | 'login') {
+        if (authStarting.current) return;
+        authStarting.current = true;
+        setAuthDestination(destination);
+        setAuthError('');
+        const finish = () => {
+            authStarting.current = false;
+            setAuthDestination(null);
+        };
+        try {
+            if (destination === 'register') {
+                // The existing protected entry stores Laravel's intended URL.
+                // Follow its guest redirect before choosing the register screen.
+                const response = await fetch('/sell/start', {
+                    credentials: 'same-origin',
+                    headers: { Accept: 'text/html' },
+                });
+                if (!response.ok) throw new Error('Sell entry unavailable');
+                const isGuest = new URL(response.url).pathname === '/login';
+                router.visit(isGuest ? '/register' : '/sell', {
+                    onFinish: finish,
+                });
+            } else {
+                router.visit('/sell/start', { onFinish: finish });
+            }
+        } catch {
+            setAuthError(
+                'We couldn’t open the account page. Please try again.',
+            );
+            finish();
+        }
+    }
+
     return (
         <StorefrontPageLayout>
             <Head title="Open your shop" />
@@ -53,12 +93,11 @@ export default function OpenShopPage({
                             Sell on ShopMate
                         </p>
                         <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
-                            Your next chapter starts with your shop.
+                            Open your shop. Reach more customers.
                         </h1>
                         <p className="mt-4 text-base leading-relaxed text-gray-600">
-                            Give your business a home on ShopMate. Open your
-                            shop using the account you already have, then manage
-                            your products in one workspace.
+                            Open a shop for free, list your products, manage
+                            orders and reach customers across Uganda.
                         </p>
                     </section>
                     <Card
@@ -79,7 +118,7 @@ export default function OpenShopPage({
                             <CardDescription className="leading-relaxed">
                                 {signedIn
                                     ? 'Choose a shop name to get started. You can add more details now or later.'
-                                    : 'Sign in to open your shop. New here? Choose Sign up on the next screen and we’ll bring you back.'}
+                                    : 'Create an account or sign in. We’ll bring you back to open your shop.'}
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
@@ -87,12 +126,54 @@ export default function OpenShopPage({
                                 <ShopDetailsForm categories={categories} />
                             ) : (
                                 <>
-                                    <Button asChild className="min-h-11 w-full">
-                                        <Link href="/sell/start">
-                                            Continue with your account
-                                            <ArrowRight aria-hidden="true" />
-                                        </Link>
-                                    </Button>
+                                    {authError && (
+                                        <Alert
+                                            variant="destructive"
+                                            className="mb-4"
+                                        >
+                                            <AlertDescription>
+                                                {authError}
+                                            </AlertDescription>
+                                        </Alert>
+                                    )}
+                                    <div
+                                        className="flex flex-col gap-3"
+                                        aria-busy={authDestination !== null}
+                                    >
+                                        <Button
+                                            type="button"
+                                            className="min-h-12 w-full"
+                                            disabled={authDestination !== null}
+                                            onClick={() =>
+                                                void startAuthentication(
+                                                    'register',
+                                                )
+                                            }
+                                        >
+                                            {authDestination === 'register' ? (
+                                                <Spinner />
+                                            ) : (
+                                                <ArrowRight aria-hidden="true" />
+                                            )}
+                                            Create account
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            className="min-h-12 w-full"
+                                            disabled={authDestination !== null}
+                                            onClick={() =>
+                                                void startAuthentication(
+                                                    'login',
+                                                )
+                                            }
+                                        >
+                                            {authDestination === 'login' && (
+                                                <Spinner />
+                                            )}
+                                            Sign in
+                                        </Button>
+                                    </div>
                                     <p className="mt-4 text-sm leading-relaxed text-gray-500">
                                         Already have a shop? Sign in to open
                                         your workspace.
@@ -106,7 +187,7 @@ export default function OpenShopPage({
                         className="space-y-5"
                     >
                         {[
-                            'One account for shopping, selling, and existing broker access.',
+                            'One account for shopping and selling.',
                             'Your shop and stock belong to you.',
                             'Manage your shop details and products from My Workspace.',
                         ].map((text) => (

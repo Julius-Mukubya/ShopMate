@@ -25,7 +25,7 @@ export default function ShopSettings({
                 Shop settings
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-gray-600">
-                Manage your shop details, shipping zone and addresses.
+                Manage your shop details and shipping location.
             </p>
             <nav
                 aria-label="Shop settings sections"
@@ -35,7 +35,7 @@ export default function ShopSettings({
                     <a href="#shop-details">Shop details</a>
                 </Button>
                 <Button asChild variant="outline" className="min-h-11">
-                    <a href="#shipping-settings">Shipping and returns</a>
+                    <a href="#shipping-settings">Shipping location</a>
                 </Button>
             </nav>
             <Card
@@ -53,8 +53,7 @@ export default function ShopSettings({
                         </h2>
                     </CardTitle>
                     <CardDescription className="leading-relaxed">
-                        You are the shop owner. Updating these details keeps
-                        ownership and stock with your account.
+                        Help customers get to know your shop.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>

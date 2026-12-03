@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import NotificationsButton from '@/components/navigation/notifications-button';
+import { Badge } from '@/components/ui/badge';
 import WorkspaceProfileMenu from '@/components/workspace-profile-menu';
 import {
     Card,
@@ -63,7 +64,7 @@ function WorkspaceFrame({ title, active, children }: Props) {
             key: 'orders',
             label: 'Orders',
             icon: ShoppingBag,
-            href: '/workspace?view=orders',
+            href: null,
         },
         {
             key: 'shop',
@@ -112,33 +113,55 @@ function WorkspaceFrame({ title, active, children }: Props) {
                 </SidebarHeader>
                 <SidebarContent>
                     <SidebarGroup className="px-3">
-                        <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+                        <SidebarGroupLabel>Manage shop</SidebarGroupLabel>
                         <SidebarGroupContent>
                             <nav aria-label="Workspace navigation">
                                 <SidebarMenu>
                                     {links.map((item) => (
                                         <SidebarMenuItem key={item.key}>
-                                            <SidebarMenuButton
-                                                asChild
-                                                size="lg"
-                                                isActive={active === item.key}
-                                                className="rounded-lg data-[active=true]:bg-brand-light data-[active=true]:text-brand-hover"
-                                            >
-                                                <Link
-                                                    href={item.href}
-                                                    onClick={() =>
-                                                        setOpenMobile(false)
-                                                    }
-                                                    aria-current={
+                                            {item.href ? (
+                                                <SidebarMenuButton
+                                                    asChild
+                                                    size="lg"
+                                                    isActive={
                                                         active === item.key
-                                                            ? 'page'
-                                                            : undefined
                                                     }
+                                                    className="rounded-lg data-[active=true]:bg-brand-light data-[active=true]:text-brand-hover"
+                                                >
+                                                    <Link
+                                                        href={item.href}
+                                                        onClick={() =>
+                                                            setOpenMobile(false)
+                                                        }
+                                                        aria-current={
+                                                            active === item.key
+                                                                ? 'page'
+                                                                : undefined
+                                                        }
+                                                    >
+                                                        <item.icon aria-hidden="true" />
+                                                        <span>
+                                                            {item.label}
+                                                        </span>
+                                                    </Link>
+                                                </SidebarMenuButton>
+                                            ) : (
+                                                <SidebarMenuButton
+                                                    size="lg"
+                                                    disabled
+                                                    aria-disabled="true"
+                                                    className="rounded-lg"
                                                 >
                                                     <item.icon aria-hidden="true" />
                                                     <span>{item.label}</span>
-                                                </Link>
-                                            </SidebarMenuButton>
+                                                    <Badge
+                                                        variant="secondary"
+                                                        className="ml-auto text-[10px] font-normal"
+                                                    >
+                                                        Coming soon
+                                                    </Badge>
+                                                </SidebarMenuButton>
+                                            )}
                                         </SidebarMenuItem>
                                     ))}
                                 </SidebarMenu>
@@ -175,12 +198,9 @@ function WorkspaceFrame({ title, active, children }: Props) {
                             orientation="vertical"
                             className="hidden h-5 sm:block"
                         />
-                        <Link
-                            href="/workspace"
-                            className="hidden truncate text-sm font-semibold sm:block"
-                        >
-                            My Workspace
-                        </Link>
+                        <span className="truncate text-sm font-semibold">
+                            {title}
+                        </span>
                     </div>
                     <div className="flex shrink-0 items-center gap-1 sm:gap-3">
                         <NotificationsButton description="Notifications are not available yet." />
