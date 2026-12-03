@@ -19,7 +19,7 @@ class Catalog
     {
         return Product::query()
             ->published()
-            ->with(['seller:id,name', 'seller.sellerProfile', 'primaryImage', 'variants', 'activeReservations'])
+            ->with(['seller:id,name,role,can_sell,suspended_at', 'seller.sellerProfile', 'primaryImage', 'variants', 'activeReservations'])
             ->withAvg('reviews', 'rating')
             ->withCount('reviews');
     }

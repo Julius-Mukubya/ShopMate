@@ -206,7 +206,7 @@ class MarketplacePagesController extends Controller
                 'reviews.user:id,name',
                 'brokerListings' => fn ($query) => $query
                     ->where('status', BrokerListingStatus::Active)
-                    ->with(['broker:id,name', 'application']),
+                    ->with(['broker:id,name,role,can_broker,suspended_at', 'application']),
             ])
             ->findOrFail($productId);
 

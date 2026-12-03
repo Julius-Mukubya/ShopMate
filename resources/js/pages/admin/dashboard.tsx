@@ -5,6 +5,7 @@ import {
     Banknote,
     CheckCircle2,
     ClipboardCheck,
+    History,
     LayoutDashboard,
     LifeBuoy,
     Settings,
@@ -32,6 +33,12 @@ import {
     statusTone,
     Table,
 } from '@/components/workspace/ui';
+import {
+    ActivitySection,
+    ApproveSeller,
+    PeopleSection,
+} from '@/components/admin/people';
+import type { ActivityEntry, People } from '@/components/admin/people';
 import WorkspaceShell from '@/components/workspace/workspace-shell';
 import type { WorkspaceNavItem } from '@/components/workspace/workspace-shell';
 import {
@@ -52,7 +59,8 @@ type Section =
     | 'Users'
     | 'Payouts'
     | 'Support'
-    | 'Settings';
+    | 'Settings'
+    | 'Activity';
 
 type Submission = {
     id: number;
@@ -111,6 +119,10 @@ type Props = {
         customer: string;
         customerEmail?: string;
         message?: string;
+        userId?: number;
+        userCanSell?: boolean;
+        requestedShop?: string | null;
+        requestedLocation?: string | null;
         orderId: string | null;
         priority: string;
         age: string;
@@ -124,6 +136,10 @@ type Props = {
     };
     salesTrend: { date: string; amount: number }[];
     orderStatusCounts: Record<string, number>;
+    /** Searchable, paged list for Superadmin and Operations. */
+    people: People | null;
+    /** Access changes, for the superadmin only. */
+    activity: ActivityEntry[];
 };
 
 const sections: Record<Role, Section[]> = {
@@ -135,6 +151,7 @@ const sections: Record<Role, Section[]> = {
         'Payouts',
         'Support',
         'Settings',
+        'Activity',
     ],
     Operations: ['Overview', 'Catalog & Moderation', 'Orders', 'Users'],
     Support: ['Overview', 'Support', 'Orders'],
@@ -149,6 +166,7 @@ const icons = {
     Payouts: Wallet,
     Support: LifeBuoy,
     Settings,
+    Activity: History,
 } satisfies Record<Section, unknown>;
 
 /** The ?section= value for each part, so a reload stays on it. */
@@ -160,6 +178,7 @@ const sectionKeys: Record<Section, string> = {
     Payouts: 'payouts',
     Support: 'support',
     Settings: 'settings',
+    Activity: 'activity',
 };
 
 export default function AdminDashboard(props: Props) {
@@ -257,8 +276,11 @@ export default function AdminDashboard(props: Props) {
                 <OrdersSection orders={props.recentOrders} />
             )}
 
-            {section === 'Users' && (
-                <UsersSection users={props.registeredUsers} />
+            {section === 'Users' && props.people && (
+                <PeopleSection
+                    people={props.people}
+                    canManage={props.workspace === 'Superadmin'}
+                />
             )}
 
             {section === 'Payouts' && (
@@ -358,16 +380,26 @@ export default function AdminDashboard(props: Props) {
                                             <p className="mt-3 break-words whitespace-pre-wrap text-ink">
                                                 {item.message}
                                             </p>
-                                            {item.subject ===
-                                                'Seller access request' && (
-                                                <p className="mt-3 text-xs text-amber-800">
-                                                    Resolving this request does
-                                                    not enable selling. An
-                                                    administrator must enable
-                                                    selling access separately.
-                                                </p>
-                                            )}
                                         </details>
+                                    )}
+                                    {item.userId !== undefined && (
+                                        <div className="mt-3">
+                                            <ApproveSeller
+                                                userId={item.userId}
+                                                name={item.customer}
+                                                canSell={
+                                                    item.userCanSell ?? false
+                                                }
+                                                requestedShop={
+                                                    item.requestedShop ?? null
+                                                }
+                                                requestedLocation={
+                                                    item.requestedLocation ??
+                                                    null
+                                                }
+                                                caseId={item.id}
+                                            />
+                                        </div>
                                     )}
                                 </div>
                                 <select
@@ -395,6 +427,10 @@ export default function AdminDashboard(props: Props) {
 
             {section === 'Settings' && (
                 <PlatformSettings settings={props.dbPlatformSettings} />
+            )}
+
+            {section === 'Activity' && (
+                <ActivitySection entries={props.activity} />
             )}
         </WorkspaceShell>
     );
@@ -786,99 +822,6 @@ function OrdersSection({ orders }: { orders: Order[] }) {
                                     {formatDate(order.createdAt)}
                                 </span>
                             </div>
-                        </div>
-                    ))}
-                />
-            )}
-        </div>
-    );
-}
-
-function UsersSection({ users }: { users: Props['registeredUsers'] }) {
-    const [role, setRole] = useState('all');
-    const [query, setQuery] = useState('');
-    const roles = [
-        ...new Map(users.map((user) => [user.roleKey, user.role])).entries(),
-    ];
-    const shown = users.filter((user) => {
-        const q = query.trim().toLowerCase();
-        return (
-            (role === 'all' || user.roleKey === role) &&
-            (q === '' ||
-                `${user.name} ${user.email ?? ''}`.toLowerCase().includes(q))
-        );
-    });
-
-    return (
-        <div className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <Chips
-                    value={role}
-                    onChange={setRole}
-                    options={[
-                        {
-                            value: 'all',
-                            label: 'Everyone',
-                            count: users.length,
-                        },
-                        ...roles.map(([key, name]) => ({
-                            value: key,
-                            label: name,
-                            count: users.filter((user) => user.roleKey === key)
-                                .length,
-                        })),
-                    ]}
-                />
-                <SearchBox
-                    value={query}
-                    onChange={setQuery}
-                    label="Search by name or email"
-                />
-            </div>
-            <p className="text-xs text-muted-ink">
-                The newest {users.length} members.
-            </p>
-            {shown.length === 0 ? (
-                <EmptyState title="Nobody matches" />
-            ) : (
-                <Table
-                    head={['Name', 'Email', 'Role', 'Joined']}
-                    rows={shown.map((user) => [
-                        <span
-                            key="n"
-                            className="flex items-center gap-3 font-medium"
-                        >
-                            <Avatar name={user.name} />
-                            {user.name}
-                        </span>,
-                        <span key="e" className="break-all text-muted-ink">
-                            {user.email ?? '—'}
-                        </span>,
-                        <Badge key="r" tone={roleTone(user.roleKey)}>
-                            {user.role}
-                        </Badge>,
-                        <span
-                            key="j"
-                            className="whitespace-nowrap text-muted-ink"
-                        >
-                            {formatDate(user.joinedAt)}
-                        </span>,
-                    ])}
-                    phone={shown.map((user) => (
-                        <div key={user.id} className="flex items-center gap-3">
-                            <Avatar name={user.name} />
-                            <div className="min-w-0 flex-1">
-                                <p className="truncate font-semibold">
-                                    {user.name}
-                                </p>
-                                <p className="truncate text-xs text-muted-ink">
-                                    {user.email ?? 'No email'} · Joined{' '}
-                                    {formatDate(user.joinedAt)}
-                                </p>
-                            </div>
-                            <Badge tone={roleTone(user.roleKey)}>
-                                {user.role}
-                            </Badge>
                         </div>
                     ))}
                 />

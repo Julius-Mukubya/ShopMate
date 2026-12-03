@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\OperationsModerationController;
 use App\Http\Controllers\Admin\PayoutController as AdminPayoutController;
 use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
 use App\Http\Controllers\Admin\SupportCaseController as AdminSupportCaseController;
+use App\Http\Controllers\Admin\UserAccessController;
 use App\Http\Controllers\Admin\WorkspaceController;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\PhoneAuthController;
@@ -127,6 +128,10 @@ Route::middleware(['auth'])->group(function () {
         Route::middleware('role:superadmin')->group(function () {
             Route::get('dashboard', [WorkspaceController::class, 'superadmin'])->name('dashboard');
             Route::patch('settings', [AdminSettingsController::class, 'update'])->name('settings.update');
+            Route::post('users/{user}/selling', [UserAccessController::class, 'selling'])->name('users.selling');
+            Route::post('users/{user}/broker', [UserAccessController::class, 'broker'])->name('users.broker');
+            Route::post('users/{user}/role', [UserAccessController::class, 'role'])->name('users.role');
+            Route::post('users/{user}/suspend', [UserAccessController::class, 'suspend'])->name('users.suspend');
         });
 
         Route::middleware('role:superadmin,operations')

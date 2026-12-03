@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\UserRole;
+use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -31,6 +32,10 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
+ * @property bool $can_sell
+ * @property bool $can_broker
+ * @property Carbon|CarbonImmutable|null $suspended_at
+ * @property string|null $suspension_reason
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -58,6 +63,9 @@ class User extends Authenticatable implements PasskeyUser
             'role' => UserRole::class,
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
+            'can_sell' => 'boolean',
+            'can_broker' => 'boolean',
+            'suspended_at' => 'datetime',
         ];
     }
 
@@ -70,6 +78,17 @@ class User extends Authenticatable implements PasskeyUser
     public function canBroker(): bool
     {
         return $this->role === UserRole::Broker || (bool) $this->getAttribute('can_broker');
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null;
+    }
+
+    /** Staff accounts run the platform; they don't sell or broker. */
+    public function isStaff(): bool
+    {
+        return in_array($this->role, [UserRole::Superadmin, UserRole::Operations, UserRole::Support, UserRole::Finance], true);
     }
 
     /** @return HasMany<Product, $this> */
