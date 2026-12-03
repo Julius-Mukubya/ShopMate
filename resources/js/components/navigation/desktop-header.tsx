@@ -138,6 +138,7 @@ export default function DesktopHeader({
     const cartOpen = useMiniCart();
     const install = useInstallApp();
     const path = usePage().url.split(/[?#]/)[0];
+    const isCartPage = path.replace(/\/+$/, '') === '/cart';
 
     return (
         <header className="sticky top-0 z-40 hidden border-b border-line bg-white md:block">
@@ -184,13 +185,18 @@ export default function DesktopHeader({
                     aria-label="Shopping"
                     className="mx-auto flex h-11 max-w-[1440px] items-center gap-1 px-4 text-sm font-medium lg:px-6"
                 >
-                    <Link
-                        href="/categories"
-                        className="flex h-9 items-center gap-2 rounded-lg px-2.5 font-semibold text-brand hover:bg-brand-light"
-                    >
-                        <LayoutGrid aria-hidden="true" className="h-4 w-4" />
-                        Categories
-                    </Link>
+                    {!isCartPage && (
+                        <Link
+                            href="/categories"
+                            className="flex h-9 items-center gap-2 rounded-lg px-2.5 font-semibold text-brand hover:bg-brand-light"
+                        >
+                            <LayoutGrid
+                                aria-hidden="true"
+                                className="h-4 w-4"
+                            />
+                            Categories
+                        </Link>
+                    )}
                     {secondary.map((item) => (
                         <Link
                             key={item.href}
@@ -217,18 +223,22 @@ export default function DesktopHeader({
                                 Install app
                             </button>
                         )}
-                        <Link
-                            href="/help"
-                            className="hidden h-9 items-center rounded-lg px-2.5 text-muted-ink hover:bg-page lg:flex"
-                        >
-                            Help
-                        </Link>
-                        <Link
-                            href={sellHref}
-                            className="flex h-9 items-center rounded-lg px-2.5 text-muted-ink hover:bg-page"
-                        >
-                            Sell on ShopMate
-                        </Link>
+                        {!isCartPage && (
+                            <>
+                                <Link
+                                    href="/help"
+                                    className="hidden h-9 items-center rounded-lg px-2.5 text-muted-ink hover:bg-page lg:flex"
+                                >
+                                    Help
+                                </Link>
+                                <Link
+                                    href={sellHref}
+                                    className="flex h-9 items-center rounded-lg px-2.5 text-muted-ink hover:bg-page"
+                                >
+                                    Sell on ShopMate
+                                </Link>
+                            </>
+                        )}
                     </div>
                 </nav>
             </div>
