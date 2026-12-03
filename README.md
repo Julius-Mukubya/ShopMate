@@ -4,11 +4,88 @@ ShopMate is a multi-vendor marketplace connecting customers, verified suppliers 
 
 ---
 
+## Mandatory Development and Contribution Requirements
+
+> **These requirements are compulsory** for every human developer and every AI coding agent, whatever the size of the change. AI coding agents must also read and follow [AGENTS.md](AGENTS.md) before they start any work. Both documents are part of the repository's rules and are not optional advice.
+
+### Before every commit
+
+Run both commands, in this order, before you commit:
+
+```bash
+npx vp check --fix
+composer ci:check
+```
+
+- `npx vp check --fix` formats and lints the frontend and all Markdown files, and fixes what it can. It changes files, so review what it changed.
+- `composer ci:check` runs exactly what GitHub runs: formatting and lint, the TypeScript check, Pint, PHPStan and the PHPUnit tests.
+- Fix every failure at its cause, then run `composer ci:check` again until it passes. Do not commit or push changes that you know fail.
+- This applies to frontend and backend code, Markdown and other documentation, configuration, image assets and attribution files, database migrations and seeders, dependencies and build configuration.
+- You need PHP 8.4 and Node.js 22. After a fresh clone, or when routes change, run `composer setup` once so the generated route helpers exist.
+
+**Why this matters.** CI recently failed repeatedly because new `CREDITS.md` files for product, category, banner and shop photographs were not formatted. That blocked production deployment. The formatter checks Markdown tables too, so run `npx vp check --fix` after you create or edit any `.md` file.
+
+### Branches
+
+| Branch    | Purpose                                                                                                                                                                                                                                               |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staging` | Team integration branch. Contributions from other developers are collected here. All ordinary contributors submit pull requests that target `staging`, and they must pass CI before merging.                                                          |
+| `main`    | Lead development and production branch. It holds reviewed, approved, production-ready changes, and it is the only branch that is deployed. Only the lead developer, or maintainers the lead has explicitly authorized, may integrate changes into it. |
+
+How to contribute:
+
+```bash
+git switch staging
+git pull
+git switch -c <short-description>   # your own working branch, from staging
+# ...work, then run both commands above...
+git push -u origin <short-description>
+```
+
+Then open a pull request that targets `staging`.
+
+- When the lead developer changes `main` directly, those changes must be synchronized back into `staging`.
+- Do not create additional permanent branches without authorization. Working branches are temporary: delete them after they are merged.
+- Before committing or pushing, check which branch you are on and where the work is meant to go. AI coding agents must state both.
+
+### CI and deployment
+
+- CI must pass before a contribution counts as complete. Never merge a pull request with a failed required check.
+- Never bypass, disable or weaken a CI check. Never remove a test because it fails. Never suppress an error without resolving its cause.
+- Production deployment is **manual** and only from `main`. Never enable automatic deployment (the `AUTO_DEPLOY` repository variable) without explicit authorization.
+- Never change deployment scripts, production configuration or server infrastructure without authorization. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+### Code quality and preservation
+
+- Follow the existing architecture and conventions, and preserve existing functionality unless you are told to change it.
+- Keep changes focused. Avoid unrelated modifications, and preserve other developers' work.
+- Preserve image credits, attribution and licensing information. Every folder of photographs has a `CREDITS.md`; add an entry in the same table format when you add an image.
+- Never commit credentials, secrets, `.env` files or other sensitive information.
+- Never use force pushes or destructive Git commands without authorization.
+- Review the complete Git diff before committing, and write a clear, descriptive commit message.
+
+### Completion report
+
+When you finish a task, report:
+
+- the features implemented or issues resolved;
+- the files created, modified or removed;
+- any database or configuration changes;
+- the formatting and CI results;
+- known limitations and unresolved issues;
+- decisions you made without explicit instructions;
+- your current branch, and the commit hash if you committed;
+- the push and pull request status, where applicable.
+
+Do not report a task as complete if the required checks are failing or were not run. If a check could not be run, say which one and why, and do not claim that the change passed CI.
+
+---
+
 ## Prerequisites
 
 - **PHP `>= 8.4.1`** (with `pdo_sqlite` / `pdo_pgsql`, `mbstring`, `openssl`, `curl`, `zip` extensions)
 - **Composer**
-- **Node.js `>= 20`** & **npm**
+- **Node.js 22** (the version CI and production use) & **npm**
 
 > **Windows (Herd Lite) note:** If an older PHP (e.g. XAMPP PHP 8.2) is first in your `PATH`, prepend Herd Lite's PHP 8.4+ binary before running Composer, Artisan, or `npm run build`:
 >
@@ -141,8 +218,19 @@ Deployment to <https://shop.resnetsystems.com> is started by hand from the `depl
 
 ## Running Tests & Type Checks
 
+Before every commit, run the two commands in [Mandatory Development and Contribution Requirements](#mandatory-development-and-contribution-requirements):
+
 ```bash
-npx tsc --noEmit
-npm run build
-php artisan test
+npx vp check --fix
+composer ci:check
+```
+
+To run one part of `composer ci:check` while you work:
+
+```bash
+npm run check          # formatting and lint
+npm run types:check    # TypeScript
+composer lint:check    # Pint
+composer types:check   # PHPStan
+php artisan test       # PHPUnit
 ```
