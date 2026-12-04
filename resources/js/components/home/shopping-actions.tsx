@@ -16,7 +16,7 @@ export function QuickActionCards() {
             tint: 'bg-brand-light',
         },
         {
-            title: 'Sell on ShopMate',
+            title: 'Sell on Aire',
             message: 'Open a shop and reach buyers across Uganda.',
             action: 'Start selling',
             href: sellHref,

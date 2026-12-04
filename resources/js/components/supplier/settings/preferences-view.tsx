@@ -59,7 +59,7 @@ export default function PreferencesView() {
                         <Toggle label="Payments and payouts" />
                         <Toggle label="Messages" />
                         <Toggle
-                            label="Offers and news from ShopMate"
+                            label="Offers and news from Aire"
                             defaultChecked={false}
                         />
                     </div>

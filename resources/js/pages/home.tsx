@@ -90,14 +90,14 @@ export default function Home({
                 <meta
                     head-key="description"
                     name="description"
-                    content="Shop from trusted local stores across Uganda and compare prices on ShopMate."
+                    content="Shop from trusted local stores across Uganda and compare prices on Aire."
                 />
             </Head>
             <div className="min-h-screen bg-page text-ink">
                 <StorefrontHeader showLocation />
                 {/* Wide gaps between sections keep the page calm. */}
                 <main className="mx-auto flex max-w-[1440px] flex-col gap-12 px-3.5 pt-3 pb-12 md:px-6 md:pt-5 lg:gap-16 lg:px-8">
-                    <h1 className="sr-only">Shop on ShopMate</h1>
+                    <h1 className="sr-only">Shop on Aire</h1>
 
                     <div className="flex flex-col gap-4">
                         <div className="grid min-w-0 gap-3 lg:grid-cols-[13.5rem_minmax(0,1fr)_14rem] xl:grid-cols-[15rem_minmax(0,1fr)_16.25rem]">

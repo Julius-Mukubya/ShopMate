@@ -1,6 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     Bell,
+    ChevronDown,
     ChevronsLeft,
     ChevronsRight,
     Eye,
@@ -52,10 +53,12 @@ export type SupplierNavGroup<T extends string> = {
     items: SupplierNavItem<T>[];
 };
 
+type ShellLink = { label: string; href: string; icon: LucideIcon };
+
 const STORAGE_KEY = 'shopmate.supplier.sidebar';
 
 /**
- * The frame of the Supplier Centre: a collapsible sidebar (a slide-out menu
+ * The frame of the Seller Centre: a collapsible sidebar (a slide-out menu
  * on phones) and a top bar. Every supplier page sits inside it.
  */
 export default function SupplierShell<T extends string>({
@@ -68,6 +71,15 @@ export default function SupplierShell<T extends string>({
     unreadMessages = 0,
     messagesId,
     notificationsId,
+    workspaceName = 'Seller Centre',
+    workspaceRole = 'Seller',
+    brandName = 'Aire',
+    externalLink = { label: 'Go to storefront', href: '/', icon: Store },
+    mobileFooterAction,
+    compactHeader = false,
+    headerSearchHref,
+    notificationsHref,
+    collapsibleGroups = false,
     children,
 }: {
     groups: SupplierNavGroup<T>[];
@@ -80,6 +92,15 @@ export default function SupplierShell<T extends string>({
     /** The navigation item the messages icon opens. */
     messagesId: T;
     notificationsId?: T;
+    workspaceName?: string;
+    workspaceRole?: string;
+    brandName?: string;
+    externalLink?: ShellLink;
+    mobileFooterAction?: ShellLink | null;
+    compactHeader?: boolean;
+    headerSearchHref?: string;
+    notificationsHref?: string;
+    collapsibleGroups?: boolean;
     children: ReactNode;
 }) {
     const { auth } = usePage<{ auth?: { user?: { id: number } | null } }>()
@@ -88,7 +109,12 @@ export default function SupplierShell<T extends string>({
     const [collapsed, setCollapsed] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
     const [searching, setSearching] = useState(false);
+    const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
     const items = groups.flatMap((group) => group.items);
+    const mobileAction =
+        mobileFooterAction === undefined
+            ? { label: 'View my shop', href: shopHref, icon: Eye }
+            : mobileFooterAction;
 
     useEffect(() => {
         setCollapsed(window.localStorage.getItem(STORAGE_KEY) === 'collapsed');
@@ -161,7 +187,7 @@ export default function SupplierShell<T extends string>({
                 <span className="block truncate text-sm font-semibold text-white">
                     {shop.name}
                 </span>
-                <span className="text-xs text-sky-200">Supplier</span>
+                <span className="text-xs text-sky-200">{workspaceRole}</span>
             </span>
         </div>
     );
@@ -176,10 +202,10 @@ export default function SupplierShell<T extends string>({
                 {!rail && (
                     <span>
                         <span className="block text-base leading-tight font-bold text-white">
-                            ShopMate
+                            {brandName}
                         </span>
                         <span className="text-xs text-sky-200">
-                            Supplier Centre
+                            {workspaceName}
                         </span>
                     </span>
                 )}
@@ -188,18 +214,11 @@ export default function SupplierShell<T extends string>({
             {!rail && <div className="px-3 pb-1">{identity}</div>}
 
             <nav
-                aria-label="Supplier Centre"
-                className="flex-1 [scrollbar-width:thin] space-y-2.5 overflow-y-auto px-3 py-2"
+                aria-label={workspaceName}
+                className="flex-1 [scrollbar-width:thin] space-y-2.5 overflow-y-auto px-3 py-2 pb-16"
             >
-                {groups.map((group) => (
-                    <div key={group.title}>
-                        {rail ? (
-                            <hr className="mx-3 mb-2 border-white/10" />
-                        ) : (
-                            <p className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-sky-300/80 uppercase">
-                                {group.title}
-                            </p>
-                        )}
+                {groups.map((group) => {
+                    const groupItems = (
                         <ul className="space-y-0.5">
                             {group.items.map((item) => {
                                 const current = item.id === active;
@@ -208,7 +227,7 @@ export default function SupplierShell<T extends string>({
                                     rail ? 'justify-center px-0' : 'px-3'
                                 } ${
                                     current
-                                        ? 'bg-white/12 text-white'
+                                        ? 'bg-white/10 text-white'
                                         : 'text-blue-100/80 hover:bg-white/8 hover:text-white'
                                 }`;
                                 const body = (
@@ -297,18 +316,58 @@ export default function SupplierShell<T extends string>({
                                 );
                             })}
                         </ul>
-                    </div>
-                ))}
+                    );
+
+                    if (collapsibleGroups && !rail) {
+                        const expanded = expandedGroups[group.title] ?? true;
+
+                        return (
+                            <details
+                                key={group.title}
+                                open={expanded}
+                                onToggle={(event) => {
+                                    const isOpen = event.currentTarget.open;
+                                    setExpandedGroups((current) => ({
+                                        ...current,
+                                        [group.title]: isOpen,
+                                    }));
+                                }}
+                            >
+                                <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-1 px-3 text-[11px] font-semibold tracking-wider text-sky-300/80 uppercase [&::-webkit-details-marker]:hidden">
+                                    {group.title}
+                                    <ChevronDown
+                                        aria-hidden="true"
+                                        className="size-3 transition-transform motion-reduce:transition-none open:rotate-180"
+                                    />
+                                </summary>
+                                {groupItems}
+                            </details>
+                        );
+                    }
+
+                    return (
+                        <div key={group.title}>
+                            {rail ? (
+                                <hr className="mx-3 mb-2 border-white/10" />
+                            ) : (
+                                <p className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-sky-300/80 uppercase">
+                                    {group.title}
+                                </p>
+                            )}
+                            {groupItems}
+                        </div>
+                    );
+                })}
             </nav>
 
             <div className="border-t border-white/10 p-2">
                 <Link
-                    href="/"
+                    href={externalLink.href}
                     className={`flex min-h-10 items-center gap-3 rounded-lg text-sm font-medium text-blue-100/80 hover:bg-white/8 hover:text-white ${rail ? 'justify-center' : 'px-3'}`}
                 >
-                    <Store aria-hidden="true" className="h-5 w-5" />
+                    <externalLink.icon aria-hidden="true" className="h-5 w-5" />
                     <span className={rail ? 'sr-only' : undefined}>
-                        Go to storefront
+                        {externalLink.label}
                     </span>
                 </Link>
             </div>
@@ -319,9 +378,9 @@ export default function SupplierShell<T extends string>({
         'relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink hover:bg-page active:bg-page';
 
     return (
-        <div className="min-h-svh bg-page text-ink lg:flex">
+        <div className="min-h-dvh bg-page text-ink lg:flex">
             <aside
-                className={`sticky top-0 hidden h-svh shrink-0 bg-navy motion-safe:transition-[width] motion-safe:duration-200 lg:block ${collapsed ? 'w-[4.75rem]' : 'w-64'}`}
+                className={`sticky top-0 hidden h-svh shrink-0 bg-navy motion-safe:transition-[width] motion-safe:duration-200 lg:block ${collapsed ? 'w-[4.75rem]' : 'w-60'}`}
             >
                 {navigation(collapsed)}
             </aside>
@@ -329,27 +388,86 @@ export default function SupplierShell<T extends string>({
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
                 <SheetContent
                     side="left"
-                    className="w-72 max-w-[85vw] gap-0 border-0 bg-navy p-0 text-white [&>button]:text-white"
+                    className="w-[75vw] max-w-[24rem] gap-0 border-0 bg-navy p-0 text-white [&>button]:text-white"
                 >
-                    <SheetTitle className="sr-only">Supplier menu</SheetTitle>
+                    <SheetTitle className="sr-only">{workspaceName} menu</SheetTitle>
                     <SheetDescription className="sr-only">
-                        Pages in your Supplier Centre
+                        Pages in your {workspaceName}
                     </SheetDescription>
                     <div className="min-h-0 flex-1">{navigation(false)}</div>
-                    <div className="shrink-0 border-t border-white/10 p-3">
-                        <Link
-                            href={shopHref}
-                            className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-sky-brand text-sm font-semibold text-white"
-                        >
-                            <Eye aria-hidden="true" className="h-4 w-4" />
-                            View my shop
-                        </Link>
-                    </div>
+                    {mobileAction && (
+                        <div className="shrink-0 border-t border-white/10 p-3">
+                            <Link
+                                href={mobileAction.href}
+                                className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-sky-brand text-sm font-semibold text-white"
+                            >
+                                <mobileAction.icon
+                                    aria-hidden="true"
+                                    className="h-4 w-4"
+                                />
+                                {mobileAction.label}
+                            </Link>
+                        </div>
+                    )}
                 </SheetContent>
             </Sheet>
 
-            <div className="min-w-0 flex-1">
+            <div className="flex min-h-dvh min-w-0 flex-1 flex-col bg-page">
                 <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
+                    {compactHeader ? (
+                        <div className="flex min-h-16 items-center gap-2 px-3 py-2 sm:px-5">
+                            <button
+                                type="button"
+                                onClick={() => setMenuOpen(true)}
+                                aria-label={`Open ${workspaceName} navigation`}
+                                aria-expanded={menuOpen}
+                                className={`${iconButton} lg:hidden`}
+                            >
+                                <Menu aria-hidden="true" className="h-5 w-5" />
+                            </button>
+                            <div className="min-w-0 flex-1">
+                                <h1 className="truncate text-base leading-tight font-bold sm:text-lg">
+                                    {title}
+                                </h1>
+                                {subtitle && (
+                                    <p className="truncate text-[11px] leading-tight text-muted-ink sm:text-xs">
+                                        {subtitle}
+                                    </p>
+                                )}
+                            </div>
+                            <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+                                {headerSearchHref && (
+                                    <Link
+                                        href={headerSearchHref}
+                                        aria-label="Find products"
+                                        className={`${iconButton} sm:w-auto sm:gap-2 sm:px-3`}
+                                    >
+                                        <Search
+                                            aria-hidden="true"
+                                            className="h-5 w-5"
+                                        />
+                                        <span className="hidden text-sm font-semibold sm:inline">
+                                            Find products
+                                        </span>
+                                    </Link>
+                                )}
+                                {notificationsHref ? (
+                                    <Link
+                                        href={notificationsHref}
+                                        aria-label="Notifications"
+                                        className={iconButton}
+                                    >
+                                        <Bell
+                                            aria-hidden="true"
+                                            className="h-5 w-5"
+                                        />
+                                    </Link>
+                                ) : null}
+                                <WorkspaceProfileMenu />
+                            </div>
+                        </div>
+                    ) : (
+                        <>
                     {searching ? (
                         <div className="flex h-16 items-center gap-2 px-3 md:hidden">
                             <div className="flex-1">
@@ -526,9 +644,11 @@ export default function SupplierShell<T extends string>({
                             </div>
                         </div>
                     </div>
+                        </>
+                    )}
                 </header>
 
-                <main className="mx-auto max-w-[1400px] px-4 py-4 sm:px-6 sm:py-6">
+                <main className="mx-auto w-full max-w-[1400px] flex-1 bg-page px-4 py-4 sm:px-6 sm:py-6">
                     {children}
                 </main>
             </div>

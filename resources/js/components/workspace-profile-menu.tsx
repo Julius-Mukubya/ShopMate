@@ -20,7 +20,7 @@ import {
 import { useInitials } from '@/hooks/use-initials';
 
 export default function WorkspaceProfileMenu() {
-    const { user, brokerLink } = useAccount();
+    const { user, brokerLink, canSell } = useAccount();
     const getInitials = useInitials();
 
     if (!user) return null;
@@ -60,15 +60,17 @@ export default function WorkspaceProfileMenu() {
                     </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                    <Link
-                        href="/workspace"
-                        className="flex min-h-11 w-full cursor-pointer items-center gap-2"
-                    >
-                        <Store className="size-4" />
-                        <span>My Workspace</span>
-                    </Link>
-                </DropdownMenuItem>
+                {canSell && (
+                    <DropdownMenuItem asChild>
+                        <Link
+                            href="/seller/products"
+                            className="flex min-h-11 w-full cursor-pointer items-center gap-2"
+                        >
+                            <Store className="size-4" />
+                            <span>Seller Centre</span>
+                        </Link>
+                    </DropdownMenuItem>
+                )}
                 <DropdownMenuItem asChild>
                     <Link
                         href={brokerLink.href}

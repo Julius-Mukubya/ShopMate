@@ -52,7 +52,7 @@ export default function RequestDetailPage({ dbRequest }: Props) {
 
     const content = (
         <>
-            <Head title={`${dbRequest.title} — ShopMate`} />
+            <Head title={`${dbRequest.title} — Aire`} />
             <div className="mx-auto max-w-3xl space-y-4 px-4 py-5">
                 {brokerMode && (
                     <Link

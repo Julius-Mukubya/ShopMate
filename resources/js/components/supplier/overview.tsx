@@ -357,7 +357,7 @@ export default function SupplierOverview({
             <section className="relative overflow-hidden rounded-2xl border border-sky-100 bg-linear-to-br from-brand-light via-white to-sky-50 p-4 sm:p-6">
                 <div className="relative z-10 max-w-xl">
                     <p className="text-xs font-semibold tracking-wide text-brand uppercase">
-                        Supplier Centre
+                        Seller Centre
                     </p>
                     <h2 className="mt-1 text-xl font-bold tracking-tight sm:text-[28px]">
                         {greeting}, {shopName}

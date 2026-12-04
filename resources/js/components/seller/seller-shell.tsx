@@ -140,7 +140,7 @@ const menu: {
 ];
 
 /**
- * Every seller page: the Supplier Centre sidebar and top bar. On the
+ * Every seller page: the Seller Centre sidebar and top bar. On the
  * dashboard page (onSelect given) its views switch in place; from other pages
  * they link back to it.
  */
@@ -201,8 +201,10 @@ export default function SellerShell({
             unreadMessages={unreadMessages}
             messagesId="messages"
             notificationsId="notifications"
+            workspaceName="Seller Centre"
+            workspaceRole="Seller"
         >
-            <Head title={`${title} — ShopMate`} />
+            <Head title={`${title} — Aire`} />
             {children}
         </SupplierShell>
     );

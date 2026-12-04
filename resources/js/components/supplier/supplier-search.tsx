@@ -12,7 +12,7 @@ export type SearchEntry = {
 };
 
 /**
- * "Search or jump to": finds a page or action in the Supplier Centre as you
+ * "Search or jump to": finds a page or action in the Seller Centre as you
  * type. It does not search orders or products yet.
  */
 export default function SupplierSearch({

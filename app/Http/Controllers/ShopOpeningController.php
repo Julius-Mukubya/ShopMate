@@ -18,11 +18,11 @@ class ShopOpeningController extends Controller
     {
         $user = $request->user();
         if ($user instanceof User && $user->sellerProfile !== null) {
-            return to_route('workspace.index');
+            return to_route('seller.products.index');
         }
 
         if ($user instanceof User && $user->canSell()) {
-            return to_route('seller.dashboard');
+            return to_route('seller.products.index');
         }
 
         $accessRequest = $user instanceof User
@@ -49,6 +49,7 @@ class ShopOpeningController extends Controller
         abort_unless($user instanceof User, 403);
         $openShop->handle($user, $request->validated());
 
-        return to_route('workspace.index')->with('success', 'Your shop is open.');
+        return to_route('seller.products.index')
+            ->with('success', 'Your shop is open.');
     }
 }

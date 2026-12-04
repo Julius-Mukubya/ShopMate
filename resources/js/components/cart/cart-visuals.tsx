@@ -52,7 +52,7 @@ export function CartProductImage({
                 >
                     <Icon className="size-7" aria-hidden="true" />
                     <span className="text-[10px] font-semibold tracking-wide text-slate-500">
-                        ShopMate
+                        Aire
                     </span>
                 </div>
             )}

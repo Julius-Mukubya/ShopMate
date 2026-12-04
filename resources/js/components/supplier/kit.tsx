@@ -25,7 +25,7 @@ import { isoDay, rangeOptions } from '@/data/supplier/business-stats';
 import type { RangeKey } from '@/data/supplier/business-stats';
 import { buttonClass, secondaryButtonClass } from '@/lib/shop';
 
-/* Pieces every Supplier Centre page shares. */
+/* Pieces shared across Seller Centre pages. */
 
 export const fieldClass =
     'block min-h-11 w-full rounded-lg border border-line bg-white px-3 text-base text-ink focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none sm:text-sm';

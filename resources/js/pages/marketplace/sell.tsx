@@ -80,7 +80,7 @@ export default function OpenShopPage({
                         </BreadcrumbItem>
                         <BreadcrumbSeparator />
                         <BreadcrumbItem>
-                            <BreadcrumbPage>Sell on ShopMate</BreadcrumbPage>
+                            <BreadcrumbPage>Sell on Aire</BreadcrumbPage>
                         </BreadcrumbItem>
                     </BreadcrumbList>
                 </Breadcrumb>
@@ -90,7 +90,7 @@ export default function OpenShopPage({
                             <Store className="size-7" aria-hidden="true" />
                         </div>
                         <p className="text-sm font-semibold text-primary">
-                            Sell on ShopMate
+                            Sell on Aire
                         </p>
                         <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
                             Open your shop. Reach more customers.
@@ -112,7 +112,7 @@ export default function OpenShopPage({
                                 >
                                     {signedIn
                                         ? 'Tell us about your shop'
-                                        : 'Start with your ShopMate account'}
+                                        : 'Start with your Aire account'}
                                 </h2>
                             </CardTitle>
                             <CardDescription className="leading-relaxed">

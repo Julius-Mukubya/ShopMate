@@ -15,21 +15,27 @@ import type { LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { hasBrokerCapability } from '@/lib/broker';
 import type { User } from '@/types';
+import type { WorkspaceContext } from '@/types/workspace';
 
 type AccountLink = { label: string; href: string; icon: LucideIcon };
 
 export function useAccount() {
-    const { auth, cartCount = 0 } = usePage<{
+    const { auth, cartCount = 0, workspaceContext } = usePage<{
         auth?: { user?: User | null };
         cartCount?: number;
+        workspaceContext?: WorkspaceContext | null;
     }>().props;
     const user = auth?.user ?? null;
     const canBroker = hasBrokerCapability(user);
+    const canSell =
+        workspaceContext?.canSell ??
+        (user?.role === 'seller' || user?.can_sell === true);
 
     return {
         user,
         cartCount,
         canBroker,
+        canSell,
         brokerLink: {
             label: canBroker ? 'Broker Workspace' : 'Become a broker',
             href: canBroker ? '/broker/dashboard' : '/suppliers',
@@ -44,9 +50,9 @@ export function useAccountLinks(): {
     main: AccountLink[];
     more: AccountLink[];
 } {
-    const { user, sellHref, canBroker, brokerLink } = useAccount();
+    const { user, sellHref, canBroker, canSell, brokerLink } = useAccount();
     const more: AccountLink[] = [
-        { label: 'Sell on ShopMate', href: sellHref, icon: Store },
+        { label: 'Sell on Aire', href: sellHref, icon: Store },
         ...(!canBroker ? [brokerLink] : []),
         { label: 'Help centre', href: '/help', icon: HelpCircle },
     ];
@@ -56,7 +62,9 @@ export function useAccountLinks(): {
     }
 
     const main: AccountLink[] = [
-        { label: 'My Workspace', href: '/workspace', icon: LayoutDashboard },
+        ...(canSell
+            ? [{ label: 'Seller Centre', href: '/seller/products', icon: Store }]
+            : []),
         ...(canBroker ? [brokerLink] : []),
         { label: 'My orders', href: '/orders', icon: Package },
         { label: 'Saved items', href: '/wishlist', icon: Heart },

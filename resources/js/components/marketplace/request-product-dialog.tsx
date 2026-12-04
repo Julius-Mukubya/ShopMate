@@ -104,7 +104,7 @@ export default function RequestProductButton({
                                 href={`/products?search=${encodeURIComponent(query)}`}
                                 className="font-semibold text-brand hover:underline"
                             >
-                                search ShopMate for “{query}”
+                                search Aire for “{query}”
                             </Link>
                         </p>
                     )}

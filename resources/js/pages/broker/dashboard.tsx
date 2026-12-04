@@ -175,13 +175,7 @@ export default function BrokerDashboard({
                 onForgetDraft={eraseDraft}
             />
         ),
-        orders: (
-            <OrdersView
-                orders={orders}
-                catalogue={catalogue}
-                onOpen={showOrder}
-            />
-        ),
+        orders: <OrdersView />,
         shop: (
             <MyShop
                 draft={shopDraft}
@@ -225,7 +219,7 @@ export default function BrokerDashboard({
 
     return (
         <BrokerCentreLayout section={section} onSection={go}>
-            <Head title="Broker Centre · Aire" />
+            <Head title={section === 'orders' ? 'Orders · Aire' : 'Broker Centre · Aire'} />
             {sections[section]}
             {openOrder && (
                 <OrderDetails

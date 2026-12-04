@@ -146,7 +146,7 @@ export default function DesktopHeader({
                 <Link href="/" className="flex shrink-0 items-center gap-2">
                     <img src="/images/logo.svg" alt="" width={36} height={36} />
                     <span className="text-xl font-bold tracking-tight text-ink">
-                        ShopMate
+                        Aire
                     </span>
                 </Link>
                 <div className="min-w-0 flex-1">
@@ -232,7 +232,7 @@ export default function DesktopHeader({
                                 href={sellHref}
                                 className="flex h-9 items-center rounded-lg px-2.5 text-muted-ink hover:bg-page"
                             >
-                                Sell on ShopMate
+                                Sell on Aire
                             </Link>
                         </div>
                     </nav>

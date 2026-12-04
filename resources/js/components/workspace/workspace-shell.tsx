@@ -59,7 +59,7 @@ export default function WorkspaceShell<T extends string>({
                 <img src="/images/logo.svg" alt="" width={34} height={34} />
                 <span>
                     <span className="block text-base leading-tight font-bold text-ink">
-                        ShopMate
+                        Aire
                     </span>
                     <span className="text-xs text-muted-ink">
                         {workspace} workspace

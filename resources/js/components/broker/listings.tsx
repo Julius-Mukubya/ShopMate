@@ -538,7 +538,7 @@ export function MyProducts({
         <div className="space-y-4">
             <p className="text-sm text-slate-600">
                 Suppliers manage stock and delivery for products you source.
-                Your own products use the Supplier Centre.
+                Your own products use the Seller Centre.
             </p>
             <div className="flex flex-wrap gap-2" aria-label="Product groups">
                 {productFilters.map((option) => (
@@ -559,7 +559,7 @@ export function MyProducts({
                 <Panel title="My Own Products">
                     <p className="text-sm text-slate-600">
                         {canSell
-                            ? 'Use the Supplier Centre for your own product photos, stock, pricing and fulfilment.'
+                            ? 'Use the Seller Centre for your own product photos, stock, pricing and fulfilment.'
                             : 'Open your own shop to list products you own.'}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">

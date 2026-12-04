@@ -127,23 +127,31 @@ export function SummaryCard({
     value,
     icon: Icon,
     hint,
+    compact = false,
 }: {
     title: string;
     value: string;
     icon: LucideIcon;
     hint?: string;
+    compact?: boolean;
 }) {
     return (
-        <div className={brokerCard}>
-            <div className="mb-3 grid size-9 place-items-center rounded-xl bg-sky-50 text-sky-800">
-                <Icon aria-hidden="true" className="size-4" />
+        <div className={`${brokerCard} ${compact ? 'p-3 sm:p-3.5' : ''}`}>
+            <div className={compact ? 'flex min-w-0 items-center gap-2' : ''}>
+                <div className={`${compact ? 'size-8 rounded-lg' : 'mb-3 size-9 rounded-xl'} grid shrink-0 place-items-center bg-sky-50 text-sky-800`}>
+                    <Icon aria-hidden="true" className="size-4" />
+                </div>
+                <p className={`${compact ? 'min-w-0 text-xs sm:text-sm' : 'text-sm'} font-medium text-slate-600`}>
+                    {title}
+                </p>
             </div>
-            <p className="text-sm font-medium text-slate-600">{title}</p>
-            <p className="mt-1 text-lg font-bold break-words text-slate-950 sm:text-2xl">
+            <p className={compact
+                ? 'mt-2 whitespace-nowrap text-[clamp(1.125rem,5.3vw,1.5rem)] leading-tight font-semibold tabular-nums tracking-tight text-slate-950'
+                : 'mt-1 text-lg font-bold break-words text-slate-950 sm:text-2xl'}>
                 {value}
             </p>
             {hint && (
-                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                <p className={`${compact ? 'mt-2' : 'mt-1'} text-xs leading-relaxed text-slate-600`}>
                     {hint}
                 </p>
             )}

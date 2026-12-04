@@ -133,7 +133,7 @@ export default function StorefrontFooter({
         {
             title: 'Sell',
             links: [
-                { label: 'Sell on ShopMate', href: sellHref },
+                { label: 'Sell on Aire', href: sellHref },
                 ...(!isSellPage || canBroker ? [brokerLink] : []),
                 {
                     label: 'Seller agreement',
@@ -142,7 +142,7 @@ export default function StorefrontFooter({
             ],
         },
         {
-            title: 'ShopMate',
+            title: 'Aire',
             links: [
                 { label: 'Terms of service', href: support('Terms') },
                 { label: 'Privacy policy', href: support('Privacy') },
@@ -196,7 +196,7 @@ export default function StorefrontFooter({
                                     className="rounded-md bg-white p-0.5"
                                 />
                                 <span className="text-lg font-bold text-white">
-                                    ShopMate
+                                    Aire
                                 </span>
                             </Link>
                             <p className="mt-2 max-w-sm">
@@ -318,7 +318,7 @@ export default function StorefrontFooter({
                                             {live ? (
                                                 <a
                                                     href={url}
-                                                    aria-label={`ShopMate on ${name}`}
+                                                    aria-label={`Aire on ${name}`}
                                                     target="_blank"
                                                     rel="noreferrer"
                                                     className={`${className} hover:bg-white/10 hover:text-white`}
@@ -346,7 +346,7 @@ export default function StorefrontFooter({
                 <div className="border-t border-white/10">
                     <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3.5 py-4 text-xs text-slate-400 md:px-6 lg:px-8">
                         <p>
-                            &copy; {new Date().getFullYear()} ShopMate. Prices
+                            &copy; {new Date().getFullYear()} Aire. Prices
                             in Ugandan shillings (UGX).
                         </p>
                         <a

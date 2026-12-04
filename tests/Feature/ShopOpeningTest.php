@@ -38,7 +38,7 @@ class ShopOpeningTest extends TestCase
     {
         $user = User::factory()->create(['phone' => '+256700000000'])->refresh();
         $identity = $user->only(['id', 'name', 'email', 'password', 'phone', 'email_verified_at', 'role', 'can_broker']);
-        $this->actingAs($user)->post(route('sell.store'), $this->details())->assertRedirect(route('workspace.index'))->assertSessionHasNoErrors();
+        $this->actingAs($user)->post(route('sell.store'), $this->details())->assertRedirect(route('seller.products.index'))->assertSessionHasNoErrors();
 
         $user->refresh();
         $shop = $user->sellerProfile;
@@ -54,21 +54,17 @@ class ShopOpeningTest extends TestCase
         foreach (['broker_pricing_model', 'default_commission_rate', 'max_markup_percent', 'min_order_value'] as $field) {
             $this->assertNull($shop->getAttribute($field));
         }
-        $this->get(route('sell'))->assertRedirect(route('workspace.index'));
-        $this->get(route('dashboard'))->assertRedirect(route('seller.dashboard'));
+        $this->get(route('sell'))->assertRedirect(route('seller.products.index'));
+        $this->get(route('dashboard'))->assertRedirect(route('seller.products.index'));
         $this->get(route('seller.dashboard'))->assertOk();
-        $this->get(route('workspace.index'))->assertInertia(fn (Assert $page) => $page
-            ->component('workspace/index')->where('workspaceContext.shop.name', 'Kampala Crafts')
-            ->where('workspaceContext.canSell', true)->where('workspaceContext.canBroker', false)
-            ->where('summary.products', 0)->missing('workspaceContext.shop.is_verified')
-            ->missing('workspaceContext.shop.default_commission_rate'));
+        $this->get(route('workspace.index'))->assertRedirect(route('seller.products.index'));
     }
 
     public function test_repeat_submission_is_idempotent_and_does_not_overwrite_an_existing_shop(): void
     {
         $user = User::factory()->create();
         $this->actingAs($user)->post(route('sell.store'), $this->details())->assertSessionHasNoErrors();
-        $this->post(route('sell.store'), [...$this->details(), 'business_name' => 'Stale second tab'])->assertRedirect(route('workspace.index'));
+        $this->post(route('sell.store'), [...$this->details(), 'business_name' => 'Stale second tab'])->assertRedirect(route('seller.products.index'));
         $this->assertDatabaseCount('users', 1);
         $this->assertDatabaseCount('seller_profiles', 1);
         $this->assertDatabaseCount('shop_memberships', 1);
@@ -85,9 +81,7 @@ class ShopOpeningTest extends TestCase
             $this->assertSame($role, $user->role);
             $this->assertTrue($user->canBroker());
             $this->assertTrue($user->canSell());
-            $this->get(route('workspace.brokering'))->assertInertia(fn (Assert $page) => $page
-                ->component('workspace/brokering')->where('workspaceContext.canBroker', true)
-                ->where('workspaceContext.canSell', true));
+            $this->get(route('workspace.brokering'))->assertRedirect(route('broker.dashboard'));
         }
         $this->assertDatabaseCount('broker_applications', 0);
         $this->assertDatabaseCount('broker_listings', 0);
@@ -102,11 +96,11 @@ class ShopOpeningTest extends TestCase
             'password' => 'password', 'password_confirmation' => 'password',
         ])->assertRedirect(route('sell.start'));
         $this->get(route('sell.start'))->assertRedirect(route('sell'));
-        $this->post(route('sell.store'), $this->details())->assertRedirect(route('workspace.index'));
+        $this->post(route('sell.store'), $this->details())->assertRedirect(route('seller.products.index'));
         $user = User::query()->sole();
         $this->assertNull($user->email_verified_at);
         $this->assertSame(UserRole::Customer, $user->role);
-        $this->get(route('workspace.index'))->assertOk();
+        $this->get(route('workspace.index'))->assertRedirect(route('seller.products.index'));
     }
 
     public function test_login_returns_to_opening_and_a_buyer_can_use_the_workspace_before_opening(): void
@@ -115,8 +109,7 @@ class ShopOpeningTest extends TestCase
         $this->get(route('sell.start'))->assertRedirect(route('login'));
         $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])->assertRedirect(route('sell.start'));
         $this->get(route('sell.start'))->assertRedirect(route('sell'));
-        $this->get(route('workspace.index'))->assertInertia(fn (Assert $page) => $page
-            ->component('workspace/index')->where('summary', null)->where('workspaceContext.shop', null));
+        $this->get(route('workspace.index'))->assertRedirect(route('sell'));
         $this->get(route('seller.dashboard'))->assertRedirect(route('sell'));
         $this->getJson(route('seller.dashboard'))->assertForbidden();
         $this->post(route('seller.products.store'), ['name' => 'Not yet authorized'])->assertForbidden();

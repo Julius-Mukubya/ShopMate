@@ -324,7 +324,7 @@ export default function SellerDashboard(props: Props) {
             title={titles[view]}
             subtitle={
                 view === 'Overview'
-                    ? `Supplier Centre · ${new Intl.DateTimeFormat('en-UG', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}`
+                    ? `Seller Centre · ${new Intl.DateTimeFormat('en-UG', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}`
                     : undefined
             }
             active={sellerSectionOf(view)}

@@ -469,7 +469,7 @@ export default function FinancesView({
                                 note="Your price for goods sold from your own shop."
                             />
                             <Line
-                                label="Supplier revenue from broker sales"
+                                label="Product revenue from broker sales"
                                 value={
                                     now.broker +
                                     refundedPaid

@@ -1,5 +1,6 @@
-import { AlertTriangle, Search } from 'lucide-react';
+import { AlertTriangle, ChartNoAxesCombined, Search } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { inputClass, money } from '@/lib/shop';
 
@@ -131,52 +132,69 @@ export function SalesChart({
     title = 'Sales, last 14 days',
     note = 'Successful payments only',
     className = '',
+    action,
+    compact = false,
 }: {
     trend: Trend;
     title?: string;
     note?: string;
     className?: string;
+    action?: ReactNode;
+    compact?: boolean;
 }) {
+    const [activeDate, setActiveDate] = useState<string | null>(null);
     const total = trend.reduce((sum, day) => sum + day.amount, 0);
     const peak = Math.max(...trend.map((day) => day.amount), 1);
     const dayLabel = new Intl.DateTimeFormat('en-UG', { weekday: 'narrow' });
 
     return (
-        <section className={`${card} min-w-0 p-5 ${className}`}>
-            <div className="flex flex-wrap items-end justify-between gap-2">
-                <div>
+        <section className={`${card} min-w-0 p-4 sm:p-5 ${className}`}>
+            <div className={compact ? 'grid grid-cols-1 items-start gap-x-3 sm:grid-cols-[minmax(0,1fr)_auto]' : 'flex flex-wrap items-end justify-between gap-2'}>
+                <div className="min-w-0">
                     <h2 className="font-bold">{title}</h2>
                     <p className="text-sm text-muted-ink">{note}</p>
                 </div>
-                <p className="text-2xl font-bold tracking-tight">
+                {action && <div className={compact ? 'mt-2 sm:mt-0 sm:col-start-2 sm:row-start-1' : ''}>{action}</div>}
+                <p className={`${compact ? 'col-span-1 mt-3 text-left text-xl sm:col-span-2 sm:text-2xl' : 'text-2xl'} font-bold tracking-tight tabular-nums`}>
                     {money(total)}
                 </p>
             </div>
             {total === 0 ? (
-                <p className="mt-10 mb-8 text-center text-sm text-muted-ink">
-                    No paid orders in the last two weeks.
-                </p>
+                <div className={`${compact ? 'mt-4 min-h-20' : 'mt-10 mb-8'} flex items-center justify-center gap-2 text-sm text-muted-ink`}>
+                    <ChartNoAxesCombined aria-hidden="true" className="size-4 shrink-0" />
+                    <p>No paid orders in the last two weeks.</p>
+                </div>
             ) : (
                 <ol
-                    className="mt-6 flex h-44 items-end gap-1.5 sm:gap-2"
+                    className={`mt-5 flex ${compact ? 'h-52 sm:h-56' : 'h-44'} items-end gap-1.5 sm:gap-2`}
                     aria-label="Paid sales per day"
                 >
-                    {trend.map((day) => (
+                    {trend.map((day, index) => (
                         <li
                             key={day.date}
-                            className="group relative flex h-full flex-1 flex-col items-center justify-end gap-1.5"
+                            className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
                         >
-                            <span className="pointer-events-none absolute -top-1 z-10 hidden -translate-y-full rounded-md bg-ink px-2 py-1 text-xs whitespace-nowrap text-white group-hover:block">
-                                {formatDate(day.date)}: {money(day.amount)}
-                            </span>
+                            {(compact ? activeDate === day.date : true) && (
+                                <span className={`pointer-events-none absolute -top-1 z-10 -translate-y-full rounded-md bg-ink px-2 py-1 text-xs whitespace-nowrap text-white ${compact ? '' : 'hidden group-hover:block'}`}>
+                                    {formatDate(day.date)}: {money(day.amount)}
+                                </span>
+                            )}
+                            <button
+                                type="button"
+                                aria-label={`${formatDate(day.date)}: ${money(day.amount)}${compact ? ', tap to show amount' : ''}`}
+                                aria-pressed={activeDate === day.date}
+                                onClick={() => setActiveDate(activeDate === day.date ? null : day.date)}
+                                className="flex w-full min-w-0 flex-1 items-end justify-center rounded-t-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                            >
+                                <span
+                                    className={`w-full rounded-t-md ${day.amount > 0 ? 'bg-brand' : 'bg-line'}`}
+                                    style={{
+                                        height: `${Math.max((day.amount / peak) * 100, 3)}%`,
+                                    }}
+                                />
+                            </button>
                             <span
-                                className={`w-full rounded-t-md ${day.amount > 0 ? 'bg-brand' : 'bg-line'}`}
-                                style={{
-                                    height: `${Math.max((day.amount / peak) * 100, 3)}%`,
-                                }}
-                            />
-                            <span
-                                className="text-[10px] text-muted-ink"
+                                className={`text-[10px] text-muted-ink ${compact && trend.length > 10 && index % 2 ? 'invisible' : ''}`}
                                 aria-hidden="true"
                             >
                                 {dayLabel.format(new Date(day.date))}

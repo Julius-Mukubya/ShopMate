@@ -179,7 +179,7 @@ export default function CatalogView({
 
     return (
         <>
-            <Head title={`${title} — ShopMate`} />
+            <Head title={`${title} — Aire`} />
             <StorefrontPageLayout searchQuery={filters.search}>
                 <div className="mx-auto max-w-[1440px] px-3.5 py-4 md:px-6 lg:px-8">
                     {banner && !filters.search ? (

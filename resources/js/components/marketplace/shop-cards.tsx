@@ -342,7 +342,7 @@ export function FeaturedShopCard({
     );
 }
 
-/** A small card for the "New on ShopMate" row. */
+/** A small card for the "New on Aire" row. */
 export function NewShopCard({ shop }: { shop: DirectoryShop }) {
     return (
         <Link

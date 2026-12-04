@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-/** Stands in for a Supplier Centre section that has not been built yet. */
+/** Stands in for a Seller Centre section that has not been built yet. */
 export default function ComingSoon({
     icon: Icon,
     title,

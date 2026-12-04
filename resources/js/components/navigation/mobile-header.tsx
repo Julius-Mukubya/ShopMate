@@ -34,7 +34,7 @@ export default function MobileHeader({
                 <Link href="/" className="flex min-h-11 items-center gap-2">
                     <img src="/images/logo.svg" alt="" width={30} height={30} />
                     <span className="text-lg font-bold tracking-tight text-ink">
-                        ShopMate
+                        Aire
                     </span>
                 </Link>
                 <div className="flex items-center">

@@ -27,7 +27,7 @@ const tabs: { id: SettingsTab; label: string; href: string }[] = [
     { id: 'appearance', label: 'Appearance', href: '/settings/appearance' },
 ];
 
-/** The settings tabs that stay inside the Supplier Centre. */
+/** The settings tabs that stay inside the seller workspace. */
 export default function SettingsTabs({ active }: { active: SettingsTab }) {
     return (
         <nav

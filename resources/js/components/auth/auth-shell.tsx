@@ -32,7 +32,7 @@ function Logo() {
                 className="rounded-lg bg-white"
             />
             <span className="text-xl font-bold tracking-tight text-white">
-                ShopMate
+                Aire
             </span>
         </Link>
     );

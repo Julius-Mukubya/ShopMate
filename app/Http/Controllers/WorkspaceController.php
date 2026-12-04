@@ -2,34 +2,25 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ProductStatus;
 use App\Models\User;
-use App\Support\Catalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Inertia\Inertia;
-use Inertia\Response;
 
 class WorkspaceController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request): RedirectResponse
     {
         $user = $this->user($request);
-        $shop = $user->sellerProfile;
-        if ($shop !== null) {
-            Gate::authorize('view', $shop);
-        }
 
-        return Inertia::render('workspace/index', [
-            'summary' => $shop === null ? null : [
-                'products' => $user->products()->whereNull('archived_at')->count(),
-                'pendingProducts' => $user->products()->whereNull('archived_at')->where('status', ProductStatus::PendingReview)->count(),
-            ],
-        ]);
+        return match (true) {
+            $user->canSell() => to_route('seller.products.index'),
+            $user->canBroker() => to_route('broker.dashboard'),
+            default => to_route('sell'),
+        };
     }
 
-    public function shop(Request $request): Response|RedirectResponse
+    public function shop(Request $request): RedirectResponse
     {
         $shop = $this->user($request)->sellerProfile;
         if ($shop === null) {
@@ -37,15 +28,14 @@ class WorkspaceController extends Controller
         }
         Gate::authorize('update', $shop);
 
-        return Inertia::render('workspace/shop', [
-            'shop' => $shop->only(['business_name', 'category', 'location', 'description']),
-            'categories' => Catalog::categories(),
-        ]);
+        return to_route('seller.dashboard', ['view' => 'settings']);
     }
 
-    public function brokering(): Response
+    public function brokering(Request $request): RedirectResponse
     {
-        return Inertia::render('workspace/brokering');
+        return $this->user($request)->canBroker()
+            ? to_route('broker.dashboard')
+            : to_route('suppliers.index');
     }
 
     private function user(Request $request): User

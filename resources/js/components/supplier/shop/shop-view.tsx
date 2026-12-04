@@ -39,7 +39,7 @@ export default function ShopView({
     const [visible, setVisible] = useState(true);
     const link = shopId ? `${window.location.origin}/suppliers/${shopId}` : '';
     const message = encodeURIComponent(
-        `Visit ${shopName} on ShopMate: ${link}`,
+        `Visit ${shopName} on Aire: ${link}`,
     );
 
     return (
