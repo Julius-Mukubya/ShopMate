@@ -1,3 +1,4 @@
+import InstallBanner from '@/components/navigation/install-banner';
 import DesktopHeader from '@/components/navigation/desktop-header';
 import MobileHeader from '@/components/navigation/mobile-header';
 import MiniCart from '@/components/cart/mini-cart';
@@ -14,6 +15,7 @@ export default function StorefrontHeader({ searchQuery = '' }: Props) {
     return (
         <>
             <MobileHeader searchQuery={searchQuery} />
+            <InstallBanner />
             <DesktopHeader searchQuery={searchQuery} />
             <MiniCart />
         </>

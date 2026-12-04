@@ -199,7 +199,7 @@ export default function DesktopHeader({
                                         aria-hidden="true"
                                         className="h-4 w-4"
                                     />
-                                    Install app
+                                    Install Aire
                                 </button>
                             )}
                             <Link
