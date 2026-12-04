@@ -6,8 +6,11 @@ use App\Enums\ProductStatus;
 use App\Enums\UserRole;
 use App\Models\Builders\ProtectedBuilder;
 use App\Models\Concerns\ProtectsHistory;
+use App\Observers\ModerationObserver;
+use App\Observers\StockObserver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -42,6 +45,7 @@ use Illuminate\Support\Str;
     'is_resellable', 'status', 'moderation_note', 'reviewed_by', 'reviewed_at', 'archived_at',
 ])]
 #[UseEloquentBuilder(ProtectedBuilder::class)]
+#[ObservedBy([ModerationObserver::class, StockObserver::class])]
 class Product extends Model
 {
     use ProtectsHistory;
@@ -84,7 +88,8 @@ class Product extends Model
         return $this->status === ProductStatus::Approved
             && $this->archived_at === null
             && $this->seller->canSell()
-            && ! $this->seller->isSuspended();
+            && ! $this->seller->isSuspended()
+            && $this->seller->sellerProfile?->status !== 'paused';
     }
 
     /** @param Builder<Product> $query */
@@ -97,7 +102,9 @@ class Product extends Model
                 ->whereNull('suspended_at')
                 ->where(fn (Builder $access) => $access
                     ->where('role', UserRole::Seller)
-                    ->orWhere('can_sell', true)));
+                    ->orWhere('can_sell', true))
+                // A shop paused by its owner or by staff shows nothing.
+                ->whereDoesntHave('sellerProfile', fn (Builder $shop) => $shop->where('status', 'paused')));
     }
 
     /** @return BelongsTo<User, $this> */
@@ -121,7 +128,8 @@ class Product extends Model
     /** @return HasMany<ProductReview, $this> */
     public function reviews(): HasMany
     {
-        return $this->hasMany(ProductReview::class);
+        // Reviews hidden by moderators leave the page and the averages.
+        return $this->hasMany(ProductReview::class)->where('product_reviews.status', 'published');
     }
 
     /** @return HasMany<ProductImage, $this> */

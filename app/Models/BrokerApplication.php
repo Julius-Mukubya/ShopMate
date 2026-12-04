@@ -6,8 +6,10 @@ use App\Enums\BrokerApplicationStatus;
 use App\Enums\BrokerPricingModel;
 use App\Models\Builders\ProtectedBuilder;
 use App\Models\Concerns\ProtectsHistory;
+use App\Observers\PartnershipObserver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,6 +44,7 @@ use Illuminate\Support\Carbon;
     'reviewed_at',
 ])]
 #[UseEloquentBuilder(ProtectedBuilder::class)]
+#[ObservedBy([PartnershipObserver::class])]
 class BrokerApplication extends Model
 {
     use ProtectsHistory;

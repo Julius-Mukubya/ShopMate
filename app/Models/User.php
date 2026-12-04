@@ -39,6 +39,12 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property bool $can_broker
  * @property Carbon|CarbonImmutable|null $suspended_at
  * @property string|null $suspension_reason
+ * @property string|null $shipping_address
+ * @property string|null $shipping_city
+ * @property Carbon|CarbonImmutable|null $closed_at
+ * @property string|null $closed_reason
+ * @property int|null $closed_by
+ * @property Carbon|CarbonImmutable|null $anonymised_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -72,6 +78,8 @@ class User extends Authenticatable implements PasskeyUser
             'can_sell' => 'boolean',
             'can_broker' => 'boolean',
             'suspended_at' => 'datetime',
+            'closed_at' => 'datetime',
+            'anonymised_at' => 'datetime',
         ];
     }
 
@@ -128,6 +136,30 @@ class User extends Authenticatable implements PasskeyUser
         return $this->suspended_at !== null;
     }
 
+    /** A closed account can never sign in again; its history is kept. */
+    public function isClosed(): bool
+    {
+        return $this->closed_at !== null;
+    }
+
+    /** @return HasMany<UserAddress, $this> */
+    public function addresses(): HasMany
+    {
+        return $this->hasMany(UserAddress::class)->orderByDesc('is_default')->orderBy('id');
+    }
+
+    /** @return HasOne<BrokerProfile, $this> */
+    public function brokerProfile(): HasOne
+    {
+        return $this->hasOne(BrokerProfile::class);
+    }
+
+    /** @return HasMany<PayoutAccount, $this> */
+    public function payoutAccounts(): HasMany
+    {
+        return $this->hasMany(PayoutAccount::class);
+    }
+
     /** Staff accounts run the platform; they don't sell or broker. */
     public function isStaff(): bool
     {
@@ -149,7 +181,13 @@ class User extends Authenticatable implements PasskeyUser
     /** @return HasMany<SupplierApplication, $this> */
     public function supplierApplications(): HasMany
     {
-        return $this->hasMany(SupplierApplication::class);
+        return $this->hasMany(SupplierApplication::class)->where('kind', SupplierApplication::KIND_SUPPLIER);
+    }
+
+    /** @return HasMany<SupplierApplication, $this> Broker onboarding applications. */
+    public function brokerOnboardingApplications(): HasMany
+    {
+        return $this->hasMany(SupplierApplication::class)->where('kind', SupplierApplication::KIND_BROKER);
     }
 
     /** @return HasMany<BrokerApplication, $this> */

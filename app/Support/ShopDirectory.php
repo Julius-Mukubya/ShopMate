@@ -82,6 +82,7 @@ class ShopDirectory
         $reviews = fn () => ProductReview::query()
             ->join('products', 'products.id', '=', 'product_reviews.product_id')
             ->whereColumn('products.seller_id', 'seller_profiles.user_id')
+            ->where('product_reviews.status', 'published')
             ->where('products.status', ProductStatus::Approved)
             ->whereNull('products.archived_at');
 

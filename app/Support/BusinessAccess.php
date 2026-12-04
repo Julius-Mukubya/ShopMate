@@ -34,7 +34,15 @@ class BusinessAccess
             return 'supplier';
         }
 
-        return self::openRequest($user, self::BROKER_REQUEST) ? 'broker' : null;
+        $applied = $user->brokerOnboardingApplications()
+            ->whereIn('status', [
+                SupplierApplicationStatus::Draft,
+                SupplierApplicationStatus::Submitted,
+                SupplierApplicationStatus::ChangesRequested,
+            ])
+            ->exists();
+
+        return $applied || self::openRequest($user, self::BROKER_REQUEST) ? 'broker' : null;
     }
 
     /** Why this account may not ask to sell its own products, or null if it may. */
@@ -105,7 +113,7 @@ class BusinessAccess
     public static function adminBrokerGrantBlock(User $user): string
     {
         return self::brokerApprovalBlock($user)
-            ?? 'Broker access is approved through broker onboarding, which is not available yet. It cannot be turned on from here.';
+            ?? 'Broker access is given by approving a broker application under Verification. It cannot be turned on from here.';
     }
 
     /**

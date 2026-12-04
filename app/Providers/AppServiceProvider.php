@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Services\CartService;
+use App\Services\CategoryService;
 use App\Services\Sms\AfricasTalkingSmsSender;
 use App\Services\Sms\LogSmsSender;
 use App\Services\Sms\SmsSender;
@@ -39,6 +40,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        // The catalogue tree is managed in the database (Categories and Attributes).
+        CategoryService::applyToConfig();
         Event::listen(Login::class, function (Login $event): void {
             if ($event->user instanceof User && request()->hasSession()) {
                 app(CartService::class)->mergeGuest($event->user, request()->session());

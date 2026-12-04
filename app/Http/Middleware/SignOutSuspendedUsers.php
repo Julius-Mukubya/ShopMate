@@ -18,6 +18,18 @@ class SignOutSuspendedUsers
     {
         $user = $request->user();
 
+        if ($user instanceof User && $user->isClosed()) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            $message = 'This account is closed.';
+
+            abort_if($request->expectsJson(), Response::HTTP_FORBIDDEN, $message);
+
+            return redirect()->route('login')->with('status', $message);
+        }
+
         if ($user instanceof User && $user->isSuspended()) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();

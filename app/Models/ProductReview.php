@@ -14,9 +14,12 @@ use Illuminate\Support\Carbon;
  * @property int $user_id
  * @property int $rating
  * @property string|null $comment
+ * @property int|null $order_id
+ * @property string $status
+ * @property string|null $moderation_note
  * @property Carbon|CarbonImmutable|null $created_at
  */
-#[Fillable(['product_id', 'user_id', 'rating', 'comment'])]
+#[Fillable(['product_id', 'user_id', 'rating', 'comment', 'order_id', 'status', 'moderation_note'])]
 class ProductReview extends Model
 {
     protected function casts(): array
@@ -24,6 +27,18 @@ class ProductReview extends Model
         return [
             'rating' => 'integer',
         ];
+    }
+
+    /** Tied to a delivered order the reviewer paid for. */
+    public function isVerified(): bool
+    {
+        return $this->order_id !== null;
+    }
+
+    /** @return BelongsTo<Order, $this> */
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
     }
 
     /** @return BelongsTo<Product, $this> */

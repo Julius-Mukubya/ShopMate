@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\SupplierApplicationStatus;
 use App\Exceptions\ProtectedRecordException;
+use App\Models;
 use App\Models\AdminAction;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
@@ -90,6 +91,19 @@ class RecordRetention
             $held[] = 'open support cases';
         }
 
+        if (DB::table('broker_profiles')->where('user_id', $id)->exists()) {
+            $held[] = 'a broker profile';
+        }
+
+        if (DB::table('payout_accounts')->where('user_id', $id)->exists()) {
+            $held[] = 'payout details';
+        }
+
+        if (DB::table('return_requests')->where('requested_by', $id)->exists()
+            || DB::table('disputes')->where('opened_by', $id)->exists()) {
+            $held[] = 'returns or disputes';
+        }
+
         if (self::hasStaffDecisions($id)) {
             $held[] = 'decisions in the audit history';
         }
@@ -156,6 +170,30 @@ class RecordRetention
             $record instanceof BrokerApplication => DB::table('broker_listings')->where('broker_application_id', $record->id)->exists()
                 ? 'This partnership has listings and can’t be deleted. Revoke it instead.'
                 : null,
+            $record instanceof Models\LedgerEntry,
+            $record instanceof Models\PayoutItem,
+            $record instanceof Models\Settlement,
+            $record instanceof Models\Refund,
+            $record instanceof Models\PaymentAttempt => 'Payments, refunds, settlements and ledger entries are financial records and are never deleted. Record a correction instead.',
+            $record instanceof Models\OrderEvent,
+            $record instanceof Models\Delivery,
+            $record instanceof Models\DeliveryEvent,
+            $record instanceof Models\ReturnRequest,
+            $record instanceof Models\Dispute,
+            $record instanceof Models\DisputeEvidence => 'This is part of an order’s history and is never deleted.',
+            $record instanceof Models\ProductModerationEvent,
+            $record instanceof Models\PartnershipEvent,
+            $record instanceof Models\InventoryMovement,
+            $record instanceof Models\DocumentReview,
+            $record instanceof Models\ModerationAction,
+            $record instanceof Models\ContentReport => 'This is part of Aire’s audit history and is never deleted.',
+            $record instanceof Models\BrokerProfile => DB::table('broker_listings')->where('broker_id', $record->user_id)->exists()
+                || DB::table('orders')->where('broker_id', $record->user_id)->exists()
+                ? 'A broker profile with listings or orders can’t be deleted. Turn broker access off instead.'
+                : null,
+            $record instanceof Models\PayoutAccount => DB::table('payouts')->where('payout_account_id', $record->id)->exists()
+                ? 'These payout details were used for a payout and are kept. Add new details instead.'
+                : null,
             default => null,
         };
     }
@@ -202,6 +240,11 @@ class RecordRetention
                 if ($application->logo_path !== null) {
                     $files[] = [(string) config('catalog.images.disk', 'public'), $application->logo_path];
                 }
+
+                // Only drafts reach this point (a submitted application is
+                // history). The database refuses to delete the account while
+                // any application points at it; documents go with the draft.
+                $application->delete();
             }
 
             $locked->delete();

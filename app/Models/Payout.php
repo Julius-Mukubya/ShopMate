@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|CarbonImmutable|null $reviewed_at
  * @property Carbon|CarbonImmutable|null $created_at
  */
-#[Fillable(['user_id', 'amount', 'method', 'status', 'reviewed_by', 'reviewed_at'])]
+#[Fillable(['user_id', 'amount', 'method', 'status', 'reviewed_by', 'reviewed_at', 'payout_account_id', 'reference', 'note', 'paid_at'])]
 #[UseEloquentBuilder(ProtectedBuilder::class)]
 class Payout extends Model
 {
@@ -32,6 +32,7 @@ class Payout extends Model
         return [
             'amount' => 'decimal:2',
             'reviewed_at' => 'datetime',
+            'paid_at' => 'datetime',
         ];
     }
 

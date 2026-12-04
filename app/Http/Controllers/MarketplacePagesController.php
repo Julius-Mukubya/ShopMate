@@ -272,6 +272,7 @@ class MarketplacePagesController extends Controller
                     'author' => $review->user->name,
                     'rating' => $review->rating,
                     'comment' => $review->comment,
+                    'verified' => $review->isVerified(),
                     'createdAt' => $review->created_at?->toDateString(),
                 ])->values()->all(),
             ],

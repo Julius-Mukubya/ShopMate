@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property string $delivery_estimate
  * @property string|null $notes
  * @property string $status
+ * @property int|null $order_id
  * @property Carbon|CarbonImmutable|null $created_at
  * @property Carbon|CarbonImmutable|null $updated_at
  */
@@ -28,6 +29,7 @@ use Illuminate\Support\Carbon;
     'delivery_estimate',
     'notes',
     'status',
+    'order_id',
 ])]
 class RequestOffer extends Model
 {

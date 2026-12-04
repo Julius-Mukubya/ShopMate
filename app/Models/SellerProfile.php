@@ -29,6 +29,12 @@ use Illuminate\Support\Facades\Storage;
  * @property string $max_markup_percent
  * @property string $min_order_value
  * @property bool $is_verified
+ * @property string|null $district
+ * @property string|null $town
+ * @property string|null $phone
+ * @property string|null $email
+ * @property string $status
+ * @property string|null $status_reason
  * @property Carbon|CarbonImmutable|null $created_at
  */
 #[Fillable([
@@ -44,6 +50,14 @@ use Illuminate\Support\Facades\Storage;
     'max_markup_percent',
     'min_order_value',
     'is_verified',
+    'district',
+    'town',
+    'latitude',
+    'longitude',
+    'phone',
+    'email',
+    'status',
+    'status_reason',
 ])]
 #[UseEloquentBuilder(ProtectedBuilder::class)]
 class SellerProfile extends Model
@@ -78,7 +92,13 @@ class SellerProfile extends Model
             ->whereNull('suspended_at')
             ->where(fn (Builder $access) => $access
                 ->where('role', UserRole::Seller)
-                ->orWhere('can_sell', true)));
+                ->orWhere('can_sell', true)))
+            ->where('seller_profiles.status', '!=', 'paused');
+    }
+
+    public function isPaused(): bool
+    {
+        return $this->status === 'paused';
     }
 
     /** @return BelongsTo<User, $this> */

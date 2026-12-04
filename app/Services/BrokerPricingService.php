@@ -118,7 +118,10 @@ class BrokerPricingService
      *     gross_amount: string,
      *     platform_fee_amount: string,
      *     broker_earning_amount: string,
-     *     seller_net_amount: string
+     *     seller_net_amount: string,
+     *     base_unit_price: string,
+     *     platform_fee_percent: string,
+     *     broker_markup_percent: string|null
      * }
      */
     public function calculateOrderSplit(
@@ -150,6 +153,10 @@ class BrokerPricingService
             'platform_fee_amount' => number_format($platformFee, 2, '.', ''),
             'broker_earning_amount' => number_format($brokerEarning, 2, '.', ''),
             'seller_net_amount' => number_format($sellerNet, 2, '.', ''),
+            // The rates this split used, kept on the order as sold.
+            'base_unit_price' => number_format($baseUnit, 2, '.', ''),
+            'platform_fee_percent' => number_format($platformFeePercent, 2, '.', ''),
+            'broker_markup_percent' => $listing === null ? null : number_format((float) $listing->markup_percent, 2, '.', ''),
         ];
     }
 }
