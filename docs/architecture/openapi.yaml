@@ -1,0 +1,1450 @@
+openapi: 3.1.0
+info:
+    title: Aire API
+    version: 1.0.0-draft
+    description: |
+        PROPOSED JSON contracts, revised 4 December 2026. Nothing in this file is built as a JSON endpoint;
+        the /admin/users routes mirror existing web routes and their rules. It specifies the versioned JSON API
+        designed in docs/architecture/api-reference.md for review.
+
+        Every endpoint calls the same Laravel services, Form Requests, middleware and
+        policies as the existing web routes, so a rule is enforced once for every
+        interface. Endpoints whose service does not exist yet are marked
+        `x-service-status: proposed`.
+
+        Session cookies (with CSRF) work for same-site browser calls. Bearer tokens
+        for mobile and third-party clients require Laravel Sanctum, a new dependency
+        awaiting approval (decision D-23).
+servers:
+    - url: /api/v1
+security:
+    - session: []
+    - bearer: []
+tags:
+    - name: Account
+    - name: Onboarding
+    - name: Partnerships
+    - name: Catalogue
+    - name: Cart
+    - name: Orders
+    - name: Money
+    - name: Support
+    - name: Admin
+
+paths:
+    /me:
+        get:
+            tags: [Account]
+            summary: The signed-in account
+            operationId: getMe
+            responses:
+                '200':
+                    description: The account
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    data:
+                                        { $ref: '#/components/schemas/Account' }
+                '401': { $ref: '#/components/responses/Unauthenticated' }
+
+    /applications/current:
+        get:
+            tags: [Onboarding]
+            summary: The applicant's open application of a kind
+            operationId: getCurrentApplication
+            parameters:
+                - name: kind
+                  in: query
+                  required: true
+                  schema: { $ref: '#/components/schemas/ApplicationKind' }
+            responses:
+                '200':
+                    description: The open application, or null data when there is none
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    data:
+                                        oneOf:
+                                            - $ref: '#/components/schemas/Application'
+                                            - type: 'null'
+                                    block:
+                                        type: [string, 'null']
+                                        description: Why this account may not apply (from BusinessAccess), or null.
+                '401': { $ref: '#/components/responses/Unauthenticated' }
+
+    /applications:
+        post:
+            tags: [Onboarding]
+            summary: Start an application
+            operationId: startApplication
+            x-service: SupplierApplicationService::start
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [kind]
+                            properties:
+                                kind:
+                                    {
+                                        $ref: '#/components/schemas/ApplicationKind',
+                                    }
+            responses:
+                '201':
+                    description: Draft created
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Application',
+                                        }
+                '401': { $ref: '#/components/responses/Unauthenticated' }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+
+    /applications/{application}/steps/{step}:
+        put:
+            tags: [Onboarding]
+            summary: Save one step
+            operationId: saveApplicationStep
+            x-service: SupplierApplicationService::saveStep
+            x-validation: SupplierApplicationStepRequest and SupplierApplicationRules
+            parameters:
+                - $ref: '#/components/parameters/ApplicationId'
+                - name: step
+                  in: path
+                  required: true
+                  schema: { type: integer, enum: [1, 2, 3] }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            description: The fields of the step, as defined in SupplierApplicationRules.
+                            additionalProperties: true
+            responses:
+                '200':
+                    description: Saved
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Application',
+                                        }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '409': { $ref: '#/components/responses/Conflict' }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+
+    /applications/{application}/submit:
+        post:
+            tags: [Onboarding]
+            summary: Submit for review
+            operationId: submitApplication
+            x-service: SupplierApplicationService::submit
+            parameters:
+                - $ref: '#/components/parameters/ApplicationId'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [accept_terms]
+                            properties:
+                                accept_terms: { type: boolean, const: true }
+            responses:
+                '200':
+                    description: Submitted
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Application',
+                                        }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '409': { $ref: '#/components/responses/Conflict' }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+
+    /applications/{application}/documents:
+        post:
+            tags: [Onboarding]
+            summary: Upload a private document
+            operationId: uploadApplicationDocument
+            x-service: SupplierDocumentStore
+            parameters:
+                - $ref: '#/components/parameters/ApplicationId'
+            requestBody:
+                required: true
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            required: [type, file]
+                            properties:
+                                type:
+                                    type: string
+                                    enum:
+                                        [
+                                            id_front,
+                                            id_back,
+                                            registration_certificate,
+                                            tin_certificate,
+                                            licence,
+                                        ]
+                                file: { type: string, format: binary }
+            responses:
+                '201':
+                    description: Stored on the private disk
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Document',
+                                        }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+                '429': { $ref: '#/components/responses/TooManyRequests' }
+
+    /admin/applications:
+        get:
+            tags: [Admin, Onboarding]
+            summary: Review queue
+            operationId: listApplications
+            x-roles: [operations, superadmin]
+            parameters:
+                - name: filter[kind]
+                  in: query
+                  schema: { $ref: '#/components/schemas/ApplicationKind' }
+                - name: filter[status]
+                  in: query
+                  schema: { $ref: '#/components/schemas/ApplicationStatus' }
+                - $ref: '#/components/parameters/Search'
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PerPage'
+            responses:
+                '200':
+                    description: A page of applications, oldest submitted first
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Paginated'
+                                    - type: object
+                                      properties:
+                                          data:
+                                              type: array
+                                              items:
+                                                  {
+                                                      $ref: '#/components/schemas/Application',
+                                                  }
+                '403': { $ref: '#/components/responses/Forbidden' }
+
+    /admin/applications/{application}/{decision}:
+        post:
+            tags: [Admin, Onboarding]
+            summary: Approve, reject or request changes
+            operationId: decideApplication
+            x-roles: [operations, superadmin]
+            x-service: SupplierApplicationService::approve | reject | requestChanges
+            parameters:
+                - $ref: '#/components/parameters/ApplicationId'
+                - name: decision
+                  in: path
+                  required: true
+                  schema:
+                      { type: string, enum: [approve, reject, request-changes] }
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            properties:
+                                note:
+                                    type: string
+                                    maxLength: 2000
+                                    description: Required for reject and request-changes. Shown to the applicant.
+            responses:
+                '200':
+                    description: Decision recorded, applicant notified
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Application',
+                                        }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '409': { $ref: '#/components/responses/Conflict' }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+
+    /broker/partnerships:
+        post:
+            tags: [Partnerships]
+            summary: Ask a supplier to let this broker resell
+            operationId: requestPartnership
+            x-roles: [broker]
+            x-service: PartnershipService::request
+            x-service-status: proposed
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [supplier_id]
+                            properties:
+                                supplier_id: { type: integer }
+                                pitch_note: { type: string, maxLength: 1000 }
+            responses:
+                '201':
+                    description: Request sent
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Partnership',
+                                        }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+
+    /supplier/partnerships/{partnership}/{decision}:
+        post:
+            tags: [Partnerships]
+            summary: Approve, reject or revoke a partnership
+            operationId: decidePartnership
+            x-roles: [seller]
+            x-service: PartnershipService
+            x-service-status: proposed
+            parameters:
+                - name: partnership
+                  in: path
+                  required: true
+                  schema: { type: integer }
+                - name: decision
+                  in: path
+                  required: true
+                  schema: { type: string, enum: [approve, reject, revoke] }
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            properties:
+                                max_markup_percent:
+                                    type: number
+                                    minimum: 0
+                                    description: On approval. Cannot exceed the platform markup cap.
+                                review_note: { type: string, maxLength: 1000 }
+            responses:
+                '200':
+                    description: Decision recorded
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Partnership',
+                                        }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '404': { $ref: '#/components/responses/NotFound' }
+                '409': { $ref: '#/components/responses/Conflict' }
+
+    /products:
+        get:
+            tags: [Catalogue]
+            summary: Search published products
+            operationId: listProducts
+            security: []
+            x-service: Catalog, ProductFilters
+            parameters:
+                - $ref: '#/components/parameters/Search'
+                - name: filter[category]
+                  in: query
+                  schema: { type: string }
+                - name: filter[min_price]
+                  in: query
+                  schema: { type: number }
+                - name: filter[max_price]
+                  in: query
+                  schema: { type: number }
+                - name: sort
+                  in: query
+                  schema: { type: string, enum: [newest, price, -price] }
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PerPage'
+            responses:
+                '200':
+                    description: A page of products
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Paginated'
+                                    - type: object
+                                      properties:
+                                          data:
+                                              type: array
+                                              items:
+                                                  {
+                                                      $ref: '#/components/schemas/ProductCard',
+                                                  }
+
+    /supplier/products:
+        post:
+            tags: [Catalogue]
+            summary: Create a product (starts pending review)
+            operationId: createProduct
+            x-roles: [seller]
+            x-validation: StoreProductRequest
+            x-service: ProductService::create
+            x-service-status: proposed
+            requestBody:
+                required: true
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            required: [name, price, category]
+                            properties:
+                                name: { type: string, maxLength: 160 }
+                                description: { type: string }
+                                price: { $ref: '#/components/schemas/Money' }
+                                compare_at_price:
+                                    { $ref: '#/components/schemas/Money' }
+                                category: { type: string }
+                                subcategory: { type: string }
+                                stock_quantity:
+                                    { type: [integer, 'null'], minimum: 0 }
+                                min_order_quantity:
+                                    { type: integer, minimum: 1 }
+                                is_resellable: { type: boolean }
+                                images:
+                                    type: array
+                                    items: { type: string, format: binary }
+            responses:
+                '201':
+                    description: Created in pending_review
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/ProductCard',
+                                        }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+
+    /admin/products/{product}/{decision}:
+        post:
+            tags: [Admin, Catalogue]
+            summary: Approve or reject a product
+            operationId: moderateProduct
+            x-roles: [operations, superadmin]
+            x-service: ModerationService
+            x-service-status: proposed
+            parameters:
+                - name: product
+                  in: path
+                  required: true
+                  schema: { type: integer }
+                - name: decision
+                  in: path
+                  required: true
+                  schema: { type: string, enum: [approve, reject] }
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            properties:
+                                moderation_note:
+                                    {
+                                        type: string,
+                                        maxLength: 1000,
+                                        description: Required to reject.,
+                                    }
+            responses:
+                '200': { description: Decision recorded }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '409': { $ref: '#/components/responses/Conflict' }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+
+    /cart/items:
+        post:
+            tags: [Cart]
+            summary: Add to cart
+            operationId: addCartItem
+            security: []
+            x-service: CartService
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [product_id, quantity]
+                            properties:
+                                product_id: { type: integer }
+                                broker_listing_id: { type: [integer, 'null'] }
+                                product_variant_id: { type: [integer, 'null'] }
+                                quantity:
+                                    { type: integer, minimum: 1, maximum: 100 }
+            responses:
+                '201': { description: Added }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+
+    /checkout:
+        post:
+            tags: [Orders]
+            summary: Create an order and start payment
+            operationId: checkout
+            x-validation: CheckoutRequest
+            x-service: CheckoutService (extracted from CheckoutController), InventoryService, BrokerPricingService, FlutterwaveService
+            x-service-status: proposed
+            parameters:
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                [
+                                    product_id,
+                                    quantity,
+                                    shipping_address,
+                                    shipping_city,
+                                    shipping_phone,
+                                ]
+                            properties:
+                                product_id: { type: integer }
+                                product_variant_id: { type: [integer, 'null'] }
+                                broker_listing_id: { type: [integer, 'null'] }
+                                cart_item_id: { type: [integer, 'null'] }
+                                quantity: { type: integer, minimum: 1 }
+                                shipping_address:
+                                    { type: string, maxLength: 255 }
+                                shipping_city: { type: string, maxLength: 120 }
+                                shipping_phone: { type: string, maxLength: 20 }
+            responses:
+                '201':
+                    description: Order created with stock held; pay at payment_link
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    data:
+                                        allOf:
+                                            - $ref: '#/components/schemas/Order'
+                                            - type: object
+                                              properties:
+                                                  payment_link:
+                                                      {
+                                                          type: string,
+                                                          format: uri,
+                                                      }
+                '401': { $ref: '#/components/responses/Unauthenticated' }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+
+    /orders:
+        get:
+            tags: [Orders]
+            summary: The customer's orders
+            operationId: listMyOrders
+            parameters:
+                - name: filter[status]
+                  in: query
+                  schema: { $ref: '#/components/schemas/OrderStatus' }
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PerPage'
+            responses:
+                '200':
+                    description: A page of orders
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Paginated'
+                                    - type: object
+                                      properties:
+                                          data:
+                                              type: array
+                                              items:
+                                                  {
+                                                      $ref: '#/components/schemas/Order',
+                                                  }
+                '401': { $ref: '#/components/responses/Unauthenticated' }
+
+    /supplier/orders/{order}:
+        patch:
+            tags: [Orders]
+            summary: Move an order to its next status
+            operationId: advanceOrder
+            x-roles: [seller]
+            x-service: OrderService (extracted from Seller\OrderController)
+            x-service-status: proposed
+            parameters:
+                - name: order
+                  in: path
+                  required: true
+                  schema: { type: integer }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [status]
+                            properties:
+                                status:
+                                    {
+                                        type: string,
+                                        enum: [processing, shipped, delivered],
+                                    }
+            responses:
+                '200':
+                    description: Updated
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    data: { $ref: '#/components/schemas/Order' }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '409': { $ref: '#/components/responses/Conflict' }
+
+    /me/earnings:
+        get:
+            tags: [Money]
+            summary: Balance and ledger entries for a supplier or broker
+            operationId: getMyEarnings
+            x-roles: [seller, broker]
+            x-service: LedgerService
+            x-service-status: proposed
+            responses:
+                '200':
+                    description: Balances are sums of ledger entries
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    data:
+                                        type: object
+                                        properties:
+                                            currency:
+                                                { type: string, example: UGX }
+                                            pending:
+                                                {
+                                                    $ref: '#/components/schemas/Money',
+                                                }
+                                            available:
+                                                {
+                                                    $ref: '#/components/schemas/Money',
+                                                }
+                                            paid_out:
+                                                {
+                                                    $ref: '#/components/schemas/Money',
+                                                }
+                                            release_rule_approved:
+                                                type: boolean
+                                                description: False until decision D-15 is made. While false, available is always 0.00.
+                '403': { $ref: '#/components/responses/Forbidden' }
+
+    /me/payouts:
+        post:
+            tags: [Money]
+            summary: Request a payout of available balance
+            operationId: requestPayout
+            x-roles: [seller, broker]
+            x-service: PayoutService
+            x-service-status: proposed
+            parameters:
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [amount, payout_account_id]
+                            properties:
+                                amount: { $ref: '#/components/schemas/Money' }
+                                payout_account_id: { type: integer }
+            responses:
+                '201': { description: Requested }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '422':
+                    description: Above the available balance, or payouts are paused
+                    content:
+                        application/json:
+                            schema:
+                                { $ref: '#/components/schemas/ValidationError' }
+
+    /admin/payouts/{payout}/{decision}:
+        post:
+            tags: [Admin, Money]
+            summary: Approve, hold or reject a payout
+            operationId: decidePayout
+            x-roles: [finance, superadmin]
+            x-service: PayoutService
+            x-service-status: proposed
+            parameters:
+                - name: payout
+                  in: path
+                  required: true
+                  schema: { type: integer }
+                - name: decision
+                  in: path
+                  required: true
+                  schema: { type: string, enum: [approve, hold, reject] }
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            properties:
+                                reason:
+                                    {
+                                        type: string,
+                                        maxLength: 1000,
+                                        description: Required for hold and reject.,
+                                    }
+            responses:
+                '200': { description: Decision recorded and audited }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '409': { $ref: '#/components/responses/Conflict' }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+
+    /support-cases:
+        post:
+            tags: [Support]
+            summary: Open a support case
+            operationId: openSupportCase
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [subject, message]
+                            properties:
+                                subject: { type: string, maxLength: 160 }
+                                message: { type: string, maxLength: 5000 }
+                                order_id: { type: [integer, 'null'] }
+            responses:
+                '201': { description: Opened }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+
+    /orders/{reference}/disputes:
+        post:
+            tags: [Support]
+            summary: Open a dispute on an order
+            operationId: openDispute
+            x-service: DisputeService
+            x-service-status: proposed
+            parameters:
+                - name: reference
+                  in: path
+                  required: true
+                  schema: { type: string }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [category, description]
+                            properties:
+                                category:
+                                    {
+                                        type: string,
+                                        enum:
+                                            [
+                                                not_received,
+                                                damaged,
+                                                not_as_described,
+                                                other,
+                                            ],
+                                    }
+                                description: { type: string, maxLength: 5000 }
+            responses:
+                '201': { description: Opened }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '409': { $ref: '#/components/responses/Conflict' }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+
+    /admin/tasks:
+        get:
+            tags: [Admin]
+            summary: Everything waiting for the signed-in staff member's role
+            operationId: listAdminTasks
+            x-roles: [operations, support, finance, superadmin]
+            x-service: TaskQueueService
+            x-service-status: proposed
+            parameters:
+                - name: filter[type]
+                  in: query
+                  schema:
+                      type: string
+                      enum:
+                          [
+                              application,
+                              product,
+                              campaign,
+                              payout,
+                              refund,
+                              dispute,
+                              delivery,
+                              support_case,
+                          ]
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PerPage'
+            responses:
+                '200':
+                    description: Tasks, most overdue first
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Paginated'
+                                    - type: object
+                                      properties:
+                                          data:
+                                              type: array
+                                              items:
+                                                  {
+                                                      $ref: '#/components/schemas/Task',
+                                                  }
+                '403': { $ref: '#/components/responses/Forbidden' }
+
+    /admin/settings:
+        patch:
+            tags: [Admin]
+            summary: Change platform settings
+            operationId: updateSettings
+            x-roles: [superadmin]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            properties:
+                                platform_fee_percent:
+                                    { type: number, minimum: 0, maximum: 100 }
+                                broker_markup_cap:
+                                    { type: number, minimum: 0, maximum: 100 }
+                                support_email: { type: string, format: email }
+            responses:
+                '200': { description: Saved and audited }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+
+    /me/account:
+        delete:
+            tags: [Account]
+            summary: Delete an account with no trade history, otherwise close and anonymise it
+            operationId: deleteOrCloseMyAccount
+            x-service: AccountClosureService
+            x-service-status: proposed
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [password]
+                            properties:
+                                password: { type: string }
+            responses:
+                '200':
+                    description: The outcome. Orders, payouts and audit records are always kept.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    outcome:
+                                        {
+                                            type: string,
+                                            enum: [deleted, closed],
+                                        }
+                '401': { $ref: '#/components/responses/Unauthenticated' }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+
+    /admin/users:
+        get:
+            tags: [Admin, Account]
+            summary: Search accounts, with what each access change would be refused for
+            operationId: listUsers
+            x-roles: [superadmin, operations]
+            x-service: AdminPeople
+            parameters:
+                - $ref: '#/components/parameters/Search'
+                - name: filter[group]
+                  in: query
+                  schema:
+                      {
+                          type: string,
+                          enum:
+                              [
+                                  all,
+                                  customers,
+                                  sellers,
+                                  brokers,
+                                  staff,
+                                  suspended,
+                              ],
+                      }
+                - $ref: '#/components/parameters/Page'
+            responses:
+                '200':
+                    description: A page of people
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Paginated'
+                                    - type: object
+                                      properties:
+                                          data:
+                                              type: array
+                                              items:
+                                                  {
+                                                      $ref: '#/components/schemas/Person',
+                                                  }
+                '403': { $ref: '#/components/responses/Forbidden' }
+
+    /admin/users/{user}/selling:
+        post:
+            tags: [Admin, Account]
+            summary: Give selling back after an approved supplier application, or turn it off
+            description: Never creates a supplier. A new supplier always applies from Sell on Aire.
+            operationId: setSelling
+            x-roles: [superadmin]
+            x-service: BusinessRoleService::restoreSelling / revokeSelling
+            parameters:
+                - $ref: '#/components/parameters/UserId'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [enabled]
+                            properties:
+                                enabled: { type: boolean }
+            responses:
+                '200': { description: Changed and written to the audit log }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '422':
+                    description: Refused, with the reason from BusinessAccess::sellingRestoreBlock (for example no approved application, or a broker account)
+                    content:
+                        application/json:
+                            schema:
+                                { $ref: '#/components/schemas/ValidationError' }
+
+    /admin/users/{user}/broker:
+        post:
+            tags: [Admin, Account]
+            summary: Turn broker access off
+            description: enabled=true is always refused until broker onboarding exists.
+            operationId: setBroker
+            x-roles: [superadmin]
+            x-service: BusinessRoleService::revokeBroker
+            parameters:
+                - $ref: '#/components/parameters/UserId'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [enabled]
+                            properties:
+                                enabled: { type: boolean, const: false }
+            responses:
+                '200': { description: Turned off and written to the audit log }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+
+    /admin/users/{user}/role:
+        post:
+            tags: [Admin, Account]
+            summary: Move an account between customer and a staff role
+            operationId: setStaffRole
+            x-roles: [superadmin]
+            x-service: BusinessRoleService::changeStaffRole
+            parameters:
+                - $ref: '#/components/parameters/UserId'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [role]
+                            properties:
+                                role:
+                                    {
+                                        type: string,
+                                        enum:
+                                            [
+                                                customer,
+                                                operations,
+                                                support,
+                                                finance,
+                                            ],
+                                    }
+            responses:
+                '200': { description: Changed and written to the audit log }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '422':
+                    description: Refused, with the reason from BusinessAccess::staffRoleBlock
+                    content:
+                        application/json:
+                            schema:
+                                { $ref: '#/components/schemas/ValidationError' }
+
+    /admin/users/{user}/suspension:
+        post:
+            tags: [Admin, Account]
+            summary: Suspend an account
+            operationId: suspendUser
+            x-roles: [superadmin]
+            parameters:
+                - $ref: '#/components/parameters/UserId'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [reason]
+                            properties:
+                                reason: { type: string, maxLength: 500 }
+            responses:
+                '200':
+                    {
+                        description: 'Suspended, signed out and written to the audit log',
+                    }
+                '403': { $ref: '#/components/responses/Forbidden' }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+        delete:
+            tags: [Admin, Account]
+            summary: Lift a suspension
+            operationId: unsuspendUser
+            x-roles: [superadmin]
+            parameters:
+                - $ref: '#/components/parameters/UserId'
+            responses:
+                '200': { description: Lifted and written to the audit log }
+                '403': { $ref: '#/components/responses/Forbidden' }
+
+    /reports:
+        post:
+            tags: [Support]
+            summary: Report a product, shop, review or message
+            operationId: reportContent
+            x-service: ModerationService
+            x-service-status: proposed
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [reportable_type, reportable_id, reason]
+                            properties:
+                                reportable_type:
+                                    {
+                                        type: string,
+                                        enum:
+                                            [
+                                                product,
+                                                shop,
+                                                review,
+                                                message,
+                                                request,
+                                            ],
+                                    }
+                                reportable_id: { type: integer }
+                                reason:
+                                    {
+                                        type: string,
+                                        enum:
+                                            [
+                                                counterfeit,
+                                                prohibited,
+                                                misleading,
+                                                offensive,
+                                                fraud,
+                                                other,
+                                            ],
+                                    }
+                                details: { type: string, maxLength: 2000 }
+            responses:
+                '201': { description: Reported }
+                '401': { $ref: '#/components/responses/Unauthenticated' }
+                '422': { $ref: '#/components/responses/ValidationFailed' }
+
+    /admin/audit-log:
+        get:
+            tags: [Admin]
+            summary: Who did what, when and why
+            operationId: listAuditLog
+            x-roles: [superadmin]
+            x-service: Query on admin_actions (extended, decision D-30)
+            parameters:
+                - name: filter[action]
+                  in: query
+                  schema: { type: string }
+                - name: filter[actor]
+                  in: query
+                  schema: { type: integer }
+                - name: cursor
+                  in: query
+                  schema: { type: string }
+            responses:
+                '200':
+                    description: Newest first, cursor paginated
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/AuditEntry',
+                                            }
+                                    next_cursor: { type: [string, 'null'] }
+                '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+    securitySchemes:
+        session:
+            type: apiKey
+            in: cookie
+            name: aire-session
+            description: Laravel session cookie (named from APP_NAME). Unsafe methods also need the X-XSRF-TOKEN header.
+        bearer:
+            type: http
+            scheme: bearer
+            description: Sanctum personal access token. Requires approval of decision D-23.
+
+    parameters:
+        UserId:
+            name: user
+            in: path
+            required: true
+            schema: { type: integer }
+        ApplicationId:
+            name: application
+            in: path
+            required: true
+            schema: { type: integer }
+        Page:
+            name: page
+            in: query
+            schema: { type: integer, minimum: 1, default: 1 }
+        PerPage:
+            name: per_page
+            in: query
+            schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        Search:
+            name: filter[q]
+            in: query
+            schema: { type: string, maxLength: 120 }
+        IdempotencyKey:
+            name: Idempotency-Key
+            in: header
+            required: false
+            schema: { type: string, maxLength: 64 }
+
+    responses:
+        Unauthenticated:
+            description: Not signed in
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/Error' }
+        Forbidden:
+            description: Signed in, but not allowed
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/Error' }
+        NotFound:
+            description: Not found, or not yours
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/Error' }
+        Conflict:
+            description: The record is not in a state that allows this action
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/Error' }
+        ValidationFailed:
+            description: Invalid input
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/ValidationError' }
+        TooManyRequests:
+            description: Rate limited
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/Error' }
+
+    schemas:
+        Money:
+            type: string
+            pattern: '^-?\d+\.\d{2}$'
+            description: Amount in UGX with two decimals, as a string.
+            example: '125000.00'
+        Error:
+            type: object
+            required: [message]
+            properties:
+                message: { type: string }
+        ValidationError:
+            type: object
+            required: [message, errors]
+            properties:
+                message: { type: string }
+                errors:
+                    type: object
+                    additionalProperties:
+                        type: array
+                        items: { type: string }
+        Paginated:
+            type: object
+            properties:
+                meta:
+                    type: object
+                    properties:
+                        current_page: { type: integer }
+                        per_page: { type: integer }
+                        total: { type: integer }
+                        last_page: { type: integer }
+                links:
+                    type: object
+                    properties:
+                        next: { type: [string, 'null'] }
+                        prev: { type: [string, 'null'] }
+        Role:
+            type: string
+            enum:
+                [
+                    customer,
+                    seller,
+                    broker,
+                    superadmin,
+                    operations,
+                    support,
+                    finance,
+                ]
+        Account:
+            type: object
+            properties:
+                id: { type: integer }
+                name: { type: string }
+                email: { type: [string, 'null'] }
+                mobile_number: { type: [string, 'null'] }
+                role: { $ref: '#/components/schemas/Role' }
+                business_role:
+                    type: [string, 'null']
+                    enum: [seller, broker, null]
+                status:
+                    type: string
+                    enum: [active, restricted, suspended, deactivated]
+                    description: Proposed column; always active until it exists.
+                unread_notifications: { type: integer }
+        Person:
+            type: object
+            properties:
+                id: { type: integer }
+                name: { type: string }
+                email: { type: [string, 'null'] }
+                roleKey: { $ref: '#/components/schemas/Role' }
+                canSell: { type: boolean }
+                canBroker: { type: boolean }
+                suspended: { type: boolean }
+                sellingBlock:
+                    type: [string, 'null']
+                    description: Why selling cannot be turned on, or null if it can (BusinessAccess::sellingRestoreBlock).
+                brokerBlock:
+                    type: [string, 'null']
+                    description: Why broker access cannot be turned on. Always a reason until broker onboarding exists.
+                staffBlock:
+                    type: [string, 'null']
+                    description: Why this person cannot be made staff, or null.
+                conflicts:
+                    type: array
+                    items: { type: string }
+                    description: Legacy role conflicts, reported and never converted.
+        AuditEntry:
+            type: object
+            properties:
+                id: { type: integer }
+                action: { type: string, example: selling_off }
+                actor:
+                    {
+                        type: [string, 'null'],
+                        description: Null or "Server console" for console changes.,
+                    }
+                target: { type: [string, 'null'] }
+                subject_type: { type: [string, 'null'] }
+                subject_id: { type: [integer, 'null'] }
+                reason: { type: [string, 'null'] }
+                details: { type: object, additionalProperties: true }
+                at: { type: string, format: date-time }
+        ApplicationKind:
+            type: string
+            enum: [supplier, broker]
+            description: broker is proposed (decision D-07).
+        ApplicationStatus:
+            type: string
+            enum: [draft, submitted, changes_requested, approved, rejected]
+        Application:
+            type: object
+            properties:
+                id: { type: integer }
+                reference: { type: string, example: APP-7K2Q9 }
+                kind: { $ref: '#/components/schemas/ApplicationKind' }
+                status: { $ref: '#/components/schemas/ApplicationStatus' }
+                current_step: { type: integer }
+                shop_name: { type: [string, 'null'] }
+                business_phone: { type: [string, 'null'] }
+                phone_verified: { type: boolean }
+                review_note: { type: [string, 'null'] }
+                submitted_at: { type: [string, 'null'], format: date-time }
+                decided_at: { type: [string, 'null'], format: date-time }
+                documents:
+                    type: array
+                    items: { $ref: '#/components/schemas/Document' }
+        Document:
+            type: object
+            properties:
+                id: { type: integer }
+                type: { type: string }
+                original_name: { type: string }
+                mime: { type: string }
+                size: { type: integer }
+                url:
+                    type: string
+                    description: An authorized route, never a public storage link.
+        Partnership:
+            type: object
+            properties:
+                id: { type: integer }
+                broker_id: { type: integer }
+                supplier_id: { type: integer }
+                status:
+                    {
+                        type: string,
+                        enum: [pending, approved, rejected, revoked],
+                    }
+                max_markup_percent: { type: [number, 'null'] }
+                pitch_note: { type: [string, 'null'] }
+                review_note: { type: [string, 'null'] }
+        ProductCard:
+            type: object
+            properties:
+                id: { type: integer }
+                slug: { type: string }
+                name: { type: string }
+                price: { $ref: '#/components/schemas/Money' }
+                compare_at_price:
+                    oneOf:
+                        - $ref: '#/components/schemas/Money'
+                        - type: 'null'
+                category: { type: string }
+                status:
+                    { type: string, enum: [pending_review, approved, rejected] }
+                stock_label: { type: string }
+                image: { type: [string, 'null'], format: uri }
+                shop:
+                    type: object
+                    properties:
+                        id: { type: integer }
+                        name: { type: string }
+        OrderStatus:
+            type: string
+            enum:
+                [
+                    pending_payment,
+                    processing,
+                    shipped,
+                    delivered,
+                    cancelled,
+                    disputed,
+                    needs_attention,
+                ]
+        Order:
+            type: object
+            properties:
+                id: { type: integer }
+                order_number: { type: string }
+                status: { $ref: '#/components/schemas/OrderStatus' }
+                payment_status:
+                    { type: string, enum: [pending, successful, failed] }
+                product_name: { type: string }
+                variant_label: { type: [string, 'null'] }
+                quantity: { type: integer }
+                unit_price: { $ref: '#/components/schemas/Money' }
+                gross_amount: { $ref: '#/components/schemas/Money' }
+                currency: { type: string, example: UGX }
+                paid_at: { type: [string, 'null'], format: date-time }
+                created_at: { type: string, format: date-time }
+                history:
+                    type: array
+                    description: From order_events (proposed).
+                    items:
+                        type: object
+                        properties:
+                            from_status: { type: [string, 'null'] }
+                            to_status: { type: string }
+                            at: { type: string, format: date-time }
+        Task:
+            type: object
+            properties:
+                type: { type: string }
+                id: { type: integer }
+                reference: { type: [string, 'null'] }
+                title: { type: string }
+                waiting_since: { type: string, format: date-time }
+                due_at:
+                    type: [string, 'null']
+                    format: date-time
+                    description: Only where an approved service level exists.
+                url: { type: string }
