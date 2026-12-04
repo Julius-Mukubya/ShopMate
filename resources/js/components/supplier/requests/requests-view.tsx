@@ -59,7 +59,7 @@ export default function RequestsView() {
                     {list.map((request) => (
                         <li
                             key={request.id}
-                            className="flex flex-col rounded-2xl border border-line bg-white p-4 sm:p-5"
+                            className="flex flex-col rounded-2xl border border-line bg-white p-3 sm:p-5"
                         >
                             <div className="flex items-start justify-between gap-2">
                                 <h3 className="font-bold">{request.title}</h3>

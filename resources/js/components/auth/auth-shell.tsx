@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import Logo from '@/components/brand/logo';
 import { Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { paymentMethods } from '@/data/footer-content';
@@ -21,19 +22,10 @@ const TILES = [
     { name: 'Sports', image: 'sports-fitness' },
 ];
 
-function Logo() {
+function AuthLogo() {
     return (
         <Link href="/" className="flex min-h-11 w-fit items-center gap-2.5">
-            <img
-                src="/images/logo.svg"
-                alt=""
-                width={34}
-                height={34}
-                className="rounded-lg bg-white"
-            />
-            <span className="text-xl font-bold tracking-tight text-white">
-                Aire
-            </span>
+            <Logo variant="wordmark" tone="light" height={38} />
         </Link>
     );
 }
@@ -54,7 +46,7 @@ export default function AuthShell({
         <div className="min-h-svh bg-warm text-ink lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             {/* Phones and tablets: a short blue bar with the logo. */}
             <div className="bg-brand px-4 py-3 lg:hidden">
-                <Logo />
+                <AuthLogo />
             </div>
 
             <aside className="relative hidden overflow-hidden bg-brand lg:block">
@@ -68,7 +60,7 @@ export default function AuthShell({
                     className="absolute -bottom-40 -left-24 h-[28rem] w-[28rem] rounded-full bg-white/5"
                 />
                 <div className="relative flex h-full min-h-svh flex-col justify-center gap-8 p-10 text-white xl:p-14">
-                    <Logo />
+                    <AuthLogo />
                     <h2 className="max-w-lg font-display text-[40px] leading-[1.08] font-extrabold tracking-tight xl:text-[44px]">
                         Shop from trusted local stores across Uganda.
                     </h2>

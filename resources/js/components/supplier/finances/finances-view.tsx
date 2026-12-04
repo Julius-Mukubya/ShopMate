@@ -270,7 +270,7 @@ export default function FinancesView({
 
     return (
         <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white p-3 sm:p-4">
                 <div>
                     <p className="text-sm text-muted-ink">
                         Your real earnings from paid orders
@@ -407,12 +407,12 @@ export default function FinancesView({
                                         {
                                             label: 'Direct',
                                             value: now.direct,
-                                            color: '#2563eb',
+                                            color: '#082763',
                                         },
                                         {
                                             label: 'Via brokers',
                                             value: now.broker,
-                                            color: '#0ea5e9',
+                                            color: '#009afa',
                                         },
                                     ]}
                                 >
@@ -432,14 +432,14 @@ export default function FinancesView({
                                 <ul className="w-full space-y-1.5 text-sm">
                                     <li className="flex justify-between">
                                         <span>
-                                            <i className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-[#2563eb]" />
+                                            <i className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-[#082763]" />
                                             Direct
                                         </span>
                                         <strong>{money(now.direct)}</strong>
                                     </li>
                                     <li className="flex justify-between">
                                         <span>
-                                            <i className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-[#0ea5e9]" />
+                                            <i className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-[#009afa]" />
                                             Via brokers
                                         </span>
                                         <strong>{money(now.broker)}</strong>

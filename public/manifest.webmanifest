@@ -1,24 +1,32 @@
 {
-    "name": "Aire — Uganda's Marketplace",
+    "id": "/",
+    "name": "Aire — Everything within reach.",
     "short_name": "Aire",
-    "description": "Buy, sell, and broker products across Uganda with verified suppliers and secure Flutterwave checkout.",
+    "description": "Discover products and shop from independent businesses across Uganda.",
     "start_url": "/",
     "scope": "/",
     "display": "standalone",
     "orientation": "portrait-primary",
-    "background_color": "#f1f5f9",
-    "theme_color": "#2563eb",
+    "background_color": "#ffffff",
+    "theme_color": "#082763",
     "icons": [
         {
-            "src": "/images/logo.svg",
-            "sizes": "any",
-            "type": "image/svg+xml",
-            "purpose": "any maskable"
+            "src": "/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
         },
         {
-            "src": "/favicon.svg",
-            "sizes": "any",
-            "type": "image/svg+xml"
+            "src": "/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
         }
     ]
 }

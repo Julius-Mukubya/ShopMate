@@ -512,7 +512,7 @@ export default function InventoryView() {
                                 {more.visible.map((row) => (
                                     <li
                                         key={row.key}
-                                        className="rounded-2xl border border-line bg-white p-4"
+                                        className="rounded-2xl border border-line bg-white p-3 sm:p-4"
                                     >
                                         <div className="flex items-start gap-3">
                                             <img
@@ -694,7 +694,7 @@ export default function InventoryView() {
                                 return (
                                     <li
                                         key={item.id}
-                                        className="rounded-2xl border border-line bg-white p-4"
+                                        className="rounded-2xl border border-line bg-white p-3 sm:p-4"
                                     >
                                         <div className="flex items-start gap-3">
                                             <img

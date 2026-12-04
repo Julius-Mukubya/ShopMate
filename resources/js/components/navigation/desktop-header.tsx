@@ -1,17 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
-import {
-    ChevronDown,
-    Download,
-    LayoutGrid,
-    LogOut,
-    ShoppingCart,
-} from 'lucide-react';
+import Logo from '@/components/brand/logo';
+import { ChevronDown, Download, LogOut, ShoppingCart } from 'lucide-react';
 import {
     useAccount,
     useAccountLinks,
     useInstallApp,
 } from '@/components/navigation/account-links';
-import LocationSelector from '@/components/navigation/location-selector';
+import CategoryMenu from '@/components/navigation/category-menu';
 import MarketplaceSearch from '@/components/navigation/marketplace-search';
 import { CountBadge } from '@/components/navigation/mobile-header';
 import NotificationsButton from '@/components/navigation/notifications-button';
@@ -144,10 +139,7 @@ export default function DesktopHeader({
         <header className="sticky top-0 z-40 hidden border-b border-line bg-white md:block">
             <div className="mx-auto flex h-17 max-w-[1440px] items-center gap-3 px-6 lg:gap-6 lg:px-8">
                 <Link href="/" className="flex shrink-0 items-center gap-2">
-                    <img src="/images/logo.svg" alt="" width={36} height={36} />
-                    <span className="text-xl font-bold tracking-tight text-ink">
-                        Aire
-                    </span>
+                    <Logo variant="wordmark" height={34} />
                 </Link>
                 <div className="min-w-0 flex-1">
                     <MarketplaceSearch
@@ -157,9 +149,6 @@ export default function DesktopHeader({
                     />
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                    <div className="hidden lg:block">
-                        <LocationSelector variant="compact" />
-                    </div>
                     <NotificationsButton />
                     <button
                         type="button"
@@ -182,60 +171,51 @@ export default function DesktopHeader({
             </div>
             {!isCartPage && (
                 <div className="border-t border-line">
-                    <nav
-                        aria-label="Shopping"
-                        className="mx-auto flex h-11 max-w-[1440px] items-center gap-1 px-4 text-sm font-medium lg:px-6"
-                    >
+                <nav
+                    aria-label="Shopping"
+                    className="mx-auto flex h-11 max-w-[1440px] items-center gap-1 px-4 text-sm font-medium lg:px-6"
+                >
+                    <CategoryMenu />
+                    {secondary.map((item) => (
                         <Link
-                            href="/categories"
-                            className="flex h-9 items-center gap-2 rounded-lg px-2.5 font-semibold text-brand hover:bg-brand-light"
+                            key={item.href}
+                            href={item.href}
+                            aria-current={
+                                path === item.href ? 'page' : undefined
+                            }
+                            className="flex h-9 items-center rounded-lg px-2.5 text-ink hover:bg-page aria-[current=page]:text-brand"
                         >
-                            <LayoutGrid
-                                aria-hidden="true"
-                                className="h-4 w-4"
-                            />
-                            Categories
+                            {item.label}
                         </Link>
-                        {secondary.map((item) => (
-                            <Link
-                                key={item.href}
-                                href={item.href}
-                                aria-current={
-                                    path === item.href ? 'page' : undefined
-                                }
-                                className="flex h-9 items-center rounded-lg px-2.5 text-ink hover:bg-page aria-[current=page]:text-brand"
+                    ))}
+                    <div className="ml-auto flex items-center gap-1">
+                        {install && (
+                            <button
+                                type="button"
+                                onClick={install}
+                                className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-muted-ink hover:bg-page"
                             >
-                                {item.label}
-                            </Link>
-                        ))}
-                        <div className="ml-auto flex items-center gap-1">
-                            {install && (
-                                <button
-                                    type="button"
-                                    onClick={install}
-                                    className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-muted-ink hover:bg-page"
-                                >
-                                    <Download
-                                        aria-hidden="true"
-                                        className="h-4 w-4"
-                                    />
-                                    Install app
-                                </button>
-                            )}
-                            <Link
-                                href="/help"
-                                className="hidden h-9 items-center rounded-lg px-2.5 text-muted-ink hover:bg-page lg:flex"
-                            >
-                                Help
-                            </Link>
-                            <Link
-                                href={sellHref}
-                                className="flex h-9 items-center rounded-lg px-2.5 text-muted-ink hover:bg-page"
-                            >
-                                Sell on Aire
-                            </Link>
-                        </div>
-                    </nav>
+                                <Download
+                                    aria-hidden="true"
+                                    className="h-4 w-4"
+                                />
+                                Install app
+                            </button>
+                        )}
+                        <Link
+                            href="/help"
+                            className="hidden h-9 items-center rounded-lg px-2.5 text-muted-ink hover:bg-page lg:flex"
+                        >
+                            Help
+                        </Link>
+                        <Link
+                            href={sellHref}
+                            className="flex h-9 items-center rounded-lg px-2.5 text-muted-ink hover:bg-page"
+                        >
+                            Sell on Aire
+                        </Link>
+                    </div>
+                </nav>
                 </div>
             )}
         </header>

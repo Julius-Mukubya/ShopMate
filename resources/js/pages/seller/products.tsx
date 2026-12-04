@@ -488,7 +488,7 @@ export default function SellerProducts({ products, archived }: Props) {
                                 return (
                                     <li
                                         key={item.id}
-                                        className="rounded-2xl border border-line bg-white p-4"
+                                        className="rounded-2xl border border-line bg-white p-3 sm:p-4"
                                     >
                                         <div className="flex gap-3">
                                             <img

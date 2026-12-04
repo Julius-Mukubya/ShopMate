@@ -41,7 +41,7 @@ class GoogleAuthController extends Controller
         }
 
         $email = $google->getEmail();
-        // Known Google account, or an existing ShopMate account with the same email.
+        // Known Google account, or an existing Aire account with the same email.
         $user = User::query()->where('google_id', $google->getId())->first()
             ?? ($email ? User::query()->where('email', $email)->first() : null);
 

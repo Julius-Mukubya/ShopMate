@@ -304,26 +304,26 @@ export default function AnalyticsView() {
                                         {
                                             label: 'Direct',
                                             value: now.direct,
-                                            color: '#2563eb',
+                                            color: '#082763',
                                         },
                                         {
                                             label: 'Via brokers',
                                             value: now.broker,
-                                            color: '#0ea5e9',
+                                            color: '#009afa',
                                         },
                                     ]}
                                 />
                                 <ul className="mt-3 space-y-1.5 text-sm">
                                     <li className="flex justify-between">
                                         <span>
-                                            <i className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-[#2563eb]" />
+                                            <i className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-[#082763]" />
                                             Direct
                                         </span>
                                         <strong>{money(now.direct)}</strong>
                                     </li>
                                     <li className="flex justify-between">
                                         <span>
-                                            <i className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-[#0ea5e9]" />
+                                            <i className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-[#009afa]" />
                                             Via brokers
                                         </span>
                                         <strong>{money(now.broker)}</strong>
@@ -467,26 +467,26 @@ export default function AnalyticsView() {
                                 {
                                     label: 'Returning',
                                     value: returning,
-                                    color: '#2563eb',
+                                    color: '#082763',
                                 },
                                 {
                                     label: 'New',
                                     value: sales.length - returning,
-                                    color: '#0ea5e9',
+                                    color: '#009afa',
                                 },
                             ]}
                         />
                         <ul className="mt-3 space-y-1.5 text-sm">
                             <li className="flex justify-between">
                                 <span>
-                                    <i className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-[#2563eb]" />
+                                    <i className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-[#082763]" />
                                     Returning
                                 </span>
                                 <strong>{returning} orders</strong>
                             </li>
                             <li className="flex justify-between">
                                 <span>
-                                    <i className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-[#0ea5e9]" />
+                                    <i className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-[#009afa]" />
                                     New
                                 </span>
                                 <strong>
