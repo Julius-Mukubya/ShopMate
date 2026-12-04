@@ -125,3 +125,42 @@ export function useInstallApp(): (() => Promise<void>) | null {
         }
     };
 }
+
+/** True when Aire is already running as an installed app. */
+function isInstalled() {
+    return (
+        window.matchMedia('(display-mode: standalone)').matches ||
+        (navigator as Navigator & { standalone?: boolean }).standalone === true
+    );
+}
+
+/** iPhones and iPads cannot be asked; the shopper adds it from Safari's Share menu. */
+function isIos() {
+    return (
+        /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    );
+}
+
+/**
+ * How this device can get the Aire app, or null when it cannot or already has
+ * it: "prompt" (the browser shows its own install box) or "ios" (show the
+ * Share-menu steps).
+ */
+export function useInstallOffer(): {
+    mode: 'prompt' | 'ios' | null;
+    install: () => Promise<void>;
+} {
+    const install = useInstallApp();
+    const [ios, setIos] = useState(false);
+
+    useEffect(() => {
+        setIos(isIos() && !isInstalled());
+    }, []);
+
+    if (install) {
+        return { mode: 'prompt', install };
+    }
+
+    return { mode: ios ? 'ios' : null, install: async () => {} };
+}
