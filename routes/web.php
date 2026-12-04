@@ -5,9 +5,12 @@ use App\Http\Controllers\Admin\PayoutController as AdminPayoutController;
 use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
 use App\Http\Controllers\Admin\SupportCaseController as AdminSupportCaseController;
 use App\Http\Controllers\Admin\WorkspaceController;
+use App\Http\Controllers\Auth\GoogleAuthController;
+use App\Http\Controllers\Auth\PhoneAuthController;
 use App\Http\Controllers\Broker\ApplicationController as BrokerApplicationController;
 use App\Http\Controllers\Broker\ListingController as BrokerListingController;
 use App\Http\Controllers\Broker\WorkspaceController as BrokerWorkspaceController;
+use App\Http\Controllers\CampaignController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\DashboardController;
@@ -21,17 +24,26 @@ use App\Http\Controllers\ProductCatalogController;
 use App\Http\Controllers\ProductReviewController;
 use App\Http\Controllers\Seller\BrokerApplicationController as SellerBrokerApplicationController;
 use App\Http\Controllers\Seller\BrokerSettingsController as SellerBrokerSettingsController;
+use App\Http\Controllers\Seller\CampaignController as SellerCampaignController;
 use App\Http\Controllers\Seller\OrderController as SellerOrderController;
 use App\Http\Controllers\Seller\ProductController;
 use App\Http\Controllers\Seller\StoreSettingsController as SellerStoreSettingsController;
+use App\Http\Controllers\SellerEntryController;
+use App\Http\Controllers\ShopFollowController;
 use App\Http\Controllers\SourcingRequestController;
 use App\Http\Controllers\StoreMessageController;
 use App\Http\Controllers\SupportCaseController;
 use App\Http\Controllers\WishlistController;
+use App\Support\AuthPage;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\Rules\Password;
+use Inertia\Inertia;
 
 Route::get('/', HomeController::class)->name('home');
 Route::get('help', [MarketplacePagesController::class, 'helpCenter'])->name('help');
+Route::get('sell', SellerEntryController::class)->name('sell');
+Route::get('sell/start', fn () => redirect()->route('sell'))->middleware('auth')->name('sell.start');
 Route::get('categories', [MarketplacePagesController::class, 'categoriesAll'])->name('categories.all');
 Route::get('category', [MarketplacePagesController::class, 'categoryIndex'])->name('categories.index');
 Route::get('category/{category}', [MarketplacePagesController::class, 'category'])
@@ -45,6 +57,8 @@ Route::get('requests', [MarketplacePagesController::class, 'requests'])->name('r
 Route::get('requests/{requestId}', [MarketplacePagesController::class, 'requestDetail'])
     ->whereNumber('requestId')
     ->name('requests.show');
+Route::get('deals/{campaign}', [CampaignController::class, 'show'])->whereNumber('campaign')->name('campaigns.show');
+Route::get('recently-viewed', [MarketplacePagesController::class, 'viewed'])->name('catalog.viewed');
 Route::get('products', [MarketplacePagesController::class, 'products'])->name('catalog.index');
 Route::get('product/{productId}', [MarketplacePagesController::class, 'productDetail'])
     ->whereNumber('productId')
@@ -76,12 +90,17 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('products/{product}', [ProductController::class, 'update'])->name('products.update');
         Route::post('products/{product}/archive', [ProductController::class, 'archive'])->name('products.archive');
         Route::post('products/{product}/restore', [ProductController::class, 'restore'])->name('products.restore');
+        Route::get('campaigns', [SellerCampaignController::class, 'index'])->name('campaigns.index');
+        Route::post('campaigns', [SellerCampaignController::class, 'store'])->name('campaigns.store');
+        Route::patch('campaigns/{campaign}', [SellerCampaignController::class, 'update'])->name('campaigns.update');
+        Route::delete('campaigns/{campaign}', [SellerCampaignController::class, 'destroy'])->name('campaigns.destroy');
         Route::patch('broker-settings', [SellerBrokerSettingsController::class, 'update'])->name('broker-settings.update');
         Route::post('brokers/{application}/approve', [SellerBrokerApplicationController::class, 'approve'])->name('brokers.approve');
         Route::post('brokers/{application}/reject', [SellerBrokerApplicationController::class, 'reject'])->name('brokers.reject');
         Route::post('brokers/{application}/revoke', [SellerBrokerApplicationController::class, 'revoke'])->name('brokers.revoke');
         Route::patch('orders/{order}', [SellerOrderController::class, 'update'])->name('orders.update');
         Route::patch('store-settings', [SellerStoreSettingsController::class, 'update'])->name('store-settings.update');
+        Route::post('store-logo', [SellerStoreSettingsController::class, 'logo'])->name('store-logo.update');
     });
 
     Route::post('broker/applications', [BrokerApplicationController::class, 'store'])->name('broker.applications.store');
@@ -94,11 +113,13 @@ Route::middleware(['auth'])->group(function () {
 
     Route::post('orders/checkout', [CheckoutController::class, 'store'])->name('orders.checkout');
     Route::get('payments/flutterwave/callback', [FlutterwaveController::class, 'callback'])->name('payments.flutterwave.callback');
+    Route::get('requests/new', [SourcingRequestController::class, 'create'])->name('requests.create');
     Route::post('requests', [SourcingRequestController::class, 'store'])->name('requests.store');
     Route::post('requests/{sourcingRequest}/offers', [SourcingRequestController::class, 'storeOffer'])->name('requests.offers.store');
     Route::post('requests/{sourcingRequest}/offers/{offer}/accept', [SourcingRequestController::class, 'acceptOffer'])->name('requests.offers.accept');
     Route::post('products/{product}/reviews', [ProductReviewController::class, 'store'])->name('products.reviews.store');
     Route::post('messages', [StoreMessageController::class, 'store'])->name('messages.store');
+    Route::post('shops/{sellerId}/follow', [ShopFollowController::class, 'toggle'])->whereNumber('sellerId')->name('shops.follow');
     Route::post('support-cases', [SupportCaseController::class, 'store'])->name('support-cases.store');
     Route::middleware('role:seller,broker')->post('payouts', [PayoutController::class, 'store'])->name('payouts.store');
 
@@ -119,6 +140,10 @@ Route::middleware(['auth'])->group(function () {
                     ->name('products.approve');
                 Route::post('products/{product}/reject', [OperationsModerationController::class, 'reject'])
                     ->name('products.reject');
+                Route::post('campaigns/{campaign}/approve', [OperationsModerationController::class, 'approveCampaign'])
+                    ->name('campaigns.approve');
+                Route::post('campaigns/{campaign}/reject', [OperationsModerationController::class, 'rejectCampaign'])
+                    ->name('campaigns.reject');
                 Route::post('dashboard/products/{product}/approve', [OperationsModerationController::class, 'approve'])
                     ->name('dashboard.products.approve');
                 Route::post('dashboard/products/{product}/reject', [OperationsModerationController::class, 'reject'])
@@ -145,3 +170,18 @@ Route::middleware(['auth'])->group(function () {
 Route::post('webhooks/flutterwave', [FlutterwaveController::class, 'webhook'])->name('webhooks.flutterwave');
 
 require __DIR__.'/settings.php';
+
+// Sign in by phone (SMS code) or Google; email sign-in is Fortify's /login.
+// /signup is the "Create account" side of the same page as /login.
+Route::middleware('guest')->group(function () {
+    Route::get('signup', fn (Request $request) => Inertia::render('auth/access', [
+        ...AuthPage::props('signup', $request->session()->get('status')),
+        'passwordRules' => Password::defaults()->toPasswordRulesString(),
+    ]))->name('signup');
+    // SMS-code sign-in; answers 404 until PHONE_SIGN_IN is set.
+    Route::post('auth/phone/code', [PhoneAuthController::class, 'sendCode'])->middleware('throttle:phone-code')->name('auth.phone.code');
+    Route::post('auth/phone/login', [PhoneAuthController::class, 'login'])->middleware('throttle:phone-verify')->name('auth.phone.login');
+    Route::post('auth/phone/register', [PhoneAuthController::class, 'register'])->middleware('throttle:phone-verify')->name('auth.phone.register');
+    Route::get('auth/google/redirect', [GoogleAuthController::class, 'redirect'])->name('auth.google.redirect');
+    Route::get('auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
+});

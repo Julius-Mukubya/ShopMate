@@ -18,8 +18,18 @@ type Variant = {
     stock_quantity: string;
 };
 
+type DetailDefinition = {
+    label: string;
+    multiple: boolean;
+    /** Null for free text, such as brand. */
+    options: Record<string, string> | null;
+    /** Only these types have it, e.g. sleeves for clothes. */
+    types?: string[];
+};
+
 type Props = {
     categories: Category[];
+    details: Record<string, DetailDefinition>;
     limits: { maxImages: number; maxMegabytes: number };
     product: null | {
         id: number;
@@ -28,6 +38,8 @@ type Props = {
         subcategory: string | null;
         description: string | null;
         price: number;
+        compareAtPrice: number | null;
+        details: Record<string, string[]>;
         stockQuantity: number | null;
         minOrderQuantity: number;
         isResellable: boolean;
@@ -42,13 +54,20 @@ type Props = {
     };
 };
 
-export default function ProductForm({ categories, limits, product }: Props) {
+export default function ProductForm({
+    categories,
+    details,
+    limits,
+    product,
+}: Props) {
     const form = useForm({
         name: product?.name ?? '',
         category: product?.category ?? '',
         subcategory: product?.subcategory ?? '',
         description: product?.description ?? '',
         price: product ? String(product.price) : '',
+        compare_at_price: String(product?.compareAtPrice ?? ''),
+        details: (product?.details ?? {}) as Record<string, string[]>,
         stock_quantity: String(product?.stockQuantity ?? ''),
         min_order_quantity: String(product?.minOrderQuantity ?? 1),
         is_resellable: product?.isResellable ?? true,
@@ -71,6 +90,24 @@ export default function ProductForm({ categories, limits, product }: Props) {
         // Files can only be sent by POST, so edits spoof the PATCH method.
         form.transform((data) => ({
             ...data,
+            // One-choice details are sent as text, the others as lists.
+            details: Object.fromEntries(
+                (category?.details ?? []).map((name) => {
+                    const types = details[name]?.types;
+
+                    // A field hidden for this type is cleared, not kept.
+                    if (types && !types.includes(data.subcategory)) {
+                        return [name, details[name]?.multiple ? [] : ''];
+                    }
+
+                    const values = data.details[name] ?? [];
+
+                    return [
+                        name,
+                        details[name]?.multiple ? values : (values[0] ?? ''),
+                    ];
+                }),
+            ),
             is_resellable: data.is_resellable ? 1 : 0,
             ...(product ? { _method: 'patch' } : {}),
         }));
@@ -78,6 +115,17 @@ export default function ProductForm({ categories, limits, product }: Props) {
             product ? `/seller/products/${product.id}` : '/seller/products',
             { forceFormData: true, preserveScroll: true },
         );
+    };
+
+    const toggleDetail = (name: string, value: string) => {
+        const current = form.data.details[name] ?? [];
+        const next = current.includes(value)
+            ? current.filter((item) => item !== value)
+            : details[name]?.multiple
+              ? [...current, value]
+              : [value];
+
+        form.setData('details', { ...form.data.details, [name]: next });
     };
 
     const setVariant = (index: number, key: keyof Variant, value: string) =>
@@ -93,9 +141,6 @@ export default function ProductForm({ categories, limits, product }: Props) {
             title={product ? 'Edit product' : 'Add product'}
             active="products"
         >
-            <h1 className="mb-4 text-xl font-bold">
-                {product ? 'Edit product' : 'Add a product'}
-            </h1>
             <form onSubmit={submit} className="max-w-2xl space-y-5">
                 <fieldset className="space-y-2 rounded-xl border border-gray-200 bg-white p-4">
                     <legend className="px-1 font-semibold">Photos</legend>
@@ -240,6 +285,25 @@ export default function ProductForm({ categories, limits, product }: Props) {
                             className={inputClass}
                         />
                     </label>
+                    <label className="block text-sm font-medium">
+                        Original price (optional)
+                        <input
+                            type="number"
+                            min={1}
+                            value={form.data.compare_at_price}
+                            onChange={(event) =>
+                                form.setData(
+                                    'compare_at_price',
+                                    event.target.value,
+                                )
+                            }
+                            className={inputClass}
+                        />
+                        <span className="mt-1 block text-xs font-normal text-gray-500">
+                            Only for a real discount. Shoppers see it crossed
+                            out, with the percentage saved.
+                        </span>
+                    </label>
                     {form.data.variants.length === 0 && (
                         <label className="block text-sm font-medium">
                             How many do you have?
@@ -278,6 +342,98 @@ export default function ProductForm({ categories, limits, product }: Props) {
                         />
                     </label>
                 </div>
+                {category?.details && category.details.length > 0 && (
+                    <fieldset className="space-y-4 rounded-xl border border-gray-200 bg-white p-4">
+                        <legend className="px-1 font-semibold">
+                            Details shoppers filter by
+                        </legend>
+                        {category.details.map((name) => {
+                            const detail = details[name];
+
+                            if (
+                                !detail ||
+                                (detail.types &&
+                                    !detail.types.includes(
+                                        form.data.subcategory,
+                                    ))
+                            ) {
+                                return null;
+                            }
+
+                            if (detail.options === null) {
+                                return (
+                                    <label
+                                        key={name}
+                                        className="block text-sm font-medium"
+                                    >
+                                        {detail.label} (optional)
+                                        <input
+                                            maxLength={60}
+                                            value={
+                                                form.data.details[name]?.[0] ??
+                                                ''
+                                            }
+                                            onChange={(event) =>
+                                                form.setData('details', {
+                                                    ...form.data.details,
+                                                    [name]: [
+                                                        event.target.value,
+                                                    ],
+                                                })
+                                            }
+                                            className={inputClass}
+                                        />
+                                    </label>
+                                );
+                            }
+
+                            return (
+                                <div key={name}>
+                                    <p className="text-sm font-medium">
+                                        {detail.label}
+                                        <span className="font-normal text-gray-500">
+                                            {detail.multiple
+                                                ? ' (choose any)'
+                                                : ' (choose one)'}
+                                        </span>
+                                    </p>
+                                    <div className="mt-1.5 flex flex-wrap gap-2">
+                                        {Object.entries(detail.options).map(
+                                            ([value, text]) => {
+                                                const on = (
+                                                    form.data.details[name] ??
+                                                    []
+                                                ).includes(value);
+
+                                                return (
+                                                    <button
+                                                        key={value}
+                                                        type="button"
+                                                        aria-pressed={on}
+                                                        onClick={() =>
+                                                            toggleDetail(
+                                                                name,
+                                                                value,
+                                                            )
+                                                        }
+                                                        className={`min-h-10 rounded-full border px-3.5 text-sm ${
+                                                            on
+                                                                ? 'border-brand bg-brand-light font-semibold text-brand'
+                                                                : 'border-gray-300 bg-white text-gray-800 hover:border-brand'
+                                                        }`}
+                                                    >
+                                                        {text}
+                                                    </button>
+                                                );
+                                            },
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </fieldset>
+                )}
+
                 <label className="block text-sm font-medium">
                     Description
                     <textarea

@@ -44,7 +44,7 @@ export default function ProductGallery({
 
     const thumbnails = (inDialog = false) => (
         <div
-            className="flex justify-center gap-3 overflow-x-auto py-1"
+            className="flex [scrollbar-width:none] justify-center gap-3 overflow-x-auto py-1 [&::-webkit-scrollbar]:hidden"
             aria-label={
                 inDialog
                     ? 'Enlarged image thumbnails'

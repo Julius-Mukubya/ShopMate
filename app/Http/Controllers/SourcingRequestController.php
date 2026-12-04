@@ -12,6 +12,20 @@ use Illuminate\Validation\ValidationException;
 
 class SourcingRequestController extends Controller
 {
+    /**
+     * From the "Request a product" box: sign in first if needed (login comes
+     * back here), then open the request form with the typed text.
+     */
+    public function create(Request $request): RedirectResponse
+    {
+        $title = $request->query('title');
+
+        return to_route('requests.index', array_filter([
+            'new' => 1,
+            'title' => is_string($title) ? mb_substr(trim($title), 0, 255) : null,
+        ]));
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $buyer = $request->user();

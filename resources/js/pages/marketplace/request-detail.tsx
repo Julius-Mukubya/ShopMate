@@ -2,6 +2,7 @@ import { Head, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import { buttonClass, Errors, inputClass, label, money } from '@/lib/shop';
+import { categoryPhoto } from '@/lib/category-photos';
 import type { RequestData } from '@/lib/shop';
 
 type Offer = {
@@ -20,6 +21,7 @@ type Props = {
 };
 
 export default function RequestDetailPage({ dbRequest }: Props) {
+    const banner = categoryPhoto(dbRequest.categoryId, 'wide');
     const page = usePage<{
         auth?: {
             user?: {
@@ -58,23 +60,36 @@ export default function RequestDetailPage({ dbRequest }: Props) {
         <StorefrontPageLayout>
             <Head title={`${dbRequest.title} — ShopMate`} />
             <div className="mx-auto max-w-3xl space-y-4 px-4 py-5">
-                <section className="rounded-xl border border-gray-200 bg-white p-4">
-                    <h1 className="text-xl font-bold text-gray-900">
-                        {dbRequest.title}
-                    </h1>
-                    <p className="mt-1 text-sm text-gray-600">
-                        {dbRequest.buyerName} · Quantity {dbRequest.quantity} ·{' '}
-                        {dbRequest.category} · {label(dbRequest.status)}
-                    </p>
-                    {dbRequest.description && (
-                        <p className="mt-3 text-sm text-gray-800">
-                            {dbRequest.description}
-                        </p>
+                <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+                    {banner && (
+                        // The category's photo; buyers do not add pictures.
+                        <img
+                            src={banner}
+                            alt=""
+                            width={960}
+                            height={360}
+                            className="h-28 w-full object-cover sm:h-36"
+                        />
                     )}
-                    <p className="mt-3 font-semibold text-primary">
-                        Budget per item: {money(dbRequest.budgetMin)} –{' '}
-                        {money(dbRequest.budgetMax)}
-                    </p>
+                    <div className="p-4">
+                        <h1 className="text-xl font-bold text-gray-900">
+                            {dbRequest.title}
+                        </h1>
+                        <p className="mt-1 text-sm text-gray-600">
+                            {dbRequest.buyerName} · Quantity{' '}
+                            {dbRequest.quantity} · {dbRequest.category} ·{' '}
+                            {label(dbRequest.status)}
+                        </p>
+                        {dbRequest.description && (
+                            <p className="mt-3 text-sm text-gray-800">
+                                {dbRequest.description}
+                            </p>
+                        )}
+                        <p className="mt-3 font-semibold text-primary">
+                            Budget per item: {money(dbRequest.budgetMin)} –{' '}
+                            {money(dbRequest.budgetMax)}
+                        </p>
+                    </div>
                 </section>
 
                 {canOffer && (

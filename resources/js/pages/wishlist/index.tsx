@@ -2,6 +2,7 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import { Heart, ShoppingCart, Trash2 } from 'lucide-react';
 import { Photo } from '@/lib/shop';
 import AccountSidebarLayout from '@/layouts/account-sidebar-layout';
+import { openMiniCart } from '@/hooks/use-mini-cart';
 
 type WishlistItemRow = {
     id: number;
@@ -25,7 +26,10 @@ export default function WishlistIndexPage({ items }: Props) {
 
     const addToCart = (productId: number) => {
         cartForm.transform(() => ({ product_id: productId, quantity: 1 }));
-        cartForm.post('/cart', { preserveScroll: true });
+        cartForm.post('/cart', {
+            preserveScroll: true,
+            onSuccess: () => openMiniCart(),
+        });
     };
 
     const removeItem = (id: number) => {

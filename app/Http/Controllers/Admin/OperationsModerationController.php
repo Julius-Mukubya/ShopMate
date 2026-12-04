@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\ProductStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Campaign;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -35,7 +36,71 @@ class OperationsModerationController extends Controller
                 'images' => $product->images->map(fn ($image): string => $image->thumbnailUrl())->all(),
                 'createdAt' => $product->created_at?->toDateString(),
             ])->values(),
+            'campaigns' => Campaign::query()
+                ->with(['seller:id,name,email', 'products' => fn ($query) => $query->with('primaryImage')])
+                ->where('status', ProductStatus::PendingReview)
+                ->whereDate('ends_on', '>=', today())
+                ->oldest()
+                ->get()
+                ->map(fn (Campaign $campaign): array => [
+                    'id' => $campaign->id,
+                    'title' => $campaign->title,
+                    'occasion' => $campaign->occasionLabel(),
+                    'description' => $campaign->description,
+                    'startsOn' => $campaign->starts_on->toDateString(),
+                    'endsOn' => $campaign->ends_on->toDateString(),
+                    'sellerName' => $campaign->seller->name,
+                    'sellerEmail' => $campaign->seller->email,
+                    'products' => $campaign->products->map(fn (Product $product): array => [
+                        'id' => $product->id,
+                        'name' => $product->name,
+                        'price' => (float) $product->price,
+                        'compareAtPrice' => $product->discountPercent() !== null ? (float) $product->compare_at_price : null,
+                        'image' => $product->primaryImage?->thumbnailUrl(),
+                        'published' => $product->status === ProductStatus::Approved && $product->archived_at === null,
+                    ])->values(),
+                ])->values(),
         ]);
+    }
+
+    public function approveCampaign(Request $request, Campaign $campaign): RedirectResponse
+    {
+        return $this->reviewCampaign($request, $campaign, ProductStatus::Approved, null);
+    }
+
+    public function rejectCampaign(Request $request, Campaign $campaign): RedirectResponse
+    {
+        $validated = $request->validate(['note' => ['required', 'string', 'max:1000']]);
+
+        return $this->reviewCampaign($request, $campaign, ProductStatus::Rejected, $validated['note']);
+    }
+
+    private function reviewCampaign(Request $request, Campaign $campaign, ProductStatus $status, ?string $note): RedirectResponse
+    {
+        $reviewer = $request->user();
+        abort_unless($reviewer instanceof User, 403);
+
+        $reviewed = DB::transaction(function () use ($campaign, $reviewer, $status, $note): bool {
+            $pending = Campaign::query()->whereKey($campaign->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($pending->status !== ProductStatus::PendingReview) {
+                return false;
+            }
+
+            $pending->status = $status;
+            $pending->moderation_note = $note;
+            $pending->reviewed_by = $reviewer->id;
+            $pending->reviewed_at = now();
+            $pending->save();
+
+            return true;
+        });
+
+        if (! $reviewed) {
+            throw ValidationException::withMessages(['campaign' => 'This campaign has already been reviewed.']);
+        }
+
+        return to_route('admin.operations.moderation.index');
     }
 
     public function approve(Request $request, Product $product): RedirectResponse

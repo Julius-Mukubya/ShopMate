@@ -4,6 +4,9 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Services\CartService;
+use App\Services\Sms\AfricasTalkingSmsSender;
+use App\Services\Sms\LogSmsSender;
+use App\Services\Sms\SmsSender;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Date;
@@ -19,7 +22,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Sign-in codes by SMS: config/sms.php picks how they are sent.
+        $this->app->bind(SmsSender::class, fn (): SmsSender => match (config('sms.driver')) {
+            'africastalking' => new AfricasTalkingSmsSender(
+                (string) config('sms.africastalking.username'),
+                (string) config('sms.africastalking.api_key'),
+                config('sms.africastalking.from') ?: null,
+            ),
+            default => new LogSmsSender,
+        });
     }
 
     /**

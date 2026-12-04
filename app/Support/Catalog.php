@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Campaign;
 use App\Models\Product;
 use App\Models\SellerProfile;
 use App\Models\SourcingRequest;
@@ -38,6 +39,8 @@ class Catalog
             'name' => $product->name,
             'price' => $prices->min(),
             'priceVaries' => $prices->unique()->count() > 1,
+            'compareAtPrice' => $product->discountPercent() !== null ? (float) $product->compare_at_price : null,
+            'discountPercent' => $product->discountPercent(),
             'image' => $product->primaryImage?->thumbnailUrl(),
             'seller' => $profile->business_name ?? $product->seller->name,
             'sellerId' => $product->seller_id,
@@ -79,7 +82,10 @@ class Catalog
         return [
             'id' => $profile->user_id,
             'name' => $profile->business_name,
+            'logo' => $profile->logoUrl(),
             'category' => self::categoryName($profile->category),
+            // The raw id, so pages can show the category's photo.
+            'categoryId' => $profile->category,
             'location' => $profile->location,
             'description' => $profile->description,
             'isVerified' => $profile->is_verified,
@@ -89,6 +95,137 @@ class Catalog
         ];
     }
 
+    /**
+     * Thumbnails of a shop's newest products, for shop cards.
+     *
+     * @return list<string>
+     */
+    public static function shopPreviews(int $sellerId, int $limit = 3): array
+    {
+        return array_values(Product::query()
+            ->published()
+            ->where('seller_id', $sellerId)
+            ->whereHas('primaryImage')
+            ->with('primaryImage')
+            ->latest()
+            ->limit($limit)
+            ->get()
+            ->map(fn (Product $product): ?string => $product->primaryImage?->thumbnailUrl())
+            ->filter()
+            ->all());
+    }
+
+    /**
+     * Running campaigns that still have something to show, ending soonest
+     * first, as homepage cards.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function runningCampaigns(int $limit): array
+    {
+        $campaigns = Campaign::query()
+            ->running()
+            ->with(['seller.sellerProfile', 'products' => fn ($query) => $query->published()->with('primaryImage')])
+            ->orderBy('ends_on')
+            ->orderBy('id')
+            ->get();
+        $cards = [];
+
+        foreach ($campaigns as $campaign) {
+            if ($campaign->products->isEmpty()) {
+                continue;
+            }
+
+            $discounts = $campaign->products->map(fn (Product $product): int => $product->discountPercent() ?? 0);
+            $cards[] = [
+                ...self::campaign($campaign),
+                'productCount' => $campaign->products->count(),
+                'bestDiscount' => $discounts->max() ?: null,
+                'previews' => $campaign->products
+                    ->map(fn (Product $product): ?string => $product->primaryImage?->thumbnailUrl())
+                    ->filter()
+                    ->take(3)
+                    ->values()
+                    ->all(),
+            ];
+
+            if (count($cards) === $limit) {
+                break;
+            }
+        }
+
+        return $cards;
+    }
+
+    /** @return array<string, mixed> */
+    public static function campaign(Campaign $campaign): array
+    {
+        $profile = $campaign->seller->sellerProfile;
+
+        return [
+            'id' => $campaign->id,
+            'title' => $campaign->title,
+            'occasion' => $campaign->occasion,
+            'occasionLabel' => $campaign->occasionLabel(),
+            'description' => $campaign->description,
+            'startsOn' => $campaign->starts_on->toDateString(),
+            'endsOn' => $campaign->ends_on->toDateString(),
+            'shopId' => $campaign->seller_id,
+            'shopName' => $profile->business_name ?? $campaign->seller->name,
+            'shopVerified' => (bool) ($profile->is_verified ?? false),
+        ];
+    }
+
+    /**
+     * Categories as a big card holding up to four of their types, each with
+     * the photo of its newest product, e.g. Fashion: Dresses, Shoes, Bags
+     * and Suits. Categories with fewer than two such types are left out.
+     *
+     * @return list<array{id: string, name: string, tiles: list<array{name: string, image: string, href: string}>}>
+     */
+    public static function categoryGroups(): array
+    {
+        $rows = Product::query()
+            ->published()
+            ->whereNotNull('subcategory')
+            ->whereHas('primaryImage')
+            ->selectRaw('category, subcategory, max(products.id) as newest, count(*) as total')
+            ->groupBy('category', 'subcategory')
+            ->toBase()
+            ->get();
+        $images = Product::query()
+            ->whereIn('id', $rows->pluck('newest'))
+            ->with('primaryImage')
+            ->get()
+            ->mapWithKeys(fn (Product $product): array => [$product->id => $product->primaryImage?->thumbnailUrl()]);
+        $groups = [];
+
+        foreach (self::categories() as $category) {
+            $tiles = [];
+
+            foreach ($rows->where('category', $category['id'])->sortByDesc('total') as $row) {
+                $image = $images[(int) $row->newest] ?? null;
+
+                if (is_string($image) && count($tiles) < 4) {
+                    $tiles[] = [
+                        'name' => (string) $row->subcategory,
+                        'image' => $image,
+                        'href' => '/category/'.$category['id'].'?subcategory='.rawurlencode((string) $row->subcategory),
+                    ];
+                }
+            }
+
+            if (count($tiles) >= 2) {
+                $groups[] = ['id' => $category['id'], 'name' => $category['name'], 'tiles' => $tiles];
+            }
+        }
+
+        // Fullest cards first.
+        usort($groups, fn (array $a, array $b): int => count($b['tiles']) <=> count($a['tiles']));
+
+        return $groups;
+    }
+
     /** @return array<string, mixed> */
     public static function request(SourcingRequest $request): array
     {
@@ -96,6 +233,7 @@ class Catalog
             'id' => $request->id,
             'title' => $request->title,
             'category' => self::categoryName($request->category),
+            'categoryId' => $request->category,
             'description' => $request->description,
             'quantity' => $request->quantity,
             'budgetMin' => (float) $request->budget_min,
@@ -107,15 +245,48 @@ class Catalog
         ];
     }
 
+    /**
+     * Every detail a seller can set, with its options, for forms and labels.
+     *
+     * @return array<string, array{label: string, multiple: bool, options: array<string, string>|null}>
+     */
+    public static function detailDefinitions(): array
+    {
+        return config('catalog.details');
+    }
+
+    /**
+     * A product's details as readable rows, e.g. ['label' => 'Material', 'value' => 'Cotton, Linen'].
+     *
+     * @return list<array{label: string, value: string}>
+     */
+    public static function detailRows(Product $product): array
+    {
+        $rows = [];
+
+        foreach ($product->detailValues() as $name => $values) {
+            $config = config("catalog.details.{$name}");
+
+            if ($config === null) {
+                continue;
+            }
+
+            $labels = array_map(fn (string $value): string => $config['options'][$value] ?? $value, $values);
+            $rows[] = ['label' => $config['label'], 'value' => implode(', ', $labels)];
+        }
+
+        return $rows;
+    }
+
     public static function categoryName(?string $id): ?string
     {
         return $id === null ? null : (config("catalog.categories.{$id}.name") ?? ucfirst($id));
     }
 
-    /** @return list<array{id: string, name: string, subcategories: list<string>}> */
+    /** @return list<array{id: string, name: string, subcategories: list<string>, details: list<string>}> */
     public static function categories(): array
     {
-        /** @var array<string, array{name: string, subcategories: list<string>}> $configured */
+        /** @var array<string, array{name: string, subcategories: list<string>, details?: list<string>}> $configured */
         $configured = config('catalog.categories');
         $categories = [];
 
@@ -124,6 +295,7 @@ class Catalog
                 'id' => $id,
                 'name' => $category['name'],
                 'subcategories' => $category['subcategories'],
+                'details' => $category['details'] ?? [],
             ];
         }
 

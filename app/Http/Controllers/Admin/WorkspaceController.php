@@ -12,6 +12,7 @@ use App\Models\PlatformSetting;
 use App\Models\Product;
 use App\Models\SupportCase;
 use App\Models\User;
+use App\Support\SalesTrend;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -89,7 +90,9 @@ class WorkspaceController extends Controller
                     : $order->seller->name,
                 'total' => (float) $order->gross_amount,
                 'status' => ucfirst(str_replace('_', ' ', $order->status->value)),
+                'statusKey' => $order->status->value,
                 'paymentStatus' => $order->payment_status->value,
+                'createdAt' => $order->created_at?->toDateString(),
             ])
             ->values()
             ->all();
@@ -103,6 +106,7 @@ class WorkspaceController extends Controller
                 'name' => $account->name,
                 'email' => $account->email,
                 'role' => $account->role->label(),
+                'roleKey' => $account->role->value,
                 'joinedAt' => $account->created_at?->toDateString(),
             ])
             ->values()
@@ -127,13 +131,17 @@ class WorkspaceController extends Controller
             ->all();
 
         $dbSupportCases = SupportCase::query()
-            ->with('user:id,name')
+            ->with('user:id,name,email')
             ->latest()
             ->get()
             ->map(fn (SupportCase $case): array => [
                 'id' => (string) $case->id,
                 'subject' => $case->subject,
                 'customer' => $case->user->name,
+                ...(in_array($workspace, ['Superadmin', 'Support'], true) ? [
+                    'customerEmail' => $case->user->email,
+                    'message' => $case->message,
+                ] : []),
                 'orderId' => $case->order_id ? (string) $case->order_id : null,
                 'priority' => $case->priority === 'high' ? 'High' : 'Normal',
                 'age' => $case->created_at?->diffForHumans() ?? 'Recently',
@@ -153,12 +161,27 @@ class WorkspaceController extends Controller
             'supportEmail' => (string) PlatformSetting::getValue('support_email', 'support@shopmate.ug'),
         ];
 
+        $salesTrend = SalesTrend::lastTwoWeeks(Order::query());
+
+        $orderStatusCounts = Order::query()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status')
+            ->map(fn ($total): int => (int) $total)
+            ->all();
+
         return Inertia::render('admin/dashboard', [
             'workspace' => $workspace,
             'actorName' => $user->name,
-            'initialSection' => $request->query('section') === 'catalog'
-                ? 'Catalog & Moderation'
-                : 'Overview',
+            'initialSection' => match ($request->query('section')) {
+                'catalog' => 'Catalog & Moderation',
+                'orders' => 'Orders',
+                'users' => 'Users',
+                'payouts' => 'Payouts',
+                'support' => 'Support',
+                'settings' => 'Settings',
+                default => 'Overview',
+            },
             'moderationProducts' => $moderationProducts,
             'liveStats' => $liveStats,
             'recentOrders' => $recentOrders,
@@ -166,6 +189,8 @@ class WorkspaceController extends Controller
             'dbPayouts' => $dbPayouts,
             'dbSupportCases' => $dbSupportCases,
             'dbPlatformSettings' => $dbPlatformSettings,
+            'salesTrend' => $salesTrend,
+            'orderStatusCounts' => $orderStatusCounts,
         ]);
     }
 }

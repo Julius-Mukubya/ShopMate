@@ -1,8 +1,11 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { BadgeCheck, Heart, Plus, Star } from 'lucide-react';
+import { BadgeCheck, Heart, ShoppingCart, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { toast } from 'sonner';
+import { Skeleton } from '@/components/ui/skeleton';
 import { money, Photo } from '@/lib/shop';
 import type { ProductCardData } from '@/lib/shop';
+import { openMiniCart } from '@/hooks/use-mini-cart';
 
 /**
  * The look of a product card, shared by real products and the illustrative
@@ -13,33 +16,52 @@ export function ProductCardFrame({
     name,
     price,
     priceFrom = false,
+    wasPrice = null,
+    discountPercent = null,
     shop,
     location,
     verified = false,
     note,
     open,
     actions,
+    imageContent,
+    footer,
 }: {
     image: string | null;
     name: string;
     price: number;
     priceFrom?: boolean;
+    /** The price before a discount, shown struck through. */
+    wasPrice?: number | null;
+    discountPercent?: number | null;
     shop: string;
     location?: string | null;
     verified?: boolean;
     note?: ReactNode;
     open: (content: ReactNode) => ReactNode;
     actions?: ReactNode;
+    imageContent?: ReactNode;
+    /** Pinned to the bottom of the card, e.g. the add-to-cart button. */
+    footer?: ReactNode;
 }) {
     return (
-        <article className="relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white transition-shadow hover:shadow-md">
+        <article className="relative flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white transition-shadow hover:shadow-md">
             {open(
                 <>
-                    <Photo
-                        src={image}
-                        alt={name}
-                        className="aspect-square w-full bg-page"
-                    />
+                    <span className="relative block">
+                        {imageContent ?? (
+                            <Photo
+                                src={image}
+                                alt={name}
+                                className="aspect-square w-full bg-page"
+                            />
+                        )}
+                        {discountPercent !== null && (
+                            <span className="absolute top-2 left-2 rounded-md bg-orange-500 px-1.5 py-0.5 text-xs font-bold text-white">
+                                -{discountPercent}%
+                            </span>
+                        )}
+                    </span>
                     <span className="block p-2.5">
                         <span className="line-clamp-2 min-h-[2.5em] text-[13px] leading-tight text-ink md:text-sm md:leading-tight">
                             {name}
@@ -51,6 +73,13 @@ export function ProductCardFrame({
                                 </span>
                             )}
                             {money(price)}
+                        </span>
+                        {/* The line is kept when there is no discount, so cards line up. */}
+                        <span
+                            aria-hidden={wasPrice === null}
+                            className={`block h-4 text-xs text-muted-ink line-through ${wasPrice === null ? 'invisible' : ''}`}
+                        >
+                            {wasPrice !== null && money(wasPrice)}
                         </span>
                         <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-ink">
                             <span className="truncate">{shop}</span>
@@ -67,14 +96,18 @@ export function ProductCardFrame({
                                 {location}
                             </span>
                         )}
-                        {note}
+                        <span className="mt-0.5 block h-4">{note}</span>
                     </span>
                 </>,
             )}
+            {footer && <div className="mt-auto px-2.5 pb-2.5">{footer}</div>}
             {actions}
         </article>
     );
 }
+
+const cartButtonClass =
+    'flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-brand bg-brand-light text-[13px] font-semibold text-brand hover:bg-brand hover:text-white';
 
 export const cardActionClass =
     'absolute flex h-11 w-11 items-center justify-center rounded-full active:scale-95 motion-safe:transition-transform';
@@ -100,26 +133,51 @@ export function SaveButton({
     );
 }
 
-export default function ProductCard({ product }: { product: ProductCardData }) {
+export default function ProductCard({
+    product,
+    imageContent,
+}: {
+    product: ProductCardData;
+    imageContent?: ReactNode;
+}) {
     const page = usePage<{ auth?: { user?: { id: number } | null } }>();
     const signedIn = Boolean(page.props.auth?.user);
-    // Options and minimum orders need a choice, made on the product page.
-    const canQuickAdd =
-        product.inStock && !product.hasOptions && product.minOrder <= 1;
+    // Every card offers "Add to cart". A size or colour has to be picked
+    // first, so those open the product page at its options.
+    const canQuickAdd = product.inStock && !product.hasOptions;
 
-    const send = (url: string, data: Record<string, number>) =>
+    // Guests can fill a cart (it moves to their account at sign-in);
+    // saving to the wishlist needs an account.
+    const send = (
+        url: string,
+        data: Record<string, number>,
+        onSuccess?: () => void,
+    ) =>
         signedIn || url === '/cart'
-            ? router.post(url, data, { preserveScroll: true })
+            ? router.post(url, data, {
+                  preserveScroll: true,
+                  onSuccess: () => {
+                      if (url === '/cart') openMiniCart();
+                      onSuccess?.();
+                  },
+              })
             : router.visit('/login');
+
+    // The guide's rule: never show a product without a real photo.
+    if (!product.image) {
+        return null;
+    }
 
     return (
         <ProductCardFrame
+            imageContent={imageContent}
             image={product.image}
             name={product.name}
             price={product.price}
             priceFrom={product.priceVaries}
+            wasPrice={product.compareAtPrice}
+            discountPercent={product.discountPercent}
             shop={product.seller}
-            location={product.location}
             verified={product.isVerified}
             open={(content) => (
                 <Link
@@ -130,8 +188,10 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
                 </Link>
             )}
             note={
-                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
-                    {product.rating !== null && (
+                <span className="flex items-center gap-x-2 overflow-hidden text-xs whitespace-nowrap">
+                    {product.rating === null ? (
+                        <span className="text-muted-ink">No reviews yet</span>
+                    ) : (
                         <span className="flex items-center gap-0.5 text-ink">
                             <Star
                                 aria-hidden="true"
@@ -155,6 +215,55 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
                     )}
                 </span>
             }
+            footer={
+                canQuickAdd ? (
+                    <button
+                        type="button"
+                        aria-label={`Add ${product.name} to cart`}
+                        onClick={() =>
+                            send(
+                                '/cart',
+                                {
+                                    product_id: product.id,
+                                    // A minimum order goes in at that amount.
+                                    quantity: Math.max(1, product.minOrder),
+                                },
+                                () =>
+                                    toast.success('Added to your cart', {
+                                        action: {
+                                            label: 'View cart',
+                                            onClick: () =>
+                                                router.visit('/cart'),
+                                        },
+                                    }),
+                            )
+                        }
+                        className={cartButtonClass}
+                    >
+                        <ShoppingCart aria-hidden="true" className="h-4 w-4" />
+                        Add to cart
+                    </button>
+                ) : (
+                    <Link
+                        href={`/product/${product.id}#options`}
+                        aria-label={
+                            product.inStock
+                                ? `Add ${product.name} to cart: choose a size or colour first`
+                                : `${product.name} is out of stock`
+                        }
+                        className={`${cartButtonClass} ${product.inStock ? '' : 'pointer-events-none opacity-50'}`}
+                        aria-disabled={!product.inStock}
+                    >
+                        {product.inStock && (
+                            <ShoppingCart
+                                aria-hidden="true"
+                                className="h-4 w-4"
+                            />
+                        )}
+                        {product.inStock ? 'Add to cart' : 'Out of stock'}
+                    </Link>
+                )
+            }
             actions={
                 <>
                     <SaveButton
@@ -163,29 +272,6 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
                             send('/wishlist/toggle', { product_id: product.id })
                         }
                     />
-                    {canQuickAdd && (
-                        // Anchored to the bottom edge of the square image.
-                        <div className="pointer-events-none absolute inset-x-0 top-0 aspect-square">
-                            <button
-                                type="button"
-                                aria-label={`Add ${product.name} to cart`}
-                                onClick={() =>
-                                    send('/cart', {
-                                        product_id: product.id,
-                                        quantity: 1,
-                                    })
-                                }
-                                className={`${cardActionClass} pointer-events-auto right-0.5 bottom-0.5`}
-                            >
-                                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand text-white shadow-sm">
-                                    <Plus
-                                        aria-hidden="true"
-                                        className="h-5 w-5"
-                                    />
-                                </span>
-                            </button>
-                        </div>
-                    )}
                 </>
             }
         />
@@ -195,9 +281,49 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
 export const productGridClass =
     'grid grid-cols-2 gap-x-2.5 gap-y-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5 min-[90rem]:grid-cols-6';
 
-export function ProductGrid({ products }: { products: ProductCardData[] }) {
+/** Same size as a ProductCard, shown while a list of products loads. */
+export function ProductCardSkeleton() {
     return (
-        <div className={productGridClass}>
+        <div
+            aria-hidden="true"
+            className="flex flex-col overflow-hidden rounded-xl border border-line bg-white"
+        >
+            <Skeleton className="aspect-square w-full rounded-none bg-page" />
+            <div className="space-y-1.5 p-2.5">
+                <Skeleton className="h-3.5 w-full bg-page" />
+                <Skeleton className="h-3.5 w-2/3 bg-page" />
+                <Skeleton className="h-5 w-1/2 bg-page" />
+                <Skeleton className="h-3 w-3/4 bg-page" />
+            </div>
+        </div>
+    );
+}
+
+export function ProductGridSkeleton({
+    count = 12,
+    className = productGridClass,
+}: {
+    count?: number;
+    className?: string;
+}) {
+    return (
+        <div role="status" aria-label="Loading products" className={className}>
+            {Array.from({ length: count }, (_, index) => (
+                <ProductCardSkeleton key={index} />
+            ))}
+        </div>
+    );
+}
+
+export function ProductGrid({
+    products,
+    className = productGridClass,
+}: {
+    products: ProductCardData[];
+    className?: string;
+}) {
+    return (
+        <div className={className}>
             {products.map((product) => (
                 <ProductCard key={product.id} product={product} />
             ))}

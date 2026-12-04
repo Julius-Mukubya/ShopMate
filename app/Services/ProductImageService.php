@@ -46,6 +46,21 @@ class ProductImageService
         ]);
     }
 
+    /**
+     * A shop logo: re-encoded like product photos, at most $max pixels on its
+     * longest side. Returns the stored path on the catalogue disk.
+     */
+    public function storeLogo(UploadedFile $file, int $sellerId, int $max = 320): string
+    {
+        $extension = function_exists('imagewebp') ? 'webp' : 'jpg';
+        $path = "logos/{$sellerId}/".Str::random(32).".{$extension}";
+        $image = $this->fit($this->decode($file), $max);
+
+        Storage::disk((string) config('catalog.images.disk', 'public'))->put($path, $this->encode($image, $extension), 'public');
+
+        return $path;
+    }
+
     public function delete(ProductImage $image): void
     {
         Storage::disk($image->disk)->delete([$image->path, $image->thumbnail_path]);

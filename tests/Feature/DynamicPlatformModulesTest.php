@@ -28,6 +28,11 @@ class DynamicPlatformModulesTest extends TestCase
             'status' => ProductStatus::Approved,
         ]);
 
+        // The homepage only shows products with a photo.
+        $product->images()->create([
+            'path' => 'products/x/a.webp', 'thumbnail_path' => 'products/x/a-thumb.webp',
+            'disk' => 'public', 'is_primary' => true, 'position' => 0,
+        ]);
         $this->assertNotNull($product->slug);
 
         $this->get(route('home'))

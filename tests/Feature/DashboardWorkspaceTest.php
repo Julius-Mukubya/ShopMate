@@ -122,6 +122,21 @@ class DashboardWorkspaceTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_admin_overview_has_a_two_week_sales_trend_and_opens_on_a_section(): void
+    {
+        $admin = $this->userWithRole(UserRole::Superadmin);
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard', ['section' => 'orders']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/dashboard')
+                ->where('initialSection', 'Orders')
+                ->has('salesTrend', 14)
+                ->where('salesTrend.13.date', now()->toDateString())
+                ->where('salesTrend.13.amount', 0)
+                ->has('orderStatusCounts'));
+    }
+
     private function userWithRole(UserRole $role): User
     {
         $user = User::factory()->create();

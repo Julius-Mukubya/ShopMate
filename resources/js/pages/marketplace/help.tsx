@@ -35,7 +35,7 @@ const faqs = [
     {
         category: 'Sellers',
         question: 'How do I start selling on ShopMate?',
-        answer: 'Sign up or open the Seller Dashboard to set up your storefront, list products, set broker markup limits, and track orders.',
+        answer: 'Open Sell on ShopMate, sign in or create an account, and send your shop details for review. Creating an account does not activate selling. Once selling access is enabled, the same link opens your Seller Dashboard to manage your store and products.',
     },
     {
         category: 'Orders & Support',
@@ -66,8 +66,8 @@ const quickLinks = [
     },
     {
         title: 'Sell on ShopMate',
-        description: 'Manage your store, products, and payouts.',
-        href: '/seller/dashboard',
+        description: 'Request selling access or open your seller dashboard.',
+        href: '/sell',
         icon: Store,
     },
 ];
@@ -91,12 +91,21 @@ export default function HelpCenterPage() {
         <StorefrontPageLayout>
             <Head title="Help Center — ShopMate" />
 
-            <section className="border-b border-gray-200 bg-gray-100 py-12 sm:py-16">
-                <div className="mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
-                    <h1 className="text-2xl font-bold text-gray-900 sm:text-4xl">
+            <section className="relative overflow-hidden border-b border-gray-200 bg-gray-800 py-12 sm:py-16">
+                <img
+                    src="/images/photos/pages/help.jpg"
+                    alt=""
+                    width={1280}
+                    height={480}
+                    className="absolute inset-0 h-full w-full object-cover"
+                />
+                {/* Darkens the photo so the white text stays readable. */}
+                <div className="absolute inset-0 bg-gray-900/65" />
+                <div className="relative mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
+                    <h1 className="text-2xl font-bold text-white sm:text-4xl">
                         ShopMate Help Center
                     </h1>
-                    <p className="mt-2 text-sm text-gray-600 sm:text-base">
+                    <p className="mt-2 text-sm text-white/90 sm:text-base">
                         Find answers about orders, Mobile Money payments,
                         sourcing requests, and brokering.
                     </p>
@@ -108,7 +117,7 @@ export default function HelpCenterPage() {
                             onChange={(e) => setQuery(e.target.value)}
                             placeholder="Search help topics (e.g. MoMo, delivery, broker)..."
                             aria-label="Search help topics"
-                            className="w-full rounded-lg border border-gray-300 bg-white py-3 pr-4 pl-10 text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                            className="w-full rounded-lg border border-gray-300 bg-white py-3 pr-4 pl-10 text-sm shadow-lg focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                         />
                     </div>
                 </div>
