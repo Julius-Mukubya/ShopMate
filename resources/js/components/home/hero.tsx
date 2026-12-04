@@ -1,6 +1,12 @@
 import { Link } from '@inertiajs/react';
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useRef, useState } from 'react';
+import {
+    ArrowRight,
+    ChevronLeft,
+    ChevronRight,
+    Pause,
+    Play,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { bannersAt } from '@/data/home/hero-content';
 import type { PromoBanner } from '@/data/home/hero-content';
 
@@ -77,11 +83,68 @@ function Slide({
     );
 }
 
-/** The large banner. Swipeable, never moves by itself. */
+/** Time each slide stays, and how long after a touch before it moves on. */
+const SLIDE_MS = 5000;
+const RESUME_MS = 8000;
+
+/**
+ * The large banner. It moves on every five seconds; it stops while the pointer
+ * or focus is on it, after a swipe or tap, when the tab is hidden, and when the
+ * visitor pauses it. With reduced motion it does not move by itself.
+ */
 function HeroCarousel() {
     const slides = bannersAt('carousel');
     const track = useRef<HTMLUListElement>(null);
     const [index, setIndex] = useState(0);
+    const [paused, setPaused] = useState(false);
+    // Paused by the visitor's pointer, focus or touch (not by the button).
+    const [held, setHeld] = useState(false);
+    const [hidden, setHidden] = useState(false);
+    const [still, setStill] = useState(false);
+    const resume = useRef<number>(0);
+    const playing = !paused && !held && !hidden && !still;
+
+    useEffect(() => {
+        const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const update = () => setStill(query.matches);
+        const visibility = () => setHidden(document.hidden);
+        update();
+        query.addEventListener('change', update);
+        document.addEventListener('visibilitychange', visibility);
+
+        return () => {
+            query.removeEventListener('change', update);
+            document.removeEventListener('visibilitychange', visibility);
+            window.clearTimeout(resume.current);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!playing) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => show(index + 1), SLIDE_MS);
+
+        return () => window.clearTimeout(timer);
+        // show only reads the track and the slide count.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [playing, index]);
+
+    // A touch holds the carousel, then lets it go on again a while later.
+    const touched = () => {
+        window.clearTimeout(resume.current);
+        setHeld(true);
+        resume.current = window.setTimeout(() => setHeld(false), RESUME_MS);
+    };
+    const hold = () => {
+        window.clearTimeout(resume.current);
+        setHeld(true);
+    };
+    const release = () => {
+        window.clearTimeout(resume.current);
+        setHeld(false);
+    };
 
     const show = (next: number) => {
         const element = track.current;
@@ -98,6 +161,20 @@ function HeroCarousel() {
     return (
         <section
             aria-label="Featured"
+            aria-roledescription="carousel"
+            onPointerEnter={(event) => {
+                if (event.pointerType === 'mouse') {
+                    hold();
+                }
+            }}
+            onPointerLeave={(event) => {
+                if (event.pointerType === 'mouse') {
+                    release();
+                }
+            }}
+            onFocus={hold}
+            onBlur={release}
+            onTouchStart={touched}
             className="relative h-40 min-w-0 overflow-hidden rounded-xl sm:h-44 md:h-64 lg:h-75"
         >
             <ul
@@ -126,7 +203,10 @@ function HeroCarousel() {
             <button
                 type="button"
                 aria-label="Previous slide"
-                onClick={() => show(index - 1)}
+                onClick={() => {
+                    touched();
+                    show(index - 1);
+                }}
                 className={`${arrow} left-3`}
             >
                 <ChevronLeft aria-hidden="true" className="h-5 w-5" />
@@ -134,19 +214,48 @@ function HeroCarousel() {
             <button
                 type="button"
                 aria-label="Next slide"
-                onClick={() => show(index + 1)}
+                onClick={() => {
+                    touched();
+                    show(index + 1);
+                }}
                 className={`${arrow} right-3`}
             >
                 <ChevronRight aria-hidden="true" className="h-5 w-5" />
             </button>
             <div className="absolute right-2 bottom-1.5 z-20 flex rounded-full bg-black/25 px-1 md:right-auto md:left-1/2 md:-translate-x-1/2">
+                {!still && (
+                    <button
+                        type="button"
+                        aria-label={
+                            paused ? 'Play slideshow' : 'Pause slideshow'
+                        }
+                        aria-pressed={paused}
+                        onClick={() => setPaused((value) => !value)}
+                        className="flex h-5 w-5 items-center justify-center text-white"
+                    >
+                        {paused ? (
+                            <Play
+                                aria-hidden="true"
+                                className="h-3 w-3 fill-current"
+                            />
+                        ) : (
+                            <Pause
+                                aria-hidden="true"
+                                className="h-3 w-3 fill-current"
+                            />
+                        )}
+                    </button>
+                )}
                 {slides.map((banner, i) => (
                     <button
                         key={banner.id}
                         type="button"
                         aria-label={`Show slide ${i + 1}`}
                         aria-current={i === index}
-                        onClick={() => show(i)}
+                        onClick={() => {
+                            touched();
+                            show(i);
+                        }}
                         className="flex h-5 w-5 items-center justify-center"
                     >
                         <span

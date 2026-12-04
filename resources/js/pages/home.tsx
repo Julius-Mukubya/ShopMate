@@ -1,7 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
-import { CategoryGrid } from '@/components/home/categories';
 import CampaignCards from '@/components/home/campaigns';
 import CategoryGroups from '@/components/home/category-groups';
 import type { CategoryGroup } from '@/components/home/category-groups';
@@ -20,7 +19,6 @@ import Carousel from '@/components/marketplace/carousel';
 import ProductCard from '@/components/marketplace/product-card';
 import StorefrontFooter from '@/components/storefront-footer';
 import StorefrontHeader from '@/components/storefront-header';
-import { mobileCategories } from '@/data/home/home-content';
 import { previewMarketplace } from '@/data/preview/preview-marketplace';
 import type { CampaignCardData } from '@/lib/campaigns';
 import type { ProductCardData, RequestData } from '@/lib/shop';
@@ -87,7 +85,7 @@ export default function Home({
                 />
             </Head>
             <div className="min-h-screen bg-page text-ink">
-                <StorefrontHeader showLocation />
+                <StorefrontHeader />
                 {/* Wide gaps between sections keep the page calm. */}
                 <main className="mx-auto flex max-w-[1440px] flex-col gap-12 px-3.5 pt-3 pb-12 md:px-6 md:pt-5 lg:gap-16 lg:px-8">
                     <h1 className="sr-only">Shop on Aire</h1>
@@ -95,11 +93,6 @@ export default function Home({
                     <div className="flex flex-col gap-4">
                         <Hero />
                         <MarketplaceShortcuts />
-                        {/* Phones and tablets: categories in a sideways row. */}
-                        <CategoryGrid
-                            tiles={mobileCategories}
-                            className="rounded-xl bg-white p-2 lg:hidden"
-                        />
                     </div>
 
                     {preview && <PreviewBanner />}

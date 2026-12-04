@@ -23,7 +23,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
 
 type Props = {
     signedIn: boolean;
@@ -356,12 +355,10 @@ export default function SellPage({
                                     )}
                                     <Button
                                         type="submit"
-                                        disabled={form.processing}
+                                        loading={form.processing}
                                         className="min-h-11 w-full"
                                     >
-                                        {form.processing ? (
-                                            <Spinner />
-                                        ) : (
+                                        {!form.processing && (
                                             <CheckCircle2 aria-hidden="true" />
                                         )}
                                         {form.processing

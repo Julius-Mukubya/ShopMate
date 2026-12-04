@@ -22,6 +22,7 @@ use App\Http\Controllers\OrderHistoryController;
 use App\Http\Controllers\PayoutController;
 use App\Http\Controllers\ProductCatalogController;
 use App\Http\Controllers\ProductReviewController;
+use App\Http\Controllers\SearchSuggestionsController;
 use App\Http\Controllers\Seller\BrokerApplicationController as SellerBrokerApplicationController;
 use App\Http\Controllers\Seller\BrokerSettingsController as SellerBrokerSettingsController;
 use App\Http\Controllers\Seller\CampaignController as SellerCampaignController;
@@ -60,6 +61,7 @@ Route::get('requests/{requestId}', [MarketplacePagesController::class, 'requestD
 Route::get('deals/{campaign}', [CampaignController::class, 'show'])->whereNumber('campaign')->name('campaigns.show');
 Route::get('recently-viewed', [MarketplacePagesController::class, 'viewed'])->name('catalog.viewed');
 Route::get('products', [MarketplacePagesController::class, 'products'])->name('catalog.index');
+Route::get('search/suggestions', SearchSuggestionsController::class)->middleware('throttle:90,1')->name('search.suggestions');
 Route::get('product/{productId}', [MarketplacePagesController::class, 'productDetail'])
     ->whereNumber('productId')
     ->name('catalog.product.show');

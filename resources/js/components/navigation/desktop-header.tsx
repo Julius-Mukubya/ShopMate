@@ -7,7 +7,6 @@ import {
     useInstallApp,
 } from '@/components/navigation/account-links';
 import CategoryMenu from '@/components/navigation/category-menu';
-import LocationSelector from '@/components/navigation/location-selector';
 import MarketplaceSearch from '@/components/navigation/marketplace-search';
 import { CountBadge } from '@/components/navigation/mobile-header';
 import NotificationsButton from '@/components/navigation/notifications-button';
@@ -149,9 +148,6 @@ export default function DesktopHeader({
                     />
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                    <div className="hidden lg:block">
-                        <LocationSelector variant="compact" />
-                    </div>
                     <NotificationsButton />
                     <button
                         type="button"
