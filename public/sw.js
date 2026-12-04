@@ -1,9 +1,12 @@
-const CACHE_NAME = 'shopmate-v1';
+// Renamed with the Aire rebrand so the old cache (and its "S" icons) is deleted.
+const CACHE_NAME = 'aire-v2';
 const OFFLINE_ASSETS = [
     '/',
     '/manifest.webmanifest',
     '/images/logo.svg',
     '/favicon.svg',
+    '/icon-192.png',
+    '/icon-512.png',
 ];
 
 const BYPASS_PREFIXES = [
