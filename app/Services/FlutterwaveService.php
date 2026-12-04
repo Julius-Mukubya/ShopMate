@@ -37,7 +37,7 @@ class FlutterwaveService
                     'name' => $buyer->name,
                 ],
                 'customizations' => [
-                    'title' => 'ShopMate Order '.$order->order_number,
+                    'title' => 'Aire Order '.$order->order_number,
                 ],
                 'meta' => [
                     'order_id' => $order->id,

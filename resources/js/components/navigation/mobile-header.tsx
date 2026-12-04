@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import Logo from '@/components/brand/logo';
 import { ShoppingCart } from 'lucide-react';
 import { useAccount } from '@/components/navigation/account-links';
 import LocationSelector from '@/components/navigation/location-selector';
@@ -32,10 +33,7 @@ export default function MobileHeader({
         <>
             <header className="flex h-14 items-center justify-between bg-white pr-1.5 pl-3.5 md:hidden">
                 <Link href="/" className="flex min-h-11 items-center gap-2">
-                    <img src="/images/logo.svg" alt="" width={30} height={30} />
-                    <span className="text-lg font-bold tracking-tight text-ink">
-                        ShopMate
-                    </span>
+                    <Logo variant="wordmark" height={30} />
                 </Link>
                 <div className="flex items-center">
                     <NotificationsButton />

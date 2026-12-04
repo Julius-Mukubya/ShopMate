@@ -270,7 +270,7 @@ export default function ProductForm({
             <path
                 d="M30 40 L90 40 L120 20 L60 20 Z"
                 fill="#dbeafe"
-                stroke="#2563eb"
+                stroke="#082763"
                 strokeWidth="1.5"
             />
             <rect
@@ -279,13 +279,13 @@ export default function ProductForm({
                 width="60"
                 height="50"
                 fill="#bfdbfe"
-                stroke="#2563eb"
+                stroke="#082763"
                 strokeWidth="1.5"
             />
             <path
                 d="M90 40 L120 20 L120 70 L90 90 Z"
                 fill="#93c5fd"
-                stroke="#2563eb"
+                stroke="#082763"
                 strokeWidth="1.5"
             />
             <text

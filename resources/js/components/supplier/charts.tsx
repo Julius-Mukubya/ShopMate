@@ -106,7 +106,7 @@ export function AreaChart({
     title,
     format,
     axisFormat,
-    color = '#2563eb',
+    color = '#082763',
 }: {
     data: ChartDatum[];
     title: string;
@@ -321,7 +321,7 @@ function thin(values: number[], target: number): number[] {
 /** A tiny trend line for a summary card. */
 export function Sparkline({
     values: all,
-    color = '#2563eb',
+    color = '#082763',
 }: {
     values: number[];
     color?: string;
@@ -466,8 +466,8 @@ export function StackedBars({
     title,
     aLabel,
     bLabel,
-    aColor = '#2563eb',
-    bColor = '#0ea5e9',
+    aColor = '#082763',
+    bColor = '#009afa',
     format,
     axisFormat,
 }: {
@@ -629,7 +629,7 @@ export function StackedBars({
 export function RankBars({
     rows,
     format,
-    color = '#2563eb',
+    color = '#082763',
 }: {
     rows: { label: string; value: number; note?: string }[];
     format: (value: number) => string;

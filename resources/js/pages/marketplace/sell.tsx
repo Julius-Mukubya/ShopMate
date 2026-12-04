@@ -37,7 +37,7 @@ type Props = {
 
 const steps = [
     {
-        title: 'Use your ShopMate account',
+        title: 'Use your Aire account',
         description:
             'Sign in or create an account. Keep your shopping and selling in one place.',
     },
@@ -90,7 +90,7 @@ export default function SellPage({
 
     return (
         <StorefrontPageLayout>
-            <Head title="Sell on ShopMate" />
+            <Head title="Sell on Aire" />
             <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
                 <Breadcrumb>
                     <BreadcrumbList>
@@ -101,7 +101,7 @@ export default function SellPage({
                         </BreadcrumbItem>
                         <BreadcrumbSeparator />
                         <BreadcrumbItem>
-                            <BreadcrumbPage>Sell on ShopMate</BreadcrumbPage>
+                            <BreadcrumbPage>Sell on Aire</BreadcrumbPage>
                         </BreadcrumbItem>
                     </BreadcrumbList>
                 </Breadcrumb>
@@ -131,9 +131,8 @@ export default function SellPage({
                             Your shop. More possibilities.
                         </h1>
                         <p className="mt-4 max-w-lg text-base leading-relaxed text-gray-600">
-                            Bring your products to ShopMate and manage your
-                            store, listings, and orders from one seller
-                            dashboard.
+                            Bring your products to Aire and manage your store,
+                            listings, and orders from one seller dashboard.
                         </p>
                     </section>
 
@@ -151,7 +150,7 @@ export default function SellPage({
                                 </h2>
                                 <p className="mt-3 text-sm leading-relaxed text-gray-600">
                                     Sign in to send your shop details. New to
-                                    ShopMate? Choose Sign up on the next screen,
+                                    Aire? Choose Sign up on the next screen,
                                     then we’ll bring you back here.
                                 </p>
                                 <Button

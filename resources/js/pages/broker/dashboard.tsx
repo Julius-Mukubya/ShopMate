@@ -238,7 +238,7 @@ export default function BrokerDashboard({
                 activeTab === 'Overview' ? `Broker · ${brokerEmail}` : undefined
             }
         >
-            <Head title="Broker dashboard — ShopMate" />
+            <Head title="Broker dashboard — Aire" />
             <div className="space-y-6">
                 {activeTab === 'Overview' && (
                     <div className="space-y-6">

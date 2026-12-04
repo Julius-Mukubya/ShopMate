@@ -32,7 +32,7 @@ class CreateAdmin extends Command
 
         $user = User::query()->firstOrNew(['email' => $email]);
         $user->forceFill([
-            'name' => $user->name ?: 'ShopMate Superadmin',
+            'name' => $user->name ?: 'Aire Superadmin',
             'password' => $password,
             'role' => UserRole::Superadmin,
             'email_verified_at' => $user->email_verified_at ?? now(),

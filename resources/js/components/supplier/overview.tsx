@@ -48,8 +48,8 @@ export type LiveFigures = {
     reviews: number;
 };
 
-const BLUE = '#2563eb';
-const SKY = '#0ea5e9';
+const BLUE = '#082763';
+const SKY = '#009afa';
 
 const statusStyle: Record<
     OrderStatusKey,

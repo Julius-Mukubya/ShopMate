@@ -58,7 +58,7 @@ export default function RequestDetailPage({ dbRequest }: Props) {
 
     return (
         <StorefrontPageLayout>
-            <Head title={`${dbRequest.title} — ShopMate`} />
+            <Head title={`${dbRequest.title} — Aire`} />
             <div className="mx-auto max-w-3xl space-y-4 px-4 py-5">
                 <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
                     {banner && (

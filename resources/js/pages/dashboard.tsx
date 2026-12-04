@@ -57,7 +57,7 @@ export default function Dashboard({ role, orders = [] }: Props) {
             <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 text-neutral-900 sm:p-6 dark:text-neutral-100">
                 <header className="space-y-2">
                     <p className="text-sm font-medium tracking-wide text-neutral-500 uppercase">
-                        ShopMate workspace
+                        Aire workspace
                     </p>
                     <h1 className="text-3xl font-semibold">Dashboard</h1>
                     <p className="text-sm text-neutral-600 dark:text-neutral-400">

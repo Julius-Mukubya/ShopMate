@@ -24,7 +24,7 @@ return [
     'africastalking' => [
         'username' => env('AFRICASTALKING_USERNAME'),
         'api_key' => env('AFRICASTALKING_API_KEY'),
-        // A registered sender ID such as "ShopMate"; empty uses the default.
+        // A registered sender ID such as "Aire"; empty uses the default.
         'from' => env('AFRICASTALKING_FROM'),
     ],
 

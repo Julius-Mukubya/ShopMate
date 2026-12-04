@@ -31,23 +31,23 @@
         </style>
 
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-        <link rel="icon" href="/images/logo.svg" type="image/svg+xml">
-        <link rel="apple-touch-icon" href="/images/logo.svg">
+        <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
         <link rel="manifest" href="/manifest.webmanifest">
-        <meta name="theme-color" content="#2563eb">
+        <meta name="theme-color" content="#082763">
         @if (config('app.release'))<meta name="release" content="{{ config('app.release') }}">@endif
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-        <meta name="apple-mobile-web-app-title" content="ShopMate">
+        <meta name="apple-mobile-web-app-title" content="Aire">
 
-        <meta name="description" content="ShopMate — Uganda's multi-vendor marketplace connecting customers, verified suppliers, and brokers.">
+        <meta name="description" content="Aire — Everything within reach. Discover products and shop from independent businesses across Uganda.">
         <meta property="og:type" content="website">
-        <meta property="og:site_name" content="ShopMate">
-        <meta property="og:title" content="ShopMate — Uganda's Marketplace">
+        <meta property="og:site_name" content="Aire">
+        <meta property="og:title" content="Aire — Everything within reach.">
         <meta property="og:description" content="Buy, sell, and broker products across Uganda with verified suppliers and secure Flutterwave checkout.">
         <meta property="og:image" content="{{ asset('images/hero-market.jpg') }}">
         <meta name="twitter:card" content="summary_large_image">
-        <meta name="twitter:title" content="ShopMate — Uganda's Marketplace">
+        <meta name="twitter:title" content="Aire — Everything within reach.">
         <meta name="twitter:description" content="Buy, sell, and broker products across Uganda with verified suppliers and secure Flutterwave checkout.">
         <meta name="twitter:image" content="{{ asset('images/hero-market.jpg') }}">
 
@@ -56,7 +56,7 @@
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         <x-inertia::head>
-            <title>{{ config('app.name', 'ShopMate') }}</title>
+            <title>{{ config('app.name', 'Aire') }}</title>
         </x-inertia::head>
     </head>
     {{-- The shop is designed light. Only the Settings pages, where the appearance

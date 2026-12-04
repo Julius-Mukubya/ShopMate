@@ -10,7 +10,7 @@ class AssignUserRole extends Command
 {
     protected $signature = 'shopmate:assign-role {email} {role}';
 
-    protected $description = 'Assign a ShopMate role to an existing account from the command line.';
+    protected $description = 'Assign a Aire role to an existing account from the command line.';
 
     public function handle(): int
     {

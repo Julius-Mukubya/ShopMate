@@ -216,7 +216,7 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
 
     return (
         <StorefrontPageLayout hasMobileActions>
-            <Head title={`${product.name} — ShopMate`} />
+            <Head title={`${product.name} — Aire`} />
             <div className="mx-auto max-w-[1280px] px-4 pt-5 pb-24 sm:px-6 sm:pt-6 md:pb-4 lg:px-8">
                 <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
                     <Breadcrumb>
