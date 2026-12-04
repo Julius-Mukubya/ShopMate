@@ -143,6 +143,7 @@ export default function DesktopHeader({
     const cartOpen = useMiniCart();
     const install = useInstallApp();
     const path = usePage().url.split(/[?#]/)[0];
+    const isCartPage = path.replace(/\/+$/, '') === '/cart';
 
     return (
         <header className="sticky top-0 z-40 hidden border-b border-line bg-white md:block">
@@ -178,53 +179,55 @@ export default function DesktopHeader({
                     <AccountMenu />
                 </div>
             </div>
-            <div className="border-t border-line">
-                <nav
-                    aria-label="Shopping"
-                    className="mx-auto flex h-11 max-w-[1440px] items-center gap-1 px-4 text-sm font-medium lg:px-6"
-                >
-                    <CategoryMenu />
-                    {secondary.map((item) => (
-                        <Link
-                            key={item.href}
-                            href={item.href}
-                            aria-current={
-                                path === item.href ? 'page' : undefined
-                            }
-                            className="flex h-9 items-center rounded-lg px-2.5 text-ink hover:bg-page aria-[current=page]:text-brand"
-                        >
-                            {item.label}
-                        </Link>
-                    ))}
-                    <div className="ml-auto flex items-center gap-1">
-                        {install && (
-                            <button
-                                type="button"
-                                onClick={install}
-                                className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-muted-ink hover:bg-page"
+            {!isCartPage && (
+                <div className="border-t border-line">
+                    <nav
+                        aria-label="Shopping"
+                        className="mx-auto flex h-11 max-w-[1440px] items-center gap-1 px-4 text-sm font-medium lg:px-6"
+                    >
+                        <CategoryMenu />
+                        {secondary.map((item) => (
+                            <Link
+                                key={item.href}
+                                href={item.href}
+                                aria-current={
+                                    path === item.href ? 'page' : undefined
+                                }
+                                className="flex h-9 items-center rounded-lg px-2.5 text-ink hover:bg-page aria-[current=page]:text-brand"
                             >
-                                <Download
-                                    aria-hidden="true"
-                                    className="h-4 w-4"
-                                />
-                                Install Aire
-                            </button>
-                        )}
-                        <Link
-                            href="/help"
-                            className="hidden h-9 items-center rounded-lg px-2.5 text-muted-ink hover:bg-page lg:flex"
-                        >
-                            Help
-                        </Link>
-                        <Link
-                            href={sellHref}
-                            className="flex h-9 items-center rounded-lg px-2.5 text-muted-ink hover:bg-page"
-                        >
-                            Sell on Aire
-                        </Link>
-                    </div>
-                </nav>
-            </div>
+                                {item.label}
+                            </Link>
+                        ))}
+                        <div className="ml-auto flex items-center gap-1">
+                            {install && (
+                                <button
+                                    type="button"
+                                    onClick={install}
+                                    className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-muted-ink hover:bg-page"
+                                >
+                                    <Download
+                                        aria-hidden="true"
+                                        className="h-4 w-4"
+                                    />
+                                    Install Aire
+                                </button>
+                            )}
+                            <Link
+                                href="/help"
+                                className="hidden h-9 items-center rounded-lg px-2.5 text-muted-ink hover:bg-page lg:flex"
+                            >
+                                Help
+                            </Link>
+                            <Link
+                                href={sellHref}
+                                className="flex h-9 items-center rounded-lg px-2.5 text-muted-ink hover:bg-page"
+                            >
+                                Sell on Aire
+                            </Link>
+                        </div>
+                    </nav>
+                </div>
+            )}
         </header>
     );
 }

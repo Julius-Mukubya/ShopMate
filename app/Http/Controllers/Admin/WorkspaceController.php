@@ -14,6 +14,7 @@ use App\Models\Product;
 use App\Models\SupplierApplication;
 use App\Models\SupportCase;
 use App\Models\User;
+use App\Support\AdminPeople;
 use App\Support\SalesTrend;
 use App\Support\SupplierDocuments;
 use Illuminate\Http\Request;
@@ -49,7 +50,7 @@ class WorkspaceController extends Controller
 
         $moderationProducts = in_array($workspace, ['Superadmin', 'Operations'], true)
             ? Product::query()
-                ->with(['seller:id,name,email', 'images'])
+                ->with(['seller:id,name,email,role,can_sell,suspended_at', 'images'])
                 ->whereNull('archived_at')
                 ->where('status', ProductStatus::PendingReview)
                 ->oldest()
@@ -81,7 +82,7 @@ class WorkspaceController extends Controller
         ];
 
         $recentOrders = Order::query()
-            ->with(['buyer:id,name', 'seller:id,name', 'broker:id,name'])
+            ->with(['buyer:id,name', 'seller:id,name,role,can_sell,suspended_at', 'broker:id,name,role,can_broker,suspended_at'])
             ->latest()
             ->limit(25)
             ->get()
@@ -134,7 +135,7 @@ class WorkspaceController extends Controller
             ->all();
 
         $dbSupportCases = SupportCase::query()
-            ->with('user:id,name,email')
+            ->with('user')
             ->latest()
             ->get()
             ->map(fn (SupportCase $case): array => [
@@ -144,6 +145,13 @@ class WorkspaceController extends Controller
                 ...(in_array($workspace, ['Superadmin', 'Support'], true) ? [
                     'customerEmail' => $case->user->email,
                     'message' => $case->message,
+                ] : []),
+                // A seller access request can be approved straight from the case.
+                ...($workspace === 'Superadmin' && $case->subject === 'Seller access request' ? [
+                    'userId' => $case->user->id,
+                    'userCanSell' => $case->user->canSell(),
+                    'requestedShop' => self::line($case->message, 'Shop name'),
+                    'requestedLocation' => self::line($case->message, 'Location'),
                 ] : []),
                 'orderId' => $case->order_id ? (string) $case->order_id : null,
                 'priority' => $case->priority === 'high' ? 'High' : 'Normal',
@@ -207,6 +215,7 @@ class WorkspaceController extends Controller
                 'support' => 'Support',
                 'suppliers' => 'Supplier applications',
                 'settings' => 'Settings',
+                'activity' => 'Activity',
                 default => 'Overview',
             },
             'moderationProducts' => $moderationProducts,
@@ -226,6 +235,20 @@ class WorkspaceController extends Controller
                 : [],
             'salesTrend' => $salesTrend,
             'orderStatusCounts' => $orderStatusCounts,
+            'people' => in_array($workspace, ['Superadmin', 'Operations'], true)
+                ? AdminPeople::list($request, $user)
+                : null,
+            'activity' => $workspace === 'Superadmin' ? AdminPeople::activity() : [],
         ]);
+    }
+
+    /** The value after "Label: " in a request message, if any. */
+    private static function line(string $message, string $label): ?string
+    {
+        if (preg_match('/^'.preg_quote($label, '/').':\s*(.+)$/mu', $message, $match) !== 1) {
+            return null;
+        }
+
+        return trim($match[1]) ?: null;
     }
 }

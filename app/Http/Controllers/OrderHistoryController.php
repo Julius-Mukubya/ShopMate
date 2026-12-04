@@ -16,7 +16,7 @@ class OrderHistoryController extends Controller
         abort_unless($user instanceof User, 403);
 
         $orders = Order::query()
-            ->with(['product:id,name,slug', 'product.primaryImage', 'seller:id,name', 'broker:id,name'])
+            ->with(['product:id,name,slug', 'product.primaryImage', 'seller:id,name,role,can_sell,suspended_at', 'broker:id,name,role,can_broker,suspended_at'])
             ->where('buyer_id', $user->id)
             ->latest()
             ->get()

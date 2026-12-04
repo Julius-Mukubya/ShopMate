@@ -19,7 +19,7 @@ class OperationsModerationController extends Controller
     public function index(): Response
     {
         $products = Product::query()
-            ->with(['seller:id,name,email', 'images'])
+            ->with(['seller:id,name,email,role,can_sell,suspended_at', 'images'])
             ->whereNull('archived_at')
             ->where('status', ProductStatus::PendingReview)
             ->oldest()
@@ -37,7 +37,7 @@ class OperationsModerationController extends Controller
                 'createdAt' => $product->created_at?->toDateString(),
             ])->values(),
             'campaigns' => Campaign::query()
-                ->with(['seller:id,name,email', 'products' => fn ($query) => $query->with('primaryImage')])
+                ->with(['seller:id,name,email,role,can_sell,suspended_at', 'products' => fn ($query) => $query->with('primaryImage')])
                 ->where('status', ProductStatus::PendingReview)
                 ->whereDate('ends_on', '>=', today())
                 ->oldest()

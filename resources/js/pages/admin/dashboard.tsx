@@ -1,10 +1,11 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowRight,
     Banknote,
     CheckCircle2,
     ClipboardCheck,
+    History,
     LayoutDashboard,
     LifeBuoy,
     Settings,
@@ -14,34 +15,45 @@ import {
     Users,
     Wallet,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import type { FormEvent } from 'react';
+import { useState } from 'react';
 import {
     Avatar,
     Badge,
     card,
-    Chips,
     formatDate,
     Notice,
     orderTone,
-    paymentTone,
     roleTone,
     SalesChart,
-    SearchBox,
     SectionHead,
     Stat,
     statusTone,
     Table,
 } from '@/components/workspace/ui';
+import {
+    ActivitySection,
+    ApproveSeller,
+    PeopleSection,
+} from '@/components/admin/people';
+import type { ActivityEntry, People } from '@/components/admin/people';
+import {
+    OrdersSection,
+    PlatformSettings,
+    Review,
+} from '@/components/admin/live';
+import type { LiveOrder, LiveSubmission } from '@/components/admin/live';
+import {
+    SupplierApplicationsSection,
+    VerificationDocuments,
+} from '@/components/admin/supplier-applications';
+import AdminCentre from '@/components/admin-centre/centre';
 import WorkspaceShell from '@/components/workspace/workspace-shell';
 import type { WorkspaceNavItem } from '@/components/workspace/workspace-shell';
 import {
-    buttonClass,
     EmptyState,
     Errors,
     inputClass,
     money,
-    Photo,
     secondaryButtonClass,
 } from '@/lib/shop';
 
@@ -54,29 +66,12 @@ type Section =
     | 'Payouts'
     | 'Supplier applications'
     | 'Support'
-    | 'Settings';
+    | 'Settings'
+    | 'Activity';
 
-type Submission = {
-    id: number;
-    name: string;
-    description: string | null;
-    price: string;
-    sellerName: string;
-    sellerEmail: string;
-    createdAt: string | null;
-    images: string[];
-};
+type Submission = LiveSubmission;
 
-type Order = {
-    id: string;
-    buyer: string;
-    seller: string;
-    total: number;
-    status: string;
-    statusKey: string;
-    paymentStatus: string;
-    createdAt: string | null;
-};
+type Order = LiveOrder;
 
 type Props = {
     workspace: Role;
@@ -113,6 +108,10 @@ type Props = {
         customer: string;
         customerEmail?: string;
         message?: string;
+        userId?: number;
+        userCanSell?: boolean;
+        requestedShop?: string | null;
+        requestedLocation?: string | null;
         orderId: string | null;
         priority: string;
         age: string;
@@ -141,6 +140,10 @@ type Props = {
     };
     salesTrend: { date: string; amount: number }[];
     orderStatusCounts: Record<string, number>;
+    /** Searchable, paged list for Superadmin and Operations. */
+    people: People | null;
+    /** Access changes, for the superadmin only. */
+    activity: ActivityEntry[];
 };
 
 const sections: Record<Role, Section[]> = {
@@ -153,6 +156,7 @@ const sections: Record<Role, Section[]> = {
         'Supplier applications',
         'Support',
         'Settings',
+        'Activity',
     ],
     Operations: [
         'Overview',
@@ -174,6 +178,7 @@ const icons = {
     'Supplier applications': UserCheck,
     Support: LifeBuoy,
     Settings,
+    Activity: History,
 } satisfies Record<Section, unknown>;
 
 /** The ?section= value for each part, so a reload stays on it. */
@@ -186,9 +191,22 @@ const sectionKeys: Record<Section, string> = {
     'Supplier applications': 'suppliers',
     Support: 'support',
     Settings: 'settings',
+    Activity: 'activity',
 };
 
+/**
+ * Superadmins get the full Super Admin Centre. Operations, Support and
+ * Finance keep their focused workspace.
+ */
 export default function AdminDashboard(props: Props) {
+    if (props.workspace === 'Superadmin') {
+        return <AdminCentre live={props} />;
+    }
+
+    return <StaffWorkspace {...props} />;
+}
+
+function StaffWorkspace(props: Props) {
     const available = sections[props.workspace];
     const [section, setSection] = useState<Section>(
         available.includes(props.initialSection as Section)
@@ -286,8 +304,11 @@ export default function AdminDashboard(props: Props) {
                 <OrdersSection orders={props.recentOrders} />
             )}
 
-            {section === 'Users' && (
-                <UsersSection users={props.registeredUsers} />
+            {section === 'Users' && props.people && (
+                <PeopleSection
+                    people={props.people}
+                    canManage={props.workspace === 'Superadmin'}
+                />
             )}
 
             {section === 'Payouts' && (
@@ -405,6 +426,25 @@ export default function AdminDashboard(props: Props) {
                                             )}
                                         </details>
                                     )}
+                                    {item.userId !== undefined && (
+                                        <div className="mt-3">
+                                            <ApproveSeller
+                                                userId={item.userId}
+                                                name={item.customer}
+                                                canSell={
+                                                    item.userCanSell ?? false
+                                                }
+                                                requestedShop={
+                                                    item.requestedShop ?? null
+                                                }
+                                                requestedLocation={
+                                                    item.requestedLocation ??
+                                                    null
+                                                }
+                                                caseId={item.id}
+                                            />
+                                        </div>
+                                    )}
                                 </div>
                                 <select
                                     aria-label={`Status of ${item.subject}`}
@@ -444,6 +484,10 @@ export default function AdminDashboard(props: Props) {
                         />
                     )}
                 </div>
+            )}
+
+            {section === 'Activity' && (
+                <ActivitySection entries={props.activity} />
             )}
         </WorkspaceShell>
     );
@@ -704,525 +748,5 @@ function Overview({
                 </section>
             </div>
         </div>
-    );
-}
-
-const orderFilters = [
-    { value: 'all', label: 'All' },
-    { value: 'pending_payment', label: 'Waiting for payment' },
-    { value: 'processing', label: 'Processing' },
-    { value: 'shipped', label: 'Shipped' },
-    { value: 'delivered', label: 'Delivered' },
-    { value: 'problem', label: 'Problems' },
-] as const;
-type OrderFilter = (typeof orderFilters)[number]['value'];
-
-function OrdersSection({ orders }: { orders: Order[] }) {
-    const [filter, setFilter] = useState<OrderFilter>('all');
-    const [query, setQuery] = useState('');
-    const matches = (order: Order, value: OrderFilter) =>
-        value === 'all' ||
-        (value === 'problem'
-            ? ['needs_attention', 'disputed', 'cancelled'].includes(
-                  order.statusKey,
-              )
-            : order.statusKey === value);
-    const shown = useMemo(() => {
-        const q = query.trim().toLowerCase();
-        return orders.filter(
-            (order) =>
-                matches(order, filter) &&
-                (q === '' ||
-                    `${order.id} ${order.buyer} ${order.seller}`
-                        .toLowerCase()
-                        .includes(q)),
-        );
-    }, [orders, filter, query]);
-
-    return (
-        <div className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <Chips
-                    value={filter}
-                    onChange={setFilter}
-                    options={orderFilters.map((option) => ({
-                        ...option,
-                        count: orders.filter((order) =>
-                            matches(order, option.value),
-                        ).length,
-                    }))}
-                />
-                <SearchBox
-                    value={query}
-                    onChange={setQuery}
-                    label="Search orders"
-                />
-            </div>
-            <p className="text-xs text-muted-ink">
-                The latest {orders.length} orders.
-            </p>
-            {shown.length === 0 ? (
-                <EmptyState title="No orders match" />
-            ) : (
-                <Table
-                    head={[
-                        'Order',
-                        'Buyer',
-                        'Shop',
-                        'Total',
-                        'Payment',
-                        'Status',
-                        'Date',
-                    ]}
-                    rows={shown.map((order) => [
-                        <span
-                            key="id"
-                            className="font-medium whitespace-nowrap"
-                        >
-                            {order.id}
-                        </span>,
-                        order.buyer,
-                        <span key="s" className="text-muted-ink">
-                            {order.seller}
-                        </span>,
-                        <span
-                            key="t"
-                            className="font-semibold whitespace-nowrap"
-                        >
-                            {money(order.total)}
-                        </span>,
-                        <Badge key="p" tone={paymentTone(order.paymentStatus)}>
-                            {order.paymentStatus.charAt(0).toUpperCase() +
-                                order.paymentStatus.slice(1)}
-                        </Badge>,
-                        <Badge key="st" tone={orderTone(order.statusKey)}>
-                            {order.status}
-                        </Badge>,
-                        <span
-                            key="d"
-                            className="whitespace-nowrap text-muted-ink"
-                        >
-                            {formatDate(order.createdAt)}
-                        </span>,
-                    ])}
-                    phone={shown.map((order) => (
-                        <div key={order.id} className="space-y-2">
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                    <p className="truncate font-semibold">
-                                        {order.buyer}
-                                    </p>
-                                    <p className="truncate text-xs text-muted-ink">
-                                        {order.id} · {order.seller}
-                                    </p>
-                                </div>
-                                <span className="shrink-0 font-bold">
-                                    {money(order.total)}
-                                </span>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                                <Badge tone={orderTone(order.statusKey)}>
-                                    {order.status}
-                                </Badge>
-                                {order.statusKey !== 'pending_payment' && (
-                                    <Badge
-                                        tone={paymentTone(order.paymentStatus)}
-                                    >
-                                        Payment {order.paymentStatus}
-                                    </Badge>
-                                )}
-                                <span className="ml-auto text-xs text-muted-ink">
-                                    {formatDate(order.createdAt)}
-                                </span>
-                            </div>
-                        </div>
-                    ))}
-                />
-            )}
-        </div>
-    );
-}
-
-function UsersSection({ users }: { users: Props['registeredUsers'] }) {
-    const [role, setRole] = useState('all');
-    const [query, setQuery] = useState('');
-    const roles = [
-        ...new Map(users.map((user) => [user.roleKey, user.role])).entries(),
-    ];
-    const shown = users.filter((user) => {
-        const q = query.trim().toLowerCase();
-        return (
-            (role === 'all' || user.roleKey === role) &&
-            (q === '' ||
-                `${user.name} ${user.email ?? ''}`.toLowerCase().includes(q))
-        );
-    });
-
-    return (
-        <div className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <Chips
-                    value={role}
-                    onChange={setRole}
-                    options={[
-                        {
-                            value: 'all',
-                            label: 'Everyone',
-                            count: users.length,
-                        },
-                        ...roles.map(([key, name]) => ({
-                            value: key,
-                            label: name,
-                            count: users.filter((user) => user.roleKey === key)
-                                .length,
-                        })),
-                    ]}
-                />
-                <SearchBox
-                    value={query}
-                    onChange={setQuery}
-                    label="Search by name or email"
-                />
-            </div>
-            <p className="text-xs text-muted-ink">
-                The newest {users.length} members.
-            </p>
-            {shown.length === 0 ? (
-                <EmptyState title="Nobody matches" />
-            ) : (
-                <Table
-                    head={['Name', 'Email', 'Role', 'Joined']}
-                    rows={shown.map((user) => [
-                        <span
-                            key="n"
-                            className="flex items-center gap-3 font-medium"
-                        >
-                            <Avatar name={user.name} />
-                            {user.name}
-                        </span>,
-                        <span key="e" className="break-all text-muted-ink">
-                            {user.email ?? '—'}
-                        </span>,
-                        <Badge key="r" tone={roleTone(user.roleKey)}>
-                            {user.role}
-                        </Badge>,
-                        <span
-                            key="j"
-                            className="whitespace-nowrap text-muted-ink"
-                        >
-                            {formatDate(user.joinedAt)}
-                        </span>,
-                    ])}
-                    phone={shown.map((user) => (
-                        <div key={user.id} className="flex items-center gap-3">
-                            <Avatar name={user.name} />
-                            <div className="min-w-0 flex-1">
-                                <p className="truncate font-semibold">
-                                    {user.name}
-                                </p>
-                                <p className="truncate text-xs text-muted-ink">
-                                    {user.email ?? 'No email'} · Joined{' '}
-                                    {formatDate(user.joinedAt)}
-                                </p>
-                            </div>
-                            <Badge tone={roleTone(user.roleKey)}>
-                                {user.role}
-                            </Badge>
-                        </div>
-                    ))}
-                />
-            )}
-        </div>
-    );
-}
-
-function Review({ product }: { product: Submission }) {
-    const form = useForm({ note: '' });
-    const base = `/admin/operations/dashboard/products/${product.id}`;
-    const images = product.images.length ? product.images : [null];
-
-    return (
-        <article className={`${card} p-4 sm:p-5`}>
-            <div className="flex gap-4">
-                <Photo
-                    src={images[0]}
-                    alt={product.name}
-                    className="h-28 w-28 shrink-0 rounded-xl"
-                />
-                <div className="min-w-0 flex-1">
-                    <p className="font-bold">{product.name}</p>
-                    <p className="mt-0.5 text-lg font-bold text-brand">
-                        {money(product.price)}
-                    </p>
-                    <p className="mt-1 truncate text-sm text-muted-ink">
-                        {product.sellerName} · {product.sellerEmail}
-                    </p>
-                    <p className="text-xs text-muted-ink">
-                        Sent {formatDate(product.createdAt)}
-                    </p>
-                </div>
-            </div>
-            {images.length > 1 && (
-                <div className="mt-3 flex gap-2 overflow-x-auto">
-                    {images.slice(1).map((image, index) => (
-                        <Photo
-                            key={image ?? index}
-                            src={image}
-                            alt={product.name}
-                            className="h-16 w-16 shrink-0 rounded-lg"
-                        />
-                    ))}
-                </div>
-            )}
-            {product.description && (
-                <p className="mt-3 line-clamp-4 text-sm whitespace-pre-line text-ink/80">
-                    {product.description}
-                </p>
-            )}
-            <textarea
-                aria-label={`Reason for rejecting ${product.name}`}
-                placeholder="Reason, if you reject it (the seller sees this)"
-                rows={2}
-                value={form.data.note}
-                onChange={(event) => form.setData('note', event.target.value)}
-                className={`${inputClass} mt-3`}
-            />
-            <Errors errors={form.errors} />
-            <div className="mt-3 grid grid-cols-2 gap-2">
-                <button
-                    type="button"
-                    disabled={form.processing}
-                    onClick={() => form.post(`${base}/approve`)}
-                    className={buttonClass}
-                >
-                    Approve
-                </button>
-                <button
-                    type="button"
-                    disabled={form.processing}
-                    onClick={() => form.post(`${base}/reject`)}
-                    className={secondaryButtonClass}
-                >
-                    Reject
-                </button>
-            </div>
-        </article>
-    );
-}
-
-function PlatformSettings({
-    settings,
-}: {
-    settings: Props['dbPlatformSettings'];
-}) {
-    const form = useForm({
-        platform_fee_percent: settings.commission,
-        broker_markup_cap: settings.brokerCap,
-        payout_schedule: settings.payoutSchedule,
-        support_email: settings.supportEmail,
-    });
-    const save = (event: FormEvent) => {
-        event.preventDefault();
-        form.patch('/admin/settings', { preserveScroll: true });
-    };
-    const fields = [
-        [
-            'platform_fee_percent',
-            'Platform fee (%)',
-            'number',
-            'Taken from each paid order.',
-        ],
-        [
-            'broker_markup_cap',
-            'Highest broker markup (%)',
-            'number',
-            'Brokers cannot add more than this.',
-        ],
-        [
-            'payout_schedule',
-            'Payout schedule',
-            'text',
-            'Shown to sellers and brokers.',
-        ],
-        [
-            'support_email',
-            'Support email',
-            'email',
-            'Where shoppers can write to you.',
-        ],
-    ] as const;
-
-    return (
-        <form onSubmit={save} className={`${card} max-w-2xl p-5 sm:p-6`}>
-            <h2 className="font-bold">Marketplace settings</h2>
-            <p className="text-sm text-muted-ink">
-                These apply to every shop on Aire.
-            </p>
-            <div className="mt-5 grid gap-5 sm:grid-cols-2">
-                {fields.map(([field, text, type, hint]) => (
-                    <label key={field} className="block text-sm font-medium">
-                        {text}
-                        <input
-                            required
-                            type={type}
-                            step={type === 'number' ? '0.01' : undefined}
-                            value={form.data[field]}
-                            onChange={(event) =>
-                                form.setData(field, event.target.value)
-                            }
-                            className={`${inputClass} mt-1.5`}
-                        />
-                        <span className="mt-1 block text-xs font-normal text-muted-ink">
-                            {hint}
-                        </span>
-                    </label>
-                ))}
-            </div>
-            <Errors errors={form.errors} />
-            <div className="mt-6 flex items-center gap-3">
-                <button disabled={form.processing} className={buttonClass}>
-                    Save settings
-                </button>
-                {form.recentlySuccessful && (
-                    <p
-                        role="status"
-                        className="text-sm font-medium text-green-700"
-                    >
-                        Saved.
-                    </p>
-                )}
-            </div>
-        </form>
-    );
-}
-
-const applicationTone = (status: string) =>
-    (
-        {
-            submitted: 'blue',
-            changes_requested: 'amber',
-            approved: 'green',
-            rejected: 'red',
-        } as const
-    )[status as 'submitted'] ?? 'grey';
-
-function SupplierApplicationsSection({
-    applications,
-}: {
-    applications: Props['supplierApplications'];
-}) {
-    if (applications.length === 0) {
-        return (
-            <EmptyState title="No supplier applications yet">
-                Applications appear here once someone sends them from Sell on
-                Aire.
-            </EmptyState>
-        );
-    }
-
-    return (
-        <ul className={`${card} divide-y divide-line`}>
-            {applications.map((application) => (
-                <li key={application.id}>
-                    <Link
-                        href={`/admin/supplier-applications/${application.id}`}
-                        className="flex items-center gap-3 p-4 hover:bg-page"
-                    >
-                        <Avatar
-                            name={application.shop ?? application.applicant}
-                        />
-                        <span className="min-w-0 flex-1">
-                            <span className="block truncate font-semibold">
-                                {application.shop ?? 'Unnamed shop'}
-                            </span>
-                            <span className="block truncate text-sm text-muted-ink">
-                                {application.applicant} ·{' '}
-                                {application.reference}
-                                {application.submittedAt
-                                    ? ` · ${formatDate(application.submittedAt)}`
-                                    : ''}
-                            </span>
-                        </span>
-                        <Badge tone={applicationTone(application.status)}>
-                            {application.statusLabel}
-                        </Badge>
-                        <ArrowRight
-                            aria-hidden="true"
-                            className="h-4 w-4 shrink-0 text-muted-ink"
-                        />
-                    </Link>
-                </li>
-            ))}
-        </ul>
-    );
-}
-
-function VerificationDocuments({
-    documents,
-}: {
-    documents: Props['verificationDocuments'];
-}) {
-    const form = useForm({
-        documents: Object.fromEntries(
-            documents.map((document) => [document.type, document.mode]),
-        ) as Record<string, string>,
-    });
-    const save = (event: FormEvent) => {
-        event.preventDefault();
-        form.patch('/admin/settings/documents', { preserveScroll: true });
-    };
-
-    return (
-        <form onSubmit={save} className={`${card} max-w-2xl p-5 sm:p-6`}>
-            <h2 className="font-bold">Verification documents</h2>
-            <p className="text-sm text-muted-ink">
-                Choose which papers suppliers must send. Papers about a
-                registered business are only asked of registered businesses.
-            </p>
-            <ul className="mt-4 divide-y divide-line">
-                {documents.map((document) => (
-                    <li
-                        key={document.type}
-                        className="flex items-center justify-between gap-3 py-3"
-                    >
-                        <label
-                            htmlFor={`doc-${document.type}`}
-                            className="text-sm font-medium"
-                        >
-                            {document.label}
-                        </label>
-                        <select
-                            id={`doc-${document.type}`}
-                            value={form.data.documents[document.type]}
-                            onChange={(event) =>
-                                form.setData('documents', {
-                                    ...form.data.documents,
-                                    [document.type]: event.target.value,
-                                })
-                            }
-                            className={`${inputClass} w-36`}
-                        >
-                            <option value="required">Required</option>
-                            <option value="optional">Optional</option>
-                            <option value="off">Not asked</option>
-                        </select>
-                    </li>
-                ))}
-            </ul>
-            <Errors errors={form.errors} />
-            <div className="mt-5 flex items-center gap-3">
-                <button disabled={form.processing} className={buttonClass}>
-                    Save documents
-                </button>
-                {form.recentlySuccessful && (
-                    <p
-                        role="status"
-                        className="text-sm font-medium text-green-700"
-                    >
-                        Saved.
-                    </p>
-                )}
-            </div>
-        </form>
     );
 }

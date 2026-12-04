@@ -33,7 +33,7 @@ class AuthPage
             'googleEnabled' => GoogleAuthController::enabled(),
             'community' => $shoppers >= self::MIN_SHOPPERS ? [
                 'shoppers' => $shoppers,
-                'shops' => SellerProfile::query()->count(),
+                'shops' => SellerProfile::query()->open()->count(),
                 // First letters only, of the newest shoppers.
                 'initials' => User::query()
                     ->where('role', UserRole::Customer)

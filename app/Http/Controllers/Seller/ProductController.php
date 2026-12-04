@@ -35,7 +35,7 @@ class ProductController extends Controller
         $seller = $this->seller($request);
         $profile = $seller->sellerProfile;
         $orders = Order::query()
-            ->with(['product:id,name', 'buyer:id,name', 'broker:id,name'])
+            ->with(['product:id,name', 'buyer:id,name', 'broker:id,name,role,can_broker,suspended_at'])
             ->where('seller_id', $seller->id)
             ->latest()
             ->limit(100)

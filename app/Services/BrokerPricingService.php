@@ -68,7 +68,13 @@ class BrokerPricingService
     {
         $application = $listing->application;
 
+        $broker = $listing->broker;
+
         if ($listing->status !== BrokerListingStatus::Active
+            || $broker === null
+            || ! $broker->canBroker()
+            || $broker->isSuspended()
+            || ! $product->isPublished()
             || ! $product->is_resellable
             || $application === null
             || $application->status !== BrokerApplicationStatus::Approved

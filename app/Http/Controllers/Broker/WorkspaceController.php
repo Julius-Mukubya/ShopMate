@@ -27,7 +27,7 @@ class WorkspaceController extends Controller
         abort_unless($broker instanceof User, 403);
 
         $applications = BrokerApplication::query()
-            ->with(['seller:id,name,email', 'seller.sellerProfile'])
+            ->with(['seller:id,name,email,role,can_sell,suspended_at', 'seller.sellerProfile'])
             ->where('broker_id', $broker->id)
             ->latest()
             ->get();
@@ -40,6 +40,7 @@ class WorkspaceController extends Controller
         $applicationBySellerId = $applications->keyBy('seller_id');
 
         $openSuppliers = SellerProfile::query()
+            ->open()
             ->with('user:id,name,email')
             ->where('is_accepting_brokers', true)
             ->orderBy('business_name')
@@ -68,7 +69,7 @@ class WorkspaceController extends Controller
         $availableProducts = $approvedSellerIds === []
             ? []
             : Product::query()
-                ->with('seller:id,name')
+                ->with('seller:id,name,role,can_sell,suspended_at')
                 ->whereIn('seller_id', $approvedSellerIds)
                 ->published()
                 ->where('is_resellable', true)
@@ -96,7 +97,7 @@ class WorkspaceController extends Controller
                 ->all();
 
         $listings = BrokerListing::query()
-            ->with(['product:id,name,price,status', 'seller:id,name'])
+            ->with(['product:id,name,price,status', 'seller:id,name,role,can_sell,suspended_at'])
             ->where('broker_id', $broker->id)
             ->latest()
             ->get()
@@ -114,7 +115,7 @@ class WorkspaceController extends Controller
             ->all();
 
         $orders = Order::query()
-            ->with(['product:id,name', 'seller:id,name', 'buyer:id,name'])
+            ->with(['product:id,name', 'seller:id,name,role,can_sell,suspended_at', 'buyer:id,name'])
             ->where('broker_id', $broker->id)
             ->latest()
             ->get()

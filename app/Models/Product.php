@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ProductStatus;
+use App\Enums\UserRole;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -74,13 +75,23 @@ class Product extends Model
     /** Whether buyers may see and order this product. */
     public function isPublished(): bool
     {
-        return $this->status === ProductStatus::Approved && $this->archived_at === null;
+        return $this->status === ProductStatus::Approved
+            && $this->archived_at === null
+            && $this->seller->canSell()
+            && ! $this->seller->isSuspended();
     }
 
     /** @param Builder<Product> $query */
     public function scopePublished(Builder $query): void
     {
-        $query->where('products.status', ProductStatus::Approved)->whereNull('products.archived_at');
+        $query->where('products.status', ProductStatus::Approved)
+            ->whereNull('products.archived_at')
+            // Only shops that may sell now: not suspended, selling not turned off.
+            ->whereHas('seller', fn (Builder $seller) => $seller
+                ->whereNull('suspended_at')
+                ->where(fn (Builder $access) => $access
+                    ->where('role', UserRole::Seller)
+                    ->orWhere('can_sell', true)));
     }
 
     /** @return BelongsTo<User, $this> */
