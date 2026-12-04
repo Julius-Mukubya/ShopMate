@@ -94,7 +94,7 @@ export type NavGroup = { title: string; items: NavItem[] };
 
 export const navGroups: NavGroup[] = [
     {
-        title: 'Command Centre',
+        title: 'Home',
         items: [
             {
                 id: 'overview',
@@ -109,17 +109,48 @@ export const navGroups: NavGroup[] = [
                 icon: Activity,
                 description: 'Everything happening across the marketplace.',
             },
+        ],
+    },
+    {
+        title: 'Work',
+        items: [
             {
                 id: 'approvals',
-                label: 'Alerts and Approvals',
+                label: 'Tasks and approvals',
                 icon: AlertTriangle,
-                description: 'What is waiting for a decision.',
+                description:
+                    'Everything waiting for your decision, most urgent first.',
                 live: true,
+            },
+            {
+                id: 'orders',
+                label: 'Orders',
+                icon: ShoppingBag,
+                description: 'Every order from payment to settlement.',
+                live: true,
+            },
+            {
+                id: 'deliveries',
+                label: 'Deliveries',
+                icon: Truck,
+                description: 'Deliveries arranged by suppliers.',
+            },
+            {
+                id: 'requests',
+                label: 'Buyer Requests',
+                icon: ClipboardList,
+                description: 'What buyers asked for and the offers they got.',
+            },
+            {
+                id: 'disputes',
+                label: 'Returns and Disputes',
+                icon: Scale,
+                description: 'Cases, returns and their resolution.',
             },
         ],
     },
     {
-        title: 'Marketplace Participants',
+        title: 'People and Shops',
         items: [
             {
                 id: 'users',
@@ -156,7 +187,7 @@ export const navGroups: NavGroup[] = [
         ],
     },
     {
-        title: 'Marketplace Management',
+        title: 'Catalogue',
         items: [
             {
                 id: 'products',
@@ -179,35 +210,10 @@ export const navGroups: NavGroup[] = [
                 icon: Boxes,
                 description: 'Stock across all suppliers, counted once.',
             },
-            {
-                id: 'orders',
-                label: 'Orders',
-                icon: ShoppingBag,
-                description: 'Every order from payment to settlement.',
-                live: true,
-            },
-            {
-                id: 'deliveries',
-                label: 'Deliveries',
-                icon: Truck,
-                description: 'Deliveries arranged by suppliers.',
-            },
-            {
-                id: 'requests',
-                label: 'Buyer Requests',
-                icon: ClipboardList,
-                description: 'What buyers asked for and the offers they got.',
-            },
-            {
-                id: 'disputes',
-                label: 'Returns and Disputes',
-                icon: Scale,
-                description: 'Cases, returns and their resolution.',
-            },
         ],
     },
     {
-        title: 'Financial Management',
+        title: 'Money',
         items: [
             {
                 id: 'finance',
@@ -257,7 +263,7 @@ export const navGroups: NavGroup[] = [
         ],
     },
     {
-        title: 'Growth and Content',
+        title: 'Marketing and Content',
         items: [
             {
                 id: 'analytics',
@@ -300,7 +306,7 @@ export const navGroups: NavGroup[] = [
         ],
     },
     {
-        title: 'Communication and Support',
+        title: 'Messages and Support',
         items: [
             {
                 id: 'notifications',
@@ -330,7 +336,7 @@ export const navGroups: NavGroup[] = [
         ],
     },
     {
-        title: 'Platform Administration',
+        title: 'Platform',
         items: [
             {
                 id: 'admins',
@@ -367,6 +373,13 @@ export const navGroups: NavGroup[] = [
             },
         ],
     },
+];
+
+/** Groups folded away until someone opens them, to keep the sidebar short. */
+export const foldedGroups = [
+    'Marketing and Content',
+    'Messages and Support',
+    'Platform',
 ];
 
 export const accountItem: NavItem = {

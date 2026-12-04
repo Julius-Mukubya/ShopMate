@@ -1,17 +1,29 @@
 import {
+    AlertTriangle,
     ArrowDown,
     ArrowLeft,
     ArrowUp,
     ArrowUpDown,
+    ChevronDown,
     ChevronLeft,
     ChevronRight,
     Download,
     FlaskConical,
     Inbox,
     Radio,
+    SlidersHorizontal,
+    X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { createContext, useContext, useMemo, useState } from 'react';
+import {
+    Children,
+    createContext,
+    Fragment,
+    isValidElement,
+    useContext,
+    useEffect,
+    useState,
+} from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import type { SectionId } from '@/components/admin-centre/nav';
@@ -23,6 +35,7 @@ import {
     Pill,
     primaryButton,
     SearchField,
+    Tabs,
 } from '@/components/supplier/kit';
 import {
     Dialog,
@@ -32,13 +45,17 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { card } from '@/components/workspace/ui';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import type { Tone } from '@/components/workspace/ui';
 import type { TimelineEvent } from '@/data/admin/commerce';
 import { money } from '@/lib/shop';
 
 export {
-    Panel,
     Pill,
     Metric,
     Tabs,
@@ -53,6 +70,9 @@ export {
     fieldClass,
 } from '@/components/supplier/kit';
 export { money };
+
+/** The one surface every admin page is built from: white, thin border. */
+export const card = 'rounded-xl border border-line bg-white';
 
 /* ---------------------------------------------------------- navigation */
 
@@ -114,6 +134,35 @@ export const day = (iso?: string | null) =>
 export const when = (iso?: string | null) =>
     iso ? timeFormat.format(new Date(iso)) : '—';
 export const count = (value: number) => value.toLocaleString('en-UG');
+
+/** “10 minutes ago”, “3 days ago”; older dates in full. */
+export const relative = (iso?: string | null) => {
+    if (!iso) {
+        return '—';
+    }
+
+    const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+    const plural = (value: number, unit: string) =>
+        `${value} ${unit}${value === 1 ? '' : 's'} ago`;
+
+    if (minutes < 1) {
+        return 'just now';
+    }
+
+    if (minutes < 60) {
+        return plural(minutes, 'minute');
+    }
+
+    if (minutes < 60 * 24) {
+        return plural(Math.round(minutes / 60), 'hour');
+    }
+
+    if (minutes < 60 * 24 * 30) {
+        return plural(Math.round(minutes / (60 * 24)), 'day');
+    }
+
+    return day(iso);
+};
 export const short = (amount: number) =>
     Math.abs(amount) >= 1_000_000_000
         ? `UGX ${(amount / 1_000_000_000).toFixed(2)}B`
@@ -222,8 +271,20 @@ const labelWords: Record<string, string> = {
     not_due: 'Not due yet',
     awaiting_eligibility: 'Holding period',
     deletion_requested: 'Deletion requested',
-    in_transit: 'In transit',
+    in_transit: 'On the way',
     partially_refunded: 'Part refunded',
+    awaiting_dispatch: 'Waiting for dispatch',
+    awaiting_review: 'Waiting for review',
+    awaiting_seller: 'Waiting for seller',
+    awaiting_customer: 'Waiting for customer',
+    awaiting_item: 'Waiting for item',
+    not_started: 'Not started',
+    under_review: 'Being reviewed',
+    on_hold: 'On hold',
+    assigned: 'Rider assigned',
+    new: 'New',
+    unpaid: 'Not paid',
+    processing: 'Being prepared',
 };
 
 /** A coloured status label from a raw status value. */
@@ -256,20 +317,58 @@ export function SampleTag() {
     );
 }
 
-/** One line at the top of a page that says what is real and what is not. */
+const NOTICE_KEY = 'shopmate.admin.sampleNotice';
+
+/**
+ * One short line that says what is real and what is not. It can be put away;
+ * after that it shrinks to a small link that opens it again.
+ */
 export function SampleNotice({ children }: { children?: ReactNode }) {
+    const [hidden, setHidden] = useState(false);
+
+    useEffect(() => {
+        setHidden(window.localStorage.getItem(NOTICE_KEY) === 'hidden');
+    }, []);
+
+    const toggle = (next: boolean) => {
+        setHidden(next);
+        window.localStorage.setItem(NOTICE_KEY, next ? 'hidden' : 'shown');
+    };
+
+    if (hidden) {
+        return (
+            <button
+                type="button"
+                onClick={() => toggle(false)}
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-sky-800 hover:underline"
+            >
+                <FlaskConical aria-hidden="true" className="h-4 w-4" />
+                About the sample figures on this page
+            </button>
+        );
+    }
+
     return (
-        <p className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+        <div className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 py-2.5 pr-1 pl-3.5 text-sm text-sky-900">
             <FlaskConical
                 aria-hidden="true"
                 className="mt-0.5 h-4 w-4 shrink-0 text-sky-600"
             />
-            <span>
-                <strong className="font-semibold">Sample data.</strong>{' '}
+            <p className="min-w-0 flex-1 py-0.5">
+                Sample figures are examples and are not real marketplace
+                results.{' '}
                 {children ??
-                    'These records show how this page will work. They are not real people, shops or money, and buttons here change nothing.'}
-            </span>
-        </p>
+                    'Buttons on sample records show what would happen and change nothing.'}
+            </p>
+            <button
+                type="button"
+                onClick={() => toggle(true)}
+                aria-label="Hide this explanation"
+                className="-my-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-sky-700 hover:bg-sky-100"
+            >
+                <X aria-hidden="true" className="h-4 w-4" />
+            </button>
+        </div>
     );
 }
 
@@ -291,9 +390,10 @@ export function PageIntro({
     tag?: 'live' | 'sample' | 'mixed';
 }) {
     return (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div className="min-w-0">
-                <h2 className="flex flex-wrap items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl">
+                {/* On phones the top bar already shows the page title. */}
+                <h2 className="flex flex-wrap items-center gap-2 text-xl font-bold tracking-tight max-md:sr-only">
                     {title}
                     {tag === 'live' && <LiveTag />}
                     {tag === 'sample' && <SampleTag />}
@@ -304,8 +404,16 @@ export function PageIntro({
                         </>
                     )}
                 </h2>
-                {description && (
-                    <p className="mt-1 text-sm text-muted-ink">{description}</p>
+                {(description || tag) && (
+                    <p className="text-sm text-muted-ink md:mt-1">
+                        {tag && (
+                            <span className="mr-2 inline-flex gap-1 align-middle md:hidden">
+                                {tag !== 'sample' && <LiveTag />}
+                                {tag !== 'live' && <SampleTag />}
+                            </span>
+                        )}
+                        {description}
+                    </p>
                 )}
             </div>
             {actions && (
@@ -317,6 +425,126 @@ export function PageIntro({
     );
 }
 
+/** A titled white section. */
+export function Panel({
+    title,
+    action,
+    className = '',
+    sample = false,
+    flush = false,
+    children,
+}: {
+    title?: string;
+    action?: ReactNode;
+    className?: string;
+    sample?: boolean;
+    flush?: boolean;
+    children: ReactNode;
+}) {
+    return (
+        <section className={`${card} min-w-0 ${className}`}>
+            {(title || action) && (
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3.5 pb-2.5">
+                    <h2 className="flex items-center gap-2 text-base font-semibold">
+                        {title}
+                        {sample && <SampleTag />}
+                    </h2>
+                    {action}
+                </div>
+            )}
+            <div
+                className={
+                    flush ? '' : `px-4 pb-4 ${title || action ? '' : 'pt-4'}`
+                }
+            >
+                {children}
+            </div>
+        </section>
+    );
+}
+
+/** A button that shows or hides secondary information. */
+export function Disclosure({
+    label,
+    children,
+    defaultOpen = false,
+}: {
+    label: string;
+    children: ReactNode;
+    defaultOpen?: boolean;
+}) {
+    const [open, setOpen] = useState(defaultOpen);
+
+    return (
+        <div>
+            <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-semibold text-brand hover:underline"
+            >
+                {label}
+                <ChevronDown
+                    aria-hidden="true"
+                    className={`h-4 w-4 shrink-0 motion-safe:transition-transform ${open ? 'rotate-180' : ''}`}
+                />
+            </button>
+            {open && <div className="pt-1">{children}</div>}
+        </div>
+    );
+}
+
+/** The figures behind a chart, for people who cannot see it. */
+export function ChartTable({
+    rows,
+    label,
+    format,
+}: {
+    rows: { label: string; value: number }[];
+    label: string;
+    format: (value: number) => string;
+}) {
+    return (
+        <details className="mt-2 text-sm">
+            <summary className="flex min-h-11 cursor-pointer items-center font-medium text-brand">
+                Show these figures as a table
+            </summary>
+            <div className="max-h-64 overflow-y-auto">
+                <table className="w-full">
+                    <caption className="sr-only">{label}</caption>
+                    <thead className="text-left text-xs text-muted-ink">
+                        <tr>
+                            <th scope="col" className="py-1.5 font-medium">
+                                Period
+                            </th>
+                            <th
+                                scope="col"
+                                className="py-1.5 text-right font-medium"
+                            >
+                                {label}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                        {rows.map((row) => (
+                            <tr key={row.label}>
+                                <td className="py-1.5">{row.label}</td>
+                                <td className="py-1.5 text-right tabular-nums">
+                                    {format(row.value)}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    );
+}
+
+/**
+ * Figures as one compact summary panel, not a card per number. Phones show
+ * the first four and wide screens the first eight; the rest open on request.
+ */
 export function Grid({
     children,
     className = 'grid-cols-2 lg:grid-cols-4',
@@ -324,10 +552,50 @@ export function Grid({
     children: ReactNode;
     className?: string;
 }) {
-    return <div className={`grid gap-3 sm:gap-4 ${className}`}>{children}</div>;
+    const [open, setOpen] = useState(false);
+    const items = Children.toArray(children);
+    const phoneLimit = 4;
+    const wideLimit = 8;
+
+    return (
+        <div className={`${card} p-3 sm:p-4`}>
+            <div className={`grid gap-x-4 gap-y-3 ${className}`}>
+                {items.map((item, index) => (
+                    <div
+                        key={index}
+                        className={`min-w-0 ${
+                            open
+                                ? ''
+                                : index >= wideLimit
+                                  ? 'hidden'
+                                  : index >= phoneLimit
+                                    ? 'max-md:hidden'
+                                    : ''
+                        }`}
+                    >
+                        {item}
+                    </div>
+                ))}
+            </div>
+            {items.length > phoneLimit && (
+                <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setOpen(!open)}
+                    className={`mt-2 flex min-h-11 w-full items-center justify-center gap-1 rounded-lg text-sm font-semibold text-brand hover:bg-brand-light ${items.length <= wideLimit ? 'md:hidden' : ''}`}
+                >
+                    {open ? 'Show fewer numbers' : 'Show more numbers'}
+                    <ChevronDown
+                        aria-hidden="true"
+                        className={`h-4 w-4 ${open ? 'rotate-180' : ''}`}
+                    />
+                </button>
+            )}
+        </div>
+    );
 }
 
-/** A small figure card: a label, a value and an optional line. */
+/** One figure inside a Grid: a label, a value and an optional line. */
 export function Figure({
     label,
     value,
@@ -343,36 +611,48 @@ export function Figure({
     onClick?: () => void;
     icon?: LucideIcon;
 }) {
-    const toneClass = {
+    const valueTone = {
         default: '',
-        warn: 'border-amber-300 bg-amber-50/50',
-        bad: 'border-red-300 bg-red-50/50',
-        good: 'border-green-300 bg-green-50/40',
+        warn: 'text-amber-700',
+        bad: 'text-red-700',
+        good: 'text-green-700',
     }[tone];
     const body = (
         <>
-            <p className="flex items-center gap-2 text-sm text-muted-ink">
-                {Icon && <Icon aria-hidden="true" className="h-4 w-4" />}
-                {label}
-            </p>
-            <p className="mt-1 text-xl leading-tight font-bold tracking-tight sm:text-2xl">
+            <span className="flex items-center gap-1.5 text-sm text-muted-ink">
+                {tone === 'warn' || tone === 'bad' ? (
+                    <AlertTriangle
+                        aria-hidden="true"
+                        className={`h-3.5 w-3.5 shrink-0 ${valueTone}`}
+                    />
+                ) : (
+                    Icon && <Icon aria-hidden="true" className="h-3.5 w-3.5" />
+                )}
+                <span className="truncate">{label}</span>
+            </span>
+            <span
+                className={`mt-0.5 block text-xl leading-tight font-bold tracking-tight tabular-nums ${valueTone}`}
+            >
                 {value}
-            </p>
-            {note && <div className="mt-1 text-xs text-muted-ink">{note}</div>}
+            </span>
+            {note && (
+                <span className="mt-0.5 block text-xs text-muted-ink">
+                    {note}
+                </span>
+            )}
         </>
     );
-    const className = `${card} ${toneClass} block w-full min-w-0 p-4 text-left`;
 
     return onClick ? (
         <button
             type="button"
             onClick={onClick}
-            className={`${className} transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none`}
+            className="-m-1.5 block w-[calc(100%+0.75rem)] min-w-0 rounded-lg p-1.5 text-left hover:bg-page focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
         >
             {body}
         </button>
     ) : (
-        <div className={className}>{body}</div>
+        <div className="min-w-0">{body}</div>
     );
 }
 
@@ -464,12 +744,12 @@ export function RecordHeader({
                 <ArrowLeft aria-hidden="true" className="h-4 w-4" />
                 {backLabel}
             </button>
-            <div className={`${card} p-4 sm:p-5`}>
+            <div className={`${card} p-4`}>
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div className="flex min-w-0 gap-4">
                         {media}
                         <div className="min-w-0">
-                            <h2 className="text-xl font-bold tracking-tight break-words sm:text-2xl">
+                            <h2 className="text-xl font-bold tracking-tight break-words">
                                 {title}
                             </h2>
                             <p className="mt-1 flex flex-wrap items-center gap-1 text-sm text-muted-ink">
@@ -491,12 +771,66 @@ export function RecordHeader({
                         </div>
                     </div>
                     {actions && (
-                        <div className="flex flex-wrap gap-2 lg:max-w-md lg:justify-end">
+                        <div className="hidden gap-2 lg:flex lg:max-w-md lg:flex-wrap lg:justify-end">
                             {actions}
                         </div>
                     )}
                 </div>
             </div>
+            {actions && <PhoneActions actions={actions} />}
+        </div>
+    );
+}
+
+/**
+ * On phones and tablets a record's actions stay at the bottom of the screen,
+ * above the navigation bar. The last two (the main ones) show; the rest are
+ * under “More actions”.
+ */
+function PhoneActions({ actions }: { actions: ReactNode }) {
+    const [more, setMore] = useState(false);
+    const list = Children.toArray(
+        isValidElement<{ children?: ReactNode }>(actions) &&
+            actions.type === Fragment
+            ? actions.props.children
+            : actions,
+    ).filter(Boolean);
+    const main = list.slice(-2);
+    const rest = list.slice(0, -2);
+
+    return (
+        <div
+            data-sticky-actions
+            className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t border-line bg-white px-3 py-2 lg:hidden [&>*]:min-w-0 [&>*]:flex-1"
+        >
+            {rest.length > 0 && (
+                <>
+                    <button
+                        type="button"
+                        onClick={() => setMore(true)}
+                        className={`${outlineButton} !flex-none`}
+                    >
+                        More
+                    </button>
+                    <Sheet open={more} onOpenChange={setMore}>
+                        <SheetContent
+                            side="bottom"
+                            className="gap-0 rounded-t-2xl bg-white p-0 pb-[env(safe-area-inset-bottom)]"
+                        >
+                            <div className="border-b border-line px-4 py-3">
+                                <SheetTitle>More actions</SheetTitle>
+                                <SheetDescription className="sr-only">
+                                    Other things you can do with this record
+                                </SheetDescription>
+                            </div>
+                            <div className="grid gap-2 p-4 [&>*]:w-full">
+                                {rest}
+                            </div>
+                        </SheetContent>
+                    </Sheet>
+                </>
+            )}
+            {main}
         </div>
     );
 }
@@ -561,6 +895,7 @@ export function ActionButton({
     needsReason = true,
     live,
     variant = 'outline',
+    onDone,
     children,
 }: {
     label: string;
@@ -572,6 +907,8 @@ export function ActionButton({
     /** Runs a real action. Without it the action is a preview. */
     live?: (reason: string) => void;
     variant?: 'outline' | 'primary' | 'danger';
+    /** Runs after the action is confirmed, live or preview. */
+    onDone?: (reason: string) => void;
     children?: ReactNode;
 }) {
     const [open, setOpen] = useState(false);
@@ -665,6 +1002,7 @@ export function ActionButton({
                                 } else {
                                     preview(label);
                                 }
+                                onDone?.(reason.trim());
                                 setOpen(false);
                                 setReason('');
                             }}
@@ -711,9 +1049,35 @@ export type BulkAction<T> = {
     run?: (rows: T[]) => void;
 };
 
+/** What a list remembers while someone opens a record and comes back. */
+type TableState = {
+    query: string;
+    chosen: Record<string, string>;
+    sort: { id: string; dir: 'asc' | 'desc' } | null;
+    page: number;
+};
+
+const readTableState = (key: string): TableState | null => {
+    if (typeof window === 'undefined') {
+        return null;
+    }
+
+    try {
+        const saved = JSON.parse(
+            window.sessionStorage.getItem(key) ?? 'null',
+        ) as TableState | null;
+
+        return saved && typeof saved.query === 'string' ? saved : null;
+    } catch {
+        return null;
+    }
+};
+
 /**
- * The directory every module uses: search, filters, sorting, paging,
- * selection, CSV export, and cards instead of a table on phones.
+ * The list every module uses. Wide screens get a table; phones get compact
+ * rows that open the record. Search, status tabs with counts, filters as
+ * removable chips (in a bottom sheet on phones), sorting, selection and CSV
+ * export. Search and filters are kept while a record is open.
  */
 export function DataTable<T>({
     rows,
@@ -730,6 +1094,8 @@ export function DataTable<T>({
     empty = 'Nothing matches.',
     toolbar,
     initialSort,
+    initialFilters,
+    tabsFrom = 'status',
 }: {
     rows: T[];
     columns: Column<T>[];
@@ -745,27 +1111,55 @@ export function DataTable<T>({
     empty?: string;
     toolbar?: ReactNode;
     initialSort?: { id: string; dir: 'asc' | 'desc' };
+    /** Filters chosen when the list first opens, by filter id. */
+    initialFilters?: Record<string, string>;
+    /** The filter shown as tabs with counts, when it has eight options or fewer. */
+    tabsFrom?: string;
 }) {
-    const [query, setQuery] = useState('');
-    const [chosen, setChosen] = useState<Record<string, string>>({});
-    const [sort, setSort] = useState(initialSort ?? null);
-    const [page, setPage] = useState(1);
+    const { section } = useCentre();
+    const stateKey = `shopmate.admin.list.${section}.${exportName ?? columns.map((col) => col.id).join('-')}`;
+    const [saved] = useState(() => readTableState(stateKey));
+    const [query, setQuery] = useState(saved?.query ?? '');
+    const [chosen, setChosen] = useState<Record<string, string>>(
+        saved?.chosen ?? initialFilters ?? {},
+    );
+    const [sort, setSort] = useState(saved?.sort ?? initialSort ?? null);
+    const [page, setPage] = useState(saved?.page ?? 1);
+    const [phoneCount, setPhoneCount] = useState(pageSize);
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [bulkAction, setBulkAction] = useState<BulkAction<T> | null>(null);
+    const [sheet, setSheet] = useState(false);
 
-    const shown = useMemo(() => {
-        const needle = query.trim().toLowerCase();
-        let list = rows.filter(
-            (row) =>
-                (needle === '' ||
-                    (search?.(row) ?? '').toLowerCase().includes(needle)) &&
-                filters.every(
-                    (filter) =>
-                        !chosen[filter.id] ||
-                        chosen[filter.id] === 'all' ||
-                        filter.test(row, chosen[filter.id]),
-                ),
+    useEffect(() => {
+        window.sessionStorage.setItem(
+            stateKey,
+            JSON.stringify({ query, chosen, sort, page }),
         );
+    }, [stateKey, query, chosen, sort, page]);
+
+    const tabFilter = filters.find(
+        (filter) => filter.id === tabsFrom && filter.options.length <= 8,
+    );
+    const otherFilters = filters.filter((filter) => filter !== tabFilter);
+
+    const matches = (row: T, skip?: Filter<T>) => {
+        const needle = query.trim().toLowerCase();
+
+        return (
+            (needle === '' ||
+                (search?.(row) ?? '').toLowerCase().includes(needle)) &&
+            filters.every(
+                (filter) =>
+                    filter === skip ||
+                    !chosen[filter.id] ||
+                    chosen[filter.id] === 'all' ||
+                    filter.test(row, chosen[filter.id]),
+            )
+        );
+    };
+
+    const shown = (() => {
+        let list = rows.filter((row) => matches(row));
         const column = sort && columns.find((col) => col.id === sort.id);
 
         if (column?.sort) {
@@ -783,14 +1177,40 @@ export function DataTable<T>({
         }
 
         return list;
-    }, [rows, query, chosen, sort, columns, filters, search]);
+    })();
 
+    const tabRows = tabFilter
+        ? rows.filter((row) => matches(row, tabFilter))
+        : [];
     const pages = Math.max(1, Math.ceil(shown.length / pageSize));
     const current = Math.min(page, pages);
     const visible = shown.slice((current - 1) * pageSize, current * pageSize);
+    const phoneRows = shown.slice(0, phoneCount);
     const allVisibleSelected =
         visible.length > 0 && visible.every((row) => selected.has(rowKey(row)));
     const selectedRows = rows.filter((row) => selected.has(rowKey(row)));
+    const activeFilters = otherFilters.filter(
+        (filter) => chosen[filter.id] && chosen[filter.id] !== 'all',
+    );
+    const narrowed =
+        query.trim() !== '' ||
+        filters.some(
+            (filter) => chosen[filter.id] && chosen[filter.id] !== 'all',
+        );
+    const sortable = columns.filter((col) => col.sort);
+
+    const choose = (id: string, value: string) => {
+        setChosen({ ...chosen, [id]: value });
+        setPage(1);
+        setPhoneCount(pageSize);
+    };
+
+    const clearAll = () => {
+        setQuery('');
+        setChosen({});
+        setPage(1);
+        setPhoneCount(pageSize);
+    };
 
     const toggle = (key: string) => {
         const next = new Set(selected);
@@ -843,58 +1263,95 @@ export function DataTable<T>({
         );
     };
 
+    const optionLabel = (filter: Filter<T>, value: string) =>
+        filter.options.find((option) => option.value === value)?.label ?? value;
+
+    const filterSelect = (filter: Filter<T>, phone: boolean) => (
+        <label
+            key={filter.id}
+            className={`block min-w-0 text-xs font-medium text-muted-ink ${phone ? 'text-sm' : 'w-44'}`}
+        >
+            {filter.label}
+            <select
+                value={chosen[filter.id] ?? 'all'}
+                onChange={(event) => choose(filter.id, event.target.value)}
+                className={`${fieldClass} mt-1`}
+            >
+                <option value="all">All</option>
+                {filter.options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                        {option.label}
+                    </option>
+                ))}
+            </select>
+        </label>
+    );
+
     return (
         <div className="space-y-3">
+            {tabFilter && (
+                <Tabs
+                    label={tabFilter.label}
+                    value={chosen[tabFilter.id] ?? 'all'}
+                    onChange={(value) => choose(tabFilter.id, value)}
+                    tabs={[
+                        { id: 'all', label: 'All', count: tabRows.length },
+                        ...tabFilter.options.map((option) => ({
+                            id: option.value,
+                            label: option.label,
+                            count: tabRows.filter((row) =>
+                                tabFilter.test(row, option.value),
+                            ).length,
+                        })),
+                    ]}
+                />
+            )}
+
             <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
-                <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
+                <div className="flex flex-1 items-end gap-2 md:flex-wrap">
                     {search && (
                         <SearchField
                             value={query}
                             onChange={(value) => {
                                 setQuery(value);
                                 setPage(1);
+                                setPhoneCount(pageSize);
                             }}
                             placeholder={searchLabel}
-                            className="sm:max-w-xs"
+                            className="min-w-0 flex-1 md:max-w-xs md:flex-none"
                         />
                     )}
-                    {filters.map((filter) => (
-                        <label
-                            key={filter.id}
-                            className="block min-w-0 text-xs font-medium text-muted-ink sm:w-44"
+                    <div className="hidden items-end gap-2 md:flex md:flex-wrap">
+                        {otherFilters.map((filter) =>
+                            filterSelect(filter, false),
+                        )}
+                    </div>
+                    {(otherFilters.length > 0 || sortable.length > 0) && (
+                        <button
+                            type="button"
+                            onClick={() => setSheet(true)}
+                            className={`${outlineButton} shrink-0 md:hidden`}
                         >
-                            {filter.label}
-                            <select
-                                value={chosen[filter.id] ?? 'all'}
-                                onChange={(event) => {
-                                    setChosen({
-                                        ...chosen,
-                                        [filter.id]: event.target.value,
-                                    });
-                                    setPage(1);
-                                }}
-                                className={`${fieldClass} mt-1`}
-                            >
-                                <option value="all">All</option>
-                                {filter.options.map((option) => (
-                                    <option
-                                        key={option.value}
-                                        value={option.value}
-                                    >
-                                        {option.label}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                    ))}
+                            <SlidersHorizontal
+                                aria-hidden="true"
+                                className="h-4 w-4"
+                            />
+                            {otherFilters.length > 0 ? 'Filter' : 'Sort'}
+                            {activeFilters.length > 0 && (
+                                <span className="rounded-full bg-brand px-1.5 text-xs text-white">
+                                    {activeFilters.length}
+                                </span>
+                            )}
+                        </button>
+                    )}
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 empty:hidden">
                     {toolbar}
                     {exportName && (
                         <button
                             type="button"
                             onClick={exportCsv}
-                            className={outlineButton}
+                            className={`${outlineButton} max-md:hidden`}
                         >
                             <Download aria-hidden="true" className="h-4 w-4" />
                             Export CSV
@@ -902,6 +1359,142 @@ export function DataTable<T>({
                     )}
                 </div>
             </div>
+
+            {activeFilters.length > 0 && (
+                <ul
+                    aria-label="Active filters"
+                    className="flex flex-wrap gap-2"
+                >
+                    {activeFilters.map((filter) => (
+                        <li key={filter.id}>
+                            <button
+                                type="button"
+                                onClick={() => choose(filter.id, 'all')}
+                                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-brand/30 bg-brand-light pr-2 pl-3 text-sm text-brand hover:bg-brand-soft"
+                            >
+                                <span>
+                                    {filter.label}:{' '}
+                                    <strong className="font-semibold">
+                                        {optionLabel(filter, chosen[filter.id])}
+                                    </strong>
+                                </span>
+                                <X aria-hidden="true" className="h-4 w-4" />
+                                <span className="sr-only">
+                                    Remove this filter
+                                </span>
+                            </button>
+                        </li>
+                    ))}
+                    {activeFilters.length > 1 && (
+                        <li>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const next = { ...chosen };
+                                    otherFilters.forEach(
+                                        (filter) => delete next[filter.id],
+                                    );
+                                    setChosen(next);
+                                }}
+                                className="min-h-9 px-2 text-sm font-semibold text-muted-ink hover:text-ink"
+                            >
+                                Clear filters
+                            </button>
+                        </li>
+                    )}
+                </ul>
+            )}
+
+            <Sheet open={sheet} onOpenChange={setSheet}>
+                <SheetContent
+                    side="bottom"
+                    className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-2xl bg-white p-0 pb-[env(safe-area-inset-bottom)]"
+                >
+                    <div className="border-b border-line px-4 py-3">
+                        <SheetTitle>Filter and sort</SheetTitle>
+                        <SheetDescription className="sr-only">
+                            Narrow down and order this list
+                        </SheetDescription>
+                    </div>
+                    <div className="space-y-4 px-4 py-4">
+                        {otherFilters.map((filter) =>
+                            filterSelect(filter, true),
+                        )}
+                        {sortable.length > 0 && (
+                            <label className="block text-sm font-medium text-muted-ink">
+                                Sort by
+                                <select
+                                    value={sort ? `${sort.id}:${sort.dir}` : ''}
+                                    onChange={(event) => {
+                                        const [id, dir] =
+                                            event.target.value.split(':');
+                                        setSort(
+                                            id
+                                                ? {
+                                                      id,
+                                                      dir: dir as
+                                                          | 'asc'
+                                                          | 'desc',
+                                                  }
+                                                : null,
+                                        );
+                                    }}
+                                    className={`${fieldClass} mt-1`}
+                                >
+                                    <option value="">Default order</option>
+                                    {sortable.flatMap((col) => [
+                                        <option
+                                            key={`${col.id}-asc`}
+                                            value={`${col.id}:asc`}
+                                        >
+                                            {col.header}: lowest or A first
+                                        </option>,
+                                        <option
+                                            key={`${col.id}-desc`}
+                                            value={`${col.id}:desc`}
+                                        >
+                                            {col.header}: highest or newest
+                                            first
+                                        </option>,
+                                    ])}
+                                </select>
+                            </label>
+                        )}
+                        {exportName && (
+                            <button
+                                type="button"
+                                onClick={exportCsv}
+                                className={`${outlineButton} w-full`}
+                            >
+                                <Download
+                                    aria-hidden="true"
+                                    className="h-4 w-4"
+                                />
+                                Download these {count(shown.length)} rows as CSV
+                            </button>
+                        )}
+                    </div>
+                    <div className="sticky bottom-0 flex gap-2 border-t border-line bg-white px-4 py-3">
+                        {narrowed && (
+                            <button
+                                type="button"
+                                onClick={clearAll}
+                                className={`${outlineButton} flex-1`}
+                            >
+                                Clear all
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={() => setSheet(false)}
+                            className={`${primaryButton} flex-1`}
+                        >
+                            Show {count(shown.length)} result
+                            {shown.length === 1 ? '' : 's'}
+                        </button>
+                    </div>
+                </SheetContent>
+            </Sheet>
 
             {bulk && selected.size > 0 && (
                 <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand/30 bg-brand-light px-3 py-2 text-sm">
@@ -913,7 +1506,7 @@ export function DataTable<T>({
                             key={action.label}
                             type="button"
                             onClick={() => setBulkAction(action)}
-                            className={`min-h-9 rounded-lg px-3 font-semibold ${action.danger ? 'text-red-700 hover:bg-red-50' : 'text-brand hover:bg-white'}`}
+                            className={`min-h-11 rounded-lg px-3 font-semibold ${action.danger ? 'text-red-700 hover:bg-red-50' : 'text-brand hover:bg-white'}`}
                         >
                             {action.label}
                         </button>
@@ -921,7 +1514,7 @@ export function DataTable<T>({
                     <button
                         type="button"
                         onClick={() => setSelected(new Set())}
-                        className="ml-auto min-h-9 rounded-lg px-3 text-muted-ink hover:bg-white"
+                        className="ml-auto min-h-11 rounded-lg px-3 text-muted-ink hover:bg-white"
                     >
                         Clear
                     </button>
@@ -951,12 +1544,25 @@ export function DataTable<T>({
             />
 
             {shown.length === 0 ? (
-                <div className="flex flex-col items-center rounded-2xl border border-dashed border-line bg-white px-4 py-10 text-center">
+                <div className="flex flex-col items-center rounded-xl border border-dashed border-line bg-white px-4 py-8 text-center">
                     <Inbox
                         aria-hidden="true"
-                        className="h-8 w-8 text-muted-ink"
+                        className="h-7 w-7 text-muted-ink"
                     />
-                    <p className="mt-2 text-sm text-muted-ink">{empty}</p>
+                    <p className="mt-2 text-sm text-muted-ink">
+                        {narrowed
+                            ? 'Nothing matches this search or these filters.'
+                            : empty}
+                    </p>
+                    {narrowed && (
+                        <button
+                            type="button"
+                            onClick={clearAll}
+                            className="mt-2 min-h-11 px-3 text-sm font-semibold text-brand hover:underline"
+                        >
+                            Clear search and filters
+                        </button>
+                    )}
                 </div>
             ) : (
                 <>
@@ -1072,34 +1678,46 @@ export function DataTable<T>({
                         </table>
                     </div>
 
-                    <ul className="space-y-2 md:hidden">
-                        {visible.map((row) => {
+                    <ul
+                        className={`${card} divide-y divide-line overflow-hidden md:hidden`}
+                    >
+                        {phoneRows.map((row) => {
                             const key = rowKey(row);
 
                             return (
                                 <li
                                     key={key}
-                                    className={`${card} flex gap-3 p-3.5 ${selected.has(key) ? 'border-brand bg-brand-light/50' : ''}`}
+                                    className={`flex items-center gap-3 ${selected.has(key) ? 'bg-brand-light/60' : ''}`}
                                 >
                                     {bulk && (
-                                        <input
-                                            type="checkbox"
-                                            aria-label={`Select ${key}`}
-                                            checked={selected.has(key)}
-                                            onChange={() => toggle(key)}
-                                            className="mt-1 h-5 w-5 shrink-0 rounded border-line"
-                                        />
+                                        <label className="flex h-11 w-11 shrink-0 items-center justify-center self-start pl-2">
+                                            <input
+                                                type="checkbox"
+                                                aria-label={`Select ${key}`}
+                                                checked={selected.has(key)}
+                                                onChange={() => toggle(key)}
+                                                className="h-5 w-5 rounded border-line"
+                                            />
+                                        </label>
                                     )}
                                     {onOpen ? (
                                         <button
                                             type="button"
                                             onClick={() => onOpen(row)}
-                                            className="min-w-0 flex-1 text-left"
+                                            className={`flex min-h-14 min-w-0 flex-1 items-center gap-2 py-3 pr-2 text-left active:bg-page ${bulk ? '' : 'pl-3.5'}`}
                                         >
-                                            {mobile(row)}
+                                            <span className="min-w-0 flex-1">
+                                                {mobile(row)}
+                                            </span>
+                                            <ChevronRight
+                                                aria-hidden="true"
+                                                className="h-4 w-4 shrink-0 text-muted-ink"
+                                            />
                                         </button>
                                     ) : (
-                                        <div className="min-w-0 flex-1">
+                                        <div
+                                            className={`min-w-0 flex-1 py-3 pr-3.5 ${bulk ? '' : 'pl-3.5'}`}
+                                        >
                                             {mobile(row)}
                                         </div>
                                     )}
@@ -1108,7 +1726,25 @@ export function DataTable<T>({
                         })}
                     </ul>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-ink">
+                    <div className="flex flex-col items-center gap-1 text-sm text-muted-ink md:hidden">
+                        <span>
+                            Showing {count(phoneRows.length)} of{' '}
+                            {count(shown.length)}
+                        </span>
+                        {phoneRows.length < shown.length && (
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setPhoneCount(phoneCount + pageSize)
+                                }
+                                className={`${outlineButton} w-full`}
+                            >
+                                Load more
+                            </button>
+                        )}
+                    </div>
+
+                    <div className="hidden flex-wrap items-center justify-between gap-2 text-sm text-muted-ink md:flex">
                         <span>
                             {(current - 1) * pageSize + 1}–
                             {Math.min(current * pageSize, shown.length)} of{' '}
@@ -1202,9 +1838,9 @@ export function Block({
     tag?: 'live' | 'sample';
 }) {
     return (
-        <section className={`${card} min-w-0 p-4 sm:p-5`}>
+        <section className={`${card} min-w-0 p-4`}>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="flex items-center gap-2 font-bold">
+                <h3 className="flex items-center gap-2 font-semibold">
                     {title}
                     {tag === 'live' && <LiveTag />}
                     {tag === 'sample' && <SampleTag />}
@@ -1305,10 +1941,12 @@ export function Trend({ value, since }: { value: number; since: string }) {
             <span
                 className={`rounded-full px-1.5 py-0.5 font-semibold ${up ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}
             >
-                {up ? '▲' : '▼'} {up ? '+' : ''}
-                {value}%
+                <span aria-hidden="true">{up ? '▲' : '▼'}</span>{' '}
+                {Math.abs(value)}%
             </span>
-            <span>vs {since}</span>
+            <span>
+                {up ? 'more' : 'less'} than {since}
+            </span>
         </span>
     );
 }

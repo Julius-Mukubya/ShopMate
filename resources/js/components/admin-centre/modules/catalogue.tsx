@@ -1377,17 +1377,25 @@ export function Inventory({ record }: ModuleProps) {
                     }
                     searchLabel="Product, SKU or supplier"
                     exportName="inventory-sample"
+                    tabsFrom="state"
+                    initialFilters={{ state: 'attention' }}
                     filters={[
                         {
                             id: 'state',
                             label: 'Stock',
                             options: [
+                                {
+                                    value: 'attention',
+                                    label: 'Low or out of stock',
+                                },
+                                { value: 'low', label: 'Low stock' },
+                                { value: 'out', label: 'Out of stock' },
                                 { value: 'ok', label: 'In stock' },
-                                { value: 'low', label: 'Low' },
-                                { value: 'out', label: 'Out' },
                             ],
                             test: (row, value) =>
-                                stockState(row.product) === value,
+                                value === 'attention'
+                                    ? stockState(row.product) !== 'ok'
+                                    : stockState(row.product) === value,
                         },
                     ]}
                     columns={[

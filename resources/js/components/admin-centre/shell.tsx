@@ -8,12 +8,16 @@ import {
     ChevronsRight,
     ClipboardCheck,
     ExternalLink,
+    Home,
+    Landmark,
+    LayoutGrid,
     LogOut,
     Menu,
     Palette,
     Search,
     Shield,
     ShieldCheck,
+    ShoppingBag,
     Store,
     UserCircle,
     X,
@@ -23,6 +27,7 @@ import type { ReactNode } from 'react';
 import { Initials, useCentre } from '@/components/admin-centre/kit';
 import {
     accountItem,
+    foldedGroups,
     groupOf,
     itemOf,
     navGroups,
@@ -51,7 +56,7 @@ import {
 } from '@/components/ui/tooltip';
 
 const RAIL_KEY = 'shopmate.admin.sidebar';
-const GROUPS_KEY = 'shopmate.admin.groups';
+const GROUPS_KEY = 'shopmate.admin.groups.v2';
 
 export type ShellAlert = {
     id: string;
@@ -96,7 +101,7 @@ export default function AdminShell({
     const [rail, setRail] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
     const [searching, setSearching] = useState(false);
-    const [closed, setClosed] = useState<string[]>([]);
+    const [closed, setClosed] = useState<string[]>(foldedGroups);
     const current = itemOf(section);
     const currentGroup = groupOf(section);
 
@@ -104,13 +109,14 @@ export default function AdminShell({
         setRail(window.localStorage.getItem(RAIL_KEY) === 'rail');
         try {
             const saved = JSON.parse(
-                window.localStorage.getItem(GROUPS_KEY) ?? '[]',
+                window.localStorage.getItem(GROUPS_KEY) ??
+                    JSON.stringify(foldedGroups),
             );
             if (Array.isArray(saved)) {
                 setClosed(saved.filter((value) => typeof value === 'string'));
             }
         } catch {
-            setClosed([]);
+            setClosed(foldedGroups);
         }
     }, []);
 
@@ -290,7 +296,7 @@ export default function AdminShell({
                         </div>
                     )}
                     <div
-                        className={`h-16 items-center gap-2 px-3 sm:px-5 ${searching ? 'hidden md:flex' : 'flex'}`}
+                        className={`h-14 items-center gap-1 px-2 sm:gap-2 sm:px-5 md:h-16 ${searching ? 'hidden md:flex' : 'flex'}`}
                     >
                         <button
                             type="button"
@@ -325,7 +331,7 @@ export default function AdminShell({
                         <div className="min-w-0 flex-1 md:flex-none md:basis-64 xl:basis-80">
                             <nav
                                 aria-label="Breadcrumb"
-                                className="hidden truncate text-xs text-muted-ink sm:block"
+                                className="hidden truncate text-xs text-muted-ink md:block"
                             >
                                 <ol className="flex items-center gap-1 truncate">
                                     <li className="truncate">
@@ -355,7 +361,7 @@ export default function AdminShell({
                                     )}
                                 </ol>
                             </nav>
-                            <h1 className="truncate text-base font-bold sm:text-lg">
+                            <h1 className="truncate text-base font-bold md:text-lg">
                                 {record
                                     ? (recordLabel ?? record)
                                     : current.label}
@@ -384,44 +390,60 @@ export default function AdminShell({
                             <button
                                 type="button"
                                 onClick={() => go('approvals')}
-                                aria-label={`Pending approvals, ${approvals}`}
+                                aria-label={`Tasks and approvals, ${approvals} waiting`}
                                 className="hidden h-10 items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold hover:bg-page sm:flex"
                             >
                                 <ClipboardCheck
                                     aria-hidden="true"
                                     className="h-4 w-4 text-brand"
                                 />
-                                <span className="hidden xl:inline">
-                                    Approvals
-                                </span>
+                                <span className="hidden xl:inline">Tasks</span>
                                 {approvals > 0 && (
                                     <span className="rounded-full bg-amber-400 px-1.5 text-xs font-bold text-amber-950">
                                         {approvals}
                                     </span>
                                 )}
                             </button>
-                            <Bubble
-                                label="System alerts"
-                                icon={AlertTriangle}
-                                items={alerts}
-                                dot="bg-amber-500"
-                                empty="No system alerts."
-                                footer={{
-                                    text: 'Open System Health',
-                                    section: 'health',
-                                }}
-                            />
-                            <Bubble
-                                label="Notifications"
-                                icon={Bell}
-                                items={notifications}
-                                dot="bg-sky-brand"
-                                empty="You are all caught up."
-                                footer={{
-                                    text: 'Open Activity Centre',
-                                    section: 'activity',
-                                }}
-                            />
+                            <div className="hidden md:block">
+                                <Bubble
+                                    label="System alerts"
+                                    icon={AlertTriangle}
+                                    items={alerts}
+                                    dot="bg-amber-500"
+                                    empty="No system alerts."
+                                    footer={{
+                                        text: 'Open System Health',
+                                        section: 'health',
+                                    }}
+                                />
+                            </div>
+                            <div className="hidden md:block">
+                                <Bubble
+                                    label="Notifications"
+                                    icon={Bell}
+                                    items={notifications}
+                                    dot="bg-sky-brand"
+                                    empty="You are all caught up."
+                                    footer={{
+                                        text: 'Open Activity Centre',
+                                        section: 'activity',
+                                    }}
+                                />
+                            </div>
+                            {/* Phones get one bell for alerts and notifications. */}
+                            <div className="md:hidden">
+                                <Bubble
+                                    label="Notifications"
+                                    icon={Bell}
+                                    items={[...notifications, ...alerts]}
+                                    dot="bg-sky-brand"
+                                    empty="You are all caught up."
+                                    footer={{
+                                        text: 'Open Activity Centre',
+                                        section: 'activity',
+                                    }}
+                                />
+                            </div>
                             <Link
                                 href="/"
                                 className="hidden h-10 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-brand hover:bg-brand-light xl:flex"
@@ -438,7 +460,7 @@ export default function AdminShell({
                                         <button
                                             type="button"
                                             aria-label="Your account"
-                                            className="ml-1 flex items-center gap-1.5 rounded-full p-1 hover:bg-page"
+                                            className="ml-1 hidden items-center gap-1.5 rounded-full p-1 hover:bg-page md:flex"
                                         >
                                             <Initials
                                                 name={user.name}
@@ -533,11 +555,125 @@ export default function AdminShell({
                     </div>
                 </header>
 
-                <main className="mx-auto max-w-[1500px] space-y-5 px-4 py-4 sm:px-6 sm:py-6">
+                <main className="mx-auto max-w-[1500px] space-y-4 px-4 pt-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] max-lg:has-[[data-sticky-actions]]:pb-[calc(9.5rem+env(safe-area-inset-bottom))] sm:px-5 sm:pt-5 lg:px-6 lg:pb-8">
                     {children}
                 </main>
             </div>
+
+            <BottomBar
+                section={section}
+                tasks={approvals}
+                onMore={() => setMenuOpen(true)}
+            />
         </div>
+    );
+}
+
+/** Phones and tablets: the five places an admin goes most. */
+function BottomBar({
+    section,
+    tasks,
+    onMore,
+}: {
+    section: SectionId;
+    tasks: number;
+    onMore: () => void;
+}) {
+    const { go } = useCentre();
+    const money: SectionId[] = [
+        'finance',
+        'transactions',
+        'settlements',
+        'payouts',
+        'refunds',
+        'fees',
+        'reconciliation',
+    ];
+    const tabs: {
+        label: string;
+        icon: typeof Home;
+        current: boolean;
+        run: () => void;
+        badge?: number;
+    }[] = [
+        {
+            label: 'Home',
+            icon: Home,
+            current: section === 'overview' || section === 'activity',
+            run: () => go('overview'),
+        },
+        {
+            label: 'Tasks',
+            icon: ClipboardCheck,
+            current: section === 'approvals',
+            run: () => go('approvals'),
+            badge: tasks,
+        },
+        {
+            label: 'Orders',
+            icon: ShoppingBag,
+            current: section === 'orders',
+            run: () => go('orders'),
+        },
+        {
+            label: 'Money',
+            icon: Landmark,
+            current: money.includes(section),
+            run: () => go('finance'),
+        },
+        {
+            label: 'More',
+            icon: LayoutGrid,
+            current: false,
+            run: onMore,
+        },
+    ];
+
+    return (
+        <nav
+            aria-label="Main sections"
+            className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
+        >
+            <ul className="mx-auto grid h-16 max-w-lg grid-cols-5">
+                {tabs.map((tab) => {
+                    const Icon = tab.icon;
+
+                    return (
+                        <li key={tab.label}>
+                            <button
+                                type="button"
+                                onClick={tab.run}
+                                aria-current={tab.current ? 'page' : undefined}
+                                className={`relative flex h-full w-full flex-col items-center justify-center gap-0.5 text-xs font-medium focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none focus-visible:ring-inset ${tab.current ? 'text-brand' : 'text-slate-600'}`}
+                            >
+                                {tab.current && (
+                                    <span
+                                        aria-hidden="true"
+                                        className="absolute top-0 h-0.5 w-10 rounded-b-full bg-brand"
+                                    />
+                                )}
+                                <span className="relative">
+                                    <Icon
+                                        aria-hidden="true"
+                                        className="h-5 w-5"
+                                    />
+                                    {tab.badge ? (
+                                        <span className="absolute -top-1.5 -right-3 min-w-5 rounded-full bg-amber-400 px-1 text-center text-[11px] leading-5 font-bold text-amber-950">
+                                            {tab.badge > 99 ? '99+' : tab.badge}
+                                            <span className="sr-only">
+                                                {' '}
+                                                waiting
+                                            </span>
+                                        </span>
+                                    ) : null}
+                                </span>
+                                {tab.label}
+                            </button>
+                        </li>
+                    );
+                })}
+            </ul>
+        </nav>
     );
 }
 

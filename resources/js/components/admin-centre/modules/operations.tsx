@@ -1883,9 +1883,16 @@ function DisputeDetail({ dispute }: { dispute: Dispute }) {
                             <ActionButton label="Escalate" />
                             <ActionButton label="Propose resolution" />
                             <ActionButton
-                                label="Record decision"
+                                label="Refund customer"
+                                danger
+                                title="Refund the customer"
+                                description="Starts a refund for this order. The dispute stays open until you close it separately."
+                                confirm="Yes, start the refund"
+                            />
+                            <ActionButton
+                                label="Close dispute"
                                 variant="primary"
-                                description="Closes the case. Any refund is started from Refunds."
+                                description="Records your decision and closes the case. No money moves; refund the customer first if they are owed one."
                             />
                         </>
                     )

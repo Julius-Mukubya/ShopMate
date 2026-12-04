@@ -18,6 +18,7 @@ import {
     NotYet,
     PageIntro,
     Pill,
+    preview,
     primary,
     RecordHeader,
     Ref,
@@ -1279,7 +1280,7 @@ export function Account({ live, record }: ModuleProps) {
         <div className="space-y-5">
             <PageIntro
                 title="My account"
-                description="Your own profile, password and preferences."
+                description="Your profile, sign-in security and notifications."
                 tag="live"
             />
             <Tabs
@@ -1289,7 +1290,7 @@ export function Account({ live, record }: ModuleProps) {
                 tabs={[
                     { id: 'profile', label: 'Profile' },
                     { id: 'security', label: 'Password and security' },
-                    { id: 'preferences', label: 'Preferences' },
+                    { id: 'preferences', label: 'Notifications and display' },
                 ]}
             />
             {tab === 'profile' && (
@@ -1327,6 +1328,57 @@ export function Account({ live, record }: ModuleProps) {
                         <ExternalLink aria-hidden="true" className="h-4 w-4" />
                     </Link>
                 </Block>
+            )}
+            {tab === 'profile' && (
+                <section
+                    aria-labelledby="danger-zone"
+                    className="rounded-xl border border-red-200 bg-white p-4"
+                >
+                    <h3 id="danger-zone" className="font-semibold text-red-800">
+                        Danger zone
+                    </h3>
+                    <ul className="mt-2 divide-y divide-line text-sm">
+                        <li className="flex flex-wrap items-center justify-between gap-2 py-2">
+                            <span>
+                                <span className="block font-medium">
+                                    Sign out of this device
+                                </span>
+                                <span className="text-xs text-muted-ink">
+                                    You will need your password to come back.
+                                </span>
+                            </span>
+                            <Link
+                                href="/logout"
+                                method="post"
+                                as="button"
+                                className="inline-flex min-h-11 items-center rounded-lg border border-red-200 px-4 font-semibold text-red-700 hover:bg-red-50"
+                            >
+                                Sign out
+                            </Link>
+                        </li>
+                        <li className="flex flex-wrap items-center justify-between gap-2 py-2">
+                            <span>
+                                <span className="block font-medium">
+                                    Delete my account
+                                </span>
+                                <span className="text-xs text-muted-ink">
+                                    Permanent. Done on the profile settings
+                                    page, which asks for your password.
+                                </span>
+                            </span>
+                            <Link
+                                href="/settings/profile"
+                                className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-red-200 px-4 font-semibold text-red-700 hover:bg-red-50"
+                            >
+                                Go to deletion
+                                <ExternalLink
+                                    aria-hidden="true"
+                                    className="h-4 w-4"
+                                />
+                            </Link>
+                        </li>
+                    </ul>
+                </section>
             )}
             {tab === 'security' && (
                 <div className="grid gap-5 lg:grid-cols-2">
@@ -1428,10 +1480,60 @@ export function Account({ live, record }: ModuleProps) {
                             />
                         </Link>
                     </Block>
+                    <Block title="Active sessions" tag="live">
+                        <ul className="divide-y divide-line text-sm">
+                            <li className="flex items-center justify-between gap-2 py-2">
+                                <span>
+                                    <span className="block font-medium">
+                                        This device
+                                    </span>
+                                    <span className="text-xs text-muted-ink">
+                                        Signed in now
+                                    </span>
+                                </span>
+                                <Pill tone="green">Current</Pill>
+                            </li>
+                        </ul>
+                        <p className="mt-2 text-xs text-muted-ink">
+                            A list of your other signed-in devices, with a way
+                            to sign them out, is not available yet.
+                        </p>
+                    </Block>
                 </div>
             )}
             {tab === 'preferences' && (
-                <Block title="Preferences" tag="live">
+                <Block title="Notifications for me" tag="sample">
+                    <p className="text-sm text-muted-ink">
+                        Choose what you are emailed about. Saving these choices
+                        is not available yet, so changes here are a preview.
+                    </p>
+                    <ul className="mt-2 divide-y divide-line">
+                        {[
+                            'Verifications waiting',
+                            'Payouts to review',
+                            'New disputes',
+                            'Security alerts',
+                            'System problems',
+                        ].map((topic) => (
+                            <li key={topic}>
+                                <label className="flex min-h-12 items-center justify-between gap-3 text-sm">
+                                    {topic}
+                                    <input
+                                        type="checkbox"
+                                        defaultChecked
+                                        onChange={() =>
+                                            preview(`Email about ${topic}`)
+                                        }
+                                        className="h-5 w-5 rounded border-line"
+                                    />
+                                </label>
+                            </li>
+                        ))}
+                    </ul>
+                </Block>
+            )}
+            {tab === 'preferences' && (
+                <Block title="Display" tag="live">
                     <p className="text-sm">
                         Light or dark appearance is set on the appearance page.
                         The sidebar remembers which groups you open on this
@@ -1452,7 +1554,10 @@ export function Account({ live, record }: ModuleProps) {
                             type="button"
                             onClick={() => {
                                 window.localStorage.removeItem(
-                                    'shopmate.admin.groups',
+                                    'shopmate.admin.groups.v2',
+                                );
+                                window.localStorage.removeItem(
+                                    'shopmate.admin.sampleNotice',
                                 );
                                 window.localStorage.removeItem(
                                     'shopmate.admin.sidebar',

@@ -7,9 +7,11 @@ import {
     axisMoney,
     Block,
     CardLine,
+    ChartTable,
     count,
     DataTable,
     day,
+    Disclosure,
     Facts,
     fieldClass,
     Figure,
@@ -18,6 +20,7 @@ import {
     money,
     NotYet,
     PageIntro,
+    Panel,
     Pill,
     RangePicker,
     RecordHeader,
@@ -31,7 +34,7 @@ import {
     when,
 } from '@/components/admin-centre/kit';
 import { beneficiaryName } from '@/components/admin-centre/modules/shared';
-import { AreaChart, Donut, StackedBars } from '@/components/supplier/charts';
+import { AreaChart, StackedBars } from '@/components/supplier/charts';
 import {
     nameOfBroker,
     nameOfShop,
@@ -71,226 +74,357 @@ const label = (value: string) => value.replaceAll('_', ' ');
 export function FinanceOverview({ live }: ModuleProps) {
     const { go } = useCentre();
     const [range, setRange] = useState<Range>('30d');
+    const [chart, setChart] = useState<'sales' | 'channels' | 'split'>('sales');
     const points = useMemo(() => series(range), [range]);
     const t = financeTotals;
-    const failedPayouts = payouts.filter(
-        (row) => row.status === 'failed',
-    ).length;
-    const awaiting = payouts.filter((row) => row.status === 'awaiting_review');
+    const by = (status: string) =>
+        payouts.filter((row) => row.status === status);
+    const awaiting = by('awaiting_review');
+    const failedPayouts = by('failed');
+    const livePending = live.dbPayouts.filter(
+        (row) => row.status === 'Pending',
+    );
+    const salesRows = points.map((point) => ({
+        label: point.label,
+        value: point.gmv,
+    }));
+    const periodWord =
+        ranges.find((option) => option.id === range)?.label ?? range;
 
     return (
-        <div className="space-y-5">
+        <div className="space-y-4">
             <PageIntro
-                title="Finance"
-                description="Money in from customers, what belongs to whom, and money out to sellers."
+                title="Financial overview"
+                description="Money received from customers, money owed to sellers and brokers, and ShopMate’s earnings."
                 tag="mixed"
-                actions={
-                    <RangePicker
-                        value={range}
-                        onChange={setRange}
-                        options={ranges}
-                    />
-                }
             />
-            <Block title="From the database" tag="live">
-                <Grid className="grid-cols-2 md:grid-cols-4">
-                    <Figure
-                        label="Paid order value"
-                        value={money(live.liveStats.paidOrderVolume)}
+
+            <Panel title="Real money so far" action={<LiveTag />}>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-4 md:grid-cols-4">
+                    <MoneyItem
+                        label="Customer payments"
+                        value={short(live.liveStats.paidOrderVolume)}
+                        note="Paid orders, all time"
                     />
-                    <Figure
+                    <MoneyItem
                         label="Orders"
                         value={count(live.liveStats.totalOrders)}
+                        note="All time"
+                        onClick={() => go('orders')}
                     />
-                    <Figure
-                        label="Payout requests"
-                        value={live.dbPayouts.length}
+                    <MoneyItem
+                        label="Payout requests waiting"
+                        value={count(livePending.length)}
+                        note={`${money(sum(livePending.map((row) => row.amount)))} asked for`}
                         onClick={() => go('payouts')}
                     />
-                    <Figure
-                        label="Seller charge setting"
+                    <MoneyItem
+                        label="Seller charge"
                         value={
                             live.dbPlatformSettings.commission
                                 ? `${live.dbPlatformSettings.commission}%`
                                 : 'Not set'
                         }
-                        note="Recorded on each order at checkout"
+                        note="Taken from each paid order at checkout"
                         onClick={() => go('fees')}
                     />
-                </Grid>
-            </Block>
+                </dl>
+            </Panel>
+
             <SampleNotice>
                 The figures below come from sample orders and reconcile with
-                each other. The platform charge uses a sample rate of{' '}
+                each other. They use a sample charge of{' '}
                 {Math.round(SAMPLE_PLATFORM_RATE * 100)}% and a{' '}
                 {SAMPLE_HOLDING_DAYS}-day holding period; neither is an approved
                 policy.
             </SampleNotice>
-            <Grid className="grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
-                <Figure
-                    label="Gross merchandise value"
-                    value={short(t.gmv)}
-                    note="Goods and markup, after discounts"
-                />
-                <Figure
-                    label="Customer payments"
-                    value={short(t.customerPayments)}
-                    note="Including delivery fees"
-                />
-                <Figure
-                    label="Platform revenue"
-                    value={short(t.platformRevenue)}
-                    tone="good"
-                />
-                <Figure
-                    label="Supplier entitlements"
-                    value={short(t.supplierEntitlements)}
-                />
-                <Figure
-                    label="Broker earnings"
-                    value={short(t.brokerEarnings)}
-                />
-                <Figure
-                    label="Refunds"
-                    value={short(t.refunds)}
-                    onClick={() => go('refunds')}
-                />
-                <Figure
-                    label="Settlements pending"
-                    value={short(t.pendingSettlements)}
-                    onClick={() => go('settlements')}
-                />
-                <Figure
-                    label="Available to pay out"
-                    value={short(t.available)}
-                    onClick={() => go('settlements')}
-                />
-                <Figure
-                    label="Payouts completed"
-                    value={short(t.completedPayouts)}
-                    onClick={() => go('payouts')}
-                />
-                <Figure
-                    label="Payouts to review"
-                    value={awaiting.length}
-                    tone={awaiting.length ? 'warn' : 'default'}
-                    onClick={() => go('payouts')}
-                />
-                <Figure
-                    label="Failed transactions"
-                    value={t.failedTransactions}
-                    tone={t.failedTransactions ? 'warn' : 'default'}
-                    onClick={() => go('transactions')}
-                />
-                <Figure
-                    label="Open discrepancies"
-                    value={t.discrepancies}
-                    tone={t.discrepancies ? 'bad' : 'default'}
-                    onClick={() => go('reconciliation')}
-                />
-            </Grid>
-            <div className="grid gap-5 xl:grid-cols-3">
-                <Block title="Where customer money goes" tag="sample">
-                    <div className="flex flex-col items-center gap-4">
-                        <Donut
-                            segments={[
-                                {
-                                    label: 'Suppliers',
-                                    value: t.supplierEntitlements,
-                                    color: '#1d4ed8',
-                                },
-                                {
-                                    label: 'Brokers',
-                                    value: t.brokerEarnings,
-                                    color: '#0ea5e9',
-                                },
-                                {
-                                    label: 'Platform',
-                                    value: t.platformRevenue,
-                                    color: '#0b1f4d',
-                                },
-                                {
-                                    label: 'Refunded',
-                                    value: t.refunds,
-                                    color: '#f59e0b',
-                                },
-                            ]}
-                        >
-                            <span className="text-lg font-bold">
-                                {short(t.customerPayments)}
-                            </span>
-                            <span className="text-xs text-muted-ink">
-                                paid in
-                            </span>
-                        </Donut>
-                        <Allocation
-                            rows={[
-                                {
-                                    label: 'Suppliers',
-                                    amount: t.supplierEntitlements,
-                                },
-                                { label: 'Brokers', amount: t.brokerEarnings },
-                                {
-                                    label: 'Platform',
-                                    amount: t.platformRevenue,
-                                },
-                                {
-                                    label: 'Refunded to customers',
-                                    amount: t.refunds,
-                                },
-                                {
-                                    label: 'Customer payments',
-                                    amount:
-                                        t.supplierEntitlements +
-                                        t.brokerEarnings +
-                                        t.platformRevenue +
-                                        t.refunds,
-                                    strong: true,
-                                },
-                            ]}
-                        />
-                    </div>
-                </Block>
-                <div className="space-y-5 xl:col-span-2">
-                    <Block title="Sales value" tag="sample">
-                        <AreaChart
-                            title="Sales value"
-                            data={points.map((point) => ({
-                                label: point.label,
-                                value: point.gmv,
-                            }))}
-                            format={money}
-                            axisFormat={axisMoney}
-                        />
-                    </Block>
-                    <Block title="Direct and broker sales" tag="sample">
-                        <StackedBars
-                            title="Direct and broker sales"
-                            data={points.map((point) => ({
-                                label: point.label,
-                                a: point.direct,
-                                b: point.broker,
-                            }))}
-                            aLabel="Direct"
-                            bLabel="Through brokers"
-                            format={money}
-                            axisFormat={axisMoney}
-                        />
-                    </Block>
-                </div>
-            </div>
-            <FinanceReports />
-            {failedPayouts > 0 && (
-                <p className="text-sm text-muted-ink">
-                    {failedPayouts} payout failed at the provider and is waiting
-                    to be retried.
+
+            <Panel title="Money summary" sample>
+                <p className="-mt-1 mb-3 text-xs text-muted-ink">
+                    Totals for every sample order, about the last 90 days.
                 </p>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-4 md:grid-cols-4">
+                    <MoneyItem
+                        label="Customer payments"
+                        value={short(t.customerPayments)}
+                        note="Paid in, with delivery fees"
+                        onClick={() => go('transactions')}
+                    />
+                    <MoneyItem
+                        label="Seller payments due"
+                        value={short(t.pendingSettlements + t.available)}
+                        note="Owed, not yet paid out"
+                        onClick={() => go('settlements')}
+                    />
+                    <MoneyItem
+                        label="Platform earnings"
+                        value={short(t.platformRevenue)}
+                        note="ShopMate’s charges only"
+                    />
+                    <MoneyItem
+                        label="Refunds"
+                        value={short(t.refunds)}
+                        note="Given back to customers"
+                        onClick={() => go('refunds')}
+                    />
+                </dl>
+                <div className="mt-2 border-t border-line pt-1">
+                    <Disclosure label="More financial details">
+                        <h3 className="mt-1 text-sm font-semibold">
+                            Seller and broker money by stage
+                        </h3>
+                        <ul className="mt-1 divide-y divide-line text-sm">
+                            {(
+                                [
+                                    [
+                                        'Available',
+                                        'Can be paid out now',
+                                        money(t.available),
+                                        'settlements',
+                                    ],
+                                    [
+                                        'Pending',
+                                        'Waiting for delivery or the holding period',
+                                        money(t.pendingSettlements),
+                                        'settlements',
+                                    ],
+                                    [
+                                        'Completed',
+                                        'Payouts already sent',
+                                        money(t.completedPayouts),
+                                        'payouts',
+                                    ],
+                                    [
+                                        'Failed',
+                                        `${failedPayouts.length} payout${failedPayouts.length === 1 ? '' : 's'} failed at the provider`,
+                                        money(
+                                            sum(
+                                                failedPayouts.map(
+                                                    (row) => row.amount,
+                                                ),
+                                            ),
+                                        ),
+                                        'payouts',
+                                    ],
+                                ] as const
+                            ).map(([stage, note, amount, section]) => (
+                                <li key={stage}>
+                                    <button
+                                        type="button"
+                                        onClick={() => go(section)}
+                                        className="flex min-h-12 w-full items-center justify-between gap-3 py-2 text-left hover:bg-page"
+                                    >
+                                        <span>
+                                            <span className="font-semibold">
+                                                {stage}
+                                            </span>
+                                            <span className="block text-xs text-muted-ink">
+                                                {note}
+                                            </span>
+                                        </span>
+                                        <span className="font-semibold whitespace-nowrap tabular-nums">
+                                            {amount}
+                                        </span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4">
+                            <MoneyItem
+                                label="Sales value"
+                                value={short(t.gmv)}
+                                note="Goods and markup, after discounts"
+                            />
+                            <MoneyItem
+                                label="Supplier share"
+                                value={short(t.supplierEntitlements)}
+                            />
+                            <MoneyItem
+                                label="Broker earnings"
+                                value={short(t.brokerEarnings)}
+                            />
+                            <MoneyItem
+                                label="Payouts to review"
+                                value={count(awaiting.length)}
+                                warn={awaiting.length > 0}
+                                onClick={() => go('payouts')}
+                            />
+                            <MoneyItem
+                                label="Failed payments"
+                                value={count(t.failedTransactions)}
+                                warn={t.failedTransactions > 0}
+                                onClick={() => go('transactions')}
+                            />
+                            <MoneyItem
+                                label="Records that disagree"
+                                value={count(t.discrepancies)}
+                                warn={t.discrepancies > 0}
+                                onClick={() => go('reconciliation')}
+                            />
+                        </dl>
+                    </Disclosure>
+                </div>
+            </Panel>
+
+            <Panel title="Charts" sample>
+                <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+                    <Tabs
+                        label="Chart"
+                        value={chart}
+                        onChange={setChart}
+                        tabs={[
+                            { id: 'sales', label: 'Sales value' },
+                            { id: 'channels', label: 'Direct and broker' },
+                            { id: 'split', label: 'Where money goes' },
+                        ]}
+                    />
+                    {chart !== 'split' && (
+                        <RangePicker
+                            value={range}
+                            onChange={setRange}
+                            options={ranges}
+                        />
+                    )}
+                </div>
+                <div className="mt-4">
+                    {chart === 'sales' && (
+                        <>
+                            <p className="mb-2 text-sm text-muted-ink">
+                                Sales value, {periodWord.toLowerCase()}:{' '}
+                                <strong className="text-ink">
+                                    {money(
+                                        sum(salesRows.map((row) => row.value)),
+                                    )}
+                                </strong>
+                            </p>
+                            <AreaChart
+                                title="Sales value"
+                                data={salesRows}
+                                format={money}
+                                axisFormat={axisMoney}
+                            />
+                            <ChartTable
+                                rows={salesRows}
+                                label="Sales value"
+                                format={money}
+                            />
+                        </>
+                    )}
+                    {chart === 'channels' && (
+                        <>
+                            <StackedBars
+                                title="Direct and broker sales"
+                                data={points.map((point) => ({
+                                    label: point.label,
+                                    a: point.direct,
+                                    b: point.broker,
+                                }))}
+                                aLabel="Direct"
+                                bLabel="Through brokers"
+                                format={money}
+                                axisFormat={axisMoney}
+                            />
+                            <ChartTable
+                                rows={points.map((point) => ({
+                                    label: point.label,
+                                    value: point.direct + point.broker,
+                                }))}
+                                label="Direct and broker sales together"
+                                format={money}
+                            />
+                        </>
+                    )}
+                    {chart === 'split' && (
+                        <>
+                            <p className="mb-2 text-sm text-muted-ink">
+                                How every sample customer payment is shared out.
+                            </p>
+                            <Allocation
+                                rows={[
+                                    {
+                                        label: 'Suppliers',
+                                        amount: t.supplierEntitlements,
+                                    },
+                                    {
+                                        label: 'Brokers',
+                                        amount: t.brokerEarnings,
+                                    },
+                                    {
+                                        label: 'ShopMate',
+                                        amount: t.platformRevenue,
+                                    },
+                                    {
+                                        label: 'Refunded to customers',
+                                        amount: t.refunds,
+                                    },
+                                    {
+                                        label: 'Customer payments',
+                                        amount:
+                                            t.supplierEntitlements +
+                                            t.brokerEarnings +
+                                            t.platformRevenue +
+                                            t.refunds,
+                                        strong: true,
+                                    },
+                                ]}
+                            />
+                        </>
+                    )}
+                </div>
+            </Panel>
+
+            <FinanceReports period={periodWord} />
+        </div>
+    );
+}
+
+function MoneyItem({
+    label: text,
+    value,
+    note,
+    warn = false,
+    onClick,
+}: {
+    label: string;
+    value: string;
+    note?: string;
+    warn?: boolean;
+    onClick?: () => void;
+}) {
+    const body = (
+        <>
+            <dt className="text-sm text-muted-ink">
+                {text}
+                {warn && <span className="sr-only"> (needs attention)</span>}
+            </dt>
+            <dd
+                className={`text-xl leading-tight font-bold tabular-nums ${warn ? 'text-amber-700' : ''}`}
+            >
+                {warn && <span aria-hidden="true">⚠ </span>}
+                {value}
+            </dd>
+            {note && <dd className="mt-0.5 text-xs text-muted-ink">{note}</dd>}
+        </>
+    );
+
+    return (
+        <div className="min-w-0">
+            {onClick ? (
+                <button
+                    type="button"
+                    onClick={onClick}
+                    className="-m-1.5 block w-[calc(100%+0.75rem)] rounded-lg p-1.5 text-left hover:bg-page"
+                >
+                    {body}
+                </button>
+            ) : (
+                body
             )}
         </div>
     );
 }
 
-function FinanceReports() {
+function FinanceReports({ period }: { period: string }) {
     const reports = [
         'Daily transactions',
         'Monthly revenue',
@@ -305,28 +439,33 @@ function FinanceReports() {
     ];
 
     return (
-        <Block title="Financial reports" tag="sample">
-            <p className="mb-3 text-sm text-muted-ink">
-                Reports are built from the records above. Downloading a report
-                is a preview until accounting has approved the formats.
+        <Panel title="Reports" sample flush>
+            <p className="px-4 pb-2 text-sm text-muted-ink">
+                Downloads are a preview until accounting has approved the
+                formats.
             </p>
-            <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+            <ul className="divide-y divide-line border-t border-line">
                 {reports.map((name) => (
                     <li
                         key={name}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 text-sm"
+                        className="flex items-center justify-between gap-3 px-4 py-2"
                     >
-                        {name}
+                        <span className="min-w-0 text-sm">
+                            <span className="block font-medium">{name}</span>
+                            <span className="text-xs text-muted-ink">
+                                {period}
+                            </span>
+                        </span>
                         <ActionButton
-                            label="CSV"
+                            label="Download CSV"
                             needsReason={false}
-                            title={`Download ${name.toLowerCase()}`}
+                            title={`Download ${name.toLowerCase()}, ${period.toLowerCase()}`}
                             confirm="Download"
                         />
                     </li>
                 ))}
             </ul>
-        </Block>
+        </Panel>
     );
 }
 
