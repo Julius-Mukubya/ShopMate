@@ -12,7 +12,10 @@ import {
     Store,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import SellerShell from '@/components/seller/seller-shell';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
+import SettingsTabs from '@/components/supplier/settings/settings-tabs';
+import type { SettingsTab } from '@/components/supplier/settings/settings-tabs';
 
 type NavItem = {
     label: string;
@@ -154,6 +157,26 @@ export default function AccountSidebarLayout({
     );
 
     const allNavItems = [...myAccountItems, ...tradingItems];
+
+    // Sellers keep their own sidebar and top bar while they change settings.
+    if (role === 'seller' && currentPath.startsWith('/settings/')) {
+        const active: SettingsTab = currentPath.startsWith('/settings/security')
+            ? 'security'
+            : currentPath.startsWith('/settings/appearance')
+              ? 'appearance'
+              : 'profile';
+
+        return (
+            <SellerShell
+                title="Settings"
+                subtitle={breadcrumbLabel}
+                active="account"
+            >
+                <SettingsTabs active={active} />
+                <div className="mx-auto max-w-3xl space-y-6">{children}</div>
+            </SellerShell>
+        );
+    }
 
     return (
         <StorefrontPageLayout>

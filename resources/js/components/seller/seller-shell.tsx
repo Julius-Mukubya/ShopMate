@@ -1,17 +1,24 @@
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import {
+    BarChart3,
+    Bell,
+    Boxes,
+    ClipboardList,
     Handshake,
     LayoutDashboard,
+    LifeBuoy,
     Megaphone,
     MessageSquare,
     Package,
     Settings,
     ShoppingBag,
     Star,
+    Store,
+    Wallet,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import WorkspaceShell from '@/components/workspace/workspace-shell';
-import type { WorkspaceNavItem } from '@/components/workspace/workspace-shell';
+import SupplierShell from '@/components/supplier/supplier-shell';
+import type { SupplierNavGroup } from '@/components/supplier/supplier-shell';
 
 /** Parts of the "My Shop" page, switched without leaving it. */
 export type SellerView =
@@ -20,17 +27,31 @@ export type SellerView =
     | 'Brokers'
     | 'Messages'
     | 'Reviews'
-    | 'Settings';
+    | 'Settings'
+    | 'Inventory'
+    | 'Finances'
+    | 'Analytics'
+    | 'Requests'
+    | 'Notifications'
+    | 'Help'
+    | 'Preferences';
 
 export type SellerSection =
     | 'overview'
     | 'orders'
     | 'products'
+    | 'inventory'
     | 'campaigns'
     | 'brokers'
-    | 'messages'
+    | 'requests'
+    | 'analytics'
+    | 'finances'
+    | 'settings'
     | 'reviews'
-    | 'settings';
+    | 'messages'
+    | 'notifications'
+    | 'account'
+    | 'help';
 
 const shopViews: Record<string, SellerView> = {
     overview: 'Overview',
@@ -39,44 +60,97 @@ const shopViews: Record<string, SellerView> = {
     messages: 'Messages',
     reviews: 'Reviews',
     settings: 'Settings',
+    inventory: 'Inventory',
+    finances: 'Finances',
+    analytics: 'Analytics',
+    requests: 'Requests',
+    notifications: 'Notifications',
+    help: 'Help',
+    preferences: 'Preferences',
 };
 
+/**
+ * Items with a `page` open another page; the rest are views of the seller
+ * dashboard. "settings" is the shop settings view, shown as "My Shop".
+ */
 const menu: {
-    id: SellerSection;
-    label: string;
-    icon: WorkspaceNavItem<SellerSection>['icon'];
-    page?: string;
+    title: string;
+    items: {
+        id: SellerSection;
+        label: string;
+        icon: typeof Package;
+        page?: string;
+    }[];
 }[] = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'orders', label: 'Orders', icon: ShoppingBag },
     {
-        id: 'products',
-        label: 'Products',
-        icon: Package,
-        page: '/seller/products',
+        title: 'Business',
+        items: [
+            { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+            {
+                id: 'products',
+                label: 'Products',
+                icon: Package,
+                page: '/seller/products',
+            },
+            { id: 'orders', label: 'Orders', icon: ShoppingBag },
+            { id: 'inventory', label: 'Inventory', icon: Boxes },
+        ],
     },
     {
-        id: 'campaigns',
-        label: 'Campaigns',
-        icon: Megaphone,
-        page: '/seller/campaigns',
+        title: 'Business growth',
+        items: [
+            { id: 'brokers', label: 'Brokers', icon: Handshake },
+            { id: 'requests', label: 'Buyer Requests', icon: ClipboardList },
+            {
+                id: 'campaigns',
+                label: 'Campaigns & Promotions',
+                icon: Megaphone,
+                page: '/seller/campaigns',
+            },
+            { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+        ],
     },
-    { id: 'brokers', label: 'Brokers', icon: Handshake },
-    { id: 'messages', label: 'Messages', icon: MessageSquare },
-    { id: 'reviews', label: 'Reviews', icon: Star },
-    { id: 'settings', label: 'Shop settings', icon: Settings },
+    {
+        title: 'Shop and finances',
+        items: [
+            { id: 'settings', label: 'My Shop', icon: Store },
+            { id: 'finances', label: 'Finances', icon: Wallet },
+            { id: 'reviews', label: 'Reviews', icon: Star },
+        ],
+    },
+    {
+        title: 'Communication',
+        items: [
+            { id: 'messages', label: 'Messages', icon: MessageSquare },
+            { id: 'notifications', label: 'Notifications', icon: Bell },
+        ],
+    },
+    {
+        title: 'Account and support',
+        items: [
+            {
+                id: 'account',
+                label: 'Settings',
+                icon: Settings,
+                page: '/settings/profile',
+            },
+            { id: 'help', label: 'Help and Support', icon: LifeBuoy },
+        ],
+    },
 ];
 
 /**
- * Every seller page: the shared dashboard sidebar with the shop's parts.
- * On the "My Shop" page (onSelect given) its parts switch in place; from
- * other pages they link back to it.
+ * Every seller page: the Supplier Centre sidebar and top bar. On the
+ * dashboard page (onSelect given) its views switch in place; from other pages
+ * they link back to it.
  */
 export default function SellerShell({
     title,
     active,
     subtitle,
     badges = {},
+    shop,
+    unreadMessages,
     onSelect,
     children,
 }: {
@@ -84,46 +158,55 @@ export default function SellerShell({
     active: SellerSection;
     subtitle?: string;
     badges?: Partial<Record<SellerSection, number>>;
+    /** The shop's name and logo, when the page knows them. */
+    shop?: { name: string; logo?: string | null };
+    unreadMessages?: number;
     onSelect?: (view: SellerView) => void;
     children: ReactNode;
 }) {
-    const items: WorkspaceNavItem<SellerSection>[] = menu.map((item) => ({
-        id: item.id,
-        label: item.label,
-        icon: item.icon,
-        badge: badges[item.id],
-        href:
-            item.page ??
-            (onSelect
-                ? undefined
-                : item.id === 'overview'
-                  ? '/seller/dashboard'
-                  : `/seller/dashboard?view=${item.id}`),
+    const { auth } = usePage<{ auth?: { user?: { name: string } | null } }>()
+        .props;
+
+    const groups: SupplierNavGroup<SellerSection>[] = menu.map((group) => ({
+        title: group.title,
+        items: group.items.map((item) => ({
+            id: item.id,
+            label: item.label,
+            icon: item.icon,
+            badge: badges[item.id],
+            href:
+                item.page ??
+                (onSelect
+                    ? undefined
+                    : item.id === 'overview'
+                      ? '/seller/dashboard'
+                      : `/seller/dashboard?view=${item.id}`),
+        })),
     }));
 
     return (
-        <WorkspaceShell
-            workspace="Seller"
-            items={items}
+        <SupplierShell
+            groups={groups}
             active={active}
-            onSelect={
-                onSelect
-                    ? (id) => {
-                          const view = shopViews[id];
-                          if (view) {
-                              onSelect(view);
-                          }
-                      }
-                    : undefined
-            }
+            onSelect={(id) => {
+                const view = shopViews[id];
+
+                if (view) {
+                    onSelect?.(view);
+                }
+            }}
             title={title}
             subtitle={subtitle}
+            shop={shop ?? { name: auth?.user?.name ?? 'My shop' }}
+            unreadMessages={unreadMessages}
+            messagesId="messages"
+            notificationsId="notifications"
         >
             <Head title={`${title} — ShopMate`} />
             {children}
-        </WorkspaceShell>
+        </SupplierShell>
     );
 }
 
 export const sellerSectionOf = (view: SellerView): SellerSection =>
-    view.toLowerCase() as SellerSection;
+    view === 'Preferences' ? 'account' : (view.toLowerCase() as SellerSection);
