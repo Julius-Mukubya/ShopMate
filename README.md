@@ -18,7 +18,8 @@ composer ci:check
 ```
 
 - `npx vp check --fix` formats and lints the frontend and all Markdown files, and fixes what it can. It changes files, so review what it changed.
-- `composer ci:check` runs exactly what GitHub runs: formatting and lint, the TypeScript check, Pint, PHPStan and the PHPUnit tests.
+- `composer ci:check` runs what GitHub's `ci` job runs: formatting and lint, the TypeScript check, Pint, PHPStan and the PHPUnit tests, on SQLite.
+- GitHub also runs the PHPUnit tests and every migration on **MariaDB 11.4** (the `mariadb` job), because production uses it and SQLite is more forgiving. Both jobs must pass before a change counts as complete, and before production deployment. Keep database object names within 64 characters.
 - Fix every failure at its cause, then run `composer ci:check` again until it passes. Do not commit or push changes that you know fail.
 - This applies to frontend and backend code, Markdown and other documentation, configuration, image assets and attribution files, database migrations and seeders, dependencies and build configuration.
 - You need PHP 8.4 and Node.js 22. After a fresh clone, or when routes change, run `composer setup` once so the generated route helpers exist.
@@ -234,3 +235,14 @@ composer lint:check    # Pint
 composer types:check   # PHPStan
 php artisan test       # PHPUnit
 ```
+
+### Running the tests on MariaDB
+
+CI runs the migrations and tests on MariaDB 11.4. To do the same locally, start a MariaDB 11.4 server, create an empty database, and point the tests at it with environment variables (they override `phpunit.xml`). PHP needs the `pdo_mysql` extension.
+
+```bash
+DB_CONNECTION=mariadb DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=shopmate_ci \
+DB_USERNAME=root DB_PASSWORD=<password> php artisan test
+```
+
+Use a throwaway database: the tests empty it. Never point them at a database that holds data you want to keep.
