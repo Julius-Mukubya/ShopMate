@@ -401,6 +401,8 @@ class FinancialRecordProtectionTest extends TestCase
             'seller/campaigns/{campaign}',
             'sell/application/documents/{document}',
             'settings/profile',
+            // A saved address only; each order keeps its own copy of where it went.
+            'settings/addresses/{address}',
         ];
 
         $found = collect(Route::getRoutes()->getRoutes())

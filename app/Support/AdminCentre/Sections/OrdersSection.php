@@ -1,0 +1,192 @@
+<?php
+
+namespace App\Support\AdminCentre\Sections;
+
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
+use App\Enums\UserRole;
+use App\Models\Order;
+use App\Models\OrderEvent;
+use App\Models\Refund;
+use App\Models\User;
+use App\Services\RefundService;
+use App\Support\AdminCentre\Section;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+
+/**
+ * Every order from payment to settlement: the sale as recorded, its
+ * history, delivery, settlement, refunds and disputes.
+ *
+ * @extends Section<Order>
+ */
+class OrdersSection extends Section
+{
+    public function viewers(): array
+    {
+        return ['operations', 'support', 'finance'];
+    }
+
+    public function title(): string
+    {
+        return 'Orders';
+    }
+
+    public function description(): string
+    {
+        return 'Every order from payment to settlement.';
+    }
+
+    public function empty(): string
+    {
+        return 'No orders match.';
+    }
+
+    protected function query(Request $request): Builder
+    {
+        return Order::query()->with(['buyer:id,name', 'seller:id,name'])->latest('id');
+    }
+
+    public function columns(): array
+    {
+        return [self::col('number', 'Order'), self::col('product', 'Product'), self::col('buyer', 'Customer'), self::col('shop', 'Shop'),
+            self::col('total', 'Total', 'money'), self::col('payment', 'Payment', 'status'), self::col('status', 'Status', 'status'), self::col('placed', 'Placed', 'date')];
+    }
+
+    protected function row(Model $record): array
+    {
+        return [
+            'id' => (string) $record->id,
+            'number' => $record->order_number,
+            'product' => $record->product_name ?? '—',
+            'buyer' => $record->buyer_name ?? $record->buyer->name,
+            'shop' => $record->shop_name ?? $record->seller->name,
+            'total' => (float) $record->gross_amount,
+            'payment' => $record->payment_status->value,
+            'status' => $record->status->value,
+            'placed' => self::isoDate($record->created_at),
+        ];
+    }
+
+    public function filters(): array
+    {
+        $statuses = [];
+        foreach (OrderStatus::cases() as $status) {
+            $statuses[$status->value] = $status->label();
+        }
+
+        return [
+            ['id' => 'status', 'label' => 'Status', 'options' => self::options($statuses)],
+            ['id' => 'payment', 'label' => 'Payment', 'options' => self::options(['pending' => 'Pending', 'successful' => 'Paid', 'failed' => 'Failed'])],
+        ];
+    }
+
+    protected function search(Builder $query, string $term): void
+    {
+        $query->where(fn ($q) => $q->where('order_number', 'like', "%{$term}%")->orWhere('product_name', 'like', "%{$term}%")
+            ->orWhereHas('buyer', fn ($b) => $b->where('name', 'like', "%{$term}%")));
+    }
+
+    protected function filter(Builder $query, array $chosen): void
+    {
+        if (isset($chosen['status'])) {
+            $query->where('status', $chosen['status']);
+        }
+
+        if (isset($chosen['payment'])) {
+            $query->where('payment_status', $chosen['payment']);
+        }
+    }
+
+    public function summary(User $viewer): array
+    {
+        return [
+            ['label' => 'Orders', 'value' => Order::query()->count(), 'kind' => 'count'],
+            ['label' => 'Paid value', 'value' => (float) Order::query()->where('payment_status', PaymentStatus::Successful)->sum('gross_amount'), 'kind' => 'money'],
+            ['label' => 'Being prepared', 'value' => Order::query()->where('status', OrderStatus::Processing)->count(), 'kind' => 'count'],
+            ['label' => 'Need attention', 'value' => Order::query()->whereIn('status', [OrderStatus::NeedsAttention, OrderStatus::Disputed])->count(), 'kind' => 'count', 'tone' => 'warn'],
+        ];
+    }
+
+    public function find(string $id): ?Model
+    {
+        return Order::query()->with(['buyer', 'seller', 'broker', 'events.actor', 'delivery', 'settlement', 'refunds', 'disputes'])->find((int) $id);
+    }
+
+    public function detail(Model $record, User $viewer): array
+    {
+        $contact = $viewer->role !== UserRole::Finance;
+        $facts = [
+            ['Product', trim(($record->product_name ?? '—').' '.($record->variant_label ? '('.$record->variant_label.')' : '')), 'text'],
+            ['Quantity', $record->quantity, 'count'],
+            ['Customer', $record->buyer_name ?? $record->buyer->name, 'text'],
+            ['Shop', $record->shop_name ?? $record->seller->name, 'text'],
+            ['Broker', $record->broker_name ?? $record->broker->name ?? 'None', 'text'],
+            ['Unit price paid', (float) $record->unit_price, 'money'],
+            ['Total paid', (float) $record->gross_amount, 'money'],
+            ['Platform charge', (float) $record->platform_fee_amount, 'money'],
+            ['Broker markup earned', (float) $record->broker_earning_amount, 'money'],
+            ['Supplier receives', (float) $record->seller_net_amount, 'money'],
+        ];
+
+        if ($record->hasSnapshot()) {
+            $facts[] = ['Supplier price at sale', (float) $record->base_unit_price, 'money'];
+            $facts[] = ['Platform charge rate at sale', $record->platform_fee_percent.'%', 'text'];
+            $facts[] = ['Broker markup at sale', $record->broker_markup_percent === null ? 'None' : $record->broker_markup_percent.'%', 'text'];
+        } else {
+            $facts[] = ['Sale snapshot', 'Recorded before snapshots: only the amounts above were stored.', 'text'];
+        }
+
+        if ($contact) {
+            $facts[] = ['Deliver to', trim(($record->shipping_address ?? '').', '.($record->shipping_city ?? ''), ', ') ?: '—', 'text'];
+            $facts[] = ['Delivery phone', $record->shipping_phone ?? '—', 'text'];
+        }
+
+        $facts[] = ['Settlement', $record->settlement === null ? 'None yet' : ucfirst($record->settlement->status), 'text'];
+        $facts[] = ['Delivery', $record->delivery === null ? 'Not started' : ucfirst($record->delivery->status), 'text'];
+
+        return [
+            'title' => 'Order '.$record->order_number,
+            'subtitle' => 'Placed '.$record->created_at?->toDayDateTimeString(),
+            'status' => $record->status->value,
+            'facts' => $facts,
+            'timeline' => $record->events->map(fn (OrderEvent $e): array => [
+                'at' => self::isoDate($e->created_at),
+                'text' => ucfirst(str_replace('_', ' ', $e->type)).(($e->meta['backfilled'] ?? false) ? ' (from stored dates)' : ''),
+                'by' => $e->actor->name ?? ucfirst(str_replace('_', ' ', $e->actor_type)),
+                'from' => $e->from_status ?? $e->from_payment_status,
+                'to' => $e->to_status ?? $e->to_payment_status,
+                'note' => $e->note,
+            ])->values()->all(),
+            'tables' => [[
+                'title' => 'Refunds',
+                'columns' => [self::col('amount', 'Amount', 'money'), self::col('reason', 'Reason'), self::col('status', 'Status', 'status')],
+                'rows' => $record->refunds->map(fn (Refund $r): array => ['id' => (string) $r->id, 'amount' => (float) $r->amount, 'reason' => $r->reason, 'status' => $r->status, 'section' => 'refunds'])->values()->all(),
+            ]],
+        ];
+    }
+
+    public function actions(Model $record, User $viewer): array
+    {
+        if (! self::isRole($viewer, 'support', 'finance') || $record->payment_status !== PaymentStatus::Successful) {
+            return [];
+        }
+
+        return [self::action('request_refund', 'Request a refund', true, [self::field('amount', 'Amount', 'number')], false,
+            'Finance decides the refund and returns the money with the provider. Nothing is sent from here.')];
+    }
+
+    public function act(Model $record, string $action, array $input, User $actor): string
+    {
+        abort_unless(self::isRole($actor, 'support', 'finance'), 403);
+
+        if ($action === 'request_refund') {
+            app(RefundService::class)->request($record, $actor, self::input($input, 'amount', 20), self::reason($input));
+
+            return 'Refund requested. Finance will decide it.';
+        }
+
+        return parent::act($record, $action, $input, $actor);
+    }
+}

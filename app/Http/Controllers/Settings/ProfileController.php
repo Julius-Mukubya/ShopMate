@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Models\User;
+use App\Services\AccountClosureService;
 use App\Services\RecordRetention;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
@@ -28,6 +29,11 @@ class ProfileController extends Controller
             // orders, payouts, a shop or audit history are kept.
             'deletionBlock' => $request->user() instanceof User
                 ? RecordRetention::accountDeletionBlock($request->user())
+                : null,
+            // When deletion is refused, the account can still be closed
+            // unless this says why not.
+            'closureBlock' => $request->user() instanceof User
+                ? app(AccountClosureService::class)->closureBlock($request->user())
                 : null,
         ]);
     }

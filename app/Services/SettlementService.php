@@ -39,9 +39,15 @@ class SettlementService
         }
 
         $days = MoneyPolicy::releaseAfterDays();
+
+        // No money is released before the waiting period has been agreed.
+        if ($days === null) {
+            return 'The waiting period after delivery has not been agreed yet. A superadmin sets it under Platform Settings.';
+        }
+
         $deliveredAt = $order->delivery()->value('delivered_at') ?? $order->events()->where('to_status', OrderStatus::Delivered->value)->latest('id')->value('created_at');
 
-        if ($days !== null && $deliveredAt !== null && now()->lt(Carbon::parse($deliveredAt)->addDays($days))) {
+        if ($deliveredAt !== null && now()->lt(Carbon::parse($deliveredAt)->addDays($days))) {
             return "Settlements are released {$days} days after delivery.";
         }
 

@@ -14,6 +14,7 @@ use App\Models\Product;
 use App\Models\SupplierApplication;
 use App\Models\SupportCase;
 use App\Models\User;
+use App\Support\AdminCentre\Registry;
 use App\Support\AdminPeople;
 use App\Support\SalesTrend;
 use App\Support\SupplierDocuments;
@@ -207,6 +208,7 @@ class WorkspaceController extends Controller
         return Inertia::render('admin/dashboard', [
             'workspace' => $workspace,
             'actorName' => $user->name,
+            'centrePages' => Registry::visibleTo($user),
             'initialSection' => match ($request->query('section')) {
                 'catalog' => 'Catalog & Moderation',
                 'orders' => 'Orders',

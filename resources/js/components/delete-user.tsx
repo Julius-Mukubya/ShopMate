@@ -18,9 +18,12 @@ import { Label } from '@/components/ui/label';
 
 export default function DeleteUser({
     deletionBlock = null,
+    closureBlock = null,
 }: {
     /** Why the server will refuse deletion, or null when it is allowed. */
     deletionBlock?: string | null;
+    /** Why the account cannot be closed either, or null when it can. */
+    closureBlock?: string | null;
 }) {
     const passwordInput = useRef<HTMLInputElement>(null);
 
@@ -37,6 +40,7 @@ export default function DeleteUser({
                     data-test="delete-user-blocked"
                 >
                     {deletionBlock}
+                    <CloseAccount closureBlock={closureBlock} />
                 </div>
             ) : (
                 <div className="space-y-4 rounded-lg border border-red-100 bg-red-50 p-4 dark:border-red-200/10 dark:bg-red-700/10">
@@ -139,6 +143,101 @@ export default function DeleteUser({
                     </Dialog>
                 </div>
             )}
+        </div>
+    );
+}
+
+/**
+ * For accounts with history: closing signs the person out for good and
+ * removes their contact details, while orders and payments are kept.
+ */
+function CloseAccount({ closureBlock }: { closureBlock: string | null }) {
+    if (closureBlock !== null) {
+        return (
+            <p
+                className="mt-3 text-muted-foreground"
+                data-test="close-user-blocked"
+            >
+                You can close the account instead once this is sorted:{' '}
+                {closureBlock}
+            </p>
+        );
+    }
+
+    return (
+        <div className="mt-3 space-y-2">
+            <p>
+                You can close the account instead. You will be signed out for
+                good and your name, email and phone number will be removed. Your
+                orders and payments stay on record, as the law requires.
+            </p>
+            <Dialog>
+                <DialogTrigger asChild>
+                    <Button variant="destructive" data-test="close-user-button">
+                        Close account
+                    </Button>
+                </DialogTrigger>
+                <DialogContent>
+                    <DialogTitle>Close your account?</DialogTitle>
+                    <DialogDescription>
+                        This cannot be undone. Enter your password to confirm.
+                    </DialogDescription>
+                    <Form
+                        action="/settings/profile/close"
+                        method="post"
+                        options={{ preserveScroll: true }}
+                        className="space-y-4"
+                    >
+                        {({ processing, errors }) => (
+                            <>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="close-password">
+                                        Password
+                                    </Label>
+                                    <PasswordInput
+                                        id="close-password"
+                                        name="password"
+                                        autoComplete="current-password"
+                                    />
+                                    <InputError message={errors.password} />
+                                    <InputError message={errors.account} />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="close-reason">
+                                        Why are you leaving? (optional)
+                                    </Label>
+                                    <textarea
+                                        id="close-reason"
+                                        name="reason"
+                                        rows={3}
+                                        maxLength={500}
+                                        className="rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+                                    />
+                                </div>
+                                <DialogFooter className="gap-2">
+                                    <DialogClose asChild>
+                                        <Button variant="secondary">
+                                            Cancel
+                                        </Button>
+                                    </DialogClose>
+                                    <Button
+                                        variant="destructive"
+                                        loading={processing}
+                                        asChild
+                                    >
+                                        <button
+                                            type="submit"
+                                            data-test="confirm-close-user-button"
+                                        >
+                                            Close account
+                                        </button>
+                                    </Button>
+                                </DialogFooter>
+                            </>
+                        )}
+                    </Form>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

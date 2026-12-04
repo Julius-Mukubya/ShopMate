@@ -1,115 +1,19 @@
-import { Head, router } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { User } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { ComponentType } from 'react';
 import { CentreContext } from '@/components/admin-centre/kit';
 import type { Go } from '@/components/admin-centre/kit';
 import { recordLabel, searchIndex } from '@/components/admin-centre/lookup';
-import {
-    Approvals,
-    ActivityCentre,
-    Overview,
-} from '@/components/admin-centre/modules/command';
-import {
-    Announcements,
-    Notifications,
-    Reported,
-    Support,
-} from '@/components/admin-centre/modules/communication';
-import {
-    Categories,
-    Inventory,
-    Products,
-} from '@/components/admin-centre/modules/catalogue';
-import {
-    Fees,
-    FinanceOverview,
-    Payouts,
-    Reconciliation,
-    Refunds,
-    Settlements,
-    Transactions,
-} from '@/components/admin-centre/modules/finance';
-import {
-    Analytics,
-    Campaigns,
-    Featured,
-    Homepage,
-    Moderation,
-    Reviews,
-} from '@/components/admin-centre/modules/growth';
-import {
-    Deliveries,
-    Disputes,
-    Orders,
-    Requests,
-} from '@/components/admin-centre/modules/operations';
-import {
-    Brokers,
-    Shops,
-    Suppliers,
-    Users,
-    Verification,
-} from '@/components/admin-centre/modules/participants';
-import {
-    Account,
-    Admins,
-    Audit,
-    Health,
-    Roles,
-    Settings,
-} from '@/components/admin-centre/modules/platform';
+import { Account } from '@/components/admin-centre/modules/account';
+import { LiveSection } from '@/components/admin-centre/modules/live';
 import { isSection, legacySections } from '@/components/admin-centre/nav';
 import type { SectionId } from '@/components/admin-centre/nav';
 import type { SearchHit } from '@/components/admin-centre/search';
 import AdminShell from '@/components/admin-centre/shell';
 import type { ShellAlert } from '@/components/admin-centre/shell';
 import type { AdminProps } from '@/components/admin-centre/types';
-import { payouts as samplePayouts } from '@/data/admin/commerce';
-import { incidents, services } from '@/data/admin/platform';
 
 export type ModuleProps = { live: AdminProps; record: string | null };
-
-const modules: Record<SectionId, ComponentType<ModuleProps>> = {
-    overview: Overview,
-    activity: ActivityCentre,
-    approvals: Approvals,
-    users: Users,
-    suppliers: Suppliers,
-    brokers: Brokers,
-    shops: Shops,
-    verification: Verification,
-    products: Products,
-    categories: Categories,
-    inventory: Inventory,
-    orders: Orders,
-    deliveries: Deliveries,
-    requests: Requests,
-    disputes: Disputes,
-    finance: FinanceOverview,
-    transactions: Transactions,
-    settlements: Settlements,
-    payouts: Payouts,
-    refunds: Refunds,
-    fees: Fees,
-    reconciliation: Reconciliation,
-    analytics: Analytics,
-    campaigns: Campaigns,
-    featured: Featured,
-    homepage: Homepage,
-    moderation: Moderation,
-    reviews: Reviews,
-    notifications: Notifications,
-    announcements: Announcements,
-    support: Support,
-    reported: Reported,
-    admins: Admins,
-    roles: Roles,
-    audit: Audit,
-    health: Health,
-    settings: Settings,
-    account: Account,
-};
 
 const readLocation = (): { section: SectionId; record: string | null } => {
     const params = new URLSearchParams(window.location.search);
@@ -144,11 +48,13 @@ export default function AdminCentre({ live }: { live: AdminProps }) {
         return () => window.removeEventListener('popstate', onPop);
     }, []);
 
+    const [searchKey, setSearchKey] = useState(0);
+
     const go: Go = useCallback((section, record = null) => {
         const url = new URL(window.location.href);
-        // Leaving the users page drops its server search.
-        ['people_q', 'people', 'page'].forEach((key) =>
-            section === 'users' ? null : url.searchParams.delete(key),
+        // A search started from the top bar belongs to one page only.
+        ['q', 'people_q', 'people', 'page'].forEach((key) =>
+            url.searchParams.delete(key),
         );
         if (section === 'overview') {
             url.searchParams.delete('section');
@@ -181,28 +87,8 @@ export default function AdminCentre({ live }: { live: AdminProps }) {
         support: openCases || undefined,
     };
 
-    const alerts: ShellAlert[] = [
-        ...incidents
-            .filter((row) => row.status !== 'resolved')
-            .map((row) => ({
-                id: row.id,
-                text: row.title,
-                when: row.impact,
-                tone: 'warn' as const,
-                section: 'health' as SectionId,
-                sample: true,
-            })),
-        ...services
-            .filter((row) => row.status === 'down')
-            .map((row) => ({
-                id: row.name,
-                text: `${row.name} is down`,
-                when: row.detail,
-                tone: 'bad' as const,
-                section: 'health' as SectionId,
-                sample: true,
-            })),
-    ];
+    // Problems found by System Health are listed on that page.
+    const alerts: ShellAlert[] = [];
 
     const notifications: ShellAlert[] = [
         ...(live.liveStats.pendingModerationCount > 0
@@ -238,18 +124,6 @@ export default function AdminCentre({ live }: { live: AdminProps }) {
                   },
               ]
             : []),
-        ...samplePayouts
-            .filter((row) => row.status === 'failed')
-            .slice(0, 1)
-            .map((row) => ({
-                id: row.id,
-                text: `Payout ${row.id} failed at the provider`,
-                when: 'Today',
-                tone: 'bad' as const,
-                section: 'payouts' as SectionId,
-                record: row.id,
-                sample: true,
-            })),
     ];
 
     const entries = useMemo(() => searchIndex(go), [go]);
@@ -262,24 +136,17 @@ export default function AdminCentre({ live }: { live: AdminProps }) {
                 group: 'Live',
                 icon: User,
                 run: () => {
+                    go('users');
                     const url = new URL(window.location.href);
-                    url.searchParams.set('section', 'users');
-                    url.searchParams.delete('record');
-                    url.searchParams.set('people_q', query);
-                    url.searchParams.delete('page');
+                    url.searchParams.set('q', query);
+                    window.history.replaceState(window.history.state, '', url);
                     setPlace({ section: 'users', record: null });
-                    router.get(
-                        url.pathname + url.search,
-                        {},
-                        { only: ['people'], preserveState: true },
-                    );
+                    setSearchKey((key) => key + 1);
                 },
             },
         ],
-        [],
+        [go],
     );
-
-    const Module = modules[place.section];
 
     return (
         <CentreContext.Provider
@@ -299,11 +166,15 @@ export default function AdminCentre({ live }: { live: AdminProps }) {
                 searchEntries={entries}
                 liveSearch={liveSearch}
             >
-                <Module
-                    key={`${place.section}-${place.record ?? ''}`}
-                    live={live}
-                    record={place.record}
-                />
+                {place.section === 'account' ? (
+                    <Account live={live} record={place.record} />
+                ) : (
+                    <LiveSection
+                        key={`${place.section}-${place.record ?? ''}-${searchKey}`}
+                        section={place.section}
+                        record={place.record}
+                    />
+                )}
             </AdminShell>
         </CentreContext.Provider>
     );

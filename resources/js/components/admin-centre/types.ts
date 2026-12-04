@@ -14,6 +14,8 @@ export type AdminProps = {
     workspace: 'Superadmin' | 'Operations' | 'Support' | 'Finance';
     actorName: string;
     initialSection: string;
+    /** The Admin Centre pages this person may open. */
+    centrePages: string[];
     moderationProducts: LiveSubmission[];
     liveStats: {
         totalUsers: number;

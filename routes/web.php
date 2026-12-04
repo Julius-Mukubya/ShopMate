@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\CentreController;
 use App\Http\Controllers\Admin\OperationsModerationController;
 use App\Http\Controllers\Admin\PayoutController as AdminPayoutController;
 use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
@@ -7,6 +8,7 @@ use App\Http\Controllers\Admin\SupplierApplicationController as AdminSupplierApp
 use App\Http\Controllers\Admin\SupportCaseController as AdminSupportCaseController;
 use App\Http\Controllers\Admin\UserAccessController;
 use App\Http\Controllers\Admin\WorkspaceController;
+use App\Http\Controllers\Api\V1Controller;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\PhoneAuthController;
 use App\Http\Controllers\Broker\ApplicationController as BrokerApplicationController;
@@ -21,11 +23,14 @@ use App\Http\Controllers\FlutterwaveController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\MarketplacePagesController;
+use App\Http\Controllers\MessagesController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OrderDetailController;
 use App\Http\Controllers\OrderHistoryController;
 use App\Http\Controllers\PayoutController;
 use App\Http\Controllers\ProductCatalogController;
 use App\Http\Controllers\ProductReviewController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SearchSuggestionsController;
 use App\Http\Controllers\Seller\BrokerApplicationController as SellerBrokerApplicationController;
 use App\Http\Controllers\Seller\BrokerSettingsController as SellerBrokerSettingsController;
@@ -54,6 +59,7 @@ Route::get('sell', SellerEntryController::class)->middleware('auth')->name('sell
 Route::get('sell/start', fn () => redirect()->route('sell'))->middleware('auth')->name('sell.start');
 Route::get('become-broker', BrokerEntryController::class)->name('become-broker');
 Route::get('become-broker/start', fn () => redirect()->route('become-broker'))->middleware('auth')->name('become-broker.start');
+Route::post('become-broker', [BrokerEntryController::class, 'store'])->middleware(['auth', 'throttle:10,1'])->name('become-broker.apply');
 Route::get('categories', [MarketplacePagesController::class, 'categoriesAll'])->name('categories.all');
 Route::get('category', [MarketplacePagesController::class, 'categoryIndex'])->name('categories.index');
 Route::get('category/{category}', [MarketplacePagesController::class, 'category'])
@@ -87,6 +93,15 @@ Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::patch('location', [LocationController::class, 'update'])->name('location.update');
     Route::get('orders', OrderHistoryController::class)->name('orders.index');
+    Route::get('orders/{order}', [OrderDetailController::class, 'show'])->whereNumber('order')->name('orders.show');
+    Route::post('orders/{order}/returns', [OrderDetailController::class, 'requestReturn'])->whereNumber('order')->middleware('throttle:10,1')->name('orders.returns.store');
+    Route::post('orders/{order}/disputes', [OrderDetailController::class, 'openDispute'])->whereNumber('order')->middleware('throttle:10,1')->name('orders.disputes.store');
+    Route::post('disputes/{dispute}/evidence', [OrderDetailController::class, 'addEvidence'])->whereNumber('dispute')->middleware('throttle:30,1')->name('disputes.evidence.store');
+    Route::get('messages', [MessagesController::class, 'index'])->name('messages.index');
+    Route::get('messages/{conversation}', [MessagesController::class, 'index'])->whereNumber('conversation')->name('messages.show');
+    Route::post('messages/{conversation}', [MessagesController::class, 'send'])->whereNumber('conversation')->middleware('throttle:60,1')->name('messages.send');
+    Route::post('conversations', [MessagesController::class, 'start'])->middleware('throttle:20,1')->name('conversations.start');
+    Route::post('reports', [ReportController::class, 'store'])->middleware('throttle:20,1')->name('reports.store');
     Route::get('cart/checkout', [CartController::class, 'checkout'])->name('cart.checkout');
     Route::get('wishlist', [WishlistController::class, 'index'])->name('wishlist.index');
     Route::post('wishlist/toggle', [WishlistController::class, 'toggle'])->name('wishlist.toggle');
@@ -110,6 +125,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('brokers/{application}/reject', [SellerBrokerApplicationController::class, 'reject'])->name('brokers.reject');
         Route::post('brokers/{application}/revoke', [SellerBrokerApplicationController::class, 'revoke'])->name('brokers.revoke');
         Route::patch('orders/{order}', [SellerOrderController::class, 'update'])->name('orders.update');
+        Route::post('returns/{return}/decide', [SellerOrderController::class, 'decideReturn'])->whereNumber('return')->name('returns.decide');
         Route::patch('store-settings', [SellerStoreSettingsController::class, 'update'])->name('store-settings.update');
         Route::post('store-logo', [SellerStoreSettingsController::class, 'logo'])->name('store-logo.update');
     });
@@ -200,10 +216,38 @@ Route::middleware(['auth'])->group(function () {
             Route::post('payouts/{payout}/approve', [AdminPayoutController::class, 'approve'])->name('payouts.approve');
             Route::post('payouts/{payout}/hold', [AdminPayoutController::class, 'hold'])->name('payouts.hold');
         });
+
+        // The Admin Centre and staff workspaces read and act through these.
+        // Each section checks the viewer's role itself.
+        Route::middleware('role:superadmin,operations,support,finance')->prefix('centre')->name('centre.')->group(function () {
+            Route::get('/', [CentreController::class, 'pages'])->name('pages');
+            Route::get('{section}', [CentreController::class, 'index'])->where('section', '[a-z_-]+')->name('index');
+            Route::post('{section}', [CentreController::class, 'create'])->where('section', '[a-z_-]+')->middleware('throttle:60,1')->name('create');
+            Route::get('{section}/{record}', [CentreController::class, 'show'])->where(['section' => '[a-z_-]+', 'record' => '[A-Za-z0-9_-]+'])->name('show');
+            Route::post('{section}/{record}/{action}', [CentreController::class, 'act'])
+                ->where(['section' => '[a-z_-]+', 'record' => '[A-Za-z0-9_-]+', 'action' => '[a-z_]+'])
+                ->middleware('throttle:60,1')->name('act');
+        });
     });
 });
 
 Route::post('webhooks/flutterwave', [FlutterwaveController::class, 'webhook'])->name('webhooks.flutterwave');
+
+// A read-only JSON view of the same records, for signed-in sessions.
+Route::prefix('api/v1')->name('api.v1.')->middleware('throttle:120,1')->group(function () {
+    Route::get('categories', [V1Controller::class, 'categories'])->name('categories');
+    Route::get('products', [V1Controller::class, 'products'])->name('products');
+
+    Route::middleware('auth')->group(function () {
+        Route::get('me', [V1Controller::class, 'me'])->name('me');
+        Route::get('orders', [V1Controller::class, 'orders'])->name('orders');
+        Route::get('orders/{order}', [V1Controller::class, 'order'])->whereNumber('order')->name('orders.show');
+        Route::get('addresses', [V1Controller::class, 'addresses'])->name('addresses');
+        Route::get('earnings', [V1Controller::class, 'earnings'])->name('earnings');
+        Route::get('conversations', [V1Controller::class, 'conversations'])->name('conversations');
+        Route::get('notifications', [V1Controller::class, 'notifications'])->name('notifications');
+    });
+});
 
 require __DIR__.'/settings.php';
 

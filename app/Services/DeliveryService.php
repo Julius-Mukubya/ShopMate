@@ -46,7 +46,7 @@ class DeliveryService
             $from = $delivery->status;
 
             $allowed = [
-                'pending' => ['dispatched', 'failed'],
+                'pending' => ['dispatched', 'delivered', 'failed'],
                 'dispatched' => ['delivered', 'failed'],
                 'failed' => ['dispatched'],
                 'delivered' => [],

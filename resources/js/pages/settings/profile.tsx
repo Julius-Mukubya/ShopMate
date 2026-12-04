@@ -18,10 +18,12 @@ export default function Profile({
     mustVerifyEmail,
     status,
     deletionBlock = null,
+    closureBlock = null,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
     deletionBlock?: string | null;
+    closureBlock?: string | null;
 }) {
     const { auth } = usePage<PageProps>().props;
 
@@ -131,7 +133,10 @@ export default function Profile({
                         </Form>
                     </div>
 
-                    <DeleteUser deletionBlock={deletionBlock} />
+                    <DeleteUser
+                        deletionBlock={deletionBlock}
+                        closureBlock={closureBlock}
+                    />
                 </div>
             </AccountSidebarLayout>
         </>

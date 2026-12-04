@@ -4,6 +4,7 @@ import {
     BadgeCheck,
     BarChart3,
     Bell,
+    BookOpen,
     Boxes,
     ClipboardList,
     FileClock,
@@ -59,6 +60,7 @@ export type SectionId =
     | 'finance'
     | 'transactions'
     | 'settlements'
+    | 'ledger'
     | 'payouts'
     | 'refunds'
     | 'fees'
@@ -234,6 +236,12 @@ export const navGroups: NavGroup[] = [
                 label: 'Settlements',
                 icon: CircleDollarSign,
                 description: 'What each supplier and broker is owed per order.',
+            },
+            {
+                id: 'ledger',
+                label: 'Earnings Ledger',
+                icon: BookOpen,
+                description: 'Every share earned and refunded, never edited.',
             },
             {
                 id: 'payouts',

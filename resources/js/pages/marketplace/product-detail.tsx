@@ -40,6 +40,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import ReportButton from '@/components/report-button';
 import { Errors, money } from '@/lib/shop';
 import type { ProductCardData } from '@/lib/shop';
 import { cn } from '@/lib/utils';
@@ -428,6 +429,13 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                             verified={product.isVerified}
                             className="mt-4 grid lg:hidden"
                         />
+                        <div className="mt-2">
+                            <ReportButton
+                                type="product"
+                                id={product.id}
+                                label="Report this product"
+                            />
+                        </div>
                         {cartCount > 0 && (
                             <Button
                                 asChild

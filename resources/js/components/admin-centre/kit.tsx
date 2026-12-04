@@ -52,7 +52,6 @@ import {
     SheetTitle,
 } from '@/components/ui/sheet';
 import type { Tone } from '@/components/workspace/ui';
-import type { TimelineEvent } from '@/data/admin/commerce';
 import { money } from '@/lib/shop';
 
 export {
@@ -70,6 +69,16 @@ export {
     fieldClass,
 } from '@/components/supplier/kit';
 export { money };
+
+/** One entry in a record's history. */
+export type TimelineEvent = {
+    at: string;
+    text: string;
+    by: string;
+    from?: string | null;
+    to?: string | null;
+    note?: string | null;
+};
 
 /** The one surface every admin page is built from: white, thin border. */
 export const card = 'rounded-xl border border-line bg-white';
