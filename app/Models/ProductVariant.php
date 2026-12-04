@@ -2,8 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\ProtectsHistory;
+use App\Observers\StockObserver;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -17,8 +22,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonInterface|null $archived_at
  */
 #[Fillable(['product_id', 'size', 'color', 'price', 'stock_quantity', 'archived_at'])]
+#[UseEloquentBuilder(ProtectedBuilder::class)]
+#[ObservedBy([StockObserver::class])]
 class ProductVariant extends Model
 {
+    use ProtectsHistory;
+
     protected function casts(): array
     {
         return [

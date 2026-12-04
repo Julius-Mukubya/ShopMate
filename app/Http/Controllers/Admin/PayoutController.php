@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Payout;
 use App\Models\User;
+use App\Services\PayoutService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -27,11 +28,7 @@ class PayoutController extends Controller
         $reviewer = $request->user();
         abort_unless($reviewer instanceof User, 403);
 
-        $payout->update([
-            'status' => 'on_hold',
-            'reviewed_by' => $reviewer->id,
-            'reviewed_at' => now(),
-        ]);
+        app(PayoutService::class)->hold($payout, $reviewer, $request->string('reason')->toString() ?: null);
 
         return back()->with('success', 'Payout placed on hold.');
     }

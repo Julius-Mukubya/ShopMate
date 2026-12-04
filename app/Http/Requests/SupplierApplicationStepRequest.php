@@ -21,7 +21,7 @@ class SupplierApplicationStepRequest extends FormRequest
 
         // Where the business operates decides what step 2 must ask for.
         $operationType = $step === 2
-            ? SupplierApplication::query()->where('user_id', $this->user()?->id)->latest('id')->value('operation_type')
+            ? SupplierApplication::query()->where('user_id', $this->user()?->id)->where('kind', SupplierApplication::KIND_SUPPLIER)->latest('id')->value('operation_type')
             : null;
 
         $rules = SupplierApplicationRules::step($step, is_string($operationType) ? $operationType : null);

@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\BrokerPricingService;
 use App\Services\FlutterwaveService;
 use App\Services\InventoryService;
+use App\Support\OrderSnapshot;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -152,6 +153,7 @@ class CheckoutController extends Controller
                 'platform_fee_amount' => $split['platform_fee_amount'],
                 'broker_earning_amount' => $split['broker_earning_amount'],
                 'seller_net_amount' => $split['seller_net_amount'],
+                ...OrderSnapshot::for($product, $variant, $listing, $buyer, $split),
                 'currency' => (string) config('services.flutterwave.currency', 'UGX'),
                 ...$delivery,
                 'status' => OrderStatus::PendingPayment,

@@ -2,8 +2,11 @@
 
 namespace App\Models;
 
+use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\ProtectsHistory;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -16,8 +19,11 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonInterface $expires_at
  */
 #[Fillable(['order_id', 'product_id', 'product_variant_id', 'quantity', 'status', 'expires_at'])]
+#[UseEloquentBuilder(ProtectedBuilder::class)]
 class StockReservation extends Model
 {
+    use ProtectsHistory;
+
     public const HELD = 'held';
 
     public const COMMITTED = 'committed';
