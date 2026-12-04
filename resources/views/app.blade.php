@@ -30,10 +30,10 @@
             }
         </style>
 
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-        <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-        <link rel="manifest" href="/manifest.webmanifest">
+        <link rel="icon" href="/favicon.svg?v=aire2" type="image/svg+xml">
+        <link rel="icon" href="/favicon-32.png?v=aire2" type="image/png" sizes="32x32">
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=aire2">
+        <link rel="manifest" href="/manifest.webmanifest?v=aire2">
         <meta name="theme-color" content="#082763">
         @if (config('app.release'))<meta name="release" content="{{ config('app.release') }}">@endif
         <meta name="apple-mobile-web-app-capable" content="yes">

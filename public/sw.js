@@ -1,12 +1,12 @@
 // Renamed with the Aire rebrand so the old cache (and its "S" icons) is deleted.
-const CACHE_NAME = 'aire-v2';
+const CACHE_NAME = 'aire-v3';
 const OFFLINE_ASSETS = [
     '/',
-    '/manifest.webmanifest',
+    '/manifest.webmanifest?v=aire2',
     '/images/logo.svg',
-    '/favicon.svg',
-    '/icon-192.png',
-    '/icon-512.png',
+    '/favicon.svg?v=aire2',
+    '/icon-192.png?v=aire2',
+    '/icon-512.png?v=aire2',
 ];
 
 const BYPASS_PREFIXES = [
@@ -55,15 +55,22 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
+    // Always ask the server whether the app's name and icons changed, so a
+    // browser's saved copy of an old manifest or icon is never reused.
+    const fresh =
+        url.pathname === '/manifest.webmanifest' ||
+        /^\/(icon-|favicon|apple-touch-icon)/.test(url.pathname);
+
     event.respondWith(
-        fetch(request)
+        fetch(request, fresh ? { cache: 'no-cache' } : undefined)
             .then((response) => {
                 if (
                     response.ok &&
                     (url.pathname.startsWith('/build/') ||
                         url.pathname.startsWith('/images/') ||
                         url.pathname === '/manifest.webmanifest' ||
-                        url.pathname === '/favicon.svg')
+                        url.pathname === '/favicon.svg' ||
+                        /^\/icon-/.test(url.pathname))
                 ) {
                     const copy = response.clone();
                     caches
