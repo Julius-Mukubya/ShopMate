@@ -5,8 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\AdminAction;
-use App\Models\SellerProfile;
 use App\Models\User;
+use App\Services\BusinessRoleService;
+use App\Support\BusinessAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,79 +15,51 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The superadmin turns selling and broker access on or off, changes staff
- * roles and suspends accounts. Every change is written to admin_actions.
+ * The superadmin turns selling back on after an approved supplier
+ * application, turns selling or broker access off, changes staff roles and
+ * suspends accounts. Business-role changes go through BusinessRoleService,
+ * so they follow the same rules as everywhere else. Every change is written
+ * to admin_actions.
  */
 class UserAccessController extends Controller
 {
-    public function selling(Request $request, User $user): RedirectResponse
-    {
-        $actor = $this->actor($request);
-        $this->guardTarget($actor, $user, allowStaff: false);
-
-        $validated = $request->validate([
-            'enabled' => ['required', 'boolean'],
-            'shop_name' => ['nullable', 'string', 'max:120'],
-            'location' => ['nullable', 'string', 'max:120'],
-        ]);
-        $enabled = (bool) $validated['enabled'];
-
-        if ($enabled && $user->sellerProfile === null && blank($validated['shop_name'] ?? null)) {
-            throw ValidationException::withMessages(['shop_name' => 'Give the shop a name.']);
-        }
-
-        DB::transaction(function () use ($actor, $user, $enabled, $validated): void {
-            if ($enabled) {
-                $user->can_sell = true;
-                $profile = $user->sellerProfile ?? SellerProfile::query()->create([
-                    'user_id' => $user->id,
-                    'business_name' => trim((string) $validated['shop_name']),
-                    'location' => $validated['location'] ?? null,
-                ]);
-                $details = ['shop' => $profile->business_name];
-            } else {
-                // Products stay in the shop but stop showing and selling.
-                $user->can_sell = false;
-                $details = $user->role === UserRole::Seller ? ['role' => 'Seller → Customer'] : [];
-                if ($user->role === UserRole::Seller) {
-                    $user->role = UserRole::Customer;
-                }
-            }
-            $user->save();
-
-            AdminAction::record($actor, $enabled ? 'selling_on' : 'selling_off', $user, $details);
-        });
-
-        return back()->with('success', $enabled
-            ? "{$user->name} can now sell."
-            : "{$user->name} can no longer sell. Their products are hidden.");
-    }
-
-    public function broker(Request $request, User $user): RedirectResponse
+    public function selling(Request $request, User $user, BusinessRoleService $roles): RedirectResponse
     {
         $actor = $this->actor($request);
         $this->guardTarget($actor, $user, allowStaff: false);
 
         $enabled = (bool) $request->validate(['enabled' => ['required', 'boolean']])['enabled'];
 
-        DB::transaction(function () use ($actor, $user, $enabled): void {
-            $details = [];
-            $user->can_broker = $enabled;
-            if (! $enabled && $user->role === UserRole::Broker) {
-                $user->role = UserRole::Customer;
-                $details = ['role' => 'Broker → Customer'];
-            }
-            $user->save();
+        if ($enabled) {
+            // Only gives selling back after an approved supplier application;
+            // a new supplier always goes through Sell on Aire.
+            $roles->restoreSelling($actor, $user);
 
-            AdminAction::record($actor, $enabled ? 'broker_on' : 'broker_off', $user, $details);
-        });
+            return back()->with('success', "{$user->name} can sell again.");
+        }
 
-        return back()->with('success', $enabled
-            ? "{$user->name} can now broker."
-            : "{$user->name} can no longer broker. Their listings stop selling.");
+        $roles->revokeSelling($actor, $user);
+
+        return back()->with('success', "{$user->name} can no longer sell. Their products are hidden.");
     }
 
-    public function role(Request $request, User $user): RedirectResponse
+    public function broker(Request $request, User $user, BusinessRoleService $roles): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        $this->guardTarget($actor, $user, allowStaff: false);
+
+        $enabled = (bool) $request->validate(['enabled' => ['required', 'boolean']])['enabled'];
+
+        if ($enabled) {
+            throw ValidationException::withMessages(['broker' => BusinessAccess::adminBrokerGrantBlock($user)]);
+        }
+
+        $roles->revokeBroker($actor, $user);
+
+        return back()->with('success', "{$user->name} can no longer broker. Their listings stop selling.");
+    }
+
+    public function role(Request $request, User $user, BusinessRoleService $roles): RedirectResponse
     {
         $actor = $this->actor($request);
         $this->guardTarget($actor, $user, allowStaff: true);
@@ -95,30 +68,11 @@ class UserAccessController extends Controller
             'role' => ['required', Rule::in(['customer', 'operations', 'support', 'finance'])],
         ])['role']);
 
-        if ($role !== UserRole::Customer && ($user->canSell() || $user->canBroker())) {
-            throw ValidationException::withMessages([
-                'role' => 'Turn off selling and broker access before making this person staff.',
-            ]);
-        }
-
         if ($role === $user->role) {
             return back();
         }
 
-        DB::transaction(function () use ($actor, $user, $role): void {
-            $from = $user->role;
-            // Keep what a seller or broker could do when the role word changes.
-            if ($from === UserRole::Seller) {
-                $user->can_sell = true;
-            }
-            if ($from === UserRole::Broker) {
-                $user->can_broker = true;
-            }
-            $user->role = $role;
-            $user->save();
-
-            AdminAction::record($actor, 'role_changed', $user, ['from' => $from->label(), 'to' => $role->label()]);
-        });
+        $roles->changeStaffRole($actor, $user, $role);
 
         return back()->with('success', "{$user->name} is now {$role->label()}.");
     }

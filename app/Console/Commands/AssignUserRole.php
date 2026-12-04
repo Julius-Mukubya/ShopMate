@@ -3,8 +3,12 @@
 namespace App\Console\Commands;
 
 use App\Enums\UserRole;
+use App\Models\AdminAction;
 use App\Models\User;
+use App\Services\BusinessRoleService;
+use App\Support\BusinessAccess;
 use Illuminate\Console\Command;
+use Illuminate\Validation\ValidationException;
 
 class AssignUserRole extends Command
 {
@@ -30,29 +34,49 @@ class AssignUserRole extends Command
             return self::FAILURE;
         }
 
-        // Supplier and broker are separate paths. Turning one into the other
-        // is not supported yet, and an account with conflicting marks must be
-        // looked at first (see shopmate:audit-roles).
-        $business = [UserRole::Seller, UserRole::Broker];
-        $current = $user->businessRole();
+        // Every business-role change goes through the same service and rules
+        // as the admin screens. A supplier is only ever made by approving a
+        // supplier application; here selling can only be given back.
+        $roles = app(BusinessRoleService::class);
 
-        if (in_array($role, $business, true)
-            && ($user->hasConflictingBusinessRoles()
-                || ($current !== null && $current !== $role)
-                || ($user->role !== UserRole::Customer && ! in_array($user->role, $business, true)))) {
-            $this->error(
-                "{$user->email} cannot become a {$role->label()}: it is already ".
-                ($current?->label() ?? $user->role->label()).' (or has conflicting roles). Role conversion is not supported yet.'
-            );
+        try {
+            match ($role) {
+                UserRole::Seller => $roles->restoreSelling(null, $user, 'role'),
+                UserRole::Broker => $roles->grantBrokerFromConsole($user),
+                UserRole::Superadmin => $this->makeSuperadmin($user),
+                default => $roles->changeStaffRole(null, $user, $role),
+            };
+        } catch (ValidationException $exception) {
+            $this->error("{$user->email} cannot become a {$role->label()}: ".collect($exception->errors())->flatten()->first());
 
             return self::FAILURE;
         }
 
-        $user->role = $role;
-        $user->save();
-
         $this->components->info("Assigned {$role->label()} to {$user->email}.");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * A superadmin is never also a supplier or broker. Checked with the same
+     * rule as other staff roles.
+     *
+     * @throws ValidationException
+     */
+    private function makeSuperadmin(User $user): void
+    {
+        if (($reason = BusinessAccess::staffRoleBlock($user, UserRole::Superadmin)) !== null) {
+            throw ValidationException::withMessages(['role' => $reason]);
+        }
+
+        if ($user->role === UserRole::Superadmin) {
+            return;
+        }
+
+        $from = $user->role;
+        $user->role = UserRole::Superadmin;
+        $user->save();
+
+        AdminAction::record(null, 'role_changed', $user, ['from' => $from->label(), 'to' => UserRole::Superadmin->label(), 'via' => 'console']);
     }
 }

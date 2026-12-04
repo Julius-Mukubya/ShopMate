@@ -25,7 +25,7 @@ import {
     when,
 } from '@/components/admin-centre/kit';
 import type { SectionId } from '@/components/admin-centre/nav';
-import { ApproveSeller } from '@/components/admin/people';
+import { SellerRequestStatus } from '@/components/admin/people';
 import { nameOfUser } from '@/data/admin/base';
 import { buyerRequests, disputes, nameOfAdmin } from '@/data/admin/commerce';
 import {
@@ -530,17 +530,8 @@ function LiveCases({
                             )}
                             {item.userId !== undefined && (
                                 <div className="mt-3">
-                                    <ApproveSeller
-                                        userId={item.userId}
-                                        name={item.customer}
+                                    <SellerRequestStatus
                                         canSell={item.userCanSell ?? false}
-                                        requestedShop={
-                                            item.requestedShop ?? null
-                                        }
-                                        requestedLocation={
-                                            item.requestedLocation ?? null
-                                        }
-                                        caseId={item.id}
                                     />
                                 </div>
                             )}

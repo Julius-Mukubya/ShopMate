@@ -39,10 +39,10 @@ class AdminAction extends Model
     }
 
     /** @param  array<string, mixed>  $details */
-    public static function record(User $actor, string $action, User $target, array $details = []): self
+    public static function record(?User $actor, string $action, User $target, array $details = []): self
     {
         return self::query()->create([
-            'actor_id' => $actor->id,
+            'actor_id' => $actor?->id,
             'target_user_id' => $target->id,
             'action' => $action,
             'details' => $details === [] ? null : $details,

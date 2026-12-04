@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import {
     Dialog,
@@ -51,6 +51,14 @@ export type Person = {
     suspensionReason: string | null;
     joinedAt: string | null;
     manageable: boolean;
+    /** Why selling cannot be turned on from here, or null if it can. */
+    sellingBlock: string | null;
+    /** Why broker access cannot be turned on from here. */
+    brokerBlock: string | null;
+    /** Why this person cannot be made staff, or null if they can. */
+    staffBlock: string | null;
+    /** Problems with this account's roles, for support to settle. */
+    conflicts: string[];
 };
 
 export type People = {
@@ -348,8 +356,6 @@ function Part({
 function ManagePerson({ person }: { person: Person }) {
     const [busy, setBusy] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
-    const [shop, setShop] = useState(person.shopName ?? '');
-    const [location, setLocation] = useState('');
     const staffRoles = ['customer', 'operations', 'support', 'finance'];
     const [role, setRole] = useState(
         staffRoles.includes(person.roleKey) ? person.roleKey : 'customer',
@@ -358,20 +364,6 @@ function ManagePerson({ person }: { person: Person }) {
     const callbacks = { setBusy, setErrors };
     const staff = ['operations', 'support', 'finance'].includes(person.roleKey);
     const base = `/admin/users/${person.id}`;
-
-    const turnOnSelling = (event: FormEvent) => {
-        event.preventDefault();
-        send(
-            `${base}/selling`,
-            {
-                enabled: true,
-                shop_name: shop.trim(),
-                location: location.trim(),
-            },
-            `${person.name} can now sell.`,
-            callbacks,
-        );
-    };
 
     return (
         <>
@@ -384,6 +376,25 @@ function ManagePerson({ person }: { person: Person }) {
             </DialogHeader>
             <AccessBadges person={person} />
             <Errors errors={errors} />
+            {person.conflicts.length > 0 && (
+                <div
+                    role="alert"
+                    className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+                >
+                    <p className="font-semibold">
+                        This account’s roles need to be settled
+                    </p>
+                    <ul className="mt-1 list-disc pl-5">
+                        {person.conflicts.map((conflict) => (
+                            <li key={conflict}>{conflict}</li>
+                        ))}
+                    </ul>
+                    <p className="mt-1 text-xs">
+                        Nothing is changed automatically. Turn off the access
+                        that should not be there.
+                    </p>
+                </div>
+            )}
 
             <Part icon={Store} title="Selling">
                 {staff ? (
@@ -422,52 +433,39 @@ function ManagePerson({ person }: { person: Person }) {
                             Turn off selling
                         </button>
                     </div>
-                ) : (
-                    <form onSubmit={turnOnSelling} className="space-y-3">
-                        {person.shopName ? (
-                            <p className="text-sm text-muted-ink">
-                                Their shop <b>{person.shopName}</b> comes back
-                                with its products.
-                            </p>
-                        ) : (
-                            <div className="grid gap-3 sm:grid-cols-2">
-                                <label className="text-sm font-medium">
-                                    Shop name
-                                    <input
-                                        required
-                                        maxLength={120}
-                                        value={shop}
-                                        onChange={(event) =>
-                                            setShop(event.target.value)
-                                        }
-                                        className={`${inputClass} mt-1`}
-                                    />
-                                </label>
-                                <label className="text-sm font-medium">
-                                    Location{' '}
-                                    <span className="font-normal text-muted-ink">
-                                        (optional)
-                                    </span>
-                                    <input
-                                        maxLength={120}
-                                        value={location}
-                                        onChange={(event) =>
-                                            setLocation(event.target.value)
-                                        }
-                                        placeholder="e.g. Ntinda, Kampala"
-                                        className={`${inputClass} mt-1`}
-                                    />
-                                </label>
-                            </div>
-                        )}
+                ) : person.sellingBlock === null ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-sm">
+                            Selling is off. Their supplier application was
+                            approved
+                            {person.shopName && (
+                                <>
+                                    , and <b>{person.shopName}</b> comes back
+                                    with its products
+                                </>
+                            )}
+                            .
+                        </p>
                         <button
-                            type="submit"
+                            type="button"
                             disabled={busy}
+                            onClick={() =>
+                                send(
+                                    `${base}/selling`,
+                                    { enabled: true },
+                                    `${person.name} can sell again.`,
+                                    callbacks,
+                                )
+                            }
                             className={buttonClass}
                         >
-                            Turn on selling
+                            Turn selling back on
                         </button>
-                    </form>
+                    </div>
+                ) : (
+                    <p className="text-sm text-muted-ink">
+                        {person.sellingBlock}
+                    </p>
                 )}
             </Part>
 
@@ -476,37 +474,34 @@ function ManagePerson({ person }: { person: Person }) {
                     <p className="text-sm text-muted-ink">
                         Staff accounts can’t broker.
                     </p>
-                ) : (
+                ) : person.canBroker ? (
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <p className="text-sm">
-                            {person.canBroker
-                                ? 'Can resell other shops’ products.'
-                                : 'Can’t broker yet.'}
+                            Can resell other shops’ products.
                         </p>
                         <button
                             type="button"
                             disabled={busy}
                             onClick={() =>
+                                window.confirm(
+                                    `Turn off broker access for ${person.name}? Their listings stop selling.`,
+                                ) &&
                                 send(
                                     `${base}/broker`,
-                                    { enabled: !person.canBroker },
-                                    person.canBroker
-                                        ? `${person.name} can no longer broker.`
-                                        : `${person.name} can now broker.`,
+                                    { enabled: false },
+                                    `${person.name} can no longer broker.`,
                                     callbacks,
                                 )
                             }
-                            className={
-                                person.canBroker
-                                    ? secondaryButtonClass
-                                    : buttonClass
-                            }
+                            className={secondaryButtonClass}
                         >
-                            {person.canBroker
-                                ? 'Turn off broker access'
-                                : 'Turn on broker access'}
+                            Turn off broker access
                         </button>
                     </div>
+                ) : (
+                    <p className="text-sm text-muted-ink">
+                        {person.brokerBlock}
+                    </p>
                 )}
             </Part>
 
@@ -553,10 +548,9 @@ function ManagePerson({ person }: { person: Person }) {
                         Save role
                     </button>
                 </div>
-                {(person.canSell || person.canBroker) && (
+                {person.staffBlock !== null && (
                     <p className="text-xs text-muted-ink">
-                        Sellers and brokers can’t be staff. Turn off their
-                        selling and broker access first.
+                        {person.staffBlock}
                     </p>
                 )}
             </Part>
@@ -639,113 +633,20 @@ function ManagePerson({ person }: { person: Person }) {
     );
 }
 
-/** On a "Seller access request" case: open the shop in one step. */
-export function ApproveSeller({
-    userId,
-    name,
-    canSell,
-    requestedShop,
-    requestedLocation,
-    caseId,
-}: {
-    userId: number;
-    name: string;
-    canSell: boolean;
-    requestedShop: string | null;
-    requestedLocation: string | null;
-    caseId: string;
-}) {
-    const [open, setOpen] = useState(false);
-    const [busy, setBusy] = useState(false);
-    const [errors, setErrors] = useState<Record<string, string>>({});
-    const [shop, setShop] = useState(requestedShop ?? '');
-    const [location, setLocation] = useState(requestedLocation ?? '');
-
+/**
+ * On an old "Seller access request" case. Selling is never opened from the
+ * case: the person applies from Sell on Aire and the application is reviewed.
+ */
+export function SellerRequestStatus({ canSell }: { canSell: boolean }) {
     if (canSell) {
         return <Badge tone="green">Selling is on</Badge>;
     }
 
     return (
-        <>
-            <button
-                type="button"
-                onClick={() => setOpen(true)}
-                className={`${buttonClass} min-h-9 px-3 py-1.5`}
-            >
-                <Store aria-hidden="true" className="h-4 w-4" />
-                Turn on selling
-            </button>
-            <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="rounded-2xl bg-white">
-                    <DialogHeader>
-                        <DialogTitle>Open a shop for {name}</DialogTitle>
-                        <DialogDescription>
-                            They can add products straight away. Each product is
-                            still reviewed before it goes live.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <form
-                        className="space-y-3"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            send(
-                                `/admin/users/${userId}/selling`,
-                                {
-                                    enabled: true,
-                                    shop_name: shop.trim(),
-                                    location: location.trim(),
-                                },
-                                `${name} can now sell. Request marked resolved.`,
-                                {
-                                    setBusy,
-                                    setErrors,
-                                    onDone: () => {
-                                        setOpen(false);
-                                        router.patch(
-                                            `/admin/support-cases/${caseId}`,
-                                            { status: 'resolved' },
-                                            { preserveScroll: true },
-                                        );
-                                    },
-                                },
-                            );
-                        }}
-                    >
-                        <Errors errors={errors} />
-                        <label className="block text-sm font-medium">
-                            Shop name
-                            <input
-                                required
-                                maxLength={120}
-                                value={shop}
-                                onChange={(event) =>
-                                    setShop(event.target.value)
-                                }
-                                className={`${inputClass} mt-1`}
-                            />
-                        </label>
-                        <label className="block text-sm font-medium">
-                            Location
-                            <input
-                                maxLength={120}
-                                value={location}
-                                onChange={(event) =>
-                                    setLocation(event.target.value)
-                                }
-                                className={`${inputClass} mt-1`}
-                            />
-                        </label>
-                        <button
-                            type="submit"
-                            disabled={busy}
-                            className={`${buttonClass} w-full`}
-                        >
-                            Turn on selling
-                        </button>
-                    </form>
-                </DialogContent>
-            </Dialog>
-        </>
+        <p className="text-xs text-muted-ink">
+            Ask them to apply from Sell on Aire. Selling starts when their
+            supplier application is approved under Verification.
+        </p>
     );
 }
 

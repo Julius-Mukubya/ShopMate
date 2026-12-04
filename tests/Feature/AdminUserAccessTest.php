@@ -15,7 +15,7 @@ class AdminUserAccessTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_superadmin_turns_on_selling_and_it_is_logged(): void
+    public function test_superadmin_cannot_open_a_shop_without_an_approved_application(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Superadmin]);
         $person = User::factory()->create(['role' => UserRole::Customer]);
@@ -26,32 +26,14 @@ class AdminUserAccessTest extends TestCase
                 'shop_name' => 'Ntinda Crafts',
                 'location' => 'Ntinda, Kampala',
             ])
-            ->assertSessionHasNoErrors();
+            ->assertSessionHasErrors('selling');
 
         $person->refresh();
-        $this->assertTrue($person->canSell());
-        $this->assertSame('Ntinda Crafts', $person->sellerProfile?->business_name);
-        $this->assertDatabaseHas('admin_actions', [
-            'actor_id' => $admin->id,
-            'target_user_id' => $person->id,
-            'action' => 'selling_on',
-        ]);
-
-        // The new seller can open their workspace.
-        $this->actingAs($person)->get(route('seller.dashboard'))->assertOk();
-    }
-
-    public function test_a_new_shop_needs_a_name(): void
-    {
-        $admin = User::factory()->create(['role' => UserRole::Superadmin]);
-        $person = User::factory()->create();
-
-        $this->actingAs($admin)
-            ->post(route('admin.users.selling', $person), ['enabled' => true])
-            ->assertSessionHasErrors('shop_name');
-
-        $this->assertFalse($person->fresh()->canSell());
+        $this->assertFalse($person->canSell());
+        $this->assertSame(UserRole::Customer, $person->role);
+        $this->assertNull($person->sellerProfile);
         $this->assertSame(0, AdminAction::query()->count());
+        $this->actingAs($person)->get(route('seller.dashboard'))->assertRedirect(route('sell'));
     }
 
     public function test_turning_off_selling_hides_the_shops_products(): void
@@ -133,19 +115,19 @@ class AdminUserAccessTest extends TestCase
         $this->assertSame(UserRole::Seller, $seller->fresh()->role);
     }
 
-    public function test_role_change_keeps_what_a_seller_could_do(): void
+    public function test_role_change_never_converts_a_seller(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Superadmin]);
         $seller = User::factory()->create(['role' => UserRole::Seller]);
 
         $this->actingAs($admin)
             ->post(route('admin.users.role', $seller), ['role' => 'customer'])
-            ->assertSessionHasNoErrors();
+            ->assertSessionHasErrors('role');
 
         $seller->refresh();
-        $this->assertSame(UserRole::Customer, $seller->role);
-        $this->assertTrue($seller->canSell());
-        $this->assertDatabaseHas('admin_actions', ['action' => 'role_changed', 'target_user_id' => $seller->id]);
+        $this->assertSame(UserRole::Seller, $seller->role);
+        $this->assertFalse((bool) $seller->getAttribute('can_sell'));
+        $this->assertSame(0, AdminAction::query()->count());
     }
 
     public function test_suspended_people_are_signed_out_and_their_products_hidden(): void
@@ -235,7 +217,7 @@ class AdminUserAccessTest extends TestCase
                 ->has('people.data', 8));
     }
 
-    public function test_seller_requests_carry_the_requested_shop_for_one_click_approval(): void
+    public function test_seller_requests_still_show_what_was_asked_for(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Superadmin]);
         $person = User::factory()->create();
@@ -259,15 +241,17 @@ class AdminUserAccessTest extends TestCase
     public function test_activity_lists_access_changes_for_the_superadmin_only(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Superadmin, 'name' => 'Grace Admin']);
-        $person = User::factory()->create(['name' => 'Peter Broker']);
+        $person = User::factory()->create(['name' => 'Peter Broker', 'role' => UserRole::Broker]);
 
-        $this->actingAs($admin)->post(route('admin.users.broker', $person), ['enabled' => true]);
+        $this->actingAs($admin)
+            ->post(route('admin.users.broker', $person), ['enabled' => false])
+            ->assertSessionHasNoErrors();
 
         $this->actingAs($admin)
             ->get(route('admin.dashboard', ['section' => 'activity']))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('initialSection', 'Activity')
-                ->where('activity.0.action', 'Turned on broker access')
+                ->where('activity.0.action', 'Turned off broker access')
                 ->where('activity.0.actor', 'Grace Admin')
                 ->where('activity.0.target', 'Peter Broker'));
 

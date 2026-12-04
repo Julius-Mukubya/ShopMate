@@ -32,7 +32,7 @@ import {
 } from '@/components/workspace/ui';
 import {
     ActivitySection,
-    ApproveSeller,
+    SellerRequestStatus,
     PeopleSection,
 } from '@/components/admin/people';
 import type { ActivityEntry, People } from '@/components/admin/people';
@@ -428,20 +428,10 @@ function StaffWorkspace(props: Props) {
                                     )}
                                     {item.userId !== undefined && (
                                         <div className="mt-3">
-                                            <ApproveSeller
-                                                userId={item.userId}
-                                                name={item.customer}
+                                            <SellerRequestStatus
                                                 canSell={
                                                     item.userCanSell ?? false
                                                 }
-                                                requestedShop={
-                                                    item.requestedShop ?? null
-                                                }
-                                                requestedLocation={
-                                                    item.requestedLocation ??
-                                                    null
-                                                }
-                                                caseId={item.id}
                                             />
                                         </div>
                                     )}

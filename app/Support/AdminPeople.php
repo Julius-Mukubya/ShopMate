@@ -66,6 +66,12 @@ class AdminPeople
                 'manageable' => $manage
                     && ! $person->is($viewer)
                     && $person->role !== UserRole::Superadmin,
+                // Why each access change is refused, from the shared rules, so
+                // the screen never offers what the server would refuse.
+                'sellingBlock' => $manage && ! $person->canSell() ? BusinessAccess::sellingRestoreBlock($person) : null,
+                'brokerBlock' => $manage && ! $person->canBroker() ? BusinessAccess::adminBrokerGrantBlock($person) : null,
+                'staffBlock' => $manage && ! $person->isStaff() ? BusinessAccess::staffRoleBlock($person, UserRole::Operations) : null,
+                'conflicts' => $manage ? BusinessAccess::conflicts($person) : [],
             ])->all()),
             'page' => $page->currentPage(),
             'lastPage' => $page->lastPage(),
@@ -88,7 +94,8 @@ class AdminPeople
                 'id' => $entry->id,
                 'action' => AdminAction::LABELS[$entry->action] ?? $entry->action,
                 'actionKey' => $entry->action,
-                'actor' => $entry->actor->name ?? 'Removed account',
+                'actor' => $entry->actor->name
+                    ?? (($entry->details['via'] ?? null) === 'console' ? 'Server console' : 'Removed account'),
                 'target' => $entry->target->name ?? 'Removed account',
                 'targetEmail' => $entry->target->email ?? null,
                 'details' => $entry->details ?? [],

@@ -45,7 +45,7 @@ import {
 } from '@/components/admin-centre/kit';
 import { itemOf } from '@/components/admin-centre/nav';
 import type { SectionId } from '@/components/admin-centre/nav';
-import { ApproveSeller } from '@/components/admin/people';
+import { SellerRequestStatus } from '@/components/admin/people';
 import {
     AreaChart,
     Donut,
@@ -1583,13 +1583,8 @@ function TaskSheet({
                         Open the case
                     </button>
                     {row.userId !== undefined && (
-                        <ApproveSeller
-                            userId={row.userId}
-                            name={row.customer}
+                        <SellerRequestStatus
                             canSell={row.userCanSell ?? false}
-                            requestedShop={row.requestedShop ?? null}
-                            requestedLocation={row.requestedLocation ?? null}
-                            caseId={row.id}
                         />
                     )}
                 </>
