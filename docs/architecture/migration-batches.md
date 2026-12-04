@@ -2,6 +2,8 @@
 
 Status: **plan for review, 5 December 2026.** None of these migrations is written or approved. Each batch starts only after its decisions are approved. See [README.md](README.md) for the labels.
 
+**Built since:** batches A to K and the Admin Centre now exist on `frontend/ciscocherop` (draft pull request #5). See [implementation-status.md](implementation-status.md) for what is built; this document remains the design record.
+
 > **Batches A, B and C are specified in full in [batches-a-b-c-specification.md](batches-a-b-c-specification.md)**, which supersedes the summaries below where they differ: no sale-time values are backfilled for old orders, IP addresses are not recorded, `orders.broker_id` and the broker partnership keys also become `restrict`, and application documents and events keep `cascade` from the application.
 
 The 22 proposed migrations from [implementation-plan.md](implementation-plan.md) are grouped into 11 batches by dependency and business priority. Each batch is one or more pull requests to `staging`, and is complete only when `npx vp check --fix`, `composer ci:check` and the `mariadb` (11.4) CI job pass.

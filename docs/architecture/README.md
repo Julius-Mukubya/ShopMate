@@ -4,8 +4,11 @@ This folder is the shared technical reference for every developer working on Air
 
 **Status: revised 5 December 2026, for review.** Stage 1 of the data protection (code only) is built. Nothing else marked _Proposed_ has been built; several decisions are approved in principle (see [decisions.md](decisions.md)). No migration, model, service or endpoint described as proposed exists yet.
 
+**Built since:** batches A to K and the Admin Centre now exist on `frontend/ciscocherop` (draft pull request #5). See [implementation-status.md](implementation-status.md) for what is built; this document remains the design record.
+
 | Document                                                         | What it covers                                                                                                  |
 | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| [implementation-status.md](implementation-status.md)             | What is built: batches A to K, the Admin Centre contract, `/api/v1`, policies kept off, decisions still needed  |
 | [database-schema.md](database-schema.md)                         | The 13 modules: existing and proposed tables, columns, keys, delete rules, statuses, services                   |
 | [erd.md](erd.md)                                                 | Entity relationship diagrams by module                                                                          |
 | [business-rules.md](business-rules.md)                           | Shared rules and workflows every interface must follow                                                          |

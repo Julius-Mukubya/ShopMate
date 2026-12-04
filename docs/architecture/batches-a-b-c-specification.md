@@ -2,6 +2,8 @@
 
 Status: **for approval, 5 December 2026.** Nothing here is built. No migration file exists. It refines batches A, B and C of [migration-batches.md](migration-batches.md); where the two differ, this document is the newer proposal.
 
+**Built since:** batches A to K and the Admin Centre now exist on `frontend/ciscocherop` (draft pull request #5). See [implementation-status.md](implementation-status.md) for what is built; this document remains the design record.
+
 | Batch | Purpose                                                                       | Schema                                               |
 | ----- | ----------------------------------------------------------------------------- | ---------------------------------------------------- |
 | A     | Close accounts instead of deleting them; record what each order was sold at.  | Adds columns to `users` and `orders`.                |

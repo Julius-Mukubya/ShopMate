@@ -2,6 +2,8 @@
 
 Status: revised 5 December 2026. See [README.md](README.md) for the labels.
 
+**Built since:** batches A to K and the Admin Centre now exist on `frontend/ciscocherop` (draft pull request #5). See [implementation-status.md](implementation-status.md) for what is built; this document remains the design record.
+
 Aire has **one backend** for every part of the product: the marketplace and checkout, the Supplier Centre, the Broker Centre, the Operations, Support and Finance workspaces, the Super Admin Centre, console commands and scheduled jobs, and a future mobile app or partner API. This guide shows how each of them reads and changes data through the same database, models, services and contracts, so nobody writes a second, conflicting version of a rule.
 
 ## 1. The rules every developer follows
