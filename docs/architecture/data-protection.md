@@ -104,6 +104,8 @@ The customer-facing **Delete account** button then closes the account instead of
 
 ### Stage 3 — Database-level protection (changes foreign keys)
 
+> Specified exactly as batch C in [batches-a-b-c-specification.md](batches-a-b-c-specification.md). Refinement: application documents and events keep `cascade` from their application (the application itself becomes `restrict`), and `orders.broker_id` plus the broker partnership and listing keys also become `restrict`.
+
 | Migration (proposed)                     | From → to                                                                                                                                                |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `restrict_order_foreign_keys`            | `orders.buyer_id`, `orders.seller_id`, `orders.product_id`: cascade → **restrict**                                                                       |
@@ -131,7 +133,7 @@ Kept as cascade on purpose (no history value, personal data): `cart_items`, `wis
 | `add_sale_snapshot_to_orders` | `shop_name string(160)`, `buyer_name string(160)`, `base_unit_price decimal(12,2)`, `broker_markup_percent decimal(5,2)`, `platform_fee_percent decimal(5,2)`, `snapshot json` (product description, category, primary image path, SKU or variant attributes, broker display name) |
 
 - Filled by the checkout service at the moment the order is created, in the same transaction.
-- Existing orders: a one-off, re-runnable backfill command fills what can still be read from live rows and leaves the rest empty. Nothing is invented; an empty snapshot field is shown as "not recorded".
+- Existing orders: **no backfill** of sale-time values. They keep `snapshot_version = 0` and empty snapshot columns, because today's product, shop, listing or settings may differ from the sale. Screens show the stored amounts and label any live detail as current (see [batches-a-b-c-specification.md](batches-a-b-c-specification.md), §3.5).
 - Product images referenced by snapshots are excluded from `shopmate:prune-product-images`.
 
 ### Stage 5 — Append-only money records (new tables, see module 8)

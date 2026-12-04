@@ -28,7 +28,7 @@ Status: revised 5 December 2026. Migrations are grouped into batches, with risks
 | 3.1  | **Deletion block** (code only): built as `RecordRetention`, `ProtectsHistory` and `ProtectedBuilder`. See [data-protection.md](data-protection.md), stage 1.             | None        | Done       |
 | 3.2  | **Account closure**: `users.closed_at`, `closed_reason`, `anonymised_at`; closing anonymises personal fields and keeps records.                                          | Additive    | D-05, D-31 |
 | 3.3  | **Restrict foreign keys** on orders, payouts, stock reservations, seller profiles, applications and their documents and events. Manual deployment window.                | Alters keys | 3.1, D-32  |
-| 3.4  | **Sale snapshot** columns on `orders`, filled at checkout; old rows backfilled where the source still exists.                                                            | Additive    | D-05       |
+| 3.4  | **Sale snapshot** columns on `orders`, filled at checkout; old orders are not backfilled (no sale-time values are invented).                                             | Additive    | D-05       |
 | 3.5  | Policies for products, orders, partnerships, applications, payouts and support cases, with no behaviour change.                                                          | None        | D-24       |
 | 3.6  | **Audit log**: extend `admin_actions` with `subject_type`, `subject_id`, `reason`, `ip_address`; record application decisions, moderation, payouts and settings changes. | Additive    | D-30       |
 | 3.7  | `order_events`, written by checkout, payment settlement and supplier updates.                                                                                            | New table   | D-12       |
