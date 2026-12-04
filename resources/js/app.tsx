@@ -17,7 +17,7 @@ void createInertiaApp({
                 name === 'orders/index' ||
                 name === 'cart/index' ||
                 name === 'wishlist/index' ||
-                name === 'broker/dashboard' ||
+                name.startsWith('broker/') ||
                 name.startsWith('seller/') ||
                 name.startsWith('workspace/') ||
                 name === 'admin/dashboard' ||

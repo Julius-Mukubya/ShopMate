@@ -11,6 +11,7 @@ import {
     ShoppingCart,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import BrokerCentreLayout from '@/components/broker/centre-layout';
 import { useAccount } from '@/components/navigation/account-links';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 
@@ -35,7 +36,7 @@ export default function AccountSidebarLayout({
     const page = usePage<{
         wishlistCount?: number;
     }>();
-    const { user, cartCount, brokerLink } = useAccount();
+    const { user, cartCount, brokerLink, canBroker } = useAccount();
     const currentPath = page.url.split('?')[0];
     const wishlistCount = page.props.wishlistCount ?? 0;
     const hasWorkspace =
@@ -98,6 +99,35 @@ export default function AccountSidebarLayout({
               ]
             : []),
     ];
+
+    if (canBroker && page.component.startsWith('settings/')) {
+        return (
+            <BrokerCentreLayout section="settings" title={breadcrumbLabel}>
+                <nav
+                    className="mb-4 flex flex-wrap gap-2"
+                    aria-label="Broker account settings"
+                >
+                    {[
+                        { label: 'Profile', href: '/settings/profile' },
+                        { label: 'Security', href: '/settings/security' },
+                        { label: 'Appearance', href: '/settings/appearance' },
+                    ].map((item) => (
+                        <Link
+                            key={item.href}
+                            href={item.href}
+                            aria-current={
+                                currentPath === item.href ? 'page' : undefined
+                            }
+                            className="inline-flex min-h-11 items-center rounded-xl border border-line bg-white px-4 text-sm font-semibold hover:bg-sky-50 aria-[current=page]:border-sky-300 aria-[current=page]:bg-sky-50"
+                        >
+                            {item.label}
+                        </Link>
+                    ))}
+                </nav>
+                <div className="max-w-3xl">{children}</div>
+            </BrokerCentreLayout>
+        );
+    }
 
     const renderGroup = (heading: string, items: NavItem[]) => (
         <div>

@@ -3,12 +3,18 @@ import { categoryPhoto } from '@/lib/category-photos';
 import { label, money } from '@/lib/shop';
 import type { RequestData } from '@/lib/shop';
 
-export default function RequestCard({ request }: { request: RequestData }) {
+export default function RequestCard({
+    request,
+    href = `/requests/${request.id}`,
+}: {
+    request: RequestData;
+    href?: string;
+}) {
     const photo = categoryPhoto(request.categoryId, 'square');
 
     return (
         <Link
-            href={`/requests/${request.id}`}
+            href={href}
             className="flex gap-3 rounded-xl border border-gray-200 bg-white p-4 hover:shadow-md"
         >
             {/* Buyers do not add pictures, so the category's photo hints at what is wanted. */}

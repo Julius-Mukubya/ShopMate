@@ -44,6 +44,8 @@ export type AvailableProduct = Readonly<{
     name: string;
     description: string | null;
     category?: string | null;
+    image?: string | null;
+    inStock?: boolean;
     is_resellable?: boolean;
     basePrice: Decimal;
     pricingModel: BrokerPricingModel | null;
@@ -59,6 +61,7 @@ export type BrokerListingItem = Readonly<{
     basePrice: Decimal;
     markupPercent: Decimal;
     listingPrice: Decimal;
+    image?: string | null;
     status: 'active' | 'paused' | 'suspended';
 }>;
 
@@ -66,6 +69,8 @@ export type BrokerOrderItem = Readonly<{
     id: number;
     orderNumber: string;
     productName: string;
+    productId?: number;
+    image?: string | null;
     sellerName: string;
     buyerName: string;
     quantity: number;
@@ -91,6 +96,7 @@ export type BrokerStorefrontListing = Readonly<{
     sellerName: string;
     listingPrice: Decimal;
     image: string | null;
+    category?: string | null;
     status: 'active';
 }>;
 
@@ -100,6 +106,12 @@ export interface BrokerStorefrontProps {
         name: string;
         bio?: string | null;
         avatar?: string | null;
+        cover?: string | null;
+        category?: string | null;
+        location?: string | null;
+        rating?: number | null;
+        reviewCount?: number;
+        contact?: string | null;
     }>;
     listings: Paginated<BrokerStorefrontListing>;
 }

@@ -1,7 +1,11 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import BrokerCentreLayout from '@/components/broker/centre-layout';
+import { displayCategory, searchable } from '@/components/broker/catalogue';
+import { fieldClass, SearchField } from '@/components/broker/ui';
 import RequestCard from '@/components/marketplace/request-card';
+import { useAccount } from '@/components/navigation/account-links';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import {
     buttonClass,
@@ -29,8 +33,15 @@ export default function RequestsPage({
     categories,
     draft,
 }: Props) {
-    const page = usePage<{ auth?: { user?: { id: number } | null } }>();
-    const signedIn = Boolean(page.props.auth?.user);
+    const { url } = usePage();
+    const { user, canBroker } = useAccount();
+    const signedIn = Boolean(user);
+    const brokerMode =
+        canBroker &&
+        new URL(url, 'https://shopmate.local').searchParams.get('workspace') ===
+            'broker';
+    const [query, setQuery] = useState('');
+    const [category, setCategory] = useState('');
     const [creating, setCreating] = useState(draft.open && signedIn);
     const form = useForm({
         title: draft.title,
@@ -52,6 +63,88 @@ export default function RequestsPage({
         ['budget_min', 'Lowest price per item (UGX)', 'number'],
         ['budget_max', 'Highest price per item (UGX)', 'number'],
     ] as const;
+
+    if (brokerMode) {
+        const visible = requests.data.filter(
+            (request) =>
+                searchable(
+                    query,
+                    request.title,
+                    request.description,
+                    request.category,
+                ) &&
+                (!category || request.categoryId === category),
+        );
+        return (
+            <BrokerCentreLayout section="requests">
+                <Head title="Live buyer requests" />
+                <div className="space-y-4">
+                    <p className="text-sm text-slate-600">
+                        Find requests you can fulfil through a supplier who has
+                        approved you. Search and category filters apply to the
+                        requests on this page.
+                    </p>
+                    <div className="grid gap-3 md:grid-cols-3">
+                        <SearchField
+                            label="Search buyer requests"
+                            value={query}
+                            onChange={setQuery}
+                        />
+                        <select
+                            aria-label="Request category"
+                            className={fieldClass}
+                            value={category}
+                            onChange={(event) =>
+                                setCategory(event.target.value)
+                            }
+                        >
+                            <option value="">All categories</option>
+                            {categories.map((item) => (
+                                <option key={item.id} value={item.id}>
+                                    {displayCategory(item.name)}
+                                </option>
+                            ))}
+                        </select>
+                        <select
+                            aria-label="Request status"
+                            className={fieldClass}
+                            value={status}
+                            onChange={(event) =>
+                                router.get(
+                                    '/requests',
+                                    {
+                                        workspace: 'broker',
+                                        status: event.target.value || undefined,
+                                    },
+                                    { preserveState: true },
+                                )
+                            }
+                        >
+                            {statuses.map((value) => (
+                                <option key={value} value={value}>
+                                    {value ? label(value) : 'All requests'}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                    {visible.length ? (
+                        <div className="grid gap-3 md:grid-cols-2">
+                            {visible.map((request) => (
+                                <RequestCard
+                                    key={request.id}
+                                    request={request}
+                                    href={`/requests/${request.id}?workspace=broker`}
+                                />
+                            ))}
+                        </div>
+                    ) : (
+                        <EmptyState title="No requests match these filters" />
+                    )}
+                    <Pagination page={requests} />
+                </div>
+            </BrokerCentreLayout>
+        );
+    }
 
     return (
         <StorefrontPageLayout>
