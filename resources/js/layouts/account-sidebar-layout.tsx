@@ -13,7 +13,11 @@ import {
 import type { ReactNode } from 'react';
 import BrokerCentreLayout from '@/components/broker/centre-layout';
 import { useAccount } from '@/components/navigation/account-links';
+import SellerShell from '@/components/seller/seller-shell';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
+import SettingsTabs from '@/components/supplier/settings/settings-tabs';
+import type { SettingsTab } from '@/components/supplier/settings/settings-tabs';
+import type { WorkspaceContext } from '@/types/workspace';
 
 type NavItem = {
     label: string;
@@ -35,6 +39,7 @@ export default function AccountSidebarLayout({
 }: Props) {
     const page = usePage<{
         wishlistCount?: number;
+        workspaceContext?: WorkspaceContext | null;
     }>();
     const { user, cartCount, brokerLink, canBroker } = useAccount();
     const currentPath = page.url.split('?')[0];
@@ -182,6 +187,29 @@ export default function AccountSidebarLayout({
     );
 
     const allNavItems = [...myAccountItems, ...tradingItems];
+
+    // Sellers keep their own sidebar and top bar while they change settings.
+    const canSell =
+        page.props.workspaceContext?.canSell ??
+        (user?.role === 'seller' || user?.can_sell === true);
+    if (canSell && currentPath.startsWith('/settings/')) {
+        const active: SettingsTab = currentPath.startsWith('/settings/security')
+            ? 'security'
+            : currentPath.startsWith('/settings/appearance')
+              ? 'appearance'
+              : 'profile';
+
+        return (
+            <SellerShell
+                title="Settings"
+                subtitle={breadcrumbLabel}
+                active="account"
+            >
+                <SettingsTabs active={active} />
+                <div className="mx-auto max-w-3xl space-y-6">{children}</div>
+            </SellerShell>
+        );
+    }
 
     return (
         <StorefrontPageLayout>

@@ -1,30 +1,31 @@
-import { Link, router, useForm } from '@inertiajs/react';
-import {
-    ArrowRight,
-    Banknote,
-    Handshake,
-    MessageSquare,
-    Package,
-    Plus,
-    ShoppingBag,
-    Star,
-    Truck,
-    Wallet,
-} from 'lucide-react';
+import { router, useForm, usePage } from '@inertiajs/react';
+import { ArrowRight, Star, Truck } from 'lucide-react';
 import { useState } from 'react';
+import { sampleConversations } from '@/data/supplier/business';
 import type { FormEvent } from 'react';
 import OrdersDataTable from '@/components/seller/orders-data-table';
 import SellerShell, { sellerSectionOf } from '@/components/seller/seller-shell';
 import type { SellerView } from '@/components/seller/seller-shell';
+import AnalyticsView from '@/components/supplier/analytics/analytics-view';
+import BrokersView from '@/components/supplier/brokers/brokers-view';
+import FinancesView from '@/components/supplier/finances/finances-view';
+import HelpView from '@/components/supplier/help/help-view';
+import InventoryView from '@/components/supplier/inventory/inventory-view';
+import { SourceSwitch, useDataSource } from '@/components/supplier/kit';
+import MessagesView from '@/components/supplier/messages/messages-view';
+import NotificationsView from '@/components/supplier/notifications/notifications-view';
+import SampleOrders from '@/components/supplier/orders/orders-view';
+import RequestsView from '@/components/supplier/requests/requests-view';
+import ReviewsView from '@/components/supplier/reviews/reviews-view';
+import PreferencesView from '@/components/supplier/settings/preferences-view';
+import SettingsTabs from '@/components/supplier/settings/settings-tabs';
+import ShopView from '@/components/supplier/shop/shop-view';
+import SupplierOverview from '@/components/supplier/overview';
 import {
     Badge,
     card as panel,
     Chips,
     formatDate,
-    Notice,
-    SalesChart,
-    SectionHead,
-    Stat,
 } from '@/components/workspace/ui';
 import type { Tone, Trend } from '@/components/workspace/ui';
 import {
@@ -34,7 +35,6 @@ import {
     inputClass,
     label,
     money,
-    secondaryButtonClass,
 } from '@/lib/shop';
 import type { Category } from '@/lib/shop';
 
@@ -174,20 +174,52 @@ const inFilter = (order: Order, filter: OrderFilter) =>
 const viewKey = (view: View) =>
     view === 'Overview' ? null : view.toLowerCase();
 
+/** Views that exist only in the browser, so the server does not name them. */
+const browserViews: Record<string, View> = {
+    inventory: 'Inventory',
+    finances: 'Finances',
+    analytics: 'Analytics',
+    requests: 'Requests',
+    notifications: 'Notifications',
+    help: 'Help',
+    orders: 'Orders',
+    brokers: 'Brokers',
+    messages: 'Messages',
+    reviews: 'Reviews',
+    settings: 'Settings',
+    preferences: 'Preferences',
+};
+
 export default function SellerDashboard(props: Props) {
-    const [view, setView] = useState<View>(props.initialView);
+    const page = usePage();
+    const query = new URL(page.url, 'http://localhost').searchParams;
+    const [view, setView] = useState<View>(
+        () => browserViews[query.get('view') ?? ''] ?? props.initialView,
+    );
+    const [orderNumber, setOrderNumber] = useState<string | null>(() =>
+        query.get('order'),
+    );
+    const [source, setSource] = useDataSource();
+    const { auth } = usePage<{ auth?: { user?: { id: number } | null } }>()
+        .props;
     const [filter, setFilter] = useState<OrderFilter>('all');
     const { summary, orders } = props;
     const action = useForm({ status: '' });
 
-    const open = (next: View) => {
+    const open = (next: View, order: string | null = null) => {
         setView(next);
+        setOrderNumber(order);
         const url = new URL(window.location.href);
         const key = viewKey(next);
         if (key) {
             url.searchParams.set('view', key);
         } else {
             url.searchParams.delete('view');
+        }
+        if (order) {
+            url.searchParams.set('order', order);
+        } else {
+            url.searchParams.delete('order');
         }
         window.history.replaceState(window.history.state, '', url);
         window.scrollTo({ top: 0 });
@@ -209,7 +241,6 @@ export default function SellerDashboard(props: Props) {
     const pendingBrokers = props.brokerApplications.filter(
         (application) => application.status === 'pending',
     ).length;
-    const received = props.messages.filter((message) => !message.fromMe).length;
     const rating =
         props.reviews.length > 0
             ? props.reviews.reduce((sum, review) => sum + review.rating, 0) /
@@ -222,7 +253,14 @@ export default function SellerDashboard(props: Props) {
         Brokers: 'Brokers',
         Messages: 'Messages',
         Reviews: 'Reviews',
-        Settings: 'Shop settings',
+        Settings: 'My Shop',
+        Inventory: 'Inventory',
+        Finances: 'Finances',
+        Analytics: 'Analytics',
+        Requests: 'Buyer Requests',
+        Notifications: 'Notifications',
+        Help: 'Help and Support',
+        Preferences: 'Settings',
     };
 
     const orderCard = (order: Order) => {
@@ -286,11 +324,23 @@ export default function SellerDashboard(props: Props) {
             title={titles[view]}
             subtitle={
                 view === 'Overview'
-                    ? `Seller · ${new Intl.DateTimeFormat('en-UG', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}`
+                    ? `Supplier Centre · ${new Intl.DateTimeFormat('en-UG', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}`
                     : undefined
             }
             active={sellerSectionOf(view)}
             badges={{ orders: todo, brokers: pendingBrokers }}
+            shop={{
+                name: props.settings.businessName,
+                logo: props.settings.logo,
+            }}
+            unreadMessages={
+                source === 'sample'
+                    ? sampleConversations.reduce(
+                          (sum, entry) => sum + entry.unread,
+                          0,
+                      )
+                    : undefined
+            }
             onSelect={open}
         >
             <Errors errors={action.errors} />
@@ -327,415 +377,218 @@ export default function SellerDashboard(props: Props) {
                         </button>
                     )}
 
-                    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-                        <Stat
-                            icon={Wallet}
-                            label="My earnings"
-                            value={money(summary.earnings)}
-                            note="From paid orders, after fees"
-                        />
-                        <Stat
-                            icon={Banknote}
-                            label="Sales"
-                            value={money(summary.grossSales)}
-                            note={`${summary.paidOrders} paid ${summary.paidOrders === 1 ? 'order' : 'orders'}`}
-                            onClick={() => open('Orders')}
-                        />
-                        <Stat
-                            icon={Package}
-                            label="Products"
-                            value={String(summary.products)}
-                            note={
-                                summary.pendingProducts > 0
-                                    ? `${summary.pendingProducts} waiting for review`
-                                    : 'All live'
-                            }
-                            highlight={summary.pendingProducts > 0}
-                        />
-                        <Stat
-                            icon={Star}
-                            label="Rating"
-                            value={rating === null ? '—' : rating.toFixed(1)}
-                            note={
-                                props.reviews.length === 0
-                                    ? 'No reviews yet'
-                                    : `${props.reviews.length} ${props.reviews.length === 1 ? 'review' : 'reviews'}`
-                            }
-                            onClick={() => open('Reviews')}
-                        />
-                    </div>
-
-                    <div className="grid gap-5 lg:grid-cols-3">
-                        <SalesChart
-                            trend={props.earningsTrend}
-                            title="Earnings, last 14 days"
-                            note="What you earn from paid orders"
-                            className="lg:col-span-2"
-                        />
-
-                        <section className={`${panel} min-w-0 p-5`}>
-                            <h2 className="font-bold">Quick actions</h2>
-                            <div className="mt-3 space-y-2">
-                                <Link
-                                    href="/seller/products/create"
-                                    className={`${buttonClass} w-full`}
-                                >
-                                    <Plus
-                                        aria-hidden="true"
-                                        className="h-4 w-4"
-                                    />
-                                    Add a product
-                                </Link>
-                                <Link
-                                    href="/seller/campaigns"
-                                    className={`${secondaryButtonClass} w-full`}
-                                >
-                                    Run a campaign
-                                </Link>
-                            </div>
-                            <ul className="mt-4 divide-y divide-line border-t border-line">
-                                {[
-                                    {
-                                        view: 'Brokers' as View,
-                                        icon: Handshake,
-                                        text:
-                                            pendingBrokers > 0
-                                                ? `${pendingBrokers} broker ${pendingBrokers === 1 ? 'application' : 'applications'} to answer`
-                                                : 'Brokers reselling your products',
-                                        alert: pendingBrokers > 0,
-                                    },
-                                    {
-                                        view: 'Messages' as View,
-                                        icon: MessageSquare,
-                                        text:
-                                            received > 0
-                                                ? `${received} ${received === 1 ? 'message' : 'messages'} from shoppers`
-                                                : 'Messages from shoppers',
-                                        alert: false,
-                                    },
-                                ].map((row) => {
-                                    const Icon = row.icon;
-                                    return (
-                                        <li key={row.view}>
-                                            <button
-                                                type="button"
-                                                onClick={() => open(row.view)}
-                                                className="group flex min-h-12 w-full items-center gap-3 py-2 text-left text-sm"
-                                            >
-                                                <Icon
-                                                    aria-hidden="true"
-                                                    className={`h-5 w-5 shrink-0 ${row.alert ? 'text-amber-600' : 'text-muted-ink'}`}
-                                                />
-                                                <span
-                                                    className={`flex-1 ${row.alert ? 'font-semibold' : ''}`}
-                                                >
-                                                    {row.text}
-                                                </span>
-                                                <ArrowRight
-                                                    aria-hidden="true"
-                                                    className="h-4 w-4 text-muted-ink"
-                                                />
-                                            </button>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        </section>
-                    </div>
-
-                    <section className={`${panel} min-w-0`}>
-                        <SectionHead
-                            title="Latest orders"
-                            action={
-                                orders.length > 0 ? (
-                                    <button
-                                        type="button"
-                                        onClick={() => open('Orders')}
-                                        className="text-sm font-semibold text-brand hover:underline"
-                                    >
-                                        See all
-                                    </button>
-                                ) : null
-                            }
-                        />
-                        {orders.length === 0 ? (
-                            <div className="flex flex-col items-center px-5 pb-8 text-center">
-                                <ShoppingBag
-                                    aria-hidden="true"
-                                    className="h-10 w-10 text-line"
-                                />
-                                <p className="mt-2 font-semibold">
-                                    No orders yet
-                                </p>
-                                <p className="text-sm text-muted-ink">
-                                    Orders appear here as soon as shoppers buy
-                                    from you.
-                                </p>
-                            </div>
-                        ) : (
-                            <ul className="divide-y divide-line">
-                                {orders.slice(0, 5).map((order) => {
-                                    const [state, tone] = orderState(order);
-                                    return (
-                                        <li
-                                            key={order.id}
-                                            className="flex items-center gap-3 px-5 py-3"
-                                        >
-                                            <div className="min-w-0 flex-1">
-                                                <p className="truncate text-sm font-semibold">
-                                                    {order.productName} ×{' '}
-                                                    {order.quantity}
-                                                </p>
-                                                <p className="truncate text-xs text-muted-ink">
-                                                    {order.buyerName} ·{' '}
-                                                    {formatDate(
-                                                        order.createdAt,
-                                                    )}
-                                                </p>
-                                            </div>
-                                            <div className="flex shrink-0 flex-col items-end gap-1">
-                                                <span className="text-sm font-semibold whitespace-nowrap">
-                                                    {money(
-                                                        order.sellerNetAmount,
-                                                    )}
-                                                </span>
-                                                <Badge tone={tone}>
-                                                    {state}
-                                                </Badge>
-                                            </div>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        )}
-                    </section>
-
-                    <Notice>
-                        Earnings are from paid orders. Payouts are paused while
-                        we set up verified balances.
-                    </Notice>
-                    {props.payouts.length > 0 && (
-                        <section className={`${panel} min-w-0`}>
-                            <SectionHead title="Payout requests" />
-                            <ul className="divide-y divide-line">
-                                {props.payouts.map((payout) => (
-                                    <li
-                                        key={payout.id}
-                                        className="flex items-center justify-between gap-3 px-5 py-3 text-sm"
-                                    >
-                                        <span>
-                                            <span className="font-semibold">
-                                                {money(payout.amount)}
-                                            </span>
-                                            <span className="text-muted-ink">
-                                                {' '}
-                                                · {payout.method}
-                                            </span>
-                                        </span>
-                                        <Badge
-                                            tone={
-                                                payout.status === 'approved'
-                                                    ? 'green'
-                                                    : payout.status ===
-                                                        'on_hold'
-                                                      ? 'grey'
-                                                      : 'amber'
-                                            }
-                                        >
-                                            {label(payout.status)}
-                                        </Badge>
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
-                    )}
+                    <SupplierOverview
+                        shopName={props.settings.businessName}
+                        live={{
+                            earnings: summary.earnings,
+                            grossSales: summary.grossSales,
+                            paidOrders: summary.paidOrders,
+                            products: summary.products,
+                            pendingProducts: summary.pendingProducts,
+                            rating,
+                            reviews: props.reviews.length,
+                        }}
+                        open={open}
+                    />
                 </div>
+            )}
+
+            {view === 'Inventory' && <InventoryView />}
+
+            {view === 'Analytics' && <AnalyticsView />}
+
+            {view === 'Finances' && (
+                <FinancesView
+                    livePayouts={props.payouts}
+                    liveEarnings={{
+                        earnings: summary.earnings,
+                        paidOrders: summary.paidOrders,
+                    }}
+                    openOrder={(number) => {
+                        setSource('sample');
+                        open('Orders', number);
+                    }}
+                />
+            )}
+
+            {view === 'Requests' && <RequestsView />}
+
+            {view === 'Notifications' && (
+                <NotificationsView
+                    go={(target) => {
+                        const next = browserViews[target];
+
+                        if (next) {
+                            open(next);
+                        }
+                    }}
+                />
+            )}
+
+            {view === 'Help' && <HelpView />}
+
+            {view === 'Preferences' && (
+                <>
+                    <SettingsTabs active="preferences" />
+                    <PreferencesView />
+                </>
             )}
 
             {view === 'Orders' && (
                 <div className="space-y-4">
-                    <Chips
-                        value={filter}
-                        onChange={setFilter}
-                        options={orderFilters.map((option) => ({
-                            ...option,
-                            count: orders.filter((order) =>
-                                inFilter(order, option.value),
-                            ).length,
-                        }))}
+                    <SourceSwitch
+                        value={source}
+                        onChange={setSource}
+                        liveLabel="My orders"
                     />
-                    {orders.filter((order) => inFilter(order, filter))
-                        .length === 0 ? (
-                        <EmptyState
-                            title={
-                                orders.length === 0
-                                    ? 'No orders yet'
-                                    : 'Nothing here'
-                            }
-                        >
-                            {orders.length === 0
-                                ? 'Orders appear here as soon as shoppers buy from you.'
-                                : 'No orders match this filter.'}
-                        </EmptyState>
-                    ) : (
-                        <ul className="space-y-3 md:hidden">
-                            {orders
-                                .filter((order) => inFilter(order, filter))
-                                .map(orderCard)}
-                        </ul>
-                    )}
-                    <div className="hidden md:block">
-                        <OrdersDataTable
-                            orders={orders.filter((order) =>
-                                inFilter(order, filter),
-                            )}
-                            renderAction={(order) => {
-                                const step = nextStep(order);
-                                return step ? (
-                                    <button
-                                        type="button"
-                                        disabled={action.processing}
-                                        onClick={() => advance(order, step[0])}
-                                        className={buttonClass}
-                                    >
-                                        {step[1]}
-                                    </button>
-                                ) : null;
-                            }}
+                    {source === 'sample' ? (
+                        <SampleOrders
+                            selected={orderNumber}
+                            onSelect={(number) => open('Orders', number)}
+                            openView={(next) => open(next)}
                         />
-                    </div>
+                    ) : (
+                        <>
+                            <Chips
+                                value={filter}
+                                onChange={setFilter}
+                                options={orderFilters.map((option) => ({
+                                    ...option,
+                                    count: orders.filter((order) =>
+                                        inFilter(order, option.value),
+                                    ).length,
+                                }))}
+                            />
+                            {orders.filter((order) => inFilter(order, filter))
+                                .length === 0 ? (
+                                <EmptyState
+                                    title={
+                                        orders.length === 0
+                                            ? 'No orders yet'
+                                            : 'Nothing here'
+                                    }
+                                >
+                                    {orders.length === 0
+                                        ? 'Orders appear here as soon as shoppers buy from you.'
+                                        : 'No orders match this filter.'}
+                                </EmptyState>
+                            ) : (
+                                <>
+                                    <ul className="space-y-3 md:hidden">
+                                        {orders
+                                            .filter((order) =>
+                                                inFilter(order, filter),
+                                            )
+                                            .map(orderCard)}
+                                    </ul>
+                                    <div className="hidden md:block">
+                                        <OrdersDataTable
+                                            orders={orders.filter((order) =>
+                                                inFilter(order, filter),
+                                            )}
+                                            renderAction={(order) => {
+                                                const step = nextStep(order);
+                                                return step ? (
+                                                    <button
+                                                        type="button"
+                                                        disabled={
+                                                            action.processing
+                                                        }
+                                                        onClick={() =>
+                                                            advance(
+                                                                order,
+                                                                step[0],
+                                                            )
+                                                        }
+                                                        className={buttonClass}
+                                                    >
+                                                        {step[1]}
+                                                    </button>
+                                                ) : null;
+                                            }}
+                                        />
+                                    </div>
+                                </>
+                            )}
+                        </>
+                    )}
                 </div>
             )}
 
             {view === 'Brokers' && (
-                <div className="space-y-3">
-                    {props.brokerApplications.length === 0 && (
-                        <EmptyState title="No brokers have applied yet">
-                            Turn on broker applications under Shop settings.
-                        </EmptyState>
-                    )}
-                    {props.brokerApplications.map((application) => (
-                        <div key={application.id} className={card}>
-                            <div className="flex flex-wrap items-center gap-2">
-                                <p className="font-semibold">
-                                    {application.brokerName}
-                                </p>
-                                <Badge
-                                    tone={
-                                        application.status === 'approved'
-                                            ? 'green'
-                                            : application.status === 'pending'
-                                              ? 'amber'
-                                              : 'grey'
-                                    }
-                                >
-                                    {label(application.status)}
-                                </Badge>
-                            </div>
-                            <p className="mt-0.5 text-sm text-muted-ink">
-                                {application.brokerEmail}
-                                {application.pricingModel === 'commission'
-                                    ? ' · Old commission terms (paused)'
-                                    : application.maxMarkupPercent &&
-                                      ` · Markup up to ${application.maxMarkupPercent}%`}
-                            </p>
-                            {application.pitchNote && (
-                                <p className="mt-2 rounded-lg bg-page px-3 py-2 text-sm">
-                                    “{application.pitchNote}”
-                                </p>
-                            )}
-                            <div className="mt-3 flex gap-2">
-                                {application.status === 'pending' && (
-                                    <>
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                decide(
-                                                    application.id,
-                                                    'approve',
-                                                )
-                                            }
-                                            className={buttonClass}
-                                        >
-                                            Approve
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                decide(application.id, 'reject')
-                                            }
-                                            className={secondaryButtonClass}
-                                        >
-                                            Reject
-                                        </button>
-                                    </>
-                                )}
-                                {application.status === 'approved' && (
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            decide(application.id, 'revoke')
-                                        }
-                                        className={secondaryButtonClass}
-                                    >
-                                        End partnership
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    ))}
-                </div>
+                <BrokersView
+                    applications={props.brokerApplications}
+                    decide={decide}
+                />
             )}
 
-            {view === 'Messages' && <Messages messages={props.messages} />}
+            {view === 'Messages' && (
+                <MessagesView
+                    live={<Messages messages={props.messages} />}
+                    openOrder={(number) => open('Orders', number)}
+                />
+            )}
 
             {view === 'Reviews' && (
-                <div className="space-y-4">
-                    {rating !== null && (
-                        <div className={`${card} flex items-center gap-4`}>
-                            <p className="text-4xl font-bold">
-                                {rating.toFixed(1)}
-                            </p>
-                            <div>
-                                <Stars rating={rating} />
-                                <p className="mt-1 text-sm text-muted-ink">
-                                    From {props.reviews.length}{' '}
-                                    {props.reviews.length === 1
-                                        ? 'review'
-                                        : 'reviews'}
-                                </p>
-                            </div>
-                        </div>
-                    )}
-                    {props.reviews.length === 0 && (
-                        <EmptyState title="No reviews yet">
-                            Shoppers can review a product after it is delivered.
-                        </EmptyState>
-                    )}
-                    <ul className="space-y-3">
-                        {props.reviews.map((review) => (
-                            <li key={review.id} className={card}>
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <Stars rating={review.rating} />
-                                    <span className="text-xs text-muted-ink">
-                                        {review.productName}
-                                    </span>
-                                </div>
-                                {review.comment && (
-                                    <p className="mt-2 text-sm">
-                                        {review.comment}
+                <ReviewsView
+                    live={
+                        <div className="space-y-4">
+                            {rating !== null && (
+                                <div
+                                    className={`${card} flex items-center gap-4`}
+                                >
+                                    <p className="text-4xl font-bold">
+                                        {rating.toFixed(1)}
                                     </p>
-                                )}
-                                <p className="mt-1 text-xs font-medium text-muted-ink">
-                                    {review.author}
-                                </p>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
+                                    <div>
+                                        <Stars rating={rating} />
+                                        <p className="mt-1 text-sm text-muted-ink">
+                                            From {props.reviews.length}{' '}
+                                            {props.reviews.length === 1
+                                                ? 'review'
+                                                : 'reviews'}
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+                            {props.reviews.length === 0 && (
+                                <EmptyState title="No reviews yet">
+                                    Shoppers can review a product after it is
+                                    delivered.
+                                </EmptyState>
+                            )}
+                            <ul className="space-y-3">
+                                {props.reviews.map((review) => (
+                                    <li key={review.id} className={card}>
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <Stars rating={review.rating} />
+                                            <span className="text-xs text-muted-ink">
+                                                {review.productName}
+                                            </span>
+                                        </div>
+                                        {review.comment && (
+                                            <p className="mt-2 text-sm">
+                                                {review.comment}
+                                            </p>
+                                        )}
+                                        <p className="mt-1 text-xs font-medium text-muted-ink">
+                                            {review.author}
+                                        </p>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    }
+                />
             )}
 
-            {view === 'Settings' && <Settings {...props} />}
+            {view === 'Settings' && (
+                <ShopView
+                    live={<Settings {...props} />}
+                    shopId={auth?.user?.id ?? null}
+                    shopName={props.settings.businessName}
+                />
+            )}
         </SellerShell>
     );
 }
