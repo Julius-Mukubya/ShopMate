@@ -4,8 +4,11 @@ namespace App\Models;
 
 use App\Enums\BrokerPricingModel;
 use App\Enums\UserRole;
+use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\ProtectsHistory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,8 +45,11 @@ use Illuminate\Support\Facades\Storage;
     'min_order_value',
     'is_verified',
 ])]
+#[UseEloquentBuilder(ProtectedBuilder::class)]
 class SellerProfile extends Model
 {
+    use ProtectsHistory;
+
     /** @var array<string, mixed> New profiles use markup terms. */
     protected $attributes = [
         'broker_pricing_model' => 'markup',

@@ -4,8 +4,11 @@ namespace App\Models;
 
 use App\Enums\ProductStatus;
 use App\Enums\UserRole;
+use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\ProtectsHistory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -38,8 +41,11 @@ use Illuminate\Support\Str;
     'name', 'category', 'subcategory', 'slug', 'description', 'price', 'compare_at_price', 'stock_quantity', 'min_order_quantity',
     'is_resellable', 'status', 'moderation_note', 'reviewed_by', 'reviewed_at', 'archived_at',
 ])]
+#[UseEloquentBuilder(ProtectedBuilder::class)]
 class Product extends Model
 {
+    use ProtectsHistory;
+
     /** @var array<string, mixed> */
     protected $attributes = [
         'min_order_quantity' => 1,

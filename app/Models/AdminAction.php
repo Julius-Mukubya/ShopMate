@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\ProtectsHistory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -18,8 +21,11 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  */
 #[Fillable(['actor_id', 'target_user_id', 'action', 'details'])]
+#[UseEloquentBuilder(ProtectedBuilder::class)]
 class AdminAction extends Model
 {
+    use ProtectsHistory;
+
     public const UPDATED_AT = null;
 
     /** Plain words for each action, for the activity list. */

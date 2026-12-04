@@ -4,8 +4,11 @@ namespace App\Models;
 
 use App\Enums\BrokerApplicationStatus;
 use App\Enums\BrokerPricingModel;
+use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\ProtectsHistory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -38,8 +41,11 @@ use Illuminate\Support\Carbon;
     'reviewed_by',
     'reviewed_at',
 ])]
+#[UseEloquentBuilder(ProtectedBuilder::class)]
 class BrokerApplication extends Model
 {
+    use ProtectsHistory;
+
     protected function casts(): array
     {
         return [

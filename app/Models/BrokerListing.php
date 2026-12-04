@@ -3,8 +3,11 @@
 namespace App\Models;
 
 use App\Enums\BrokerListingStatus;
+use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\ProtectsHistory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -30,8 +33,11 @@ use Illuminate\Support\Carbon;
     'listing_price',
     'status',
 ])]
+#[UseEloquentBuilder(ProtectedBuilder::class)]
 class BrokerListing extends Model
 {
+    use ProtectsHistory;
+
     protected function casts(): array
     {
         return [

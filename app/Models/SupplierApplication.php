@@ -3,7 +3,10 @@
 namespace App\Models;
 
 use App\Enums\SupplierApplicationStatus;
+use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\ProtectsHistory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -62,8 +65,11 @@ use Illuminate\Support\Str;
     'is_registered', 'registered_name', 'registration_number', 'tin', 'licences',
     'terms_accepted_at', 'terms_version', 'submitted_at', 'review_note', 'decided_by', 'decided_at',
 ])]
+#[UseEloquentBuilder(ProtectedBuilder::class)]
 class SupplierApplication extends Model
 {
+    use ProtectsHistory;
+
     /** The version of the supplier terms shown when an application is sent. */
     public const TERMS_VERSION = '2026-12';
 
