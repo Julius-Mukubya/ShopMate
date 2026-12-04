@@ -1,8 +1,8 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
+import { useAccount } from '@/components/navigation/account-links';
 
 export default function HeroSection() {
-    const page = usePage<{ auth?: { user?: { role?: string } | null } }>();
-    const user = page.props.auth?.user;
+    const { user } = useAccount();
     return (
         <section className="relative flex min-h-[380px] items-center overflow-hidden py-12 sm:h-[450px] lg:h-[500px]">
             {/* Background Image */}

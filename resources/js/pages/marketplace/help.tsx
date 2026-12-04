@@ -9,6 +9,7 @@ import {
     Users,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useAccount } from '@/components/navigation/account-links';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 
 const faqs = [
@@ -73,6 +74,7 @@ const quickLinks = [
 ];
 
 export default function HelpCenterPage() {
+    const { brokerLink, canBroker } = useAccount();
     const [query, setQuery] = useState('');
 
     const filteredFaqs = useMemo(() => {
@@ -128,20 +130,29 @@ export default function HelpCenterPage() {
                     <div className="mb-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         {quickLinks.map((item) => {
                             const Icon = item.icon;
+                            const brokerShortcut = item.href === '/suppliers';
                             return (
                                 <Link
                                     key={item.href}
-                                    href={item.href}
+                                    href={
+                                        brokerShortcut
+                                            ? brokerLink.href
+                                            : item.href
+                                    }
                                     className="rounded-xl border border-gray-200 bg-white p-5 transition-shadow hover:shadow-md"
                                 >
                                     <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-accent text-primary">
                                         <Icon className="h-5 w-5" />
                                     </div>
                                     <h2 className="text-sm font-bold text-gray-900">
-                                        {item.title}
+                                        {brokerShortcut
+                                            ? brokerLink.label
+                                            : item.title}
                                     </h2>
                                     <p className="mt-1 text-xs leading-relaxed text-gray-600">
-                                        {item.description}
+                                        {brokerShortcut && canBroker
+                                            ? 'Manage your listings, orders, and earnings.'
+                                            : item.description}
                                     </p>
                                 </Link>
                             );

@@ -1,7 +1,20 @@
+export type UserRole =
+    | 'customer'
+    | 'seller'
+    | 'broker'
+    | 'superadmin'
+    | 'operations'
+    | 'support'
+    | 'finance';
+
 export type User = {
     id: number;
     name: string;
     email: string;
+    role?: UserRole;
+    can_sell?: boolean;
+    can_broker?: boolean;
+    shipping_city?: string | null;
     avatar?: string;
     email_verified_at: string | null;
     two_factor_enabled?: boolean;

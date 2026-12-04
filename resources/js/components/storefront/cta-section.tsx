@@ -1,8 +1,12 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
+import { useAccount } from '@/components/navigation/account-links';
 
 export default function CTASection() {
-    const page = usePage<{ auth?: { user?: { role?: string } | null } }>();
-    const user = page.props.auth?.user;
+    const { user, canBroker, brokerLink } = useAccount();
+    const workspaceLink =
+        canBroker || user?.role === 'customer'
+            ? brokerLink
+            : { label: 'Open Workspace', href: '/dashboard' };
     return (
         <div className="mx-auto mt-12 mb-12 max-w-7xl px-4 sm:mt-20 sm:px-6 lg:px-8">
             <section className="relative overflow-hidden rounded-xl py-12 sm:py-16">
@@ -29,20 +33,10 @@ export default function CTASection() {
                             Browse Products
                         </Link>
                         <Link
-                            href={
-                                user
-                                    ? user.role === 'customer'
-                                        ? '/suppliers'
-                                        : '/dashboard'
-                                    : '/register'
-                            }
+                            href={user ? workspaceLink.href : '/register'}
                             className="rounded-lg border-2 border-white px-8 py-3 font-semibold text-white transition-colors hover:bg-white hover:text-gray-900"
                         >
-                            {user
-                                ? user.role === 'customer'
-                                    ? 'Become a Broker'
-                                    : 'Open Workspace'
-                                : 'Become a Seller'}
+                            {user ? workspaceLink.label : 'Become a Seller'}
                         </Link>
                     </div>
                 </div>

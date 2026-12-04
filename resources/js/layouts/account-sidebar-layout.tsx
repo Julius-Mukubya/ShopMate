@@ -9,9 +9,9 @@ import {
     Settings,
     Shield,
     ShoppingCart,
-    Store,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useAccount } from '@/components/navigation/account-links';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 
 type NavItem = {
@@ -33,15 +33,13 @@ export default function AccountSidebarLayout({
     children,
 }: Props) {
     const page = usePage<{
-        auth?: { user?: { role?: string } | null };
-        cartCount?: number;
         wishlistCount?: number;
     }>();
+    const { user, cartCount, brokerLink } = useAccount();
     const currentPath = page.url.split('?')[0];
-    const role = page.props.auth?.user?.role;
-    const cartCount = page.props.cartCount ?? 0;
     const wishlistCount = page.props.wishlistCount ?? 0;
-    const hasWorkspace = role && role !== 'customer';
+    const hasWorkspace =
+        user?.role && user.role !== 'customer' && user.role !== 'broker';
 
     const myAccountItems: NavItem[] = [
         {
@@ -86,9 +84,9 @@ export default function AccountSidebarLayout({
             icon: <ClipboardList className="h-4 w-4 shrink-0" />,
         },
         {
-            label: 'Become a Broker',
-            href: '/suppliers',
-            icon: <Store className="h-4 w-4 shrink-0" />,
+            label: brokerLink.label,
+            href: brokerLink.href,
+            icon: <brokerLink.icon className="h-4 w-4 shrink-0" />,
         },
         ...(hasWorkspace
             ? [

@@ -1,5 +1,6 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import { useAccount } from '@/components/navigation/account-links';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import { buttonClass, Errors, inputClass, label, money } from '@/lib/shop';
 import { categoryPhoto } from '@/lib/category-photos';
@@ -22,17 +23,7 @@ type Props = {
 
 export default function RequestDetailPage({ dbRequest }: Props) {
     const banner = categoryPhoto(dbRequest.categoryId, 'wide');
-    const page = usePage<{
-        auth?: {
-            user?: {
-                id: number;
-                role?: string;
-                can_sell?: boolean;
-                can_broker?: boolean;
-            } | null;
-        };
-    }>();
-    const user = page.props.auth?.user;
+    const { user, canBroker } = useAccount();
     const form = useForm({
         unit_price: '',
         delivery_estimate: '2-3 days',
@@ -43,10 +34,7 @@ export default function RequestDetailPage({ dbRequest }: Props) {
     const canOffer =
         !closed &&
         user &&
-        (user.role === 'seller' ||
-            user.role === 'broker' ||
-            user.can_sell ||
-            user.can_broker);
+        (user.role === 'seller' || user.can_sell || canBroker);
 
     const submit = (event: FormEvent) => {
         event.preventDefault();

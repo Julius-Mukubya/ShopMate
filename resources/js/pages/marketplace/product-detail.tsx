@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     BadgeCheck,
     Check,
@@ -54,10 +54,11 @@ import {
     previewDelivery,
 } from '@/data/product-detail-preview';
 import type { DeliveryTown } from '@/data/product-detail-preview';
+import { brokerListingHref, formatBrokerMoney } from '@/lib/broker';
 import { Errors, money } from '@/lib/shop';
 import type { ProductCardData } from '@/lib/shop';
 import { cn } from '@/lib/utils';
-import type { ProductDetail } from '@/types/product-detail';
+import type { ProductDetail, ProductOffer } from '@/types/product-detail';
 import { openMiniCart } from '@/hooks/use-mini-cart';
 
 type Props = {
@@ -91,39 +92,72 @@ function Stars({ rating, className }: { rating: number; className?: string }) {
 }
 
 export default function ProductDetailPage(props: Props) {
-    // Reset local preview selections when Inertia visits another product.
-    return <ProductDetailView key={props.product.id} {...props} />;
+    const { url } = usePage();
+    const query = new URL(url, 'https://shopmate.local').searchParams;
+    const listingId = Number(query.get('brokerListingId'));
+    const requestedListingId =
+        Number.isSafeInteger(listingId) && listingId > 0 ? listingId : null;
+
+    return (
+        <ProductDetailView
+            key={`${props.product.id}:${requestedListingId ?? 'direct'}`}
+            requestedListingId={requestedListingId}
+            {...props}
+        />
+    );
 }
 
-function ProductDetailView({ product, isWishlisted, related }: Props) {
+function ProductDetailView({
+    product,
+    isWishlisted,
+    related,
+    requestedListingId,
+}: Props & { requestedListingId: number | null }) {
     // For "Recently viewed" on the homepage; stays on this device.
     useEffect(() => rememberViewed(product.id), [product.id]);
     const fragrance = product.id === 3;
     const { cartCount } = useAccount();
+    const supplierOffer: ProductOffer = {
+        brokerListingId: null,
+        seller: product.seller,
+        sellerType: 'supplier',
+        price: product.price,
+    };
     const sizes = product.options.map((option) => ({
-        variantId: option.variantId,
-        brokerListingId: option.offers[0]?.brokerListingId ?? null,
+        ...option,
         label: option.label ?? (fragrance ? '100 ml' : 'Standard'),
-        price: option.offers[0]?.price ?? product.price,
-        available: option.available,
     }));
     const choices = sizes.length
         ? sizes
         : [
               {
                   variantId: null,
-                  brokerListingId: null,
                   label: 'Standard',
-                  price: product.price,
+                  offers: [supplierOffer],
                   available: product.inStock ? null : 0,
               },
           ];
-    const [sizeIndex, setSizeIndex] = useState(
-        Math.max(
-            0,
-            choices.findIndex((item) => item.available !== 0),
-        ),
-    );
+    const [sizeIndex, setSizeIndex] = useState(() => {
+        const requestedIndex =
+            requestedListingId === null
+                ? -1
+                : choices.findIndex(
+                      (choice) =>
+                          choice.available !== 0 &&
+                          choice.offers.some(
+                              (offer) =>
+                                  offer.brokerListingId === requestedListingId,
+                          ),
+                  );
+        return requestedIndex >= 0
+            ? requestedIndex
+            : Math.max(
+                  0,
+                  choices.findIndex((choice) => choice.available !== 0),
+              );
+    });
+    const [preferredListingId, setPreferredListingId] =
+        useState(requestedListingId);
     const [quantity, setQuantity] = useState(product.minOrder);
     const [saved, setSaved] = useState(isWishlisted);
     const [town, setTown] = useState<DeliveryTown>('Kampala');
@@ -134,12 +168,24 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
         product_id: product.id,
         product_variant_id: null as number | null,
         broker_listing_id: null as number | null,
+        price: product.price,
         quantity: product.minOrder,
     });
     const [messageOpen, setMessageOpen] = useState(false);
     const [message, setMessage] = useState('');
     const [shareOpen, setShareOpen] = useState(false);
-    const selected = choices[sizeIndex];
+    const selected = choices[sizeIndex] ?? choices[0];
+    const offer =
+        selected.offers.find(
+            (item) => item.brokerListingId === preferredListingId,
+        ) ??
+        selected.offers.find((item) => item.sellerType === 'supplier') ??
+        selected.offers[0] ??
+        supplierOffer;
+    const shareHref =
+        offer.brokerListingId === null
+            ? `/product/${product.id}`
+            : brokerListingHref(product.id, offer.brokerListingId);
     const soldOut = !product.inStock || selected.available === 0;
     const limit = selected.available ?? 99;
     const delivery = previewDelivery[town];
@@ -155,7 +201,8 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
         cartForm.transform(() => ({
             product_id: product.id,
             product_variant_id: selected.variantId,
-            broker_listing_id: selected.brokerListingId,
+            broker_listing_id: offer.brokerListingId,
+            price: offer.price,
             quantity,
         }));
         cartForm.post('/cart', {
@@ -372,11 +419,15 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                         </div>
 
                         <div className="mt-5 border-y border-gray-100 py-5">
-                            <p className="flex flex-wrap items-baseline gap-x-2 text-[32px] leading-tight font-bold tracking-tight text-gray-950">
-                                {money(selected.price)}
+                            <p
+                                aria-live="polite"
+                                className="flex flex-wrap items-baseline gap-x-2 text-[32px] leading-tight font-bold tracking-tight text-gray-950"
+                            >
+                                {formatBrokerMoney(offer.price)}
                                 {/* Only real discounts show the old price. */}
-                                {product.compareAtPrice !== null &&
-                                    product.compareAtPrice > selected.price && (
+                                {offer.sellerType === 'supplier' &&
+                                    product.compareAtPrice !== null &&
+                                    product.compareAtPrice > offer.price && (
                                         <>
                                             <span className="text-base font-normal text-gray-500 line-through">
                                                 {money(product.compareAtPrice)}
@@ -385,7 +436,7 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                                 -
                                                 {Math.round(
                                                     ((product.compareAtPrice -
-                                                        selected.price) /
+                                                        offer.price) /
                                                         product.compareAtPrice) *
                                                         100,
                                                 )}
@@ -436,6 +487,39 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                     ))}
                                 </div>
                             </fieldset>
+                        )}
+                        {selected.offers.length > 1 && (
+                            <label className="mt-5 block text-sm font-semibold text-gray-900">
+                                Choose Seller / Offer
+                                <select
+                                    className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-base font-normal lg:text-sm"
+                                    value={offer.brokerListingId ?? 'supplier'}
+                                    onChange={(event) =>
+                                        setPreferredListingId(
+                                            event.target.value === 'supplier'
+                                                ? null
+                                                : Number(event.target.value),
+                                        )
+                                    }
+                                >
+                                    {selected.offers.map((item) => (
+                                        <option
+                                            key={
+                                                item.brokerListingId ??
+                                                'supplier'
+                                            }
+                                            value={
+                                                item.brokerListingId ??
+                                                'supplier'
+                                            }
+                                        >
+                                            {item.sellerType === 'supplier'
+                                                ? `Sold & fulfilled by ${item.seller}`
+                                                : `Sold by ${item.seller} · Fulfilled by ${product.seller}`}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
                         )}
                         <div className="mt-5 flex items-center gap-4">
                             <span className="text-sm text-gray-600">
@@ -1007,7 +1091,7 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                             : `${quantity} ${quantity === 1 ? 'item' : 'items'}${choices.length > 1 ? ` · ${selected.label}` : ''}`}
                     </p>
                     <p className="mt-0.5 text-base font-bold">
-                        {money(selected.price * quantity)}
+                        {formatBrokerMoney(offer.price * quantity)}
                     </p>
                 </button>
                 <Button
@@ -1124,7 +1208,7 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                         value={
                             typeof window === 'undefined'
                                 ? ''
-                                : `${window.location.origin}/product/${product.id}`
+                                : `${window.location.origin}${shareHref}`
                         }
                         onFocus={(event) => event.target.select()}
                         className="h-12"
@@ -1134,7 +1218,7 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                         onClick={async () => {
                             try {
                                 await navigator.clipboard.writeText(
-                                    `${window.location.origin}/product/${product.id}`,
+                                    `${window.location.origin}${shareHref}`,
                                 );
                                 toast.success('Product link copied');
                                 setShareOpen(false);

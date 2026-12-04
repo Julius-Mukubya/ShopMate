@@ -9,15 +9,53 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { toast } from 'sonner';
 import Carousel from '@/components/marketplace/carousel';
 import {
     assignCovers,
     FeaturedShopCard,
 } from '@/components/marketplace/shop-cards';
 import type { DirectoryShop } from '@/components/marketplace/shop-cards';
-import { SalesChart, Stat } from '@/components/workspace/ui';
+import { useAccount } from '@/components/navigation/account-links';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import {
+    Badge,
+    orderTone,
+    paymentTone,
+    SalesChart,
+    Stat,
+} from '@/components/workspace/ui';
 import type { Trend } from '@/components/workspace/ui';
 import WorkspaceShell from '@/components/workspace/workspace-shell';
+
+import {
+    brokerListingHref,
+    calculateBrokerPrice,
+    earningsByCurrency,
+    formatBrokerMoney as formatMoney,
+    listingRestriction,
+    listingStatusAction,
+    markupLimit,
+    pricingModelLabel,
+    supplierApplicationAction,
+} from '@/lib/broker';
+import { Errors, inputClass, label } from '@/lib/shop';
+import type {
+    AvailableProduct,
+    BrokerApplicationItem,
+    BrokerListingItem,
+    BrokerOrderItem,
+    OpenSupplier,
+} from '@/types/broker';
 
 type BrokerTab =
     | 'Overview'
@@ -34,72 +72,6 @@ const tabIcons = {
     'Orders & Earnings': ReceiptText,
 } satisfies Record<BrokerTab, unknown>;
 
-type OpenSupplier = {
-    sellerId: number;
-    businessName: string;
-    sellerName: string;
-    category: string | null;
-    location: string | null;
-    description: string | null;
-    pricingModel: 'commission' | 'markup' | 'both';
-    defaultCommissionRate: string;
-    maxMarkupPercent: string;
-    minOrderValue: string;
-    applicationStatus: string | null;
-};
-
-type BrokerApplicationItem = {
-    id: number;
-    sellerId: number;
-    sellerName: string;
-    businessName: string;
-    status: 'pending' | 'approved' | 'rejected' | 'revoked';
-    pricingModel: 'commission' | 'markup' | 'both' | null;
-    commissionRate: string | null;
-    maxMarkupPercent: string | null;
-    pitchNote: string | null;
-    reviewNote: string | null;
-    createdAt: string | null;
-};
-
-type AvailableProduct = {
-    id: number;
-    sellerId: number;
-    sellerName: string;
-    name: string;
-    description: string | null;
-    basePrice: string;
-    pricingModel: 'commission' | 'markup' | 'both';
-    commissionRate: string;
-    maxMarkupPercent: string;
-};
-
-type BrokerListingItem = {
-    id: number;
-    productId: number;
-    productName: string;
-    sellerName: string;
-    basePrice: string;
-    markupPercent: string;
-    listingPrice: string;
-    status: 'active' | 'paused' | 'suspended';
-};
-
-type BrokerOrderItem = {
-    id: number;
-    orderNumber: string;
-    productName: string;
-    sellerName: string;
-    buyerName: string;
-    quantity: number;
-    grossAmount: string;
-    brokerEarningAmount: string;
-    currency: string;
-    status: string;
-    paymentStatus: string;
-    createdAt: string | null;
-};
-
 type Props = {
     brokerName: string;
     /** Up to four shops open to brokers, best first. */
@@ -114,23 +86,17 @@ type Props = {
     earningsTrend: Trend;
 };
 
-const formatMoney = (amount: string | number, currency = 'UGX') => {
-    const value = typeof amount === 'string' ? Number(amount) : amount;
+function matchesSearch(query: string, ...terms: (string | null | undefined)[]) {
+    return terms.some((term) =>
+        term?.toLowerCase().includes(query.trim().toLowerCase()),
+    );
+}
 
-    return `${currency} ${Number.isFinite(value) ? value.toLocaleString() : '0'}`;
-};
-
-const pricingModelLabel = (model: string | null) => {
-    switch (model) {
-        case 'commission':
-            return 'Old commission terms (paused)';
-        case 'markup':
-        case 'both':
-            return 'Earn from markup';
-        default:
-            return 'Pending terms';
-    }
-};
+function categoryChoices(categories: (string | null | undefined)[]) {
+    return [
+        ...new Set(categories.map((category) => category || 'uncategorized')),
+    ].sort();
+}
 
 export default function BrokerDashboard({
     brokerName,
@@ -144,12 +110,20 @@ export default function BrokerDashboard({
     orders,
     earningsTrend,
 }: Props) {
+    const { user } = useAccount();
     const [activeTab, setActiveTab] = useState<BrokerTab>('Overview');
     const [selectedSellerId, setSelectedSellerId] = useState<number | null>(
         null,
     );
-    const [selectedProduct, setSelectedProduct] =
-        useState<AvailableProduct | null>(null);
+    const [selectedProductId, setSelectedProductId] = useState<number | null>(
+        null,
+    );
+    const [supplierSearch, setSupplierSearch] = useState('');
+    const [supplierCategory, setSupplierCategory] = useState('');
+    const [productSearch, setProductSearch] = useState('');
+    const [productSupplier, setProductSupplier] = useState('');
+    const [productCategory, setProductCategory] = useState('');
+    const [shareUrl, setShareUrl] = useState('');
 
     const applyForm = useForm({
         seller_id: 0,
@@ -168,12 +142,85 @@ export default function BrokerDashboard({
     const shopCovers = assignCovers(discoverShops);
     const approvedApps = applications.filter((a) => a.status === 'approved');
     const activeListings = listings.filter((l) => l.status === 'active');
-    const paidEarnings = orders
-        .filter((o) => o.paymentStatus === 'successful')
-        .reduce((sum, o) => sum + Number(o.brokerEarningAmount), 0);
+    const earnings = earningsByCurrency(orders);
+    const paidSummary =
+        earnings
+            .map(({ currency, paid }) => formatMoney(paid, currency))
+            .join(' · ') || formatMoney(0);
+    const pendingSummary =
+        earnings
+            .map(({ currency, pending }) => formatMoney(pending, currency))
+            .join(' · ') || formatMoney(0);
+    const suppliersById = new Map(
+        openSuppliers.map((supplier) => [supplier.sellerId, supplier]),
+    );
+    const listingsByProduct = new Map(
+        listings.map((listing) => [listing.productId, listing]),
+    );
+    const productsById = new Map(
+        availableProducts.map((product) => [product.id, product]),
+    );
+    const productSuppliers = new Map(
+        availableProducts.map((product) => [
+            product.sellerId,
+            suppliersById.get(product.sellerId)?.businessName ??
+                product.sellerName,
+        ]),
+    );
+    const categoryFor = (product: AvailableProduct) =>
+        product.category ??
+        suppliersById.get(product.sellerId)?.category ??
+        'uncategorized';
+    const filteredSuppliers = openSuppliers.filter(
+        (supplier) =>
+            (!supplierCategory ||
+                (supplier.category || 'uncategorized') === supplierCategory) &&
+            matchesSearch(
+                supplierSearch,
+                supplier.businessName,
+                supplier.sellerName,
+                supplier.location,
+                supplier.description,
+            ),
+    );
+    const filteredProducts = availableProducts.filter(
+        (product) =>
+            (!productSupplier ||
+                String(product.sellerId) === productSupplier) &&
+            (!productCategory || categoryFor(product) === productCategory) &&
+            matchesSearch(
+                productSearch,
+                product.name,
+                product.description,
+                productSuppliers.get(product.sellerId),
+            ),
+    );
+    const selectedProduct =
+        selectedProductId === null
+            ? undefined
+            : productsById.get(selectedProductId);
+    const selectedListing =
+        selectedProductId === null
+            ? undefined
+            : listingsByProduct.get(selectedProductId);
+    const selectedSupplier =
+        selectedSellerId === null
+            ? undefined
+            : suppliersById.get(selectedSellerId);
+    const restriction = listingRestriction(selectedProduct, selectedListing);
+    const calculator = selectedProduct
+        ? calculateBrokerPrice(selectedProduct, listingForm.data.markup_percent)
+        : null;
 
     const submitApplication = (event: FormEvent) => {
         event.preventDefault();
+        if (
+            applyForm.processing ||
+            !selectedSupplier ||
+            selectedSupplier.sellerId === user?.id ||
+            !supplierApplicationAction(selectedSupplier).allowed
+        )
+            return;
         applyForm.post('/broker/applications', {
             preserveScroll: true,
             onSuccess: () => {
@@ -183,23 +230,56 @@ export default function BrokerDashboard({
         });
     };
 
+    const openListing = (
+        product: AvailableProduct,
+        listing?: BrokerListingItem,
+    ) => {
+        if (listingRestriction(product, listing)) return;
+        listingForm.clearErrors();
+        listingForm.setData({
+            product_id: product.id,
+            markup_percent: String(listing?.markupPercent ?? '0'),
+        });
+        setSelectedProductId(product.id);
+    };
+
     const submitListing = (event: FormEvent) => {
         event.preventDefault();
+        if (listingForm.processing || restriction || calculator === null)
+            return;
         listingForm.post('/broker/listings', {
             preserveScroll: true,
             onSuccess: () => {
-                setSelectedProduct(null);
+                setSelectedProductId(null);
                 listingForm.reset();
             },
         });
     };
 
     const toggleListingStatus = (listing: BrokerListingItem) => {
-        const nextStatus = listing.status === 'active' ? 'paused' : 'active';
+        const nextStatus = listingStatusAction(
+            listing,
+            productsById.get(listing.productId),
+        );
+        if (statusForm.processing || !nextStatus) return;
+        statusForm.clearErrors();
         statusForm.transform(() => ({ status: nextStatus }));
         statusForm.patch(`/broker/listings/${listing.id}`, {
             preserveScroll: true,
         });
+    };
+
+    const copyListing = async (listing: BrokerListingItem) => {
+        const url = new URL(
+            brokerListingHref(listing.productId, listing.id),
+            window.location.origin,
+        ).href;
+        try {
+            await navigator.clipboard.writeText(url);
+            toast.success('Broker offer link copied');
+        } catch {
+            setShareUrl(url);
+        }
     };
 
     const tabs: BrokerTab[] = [
@@ -246,7 +326,7 @@ export default function BrokerDashboard({
                             <Stat
                                 icon={Wallet}
                                 label="Paid earnings"
-                                value={formatMoney(paidEarnings)}
+                                value={paidSummary}
                                 note="Your markup on paid orders"
                                 onClick={() => selectTab('Orders & Earnings')}
                             />
@@ -348,84 +428,129 @@ export default function BrokerDashboard({
                         <h1 className="text-xl font-bold">
                             Suppliers Accepting Broker Applications
                         </h1>
-                        {openSuppliers.length === 0 ? (
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <label className="space-y-1 text-sm font-medium">
+                                <span>Search suppliers</span>
+                                <Input
+                                    type="search"
+                                    value={supplierSearch}
+                                    onChange={(event) =>
+                                        setSupplierSearch(event.target.value)
+                                    }
+                                    placeholder="Shop name or location"
+                                />
+                            </label>
+                            <label className="space-y-1 text-sm font-medium">
+                                <span>Supplier category</span>
+                                <select
+                                    className={inputClass}
+                                    value={supplierCategory}
+                                    onChange={(event) =>
+                                        setSupplierCategory(event.target.value)
+                                    }
+                                >
+                                    <option value="">All categories</option>
+                                    {categoryChoices(
+                                        openSuppliers.map(
+                                            (supplier) => supplier.category,
+                                        ),
+                                    ).map((category) => (
+                                        <option key={category} value={category}>
+                                            {label(
+                                                category.replaceAll('-', ' '),
+                                            )}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                        </div>
+                        {filteredSuppliers.length === 0 ? (
                             <p className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-500">
-                                No suppliers are currently accepting broker
-                                applications.
+                                {openSuppliers.length === 0
+                                    ? 'No suppliers are currently accepting broker applications.'
+                                    : 'No suppliers match your filters.'}
                             </p>
                         ) : (
                             <div className="grid gap-4 md:grid-cols-2">
-                                {openSuppliers.map((supplier) => (
-                                    <div
-                                        key={supplier.sellerId}
-                                        className="rounded-xl border border-gray-200 bg-white p-5"
-                                    >
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div>
-                                                <h3 className="font-semibold text-gray-900">
-                                                    {supplier.businessName}
-                                                </h3>
-                                                <p className="text-xs text-gray-500">
-                                                    {supplier.location ||
-                                                        'Location not set'}{' '}
-                                                    •{' '}
-                                                    {supplier.category ||
-                                                        'General'}
-                                                </p>
-                                            </div>
-                                            <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700">
-                                                {pricingModelLabel(
-                                                    supplier.pricingModel,
-                                                )}
-                                            </span>
-                                        </div>
-                                        {supplier.description && (
-                                            <p className="mt-2 text-sm text-gray-600">
-                                                {supplier.description}
-                                            </p>
-                                        )}
-                                        <div className="mt-3 flex flex-wrap gap-3 text-xs text-gray-600">
-                                            <span>
-                                                Max Markup:{' '}
-                                                {supplier.maxMarkupPercent}%
-                                            </span>
-                                            <span>
-                                                Min Order:{' '}
-                                                {formatMoney(
-                                                    supplier.minOrderValue,
-                                                )}
-                                            </span>
-                                        </div>
-                                        <div className="mt-4">
-                                            {supplier.applicationStatus ===
-                                                'pending' ||
-                                            supplier.applicationStatus ===
-                                                'approved' ? (
-                                                <span className="inline-flex rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 capitalize">
-                                                    Application{' '}
-                                                    {supplier.applicationStatus}
+                                {filteredSuppliers.map((supplier) => {
+                                    const action =
+                                        supplierApplicationAction(supplier);
+                                    const ownShop =
+                                        supplier.sellerId === user?.id;
+                                    return (
+                                        <div
+                                            key={supplier.sellerId}
+                                            className="rounded-xl border border-gray-200 bg-white p-5"
+                                        >
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div>
+                                                    <h3 className="font-semibold text-gray-900">
+                                                        {supplier.businessName}
+                                                    </h3>
+                                                    <p className="text-xs text-gray-500">
+                                                        {supplier.location ||
+                                                            'Location not set'}{' '}
+                                                        •{' '}
+                                                        {supplier.category ||
+                                                            'General'}
+                                                    </p>
+                                                </div>
+                                                <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700">
+                                                    {pricingModelLabel(
+                                                        supplier.pricingModel,
+                                                    )}
                                                 </span>
-                                            ) : (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setSelectedSellerId(
-                                                            supplier.sellerId,
-                                                        );
-                                                        applyForm.setData({
-                                                            seller_id:
-                                                                supplier.sellerId,
-                                                            pitch_note: '',
-                                                        });
-                                                    }}
-                                                    className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary/90"
-                                                >
-                                                    Apply to Broker
-                                                </button>
+                                            </div>
+                                            {supplier.description && (
+                                                <p className="mt-2 text-sm text-gray-600">
+                                                    {supplier.description}
+                                                </p>
                                             )}
+                                            <div className="mt-3 flex flex-wrap gap-3 text-xs text-gray-600">
+                                                <span>
+                                                    Max Markup:{' '}
+                                                    {supplier.maxMarkupPercent ===
+                                                    null
+                                                        ? '—'
+                                                        : `${supplier.maxMarkupPercent}%`}
+                                                </span>
+                                                <span>
+                                                    Min Order:{' '}
+                                                    {formatMoney(
+                                                        supplier.minOrderValue,
+                                                    )}
+                                                </span>
+                                            </div>
+                                            <div className="mt-4">
+                                                {!action.allowed || ownShop ? (
+                                                    <span className="inline-flex rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 capitalize">
+                                                        {ownShop
+                                                            ? 'Your shop'
+                                                            : action.label}
+                                                    </span>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            applyForm.clearErrors();
+                                                            setSelectedSellerId(
+                                                                supplier.sellerId,
+                                                            );
+                                                            applyForm.setData({
+                                                                seller_id:
+                                                                    supplier.sellerId,
+                                                                pitch_note: '',
+                                                            });
+                                                        }}
+                                                        className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary/90"
+                                                    >
+                                                        {action.label}
+                                                    </button>
+                                                )}
+                                            </div>
                                         </div>
-                                    </div>
-                                ))}
+                                    );
+                                })}
                             </div>
                         )}
                     </section>
@@ -491,60 +616,152 @@ export default function BrokerDashboard({
                     <section className="space-y-6">
                         <div>
                             <h2 className="text-lg font-bold">
-                                Approved Supplier Products Available to List
+                                Available Products
                             </h2>
-                            <div className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                                {availableProducts.map((product) => (
-                                    <div
-                                        key={product.id}
-                                        className="rounded-xl border border-gray-200 bg-white p-4"
+                            <div className="mt-3 grid gap-3 md:grid-cols-3">
+                                <label className="space-y-1 text-sm font-medium">
+                                    <span>Search available products</span>
+                                    <Input
+                                        type="search"
+                                        value={productSearch}
+                                        onChange={(event) =>
+                                            setProductSearch(event.target.value)
+                                        }
+                                        placeholder="Product or supplier name"
+                                    />
+                                </label>
+                                <label className="space-y-1 text-sm font-medium">
+                                    <span>Supplier</span>
+                                    <select
+                                        className={inputClass}
+                                        value={productSupplier}
+                                        onChange={(event) =>
+                                            setProductSupplier(
+                                                event.target.value,
+                                            )
+                                        }
                                     >
-                                        <h3 className="font-semibold">
-                                            {product.name}
-                                        </h3>
-                                        <p className="text-xs text-gray-500">
-                                            Seller: {product.sellerName}
-                                        </p>
-                                        <p className="mt-2 text-sm font-bold">
-                                            Base:{' '}
-                                            {formatMoney(product.basePrice)}
-                                        </p>
-                                        <p className="mt-1 text-xs text-gray-600">
-                                            Model:{' '}
-                                            {pricingModelLabel(
-                                                product.pricingModel,
-                                            )}{' '}
-                                            • Max Markup:{' '}
-                                            {product.maxMarkupPercent}%
-                                        </p>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setSelectedProduct(product);
-                                                listingForm.setData({
-                                                    product_id: product.id,
-                                                    markup_percent: '0',
-                                                });
-                                            }}
-                                            className="mt-3 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary/90"
+                                        <option value="">All suppliers</option>
+                                        {[...productSuppliers].map(
+                                            ([id, name]) => (
+                                                <option key={id} value={id}>
+                                                    {name}
+                                                </option>
+                                            ),
+                                        )}
+                                    </select>
+                                </label>
+                                <label className="space-y-1 text-sm font-medium">
+                                    <span>Category</span>
+                                    <select
+                                        className={inputClass}
+                                        value={productCategory}
+                                        onChange={(event) =>
+                                            setProductCategory(
+                                                event.target.value,
+                                            )
+                                        }
+                                    >
+                                        <option value="">All categories</option>
+                                        {categoryChoices(
+                                            availableProducts.map(categoryFor),
+                                        ).map((category) => (
+                                            <option
+                                                key={category}
+                                                value={category}
+                                            >
+                                                {label(
+                                                    category.replaceAll(
+                                                        '-',
+                                                        ' ',
+                                                    ),
+                                                )}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                            </div>
+                            <div className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                                {filteredProducts.map((product) => {
+                                    const listing = listingsByProduct.get(
+                                        product.id,
+                                    );
+                                    const unavailable = listingRestriction(
+                                        product,
+                                        listing,
+                                    );
+                                    return (
+                                        <div
+                                            key={product.id}
+                                            className="rounded-xl border border-gray-200 bg-white p-4"
                                         >
-                                            Create / Update Listing
-                                        </button>
-                                    </div>
-                                ))}
-                                {availableProducts.length === 0 && (
+                                            <h3 className="font-semibold">
+                                                {product.name}
+                                            </h3>
+                                            <p className="text-xs text-gray-500">
+                                                {productSuppliers.get(
+                                                    product.sellerId,
+                                                )}
+                                            </p>
+                                            <p className="mt-2 text-sm font-bold">
+                                                Base:{' '}
+                                                {formatMoney(product.basePrice)}
+                                            </p>
+                                            <p className="mt-1 text-xs text-gray-600">
+                                                Model:{' '}
+                                                {pricingModelLabel(
+                                                    product.pricingModel,
+                                                )}{' '}
+                                                • Max Markup:{' '}
+                                                {markupLimit(product) === null
+                                                    ? '—'
+                                                    : `${markupLimit(product)}%`}
+                                            </p>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                disabled={Boolean(unavailable)}
+                                                aria-describedby={
+                                                    unavailable
+                                                        ? `listing-restriction-${product.id}`
+                                                        : undefined
+                                                }
+                                                onClick={() =>
+                                                    openListing(
+                                                        product,
+                                                        listing,
+                                                    )
+                                                }
+                                                className="mt-3"
+                                            >
+                                                {listing
+                                                    ? 'Edit Markup'
+                                                    : 'Create Listing'}
+                                            </Button>
+                                            {unavailable && (
+                                                <p
+                                                    id={`listing-restriction-${product.id}`}
+                                                    className="mt-2 text-xs text-gray-600"
+                                                >
+                                                    {unavailable}
+                                                </p>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                                {filteredProducts.length === 0 && (
                                     <p className="text-sm text-gray-500">
-                                        Get approved by a seller with approved
-                                        products to start listing.
+                                        {availableProducts.length === 0
+                                            ? 'Products appear here after a supplier approves your application.'
+                                            : 'No products match your filters.'}
                                     </p>
                                 )}
                             </div>
                         </div>
 
                         <div>
-                            <h2 className="text-lg font-bold">
-                                My Active & Paused Listings
-                            </h2>
+                            <h2 className="text-lg font-bold">My Listings</h2>
+                            <Errors errors={statusForm.errors} />
                             <div className="mt-3 overflow-x-auto rounded-xl border border-gray-200 bg-white">
                                 <table className="w-full text-left text-sm">
                                     <thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500 uppercase">
@@ -573,51 +790,128 @@ export default function BrokerDashboard({
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-gray-100">
-                                        {listings.map((listing) => (
-                                            <tr key={listing.id}>
-                                                <td className="px-4 py-3 font-medium">
-                                                    {listing.productName}
-                                                </td>
-                                                <td className="px-4 py-3">
-                                                    {listing.sellerName}
-                                                </td>
-                                                <td className="px-4 py-3">
-                                                    {formatMoney(
-                                                        listing.basePrice,
-                                                    )}
-                                                </td>
-                                                <td className="px-4 py-3">
-                                                    {listing.markupPercent}%
-                                                </td>
-                                                <td className="px-4 py-3 font-semibold">
-                                                    {formatMoney(
-                                                        listing.listingPrice,
-                                                    )}
-                                                </td>
-                                                <td className="px-4 py-3 capitalize">
-                                                    {listing.status}
-                                                </td>
-                                                <td className="px-4 py-3">
-                                                    {listing.status !==
-                                                        'suspended' && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                toggleListingStatus(
-                                                                    listing,
-                                                                )
-                                                            }
-                                                            className="rounded border border-gray-200 px-2.5 py-1 text-xs font-medium hover:bg-gray-50"
-                                                        >
+                                        {listings.map((listing) => {
+                                            const product = productsById.get(
+                                                listing.productId,
+                                            );
+                                            const unavailable =
+                                                listingRestriction(
+                                                    product,
+                                                    listing,
+                                                );
+                                            const nextStatus =
+                                                listingStatusAction(
+                                                    listing,
+                                                    product,
+                                                );
+                                            return (
+                                                <tr key={listing.id}>
+                                                    <td className="px-4 py-3 font-medium">
+                                                        {listing.productName}
+                                                    </td>
+                                                    <td className="px-4 py-3">
+                                                        {listing.sellerName}
+                                                    </td>
+                                                    <td className="px-4 py-3">
+                                                        {formatMoney(
+                                                            listing.basePrice,
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-3">
+                                                        {listing.markupPercent}%
+                                                    </td>
+                                                    <td className="px-4 py-3 font-semibold">
+                                                        {formatMoney(
+                                                            listing.listingPrice,
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-3 capitalize">
+                                                        {listing.status}
+                                                    </td>
+                                                    <td className="px-4 py-3">
+                                                        <div className="flex min-w-44 flex-wrap gap-2">
+                                                            <Button
+                                                                type="button"
+                                                                size="sm"
+                                                                variant="outline"
+                                                                disabled={Boolean(
+                                                                    unavailable,
+                                                                )}
+                                                                aria-describedby={
+                                                                    unavailable
+                                                                        ? `listing-action-${listing.id}`
+                                                                        : undefined
+                                                                }
+                                                                onClick={() =>
+                                                                    product &&
+                                                                    openListing(
+                                                                        product,
+                                                                        listing,
+                                                                    )
+                                                                }
+                                                            >
+                                                                Edit Markup
+                                                            </Button>
+                                                            {nextStatus && (
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    disabled={
+                                                                        statusForm.processing
+                                                                    }
+                                                                    onClick={() =>
+                                                                        toggleListingStatus(
+                                                                            listing,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    {nextStatus ===
+                                                                    'paused'
+                                                                        ? 'Pause'
+                                                                        : 'Activate'}
+                                                                </Button>
+                                                            )}
                                                             {listing.status ===
-                                                            'active'
-                                                                ? 'Pause'
-                                                                : 'Activate'}
-                                                        </button>
-                                                    )}
+                                                                'active' && (
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    onClick={() =>
+                                                                        void copyListing(
+                                                                            listing,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    Copy
+                                                                    Shareable
+                                                                    Link
+                                                                </Button>
+                                                            )}
+                                                        </div>
+                                                        {unavailable && (
+                                                            <p
+                                                                id={`listing-action-${listing.id}`}
+                                                                className="mt-2 text-xs text-gray-600"
+                                                            >
+                                                                {unavailable}
+                                                            </p>
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                        {listings.length === 0 && (
+                                            <tr>
+                                                <td
+                                                    colSpan={7}
+                                                    className="px-4 py-6 text-center text-gray-500"
+                                                >
+                                                    No listings yet.
                                                 </td>
                                             </tr>
-                                        ))}
+                                        )}
                                     </tbody>
                                 </table>
                             </div>
@@ -630,6 +924,28 @@ export default function BrokerDashboard({
                         <h1 className="text-xl font-bold">
                             Attributed Orders & Earnings
                         </h1>
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            <Stat
+                                icon={Wallet}
+                                label="Paid Earnings"
+                                value={paidSummary}
+                                note="Gross broker earnings on paid orders"
+                            />
+                            <Stat
+                                icon={ReceiptText}
+                                label="Pending Payment"
+                                value={pendingSummary}
+                                note="Estimated earnings awaiting payment"
+                            />
+                            <div className="rounded-2xl border border-line bg-white p-4">
+                                <Badge tone="amber">Coming soon</Badge>
+                                <h2 className="mt-2 font-semibold">Payouts</h2>
+                                <p className="mt-1 text-sm text-muted-ink">
+                                    Broker earnings are tracked here.
+                                    Withdrawals are paused.
+                                </p>
+                            </div>
+                        </div>
                         <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
                             <table className="w-full text-left text-sm">
                                 <thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500 uppercase">
@@ -643,6 +959,9 @@ export default function BrokerDashboard({
                                             Your Earning
                                         </th>
                                         <th className="px-4 py-3">Payment</th>
+                                        <th className="px-4 py-3">
+                                            Fulfillment
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
@@ -673,15 +992,35 @@ export default function BrokerDashboard({
                                                     order.currency,
                                                 )}
                                             </td>
-                                            <td className="px-4 py-3 capitalize">
-                                                {order.paymentStatus}
+                                            <td className="px-4 py-3">
+                                                <Badge
+                                                    tone={paymentTone(
+                                                        order.paymentStatus,
+                                                    )}
+                                                >
+                                                    {order.paymentStatus ===
+                                                    'successful'
+                                                        ? 'Paid'
+                                                        : label(
+                                                              order.paymentStatus,
+                                                          )}
+                                                </Badge>
+                                            </td>
+                                            <td className="px-4 py-3">
+                                                <Badge
+                                                    tone={orderTone(
+                                                        order.status,
+                                                    )}
+                                                >
+                                                    {label(order.status)}
+                                                </Badge>
                                             </td>
                                         </tr>
                                     ))}
                                     {orders.length === 0 && (
                                         <tr>
                                             <td
-                                                colSpan={7}
+                                                colSpan={8}
                                                 className="px-4 py-6 text-center text-gray-500"
                                             >
                                                 No brokered orders yet.
@@ -695,116 +1034,184 @@ export default function BrokerDashboard({
                 )}
             </div>
 
-            {selectedSellerId !== null && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-                    <form
-                        onSubmit={submitApplication}
-                        className="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-xl"
-                    >
-                        <h2 className="text-lg font-bold">Apply to Broker</h2>
-                        <label className="block text-sm font-medium text-gray-700">
+            <Dialog
+                open={selectedSupplier !== undefined}
+                onOpenChange={(open) => {
+                    if (!open && !applyForm.processing)
+                        setSelectedSellerId(null);
+                }}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Apply to Broker</DialogTitle>
+                        <DialogDescription>
+                            {selectedSupplier?.businessName}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form className="space-y-4" onSubmit={submitApplication}>
+                        <label className="block text-sm font-medium">
                             Pitch / Experience Note
                             <textarea
                                 value={applyForm.data.pitch_note}
-                                onChange={(e) =>
+                                onChange={(event) =>
                                     applyForm.setData(
                                         'pitch_note',
-                                        e.target.value,
+                                        event.target.value,
                                     )
                                 }
-                                placeholder="Share your sales channels or target buyers..."
-                                className="mt-1.5 block min-h-24 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                                placeholder="Share your sales channels or target buyers"
+                                className={`${inputClass} mt-2 min-h-24`}
                             />
                         </label>
-                        {applyForm.errors.seller_id && (
-                            <p className="text-sm text-red-600">
-                                {applyForm.errors.seller_id}
-                            </p>
-                        )}
-                        <div className="flex justify-end gap-2">
-                            <button
+                        <Errors errors={applyForm.errors} />
+                        <DialogFooter>
+                            <Button
                                 type="button"
+                                variant="outline"
+                                disabled={applyForm.processing}
                                 onClick={() => setSelectedSellerId(null)}
-                                className="rounded-lg border border-gray-200 px-4 py-2 text-sm"
                             >
                                 Cancel
-                            </button>
-                            <button
+                            </Button>
+                            <Button
+                                type="submit"
                                 disabled={applyForm.processing}
-                                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white"
                             >
                                 Submit Application
-                            </button>
-                        </div>
+                            </Button>
+                        </DialogFooter>
                     </form>
-                </div>
-            )}
+                </DialogContent>
+            </Dialog>
 
-            {selectedProduct !== null && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-                    <form
-                        onSubmit={submitListing}
-                        className="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-xl"
-                    >
-                        <h2 className="text-lg font-bold">
-                            List {selectedProduct.name}
-                        </h2>
-                        <p className="text-xs text-gray-500">
-                            Base price: {formatMoney(selectedProduct.basePrice)}{' '}
-                            • Model:{' '}
-                            {pricingModelLabel(selectedProduct.pricingModel)}
-                        </p>
-                        <label className="block text-sm font-medium text-gray-700">
-                            Markup % (Max:{' '}
-                            {selectedProduct.pricingModel === 'commission'
-                                ? '0'
-                                : selectedProduct.maxMarkupPercent}
-                            %)
-                            <input
-                                type="number"
-                                step="0.01"
-                                min="0"
-                                max={
-                                    selectedProduct.pricingModel ===
-                                    'commission'
-                                        ? 0
-                                        : Number(
-                                              selectedProduct.maxMarkupPercent,
-                                          )
-                                }
-                                value={listingForm.data.markup_percent}
-                                onChange={(e) =>
-                                    listingForm.setData(
-                                        'markup_percent',
-                                        e.target.value,
-                                    )
-                                }
-                                className="mt-1.5 block w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
-                            />
-                        </label>
-                        {listingForm.errors.markup_percent && (
-                            <p className="text-sm text-red-600">
-                                {listingForm.errors.markup_percent}
-                            </p>
-                        )}
-                        <div className="flex justify-end gap-2">
-                            <button
-                                type="button"
-                                onClick={() => setSelectedProduct(null)}
-                                className="rounded-lg border border-gray-200 px-4 py-2 text-sm"
+            <Dialog
+                open={selectedProduct !== undefined}
+                onOpenChange={(open) => {
+                    if (!open && !listingForm.processing)
+                        setSelectedProductId(null);
+                }}
+            >
+                {selectedProduct && (
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>
+                                {selectedListing
+                                    ? 'Edit Markup'
+                                    : 'Create Listing'}
+                            </DialogTitle>
+                            <DialogDescription>
+                                {selectedProduct.name} ·{' '}
+                                {selectedProduct.sellerName}
+                            </DialogDescription>
+                        </DialogHeader>
+                        <form className="space-y-4" onSubmit={submitListing}>
+                            <dl className="text-sm">
+                                <div className="flex justify-between gap-2">
+                                    <dt className="text-muted-ink">
+                                        Base Price
+                                    </dt>
+                                    <dd className="font-semibold">
+                                        {formatMoney(selectedProduct.basePrice)}
+                                    </dd>
+                                </div>
+                            </dl>
+                            <label className="block text-sm font-medium">
+                                Markup % (0% –{' '}
+                                {markupLimit(selectedProduct) ?? 0}%)
+                                <Input
+                                    className="mt-2"
+                                    type="number"
+                                    required
+                                    step="0.01"
+                                    min={0}
+                                    max={markupLimit(selectedProduct) ?? 0}
+                                    value={listingForm.data.markup_percent}
+                                    onChange={(event) =>
+                                        listingForm.setData(
+                                            'markup_percent',
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                            </label>
+                            <dl
+                                aria-live="polite"
+                                className="space-y-2 rounded-lg bg-page p-3 text-sm"
                             >
-                                Cancel
-                            </button>
-                            <button
-                                disabled={listingForm.processing}
-                                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white"
-                            >
-                                Save Listing
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            )}
+                                <div className="flex justify-between gap-2">
+                                    <dt>Final Buyer Price</dt>
+                                    <dd className="font-semibold">
+                                        {formatMoney(
+                                            calculator?.buyerPrice ?? null,
+                                        )}
+                                    </dd>
+                                </div>
+                                <div className="flex justify-between gap-2">
+                                    <dt>Estimated Gross Earning / Unit</dt>
+                                    <dd className="font-semibold text-green-700">
+                                        {formatMoney(
+                                            calculator?.grossEarning ?? null,
+                                        )}
+                                    </dd>
+                                </div>
+                            </dl>
+                            {selectedListing?.status === 'paused' && (
+                                <p className="text-sm text-muted-ink">
+                                    Saving will activate this paused listing.
+                                </p>
+                            )}
+                            {restriction && (
+                                <p className="text-sm text-red-700">
+                                    {restriction}
+                                </p>
+                            )}
+                            <Errors errors={listingForm.errors} />
+                            <DialogFooter>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={listingForm.processing}
+                                    onClick={() => setSelectedProductId(null)}
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    disabled={
+                                        listingForm.processing ||
+                                        Boolean(restriction) ||
+                                        calculator === null
+                                    }
+                                >
+                                    Save Listing
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                )}
+            </Dialog>
+
+            <Dialog
+                open={shareUrl !== ''}
+                onOpenChange={(open) => {
+                    if (!open) setShareUrl('');
+                }}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Share Broker Offer</DialogTitle>
+                        <DialogDescription>
+                            Select the link and copy it to share this offer.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <Input
+                        aria-label="Shareable broker offer link"
+                        readOnly
+                        value={shareUrl}
+                        onFocus={(event) => event.target.select()}
+                    />
+                </DialogContent>
+            </Dialog>
         </WorkspaceShell>
     );
 }

@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import {
     ChevronDown,
     LogOut,
@@ -7,6 +7,7 @@ import {
     Shield,
     Store,
 } from 'lucide-react';
+import { useAccount } from '@/components/navigation/account-links';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
     DropdownMenu,
@@ -17,13 +18,9 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useInitials } from '@/hooks/use-initials';
-import type { User } from '@/types';
 
 export default function WorkspaceProfileMenu() {
-    const { auth } = usePage<{
-        auth?: { user?: (User & { role?: string }) | null };
-    }>().props;
-    const user = auth?.user;
+    const { user, brokerLink } = useAccount();
     const getInitials = useInitials();
 
     if (!user) return null;
@@ -70,6 +67,15 @@ export default function WorkspaceProfileMenu() {
                     >
                         <Store className="size-4" />
                         <span>My Workspace</span>
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link
+                        href={brokerLink.href}
+                        className="flex min-h-11 w-full cursor-pointer items-center gap-2"
+                    >
+                        <brokerLink.icon className="size-4" />
+                        <span>{brokerLink.label}</span>
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>

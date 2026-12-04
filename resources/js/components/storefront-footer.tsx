@@ -106,7 +106,7 @@ export default function StorefrontFooter({
 }: {
     hasMobileActions?: boolean;
 }) {
-    const { user, sellHref } = useAccount();
+    const { user, sellHref, canBroker, brokerLink } = useAccount();
     const isSellPage = usePage().component === 'marketplace/sell';
     const live = !contact.placeholder;
     const digits = (value: string) => value.replace(/\D/g, '');
@@ -134,9 +134,7 @@ export default function StorefrontFooter({
             title: 'Sell',
             links: [
                 { label: 'Sell on ShopMate', href: sellHref },
-                ...(!isSellPage
-                    ? [{ label: 'Become a broker', href: '/suppliers' }]
-                    : []),
+                ...(!isSellPage || canBroker ? [brokerLink] : []),
                 {
                     label: 'Seller agreement',
                     href: support('Seller agreement'),

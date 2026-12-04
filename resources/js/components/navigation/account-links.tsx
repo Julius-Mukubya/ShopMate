@@ -13,22 +13,28 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { hasBrokerCapability } from '@/lib/broker';
 import type { User } from '@/types';
-
-export type AccountUser = User & { role?: string; can_sell?: boolean };
 
 type AccountLink = { label: string; href: string; icon: LucideIcon };
 
 export function useAccount() {
     const { auth, cartCount = 0 } = usePage<{
-        auth?: { user?: AccountUser | null };
+        auth?: { user?: User | null };
         cartCount?: number;
     }>().props;
     const user = auth?.user ?? null;
+    const canBroker = hasBrokerCapability(user);
 
     return {
         user,
         cartCount,
+        canBroker,
+        brokerLink: {
+            label: canBroker ? 'Broker Workspace' : 'Become a broker',
+            href: canBroker ? '/broker/dashboard' : '/suppliers',
+            icon: Handshake,
+        },
         sellHref: '/sell',
     };
 }
@@ -38,10 +44,10 @@ export function useAccountLinks(): {
     main: AccountLink[];
     more: AccountLink[];
 } {
-    const { user, sellHref } = useAccount();
+    const { user, sellHref, canBroker, brokerLink } = useAccount();
     const more: AccountLink[] = [
         { label: 'Sell on ShopMate', href: sellHref, icon: Store },
-        { label: 'Become a broker', href: '/suppliers', icon: Handshake },
+        ...(!canBroker ? [brokerLink] : []),
         { label: 'Help centre', href: '/help', icon: HelpCircle },
     ];
 
@@ -51,6 +57,7 @@ export function useAccountLinks(): {
 
     const main: AccountLink[] = [
         { label: 'My Workspace', href: '/workspace', icon: LayoutDashboard },
+        ...(canBroker ? [brokerLink] : []),
         { label: 'My orders', href: '/orders', icon: Package },
         { label: 'Saved items', href: '/wishlist', icon: Heart },
         { label: 'Product requests', href: '/requests', icon: ClipboardList },

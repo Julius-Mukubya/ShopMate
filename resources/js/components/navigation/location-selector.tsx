@@ -23,7 +23,7 @@ export default function LocationSelector({
     variant: 'row' | 'compact';
 }) {
     const { auth } = usePage<{
-        auth?: { user?: (User & { shipping_city?: string | null }) | null };
+        auth?: { user?: User | null };
     }>().props;
     const user = auth?.user ?? null;
     const [stored, setStored] = useState('');

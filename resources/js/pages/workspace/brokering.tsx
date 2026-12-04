@@ -44,8 +44,16 @@ export default function BrokeringWorkspace() {
                 </CardHeader>
                 <CardContent>
                     <Button asChild variant="outline" className="mt-6 min-h-11">
-                        <Link href="/suppliers">
-                            Browse shops
+                        <Link
+                            href={
+                                workspaceContext.canBroker
+                                    ? '/broker/dashboard'
+                                    : '/suppliers'
+                            }
+                        >
+                            {workspaceContext.canBroker
+                                ? 'Broker Workspace'
+                                : 'Browse shops'}
                             <ArrowRight aria-hidden="true" />
                         </Link>
                     </Button>
