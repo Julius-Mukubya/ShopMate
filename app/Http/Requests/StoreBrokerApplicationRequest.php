@@ -2,7 +2,8 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\UserRole;
+use App\Models\User;
+use App\Support\BusinessAccess;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreBrokerApplicationRequest extends FormRequest
@@ -11,8 +12,9 @@ class StoreBrokerApplicationRequest extends FormRequest
     {
         $user = $this->user();
 
-        return $user !== null
-            && (in_array($user->role, [UserRole::Broker, UserRole::Customer], true) || $user->canSell());
+        // Only brokers an Aire administrator has approved may ask a supplier
+        // to let them resell. Customers become brokers first.
+        return $user instanceof User && BusinessAccess::partnershipBlock($user) === null;
     }
 
     /**

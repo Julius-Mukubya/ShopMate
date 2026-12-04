@@ -2,8 +2,8 @@ import { Form, Head, setLayoutProps } from '@inertiajs/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { useMemo, useState } from 'react';
 import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { pillInput, primaryButton } from '@/components/auth/aire-form';
+import { Spinner } from '@/components/ui/spinner';
 import {
     InputOTP,
     InputOTPGroup,
@@ -64,8 +64,11 @@ export default function TwoFactorChallenge() {
                         <>
                             {showRecoveryInput ? (
                                 <>
-                                    <Input
+                                    <input
                                         name="recovery_code"
+                                        className={pillInput(
+                                            Boolean(errors.recovery_code),
+                                        ).replace('pl-12', 'pl-5')}
                                         type="text"
                                         placeholder="Enter recovery code"
                                         autoFocus={showRecoveryInput}
@@ -94,6 +97,7 @@ export default function TwoFactorChallenge() {
                                                         <InputOTPSlot
                                                             key={index}
                                                             index={index}
+                                                            className="h-12 w-11 text-lg first:rounded-l-2xl last:rounded-r-2xl sm:w-12"
                                                         />
                                                     ),
                                                 )}
@@ -104,19 +108,21 @@ export default function TwoFactorChallenge() {
                                 </div>
                             )}
 
-                            <Button
+                            <button
                                 type="submit"
-                                className="w-full"
-                                loading={processing}
+                                disabled={processing}
+                                aria-busy={processing}
+                                className={primaryButton}
                             >
+                                {processing && <Spinner />}
                                 Continue
-                            </Button>
+                            </button>
 
-                            <div className="text-center text-sm text-muted-foreground">
+                            <div className="text-center text-[15px] text-ink">
                                 <span>or you can </span>
                                 <button
                                     type="button"
-                                    className="cursor-pointer text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
+                                    className="cursor-pointer font-semibold text-[#0b6fd8] underline-offset-2 hover:underline"
                                     onClick={() =>
                                         toggleRecoveryMode(clearErrors)
                                     }

@@ -5,13 +5,13 @@ namespace App\Http\Controllers\Seller;
 use App\Enums\BrokerApplicationStatus;
 use App\Enums\BrokerListingStatus;
 use App\Enums\BrokerPricingModel;
-use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ReviewBrokerApplicationRequest;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
 use App\Models\User;
 use App\Services\BrokerPricingService;
+use App\Support\BusinessAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -47,6 +47,15 @@ class BrokerApplicationController extends Controller
                 ]);
             }
 
+            // A supplier only decides who may resell their products. Being a
+            // broker is granted by an Aire administrator, never here.
+            $applicant = $locked->broker;
+            if (! $applicant instanceof User || BusinessAccess::partnershipBlock($applicant) !== null) {
+                throw ValidationException::withMessages([
+                    'application' => 'This applicant is not an approved Aire broker, so they cannot be approved as your partner.',
+                ]);
+            }
+
             $locked->status = BrokerApplicationStatus::Approved;
             $locked->pricing_model = BrokerPricingModel::Markup;
             $locked->commission_rate = null;
@@ -56,14 +65,6 @@ class BrokerApplicationController extends Controller
             $locked->reviewed_at = now();
             $locked->save();
 
-            $applicant = $locked->broker;
-            if ($applicant instanceof User && $applicant->role === UserRole::Customer) {
-                $applicant->role = UserRole::Broker;
-                $applicant->save();
-            } elseif ($applicant instanceof User && ! $applicant->canBroker()) {
-                // A seller keeps selling and gains the broker workspace.
-                $applicant->forceFill(['can_broker' => true])->save();
-            }
         });
 
         return to_route('seller.dashboard', ['view' => 'brokers'])

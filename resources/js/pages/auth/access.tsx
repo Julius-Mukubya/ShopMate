@@ -1,9 +1,10 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { usePasskeyVerify } from '@laravel/passkeys/react';
-import { Eye, EyeOff, ShoppingCart } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, ShoppingCart, User } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent, ReactNode } from 'react';
-import AuthShell from '@/components/auth/auth-shell';
+import AireAuthShell from '@/components/auth/aire-auth-shell';
 import type { Community } from '@/components/auth/auth-shell';
 import { useAccount } from '@/components/navigation/account-links';
 import { Spinner } from '@/components/ui/spinner';
@@ -27,15 +28,15 @@ const RESEND_SECONDS = 30;
 
 // 48px tall and 16px text, so phones do not zoom into the field.
 const inputClass = (invalid: boolean) =>
-    `h-12 w-full rounded-lg border bg-white px-3.5 text-base text-ink placeholder:text-muted-ink/70 focus:ring-2 focus:outline-none ${
+    `h-13 w-full rounded-full border bg-white pr-4 pl-12 text-base text-ink shadow-sm placeholder:text-muted-ink/80 focus:ring-2 focus:outline-none ${
         invalid
             ? 'border-danger focus:border-danger focus:ring-danger/20'
             : 'border-line focus:border-brand focus:ring-brand/20'
     }`;
 const accentLink =
-    'font-semibold text-amber-accent underline-offset-2 hover:underline';
+    'font-semibold text-[#0b6fd8] underline-offset-2 hover:underline';
 const primaryButton =
-    'flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-brand text-base font-semibold text-white hover:bg-brand-hover disabled:opacity-60';
+    'flex h-13 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#1a8cf5] to-[#0b6fd8] text-lg font-semibold text-white shadow-md shadow-[#0b6fd8]/25 hover:brightness-95 disabled:opacity-60';
 
 /** "+256 7xx xxx xxx": nine digits starting with 7, as the server checks. */
 const phoneDigits = (value: string) => {
@@ -90,29 +91,38 @@ function FieldError({ id, message }: { id: string; message?: string }) {
     ) : null;
 }
 
+/** A pill field with a leading icon. The label is read by screen readers only. */
 function Field({
     id,
     label,
     error,
     aside,
+    icon: Icon,
     children,
 }: {
     id: string;
     label: string;
     error?: string;
     aside?: ReactNode;
+    icon?: LucideIcon;
     children: ReactNode;
 }) {
     return (
         <div>
-            <div className="mb-1.5 flex items-center justify-between gap-3">
-                <label htmlFor={id} className="text-sm font-medium text-ink">
-                    {label}
-                </label>
-                {aside}
+            <label htmlFor={id} className="sr-only">
+                {label}
+            </label>
+            <div className="relative">
+                {Icon && (
+                    <Icon
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1/2 left-4.5 h-5 w-5 -translate-y-1/2 text-[#3b4a6b]"
+                    />
+                )}
+                {children}
             </div>
-            {children}
             <FieldError id={`${id}-error`} message={error} />
+            {aside && <div className="mt-2 text-right text-sm">{aside}</div>}
         </div>
     );
 }
@@ -138,6 +148,10 @@ function PasswordBox({
 
     return (
         <div className="relative">
+            <Lock
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-4.5 h-5 w-5 -translate-y-1/2 text-[#3b4a6b]"
+            />
             <input
                 id={id}
                 type={visible ? 'text' : 'password'}
@@ -145,6 +159,7 @@ function PasswordBox({
                 onChange={(event) => onChange(event.target.value)}
                 onBlur={onBlur}
                 autoComplete={autoComplete}
+                placeholder="Password"
                 {...(passwordRules ? { passwordrules: passwordRules } : {})}
                 aria-invalid={invalid}
                 aria-describedby={invalid ? `${id}-error` : undefined}
@@ -269,7 +284,7 @@ function GoogleButton({ label }: { label: string }) {
     return (
         <a
             href="/auth/google/redirect"
-            className="flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-[#747775] bg-white text-[15px] font-medium text-[#1f1f1f] hover:bg-[#f8f9fa]"
+            className="flex h-13 w-full items-center justify-center gap-3 rounded-full border border-line bg-white text-base font-medium text-ink shadow-sm hover:bg-page"
         >
             <svg aria-hidden="true" viewBox="0 0 48 48" className="h-5 w-5">
                 <path
@@ -296,7 +311,7 @@ function GoogleButton({ label }: { label: string }) {
 
 function Divider({ label }: { label: string }) {
     return (
-        <div className="my-4 flex items-center gap-3 text-sm text-muted-ink">
+        <div className="my-5 flex items-center gap-4 text-base text-ink">
             <span className="h-px flex-1 bg-line" />
             {label}
             <span className="h-px flex-1 bg-line" />
@@ -353,7 +368,6 @@ export default function Access({
     phoneEnabled,
     googleEnabled,
     passwordRules,
-    community,
 }: Props) {
     const { cartCount } = useAccount();
     const [mode, setMode] = useState<Mode>(initialMode);
@@ -497,14 +511,14 @@ export default function Access({
     };
 
     const nameField = signup && (
-        <Field id="name" label="Full name" error={errorFor('name')}>
+        <Field id="name" label="Full name" icon={User} error={errorFor('name')}>
             <input
                 id="name"
                 value={data.name}
                 onChange={(e) => form.setData('name', e.target.value)}
                 onBlur={() => leave('name')}
                 autoComplete="name"
-                placeholder="e.g. Sarah Namuli"
+                placeholder="Full name"
                 aria-invalid={Boolean(errorFor('name'))}
                 aria-describedby={errorFor('name') ? 'name-error' : undefined}
                 className={inputClass(Boolean(errorFor('name')))}
@@ -538,34 +552,21 @@ export default function Access({
                 autoComplete={signup ? 'new-password' : 'current-password'}
                 passwordRules={signup ? passwordRules : undefined}
             />
-            {signup && <StrengthBar level={strength(data.password, min)} />}
+            {signup && data.password !== '' && (
+                <StrengthBar level={strength(data.password, min)} />
+            )}
         </Field>
     );
 
-    const title = signup ? 'Create your account' : 'Welcome back';
+    const title = signup ? 'Create Account' : 'Sign In';
 
     return (
-        <AuthShell community={community}>
+        <AireAuthShell>
             <Head title={signup ? 'Create an account' : 'Sign in'} />
 
-            <Segmented
-                label="Sign in or create an account"
-                value={mode}
-                onChange={switchMode}
-                options={[
-                    { value: 'signin', label: 'Sign in' },
-                    { value: 'signup', label: 'Create account' },
-                ]}
-            />
-
-            <h1 className="mt-5 text-[22px] leading-tight font-bold tracking-tight sm:text-[26px] lg:mt-7">
+            <h1 className="mt-4 text-center text-[1.75rem] leading-tight font-bold tracking-tight text-brand sm:text-3xl">
                 {title}
             </h1>
-            <p className="mt-1 hidden text-[15px] text-muted-ink sm:block">
-                {signup
-                    ? 'Shop from local stores, track orders and save items.'
-                    : 'Track your orders, save items and check out faster.'}
-            </p>
 
             {status && status !== 'code-sent' && (
                 <p
@@ -589,20 +590,7 @@ export default function Access({
                 </p>
             )}
 
-            <div className="mt-4 lg:mt-6">
-                {googleEnabled && (
-                    <>
-                        <GoogleButton
-                            label={
-                                signup
-                                    ? 'Sign up with Google'
-                                    : 'Continue with Google'
-                            }
-                        />
-                        <Divider label="or" />
-                    </>
-                )}
-
+            <div className="mt-6">
                 {phoneEnabled && step === 'number' && (
                     <Segmented
                         label="Use your phone or email"
@@ -688,8 +676,8 @@ export default function Access({
                                     label="Mobile number"
                                     error={errorFor('phone')}
                                 >
-                                    <div className="flex gap-2">
-                                        <span className="flex h-12 shrink-0 items-center rounded-lg border border-line bg-white px-3 text-base font-medium text-ink">
+                                    <div className="relative">
+                                        <span className="pointer-events-none absolute top-1/2 left-5 -translate-y-1/2 text-base font-medium text-ink">
                                             +256
                                         </span>
                                         <input
@@ -714,9 +702,7 @@ export default function Access({
                                                     ? 'phone-error'
                                                     : undefined
                                             }
-                                            className={inputClass(
-                                                Boolean(errorFor('phone')),
-                                            )}
+                                            className={`${inputClass(Boolean(errorFor('phone')))} pl-[4.5rem]`}
                                         />
                                     </div>
                                 </Field>
@@ -724,6 +710,7 @@ export default function Access({
                                 <Field
                                     id="email"
                                     label="Email address"
+                                    icon={Mail}
                                     error={errorFor('email')}
                                 >
                                     <input
@@ -739,7 +726,7 @@ export default function Access({
                                         }
                                         onBlur={() => leave('email')}
                                         autoComplete="email"
-                                        placeholder="you@example.com"
+                                        placeholder="Email address"
                                         aria-invalid={Boolean(
                                             errorFor('email'),
                                         )}
@@ -785,10 +772,17 @@ export default function Access({
                             : method === 'phone'
                               ? 'Send code'
                               : signup
-                                ? 'Create account'
-                                : 'Sign in'}
+                                ? 'Sign Up'
+                                : 'Sign In'}
                     </button>
                 </form>
+
+                {googleEnabled && step === 'number' && (
+                    <>
+                        <Divider label="or" />
+                        <GoogleButton label="Continue with Google" />
+                    </>
+                )}
 
                 {!signup && passkey.isSupported && step === 'number' && (
                     <p className="mt-3 text-center text-sm">
@@ -813,6 +807,19 @@ export default function Access({
                     </p>
                 )}
 
+                <p className="mt-6 text-center text-base">
+                    {signup
+                        ? 'Already have an account? '
+                        : 'Don’t have an account? '}
+                    <button
+                        type="button"
+                        onClick={() => switchMode(signup ? 'signin' : 'signup')}
+                        className={accentLink}
+                    >
+                        {signup ? 'Sign In' : 'Sign Up'}
+                    </button>
+                </p>
+
                 <p className="mt-4 text-center text-xs leading-relaxed text-muted-ink">
                     Only shops you order from see your{' '}
                     {method === 'phone' ? 'number' : 'details'}, for delivery.{' '}
@@ -826,6 +833,6 @@ export default function Access({
                     </a>
                 </p>
             </div>
-        </AuthShell>
+        </AireAuthShell>
     );
 }

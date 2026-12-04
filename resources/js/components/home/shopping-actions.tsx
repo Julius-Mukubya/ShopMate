@@ -23,7 +23,7 @@ export function MarketplaceShortcuts() {
         },
         {
             icon: Store,
-            title: 'Start selling',
+            title: 'Sell on Aire',
             message: 'Open a shop on Aire',
             action: 'Sell',
             href: sellHref,

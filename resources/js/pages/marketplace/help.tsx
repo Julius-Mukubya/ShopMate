@@ -14,8 +14,8 @@ import StorefrontPageLayout from '@/components/storefront-page-layout';
 const faqs = [
     {
         category: 'Buying & Delivery',
-        question: 'How does delivery work?',
-        answer: 'Each seller packs and delivers their own orders, so delivery time and cost depend on the seller and where you are. Ask the seller from the product page before you buy, and follow your order in My Orders.',
+        question: 'How long does delivery take across Uganda?',
+        answer: 'Orders within Kampala, Entebbe, and Wakiso typically arrive same-day or within 1–2 business days. Upcountry deliveries take 2–4 business days depending on the supplier and courier.',
     },
     {
         category: 'Payments',
@@ -25,12 +25,12 @@ const faqs = [
     {
         category: 'Sourcing Requests',
         question: 'How do Product Requests work?',
-        answer: 'If you cannot find a specific item or want competitive bulk quotes, post a sourcing request with your target budget and delivery location. Sellers can send you offers, and you choose the one that suits you.',
+        answer: 'If you cannot find a specific item or want competitive bulk quotes, post a sourcing request with your target budget and delivery location. Verified suppliers and brokers will submit offers you can compare and accept.',
     },
     {
         category: 'Brokers',
         question: 'How do I become a broker on Aire?',
-        answer: 'Visit the Become a Broker page, pick a shop that accepts brokers, and apply. Once approved, you add your own markup within the supplier limit and earn it on each sale.',
+        answer: 'Open Become a Broker, sign in and send your request. Our team approves brokers. Once you are approved, ask the verified suppliers whose products you want to promote for permission to resell. An account can be a supplier or a broker, not both. Once approved, you add your own markup within the supplier limit and earn it on each sale.',
     },
     {
         category: 'Sellers',
@@ -40,7 +40,7 @@ const faqs = [
     {
         category: 'Orders & Support',
         question: 'How can I track an order or report an issue?',
-        answer: 'Open My Orders from your account menu to see payment and delivery status, or email our support team at support@shopmate.ug.',
+        answer: 'Open My Orders from your account menu to view live fulfillment and payment status, or reach our support team directly at support@shopmate.ug.',
     },
 ];
 
@@ -59,8 +59,9 @@ const quickLinks = [
     },
     {
         title: 'Become a Broker',
-        description: 'Partner with shops and earn from your markup.',
-        href: '/suppliers',
+        description:
+            'Partner with verified suppliers and earn from your markup.',
+        href: '/become-broker',
         icon: Users,
     },
     {
@@ -194,8 +195,8 @@ export default function HelpCenterPage() {
                                         Still need help?
                                     </h3>
                                     <p className="text-sm text-gray-600">
-                                        Email us and our support team will get
-                                        back to you.
+                                        Our support team in Kampala responds
+                                        within 24 hours.
                                     </p>
                                 </div>
                             </div>

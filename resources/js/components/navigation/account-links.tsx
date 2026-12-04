@@ -1,8 +1,8 @@
 import { usePage } from '@inertiajs/react';
 import {
     ClipboardList,
-    Handshake,
     Heart,
+    Handshake,
     HelpCircle,
     LayoutDashboard,
     Package,
@@ -15,9 +15,14 @@ import type { LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { User } from '@/types';
 
-export type AccountUser = User & { role?: string; can_sell?: boolean };
+export type AccountUser = User & { role?: string };
 
 type AccountLink = { label: string; href: string; icon: LucideIcon };
+
+/** Guests and customers may start selling; suppliers and brokers already do. */
+export function canStartSelling(user: AccountUser | null): boolean {
+    return !user || user.role === 'customer';
+}
 
 export function useAccount() {
     const { auth, cartCount = 0 } = usePage<{
@@ -39,9 +44,19 @@ export function useAccountLinks(): {
     more: AccountLink[];
 } {
     const { user, sellHref } = useAccount();
+    // Suppliers and brokers already have their own workspace; the way in is
+    // for guests and customers.
     const more: AccountLink[] = [
-        { label: 'Sell on Aire', href: sellHref, icon: Store },
-        { label: 'Become a broker', href: '/suppliers', icon: Handshake },
+        ...(canStartSelling(user)
+            ? [
+                  { label: 'Sell on Aire', href: sellHref, icon: Store },
+                  {
+                      label: 'Become a broker',
+                      href: '/become-broker',
+                      icon: Handshake,
+                  },
+              ]
+            : []),
         { label: 'Help centre', href: '/help', icon: HelpCircle },
     ];
 
@@ -124,4 +139,43 @@ export function useInstallApp(): (() => Promise<void>) | null {
             setAvailable(false);
         }
     };
+}
+
+/** True when Aire is already running as an installed app. */
+function isInstalled() {
+    return (
+        window.matchMedia('(display-mode: standalone)').matches ||
+        (navigator as Navigator & { standalone?: boolean }).standalone === true
+    );
+}
+
+/** iPhones and iPads cannot be asked; the shopper adds it from Safari's Share menu. */
+function isIos() {
+    return (
+        /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    );
+}
+
+/**
+ * How this device can get the Aire app, or null when it cannot or already has
+ * it: "prompt" (the browser shows its own install box) or "ios" (show the
+ * Share-menu steps).
+ */
+export function useInstallOffer(): {
+    mode: 'prompt' | 'ios' | null;
+    install: () => Promise<void>;
+} {
+    const install = useInstallApp();
+    const [ios, setIos] = useState(false);
+
+    useEffect(() => {
+        setIos(isIos() && !isInstalled());
+    }, []);
+
+    if (install) {
+        return { mode: 'prompt', install };
+    }
+
+    return { mode: ios ? 'ios' : null, install: async () => {} };
 }

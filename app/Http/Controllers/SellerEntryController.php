@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\SupportCase;
 use App\Models\User;
+use App\Support\BusinessAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -19,6 +20,11 @@ class SellerEntryController extends Controller
             return redirect()->route('seller.dashboard');
         }
 
+        // A broker has their own workspace, and cannot also sell their own products.
+        if ($user instanceof User && $user->canBroker()) {
+            return redirect()->route('broker.dashboard');
+        }
+
         $accessRequest = $user instanceof User
             ? SupportCase::query()
                 ->where('user_id', $user->id)
@@ -30,6 +36,8 @@ class SellerEntryController extends Controller
         return Inertia::render('marketplace/sell', [
             'signedIn' => $user instanceof User,
             'accessRequired' => (bool) $request->session()->get('seller_access_required', false),
+            // Why this account cannot ask to sell, if that is so.
+            'blocked' => $user instanceof User ? BusinessAccess::supplierBlock($user) : null,
             'accessRequest' => $accessRequest === null ? null : [
                 'id' => $accessRequest->id,
                 'status' => $accessRequest->status,
