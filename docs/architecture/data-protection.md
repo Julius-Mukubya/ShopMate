@@ -1,6 +1,6 @@
 # Financial and transactional data protection
 
-Status: **Proposed, awaiting approval.** Nothing in this document has been built. No migration has been written or run.
+Status: **Stage 1 is built** (approved 5 December 2026). Stages 2–6 are proposed; account closure is approved in principle but not built. No migration has been written or run, and no foreign key has changed.
 
 This document answers why deleting a user or a product deletes paid orders, and proposes a permanent fix. It covers historical orders and order items, payment records, supplier and broker earnings, refunds and settlements, financial audit records, and the product descriptions, quantities and prices an order was sold at.
 
@@ -62,18 +62,29 @@ Rules that are already safe: `admin_actions.actor_id` and `target_user_id` (set 
 
 Each stage is independent and can be approved separately. Stage 1 needs **no schema change**.
 
-### Stage 1 — Stop the application from deleting history (code only)
+### Stage 1 — Stop the application from deleting history (code only) — Built
 
-| Change                                                                                                                                                                                                                                                                                    | Where                                                                                    |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Refuse **Delete account** for any account with orders (bought, sold or brokered), payouts, products, broker listings, partnerships, an approved supplier application, or open support cases. Show: "Your account has order history, so it can't be deleted. Contact support to close it." | `Settings\ProfileController::destroy` via a new `AccountClosureService::deletionBlock()` |
-| Accounts with no history can still be deleted, as today.                                                                                                                                                                                                                                  | Same                                                                                     |
-| A `deleting` model guard on `Product` that refuses when orders, cart items or listings refer to it, pointing to archive instead.                                                                                                                                                          | `App\Models\Product`                                                                     |
-| A `deleting` guard on `Order`, `Payout` and `AdminAction` that always refuses.                                                                                                                                                                                                            | Models                                                                                   |
-| A `deleting` guard on `User` that refuses when `deletionBlock()` gives a reason, so scripts and the console are covered too.                                                                                                                                                              | `App\Models\User`                                                                        |
-| Feature tests for every case in the proof table above.                                                                                                                                                                                                                                    | `tests/Feature/DataRetentionTest.php`                                                    |
+All rules live in one shared service, `App\Services\RecordRetention`. Every protected model asks it before a row is removed, so a new screen, console command, job or script cannot skip it.
 
-Impact: no data changes; existing tests for deleting an account with no history keep passing.
+| Part                                    | What it does                                                                                                                                                                                                                                                                               |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `RecordRetention::accountDeletionBlock` | Refuses an account that has orders (bought, sold or brokered), payouts, a shop or products, broker partnerships or listings, a submitted supplier application, open support cases, or decisions in the audit history. Staff accounts are refused until a superadmin makes them a customer. |
+| `RecordRetention::productDeletionBlock` | Refuses a product with orders, stock reservations, broker listings, reviews or campaigns, and says to archive it instead.                                                                                                                                                                  |
+| `RecordRetention::deletionBlock`        | The answer for every protected model: orders, payouts, stock reservations, `admin_actions` and application events are never deleted; submitted applications, ordered variants, shops with products or orders, listings with orders and partnerships with listings are kept.                |
+| `App\Models\Concerns\ProtectsHistory`   | Runs the check inside `performDeleteOnModel`, which `delete()`, `deleteQuietly()` and `destroy()` all reach, so turning events off does not skip it.                                                                                                                                       |
+| `App\Models\Builders\ProtectedBuilder`  | Refuses bulk `delete()`, `forceDelete()` and `truncate()` on protected models, including through relations (`$user->orders()->delete()`).                                                                                                                                                  |
+| `ProtectedRecordException`              | Carries the plain reason; a form gets it as an error, a JSON client gets `409` with `{ "message" }`.                                                                                                                                                                                       |
+| Settings → Delete account               | Refused before signing out, with the reason shown on the form. The page reads `deletionBlock` and explains instead of offering a button that would fail. Accounts with no history are still deleted, and their draft application files are removed from disk.                              |
+
+Protected models: `User`, `Product`, `ProductVariant`, `Order`, `Payout`, `StockReservation`, `AdminAction`, `SupplierApplication`, `SupplierApplicationEvent`, `SellerProfile`, `BrokerListing`, `BrokerApplication`.
+
+**Entry points reviewed** (5 December 2026): the only route that deleted accounts was Settings → Delete account. No admin screen, Super Admin Centre page, console command, seeder or bulk action deletes accounts, products, orders or payouts. The remaining `DELETE` routes remove cart lines, wishlist entries, a supplier's own campaign and a document from an application still being edited. A test lists every application `DELETE` route, so a new one cannot be added without review.
+
+**Removing a product from sale** keeps its history: the supplier archives it (`seller/products/{product}/archive`), and suspending or turning off a supplier hides all their products. Archived products drop out of `Product::published()`.
+
+**What stage 1 does not cover:** a raw `DB::table(...)->delete()` or a SQL session still cascades through the database. Only stage 3 closes that. Application documents are not yet protected after submission; that waits for the retention decision (D-21).
+
+Tests: `tests/Feature/FinancialRecordProtectionTest.php` (19 tests). With the guards switched off, 12 of them fail.
 
 ### Stage 2 — Account closure instead of deletion (additive schema)
 
@@ -81,7 +92,7 @@ Impact: no data changes; existing tests for deleting an account with no history 
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `add_closure_to_users` | `closed_at timestamp null`, `closed_reason string(500) null`, `anonymised_at timestamp null`, index on `closed_at` |
 
-`AccountClosureService::close(User $user, ?User $actor, string $reason)`:
+`AccountClosureService::close(User $user, ?User $actor, string $reason)` (building on `RecordRetention`):
 
 - signs the account out everywhere, sets `closed_at`;
 - replaces `name` with "Former customer" (or the shop name for suppliers), clears `email`, `mobile_number`, `google_id`, `phone`, shipping fields, two-factor secrets and passkeys, sets an unusable password, and sets `anonymised_at`;

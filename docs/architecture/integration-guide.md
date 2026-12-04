@@ -1,6 +1,6 @@
 # Integration guide
 
-Status: revised 4 December 2026. See [README.md](README.md) for the labels.
+Status: revised 5 December 2026. See [README.md](README.md) for the labels.
 
 This guide is for developers working on the marketplace, the Supplier Centre, the Broker Centre, the admin workspaces, or a future mobile app. It explains how to use the shared backend so that every interface follows the same rules.
 
@@ -10,22 +10,23 @@ This guide is for developers working on the marketplace, the Supplier Centre, th
 
 ## Where things live
 
-| You need                                    | Use                                                                                                                                     |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Who may become a supplier or broker         | `App\Support\BusinessAccess` (`supplierBlock`, `brokerBlock`, `partnershipBlock`, `sellingRestoreBlock`, `staffRoleBlock`, `conflicts`) |
-| Changing anyone's business or staff role    | `App\Services\BusinessRoleService`. Never write `role`, `can_sell` or `can_broker` anywhere else.                                       |
-| Recording an administrative action          | `App\Models\AdminAction::record($actor, $action, $target, $details)`; `$actor` is null for the console                                  |
-| An account's business role                  | `$user->businessRole()`, `canSell()`, `canBroker()`. Never read `can_sell` / `can_broker` directly.                                     |
-| Supplier onboarding steps and decisions     | `App\Services\SupplierApplicationService`, `App\Support\SupplierApplicationRules`                                                       |
-| Private documents                           | `App\Services\SupplierDocumentStore`; serve through the authorized routes only                                                          |
-| Product cards, shops, categories            | `App\Support\Catalog`, `ProductFilters`, `ShopDirectory`                                                                                |
-| Prices, markups and the order split         | `App\Services\BrokerPricingService`                                                                                                     |
-| Stock: availability, holds, commit, release | `App\Services\InventoryService`                                                                                                         |
-| Cart                                        | `App\Services\CartService`                                                                                                              |
-| Payment verification                        | `App\Services\FlutterwaveService` (via `FlutterwaveController`)                                                                         |
-| Product images                              | `App\Services\ProductImageService`                                                                                                      |
-| Settings                                    | `App\Models\PlatformSetting::getValue()`; only the superadmin changes them                                                              |
-| Status names and labels                     | The enums in `app/Enums`. Do not hard-code status strings in pages.                                                                     |
+| You need                                    | Use                                                                                                                                                                                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Who may become a supplier or broker         | `App\Support\BusinessAccess` (`supplierBlock`, `brokerBlock`, `partnershipBlock`, `sellingRestoreBlock`, `staffRoleBlock`, `conflicts`)                                                                                               |
+| Changing anyone's business or staff role    | `App\Services\BusinessRoleService`. Never write `role`, `can_sell` or `can_broker` anywhere else.                                                                                                                                     |
+| Recording an administrative action          | `App\Models\AdminAction::record($actor, $action, $target, $details)`; `$actor` is null for the console                                                                                                                                |
+| Whether a record may be deleted             | `App\Services\RecordRetention`. Protected models refuse on their own; for a new money, order or audit model add `ProtectsHistory`, `#[UseEloquentBuilder(ProtectedBuilder::class)]` and its rule. Products are archived, not deleted. |
+| An account's business role                  | `$user->businessRole()`, `canSell()`, `canBroker()`. Never read `can_sell` / `can_broker` directly.                                                                                                                                   |
+| Supplier onboarding steps and decisions     | `App\Services\SupplierApplicationService`, `App\Support\SupplierApplicationRules`                                                                                                                                                     |
+| Private documents                           | `App\Services\SupplierDocumentStore`; serve through the authorized routes only                                                                                                                                                        |
+| Product cards, shops, categories            | `App\Support\Catalog`, `ProductFilters`, `ShopDirectory`                                                                                                                                                                              |
+| Prices, markups and the order split         | `App\Services\BrokerPricingService`                                                                                                                                                                                                   |
+| Stock: availability, holds, commit, release | `App\Services\InventoryService`                                                                                                                                                                                                       |
+| Cart                                        | `App\Services\CartService`                                                                                                                                                                                                            |
+| Payment verification                        | `App\Services\FlutterwaveService` (via `FlutterwaveController`)                                                                                                                                                                       |
+| Product images                              | `App\Services\ProductImageService`                                                                                                                                                                                                    |
+| Settings                                    | `App\Models\PlatformSetting::getValue()`; only the superadmin changes them                                                                                                                                                            |
+| Status names and labels                     | The enums in `app/Enums`. Do not hard-code status strings in pages.                                                                                                                                                                   |
 
 Proposed services (not built) are listed in [api-reference.md](api-reference.md) with a dagger.
 
