@@ -62,7 +62,7 @@ export default function NotificationsView({
                 they are switched on.
             </DemoNotice>
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+                <div className="-mx-3 flex gap-2 overflow-x-auto px-3 sm:mx-0 sm:flex-wrap sm:px-0">
                     {groups.map((value) => (
                         <button
                             key={value}

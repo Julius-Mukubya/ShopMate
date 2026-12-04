@@ -143,7 +143,7 @@ export default function ReviewsView({ live }: { live: ReactNode }) {
                             {list.map((entry) => (
                                 <li
                                     key={entry.id}
-                                    className="rounded-2xl border border-line bg-white p-4 sm:p-5"
+                                    className="rounded-2xl border border-line bg-white p-3 sm:p-5"
                                 >
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <Stars rating={entry.rating} />
