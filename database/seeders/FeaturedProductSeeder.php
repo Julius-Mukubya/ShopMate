@@ -38,7 +38,7 @@ class FeaturedProductSeeder extends Seeder
         $seller = User::query()->firstOrCreate(
             ['email' => 'supplier@shopmate.ug'],
             [
-                'name' => 'ShopMate Verified Supplier',
+                'name' => 'Aire Verified Supplier',
                 'password' => Hash::make('password'),
                 'role' => UserRole::Seller,
                 'email_verified_at' => now(),
@@ -48,10 +48,10 @@ class FeaturedProductSeeder extends Seeder
         SellerProfile::query()->firstOrCreate(
             ['user_id' => $seller->id],
             [
-                'business_name' => 'ShopMate Official Suppliers',
+                'business_name' => 'Aire Official Suppliers',
                 'category' => 'skincare',
                 'location' => 'Kampala, Uganda',
-                'description' => 'Official verified supplier storefront on ShopMate.',
+                'description' => 'Official verified supplier storefront on Aire.',
                 'is_accepting_brokers' => true,
                 'broker_pricing_model' => BrokerPricingModel::Markup,
                 'max_markup_percent' => '20.00',

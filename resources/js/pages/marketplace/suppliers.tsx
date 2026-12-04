@@ -199,7 +199,7 @@ export default function SuppliersPage({
 
     return (
         <StorefrontPageLayout>
-            <Head title="Shops and suppliers — ShopMate" />
+            <Head title="Shops and suppliers — Aire" />
             <div className="mx-auto max-w-[1440px] px-3.5 py-5 md:px-6 lg:px-8">
                 <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                     <div>
@@ -395,9 +395,9 @@ export default function SuppliersPage({
                             id="new-shops"
                             className="mb-3 text-lg font-bold text-ink md:text-[22px]"
                         >
-                            New on ShopMate
+                            New on Aire
                         </h2>
-                        <Carousel label="New on ShopMate" size="compact">
+                        <Carousel label="New on Aire" size="compact">
                             {newShops.map((shop) => (
                                 <li key={shop.id}>
                                     <NewShopCard shop={shop} />
@@ -410,7 +410,7 @@ export default function SuppliersPage({
                 <section className="flex flex-col items-start gap-3 rounded-xl bg-brand p-5 text-white sm:flex-row sm:items-center sm:justify-between md:p-6">
                     <div>
                         <h2 className="text-lg font-bold md:text-xl">
-                            Own a shop? Start selling on ShopMate
+                            Own a shop? Start selling on Aire
                         </h2>
                         <p className="text-sm text-white/85">
                             Reach buyers across Uganda. Listing your products is
@@ -421,7 +421,7 @@ export default function SuppliersPage({
                         href={sellHref}
                         className="flex h-11 shrink-0 items-center rounded-lg bg-white px-5 text-sm font-semibold text-brand hover:bg-brand-light"
                     >
-                        Sell on ShopMate
+                        Sell on Aire
                     </Link>
                 </section>
             </div>

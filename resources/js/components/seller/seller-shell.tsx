@@ -203,7 +203,7 @@ export default function SellerShell({
             messagesId="messages"
             notificationsId="notifications"
         >
-            <Head title={`${title} — ShopMate`} />
+            <Head title={`${title} — Aire`} />
             <ClientOnly>{children}</ClientOnly>
         </SupplierShell>
     );

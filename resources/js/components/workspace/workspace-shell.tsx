@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import Logo from '@/components/brand/logo';
 import type { LucideIcon } from 'lucide-react';
 import { Menu, Store, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -56,11 +57,8 @@ export default function WorkspaceShell<T extends string>({
                 href="/"
                 className="flex items-center gap-3 border-b border-line px-5 py-4"
             >
-                <img src="/images/logo.svg" alt="" width={34} height={34} />
+                <Logo variant="wordmark" height={30} />
                 <span>
-                    <span className="block text-base leading-tight font-bold text-ink">
-                        ShopMate
-                    </span>
                     <span className="text-xs text-muted-ink">
                         {workspace} workspace
                     </span>

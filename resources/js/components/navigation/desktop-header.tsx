@@ -1,17 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
-import {
-    ChevronDown,
-    Download,
-    LayoutGrid,
-    LogOut,
-    ShoppingCart,
-} from 'lucide-react';
+import Logo from '@/components/brand/logo';
+import { ChevronDown, Download, LogOut, ShoppingCart } from 'lucide-react';
 import {
     useAccount,
     useAccountLinks,
     useInstallApp,
 } from '@/components/navigation/account-links';
-import LocationSelector from '@/components/navigation/location-selector';
+import CategoryMenu from '@/components/navigation/category-menu';
 import MarketplaceSearch from '@/components/navigation/marketplace-search';
 import { CountBadge } from '@/components/navigation/mobile-header';
 import NotificationsButton from '@/components/navigation/notifications-button';
@@ -144,10 +139,7 @@ export default function DesktopHeader({
         <header className="sticky top-0 z-40 hidden border-b border-line bg-white md:block">
             <div className="mx-auto flex h-17 max-w-[1440px] items-center gap-3 px-6 lg:gap-6 lg:px-8">
                 <Link href="/" className="flex shrink-0 items-center gap-2">
-                    <img src="/images/logo.svg" alt="" width={36} height={36} />
-                    <span className="text-xl font-bold tracking-tight text-ink">
-                        ShopMate
-                    </span>
+                    <Logo variant="wordmark" height={34} />
                 </Link>
                 <div className="min-w-0 flex-1">
                     <MarketplaceSearch
@@ -157,9 +149,6 @@ export default function DesktopHeader({
                     />
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                    <div className="hidden lg:block">
-                        <LocationSelector variant="compact" />
-                    </div>
                     <NotificationsButton />
                     <button
                         type="button"
@@ -186,16 +175,7 @@ export default function DesktopHeader({
                         aria-label="Shopping"
                         className="mx-auto flex h-11 max-w-[1440px] items-center gap-1 px-4 text-sm font-medium lg:px-6"
                     >
-                        <Link
-                            href="/categories"
-                            className="flex h-9 items-center gap-2 rounded-lg px-2.5 font-semibold text-brand hover:bg-brand-light"
-                        >
-                            <LayoutGrid
-                                aria-hidden="true"
-                                className="h-4 w-4"
-                            />
-                            Categories
-                        </Link>
+                        <CategoryMenu />
                         {secondary.map((item) => (
                             <Link
                                 key={item.href}
@@ -232,7 +212,7 @@ export default function DesktopHeader({
                                 href={sellHref}
                                 className="flex h-9 items-center rounded-lg px-2.5 text-muted-ink hover:bg-page"
                             >
-                                Sell on ShopMate
+                                Sell on Aire
                             </Link>
                         </div>
                     </nav>

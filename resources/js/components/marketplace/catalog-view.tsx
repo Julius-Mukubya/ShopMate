@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { LOCAL_SPINNER } from '@/components/brand/navigation-spinner';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import CatalogFilterPanel, {
@@ -80,7 +81,11 @@ export default function CatalogView({
     }, []);
 
     const apply = (next: CatalogFilters) =>
-        router.get(base, toQuery(next), { preserveScroll: true });
+        router.get(base, toQuery(next), {
+            preserveScroll: true,
+            // The list shows placeholders while it loads.
+            headers: LOCAL_SPINNER,
+        });
 
     const label = (key: string, value: string) =>
         facets
@@ -179,7 +184,7 @@ export default function CatalogView({
 
     return (
         <>
-            <Head title={`${title} — ShopMate`} />
+            <Head title={`${title} — Aire`} />
             <StorefrontPageLayout searchQuery={filters.search}>
                 <div className="mx-auto max-w-[1440px] px-3.5 py-4 md:px-6 lg:px-8">
                     {banner && !filters.search ? (

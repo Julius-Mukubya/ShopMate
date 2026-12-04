@@ -97,7 +97,7 @@ export default function OrdersIndexPage({ orders }: Props) {
 
     return (
         <>
-            <Head title="My Orders — ShopMate" />
+            <Head title="My Orders — Aire" />
             <AccountSidebarLayout
                 breadcrumbLabel="My Orders"
                 orderCount={orders.length}

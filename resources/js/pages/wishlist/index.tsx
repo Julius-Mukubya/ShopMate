@@ -38,7 +38,7 @@ export default function WishlistIndexPage({ items }: Props) {
 
     return (
         <>
-            <Head title="Wishlist — ShopMate" />
+            <Head title="Wishlist — Aire" />
             <AccountSidebarLayout breadcrumbLabel="Wishlist">
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
                     <div>

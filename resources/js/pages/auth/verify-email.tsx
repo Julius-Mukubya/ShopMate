@@ -2,7 +2,6 @@
 import { Form, Head } from '@inertiajs/react';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import { logout } from '@/routes';
 
 export default function VerifyEmail({ status }: { status?: string }) {
@@ -24,8 +23,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
             >
                 {({ processing }) => (
                     <>
-                        <Button disabled={processing} variant="secondary">
-                            {processing && <Spinner />}
+                        <Button loading={processing} variant="secondary">
                             Resend verification email
                         </Button>
 

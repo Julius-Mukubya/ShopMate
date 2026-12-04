@@ -72,7 +72,7 @@ export default function ProductShow({
                         className="inline-flex items-center gap-2 text-sm font-medium text-neutral-600 transition hover:text-neutral-950"
                     >
                         <ArrowLeft className="size-4" />
-                        Back to ShopMate picks
+                        Back to Aire picks
                     </Link>
 
                     <nav

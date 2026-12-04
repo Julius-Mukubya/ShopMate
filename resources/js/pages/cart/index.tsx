@@ -164,7 +164,7 @@ export default function CartIndexPage({
         <StorefrontPageLayout
             hasMobileActions={items.length > 0 && !checkoutOpen}
         >
-            <Head title="Shopping Cart — ShopMate" />
+            <Head title="Shopping Cart — Aire" />
             <div className="min-h-[60vh] bg-slate-50/70">
                 <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
                     <Breadcrumb>

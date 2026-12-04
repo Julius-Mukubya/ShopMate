@@ -40,7 +40,7 @@ export function useAccountLinks(): {
 } {
     const { user, sellHref } = useAccount();
     const more: AccountLink[] = [
-        { label: 'Sell on ShopMate', href: sellHref, icon: Store },
+        { label: 'Sell on Aire', href: sellHref, icon: Store },
         { label: 'Become a broker', href: '/suppliers', icon: Handshake },
         { label: 'Help centre', href: '/help', icon: HelpCircle },
     ];
