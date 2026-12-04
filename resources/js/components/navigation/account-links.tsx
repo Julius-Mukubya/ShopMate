@@ -50,6 +50,7 @@ export function useAccountLinks(): {
     }
 
     const main: AccountLink[] = [
+        { label: 'My Workspace', href: '/workspace', icon: LayoutDashboard },
         { label: 'My orders', href: '/orders', icon: Package },
         { label: 'Saved items', href: '/wishlist', icon: Heart },
         { label: 'Product requests', href: '/requests', icon: ClipboardList },
@@ -66,9 +67,12 @@ export function useAccountLinks(): {
         { label: 'Appearance', href: '/settings/appearance', icon: Palette },
     ];
 
-    if (user.role && user.role !== 'customer') {
+    if (
+        user.role &&
+        ['superadmin', 'operations', 'support', 'finance'].includes(user.role)
+    ) {
         main.unshift({
-            label: 'Open workspace',
+            label: 'Admin workspace',
             href: '/dashboard',
             icon: LayoutDashboard,
         });

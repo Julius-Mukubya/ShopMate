@@ -53,6 +53,15 @@ class HandleInertiaRequests extends Middleware
                 ? WishlistItem::query()->where('user_id', $user->id)->count()
                 : 0,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'workspaceContext' => fn (): ?array => $user === null ? null : [
+                'shop' => $user->sellerProfile === null ? null : [
+                    'id' => $user->sellerProfile->id,
+                    'name' => $user->sellerProfile->business_name,
+                    'ownerId' => $user->id,
+                ],
+                'canSell' => $user->canSell(),
+                'canBroker' => $user->canBroker(),
+            ],
         ];
     }
 }

@@ -56,6 +56,8 @@ class User extends Authenticatable implements PasskeyUser
             'email_verified_at' => 'datetime',
             'mobile_verified_at' => 'datetime',
             'role' => UserRole::class,
+            'can_sell' => 'boolean',
+            'can_broker' => 'boolean',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];
@@ -64,7 +66,9 @@ class User extends Authenticatable implements PasskeyUser
     /** Whether this account may sell, whatever its main role is. */
     public function canSell(): bool
     {
-        return $this->role === UserRole::Seller || (bool) $this->getAttribute('can_sell');
+        return $this->role === UserRole::Seller
+            || (bool) $this->getAttribute('can_sell')
+            || $this->sellerProfile !== null;
     }
 
     public function canBroker(): bool
@@ -82,6 +86,12 @@ class User extends Authenticatable implements PasskeyUser
     public function sellerProfile(): HasOne
     {
         return $this->hasOne(SellerProfile::class);
+    }
+
+    /** @return HasMany<ShopMembership, $this> */
+    public function shopMemberships(): HasMany
+    {
+        return $this->hasMany(ShopMembership::class);
     }
 
     /** @return HasMany<BrokerApplication, $this> */

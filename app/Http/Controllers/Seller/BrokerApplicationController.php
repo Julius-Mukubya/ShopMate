@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Seller;
 use App\Enums\BrokerApplicationStatus;
 use App\Enums\BrokerListingStatus;
 use App\Enums\BrokerPricingModel;
-use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ReviewBrokerApplicationRequest;
 use App\Models\BrokerApplication;
@@ -57,11 +56,7 @@ class BrokerApplicationController extends Controller
             $locked->save();
 
             $applicant = $locked->broker;
-            if ($applicant instanceof User && $applicant->role === UserRole::Customer) {
-                $applicant->role = UserRole::Broker;
-                $applicant->save();
-            } elseif ($applicant instanceof User && ! $applicant->canBroker()) {
-                // A seller keeps selling and gains the broker workspace.
+            if ($applicant instanceof User && ! $applicant->canBroker()) {
                 $applicant->forceFill(['can_broker' => true])->save();
             }
         });

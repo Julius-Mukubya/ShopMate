@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import {
     ArrowUp,
     Facebook,
@@ -107,6 +107,7 @@ export default function StorefrontFooter({
     hasMobileActions?: boolean;
 }) {
     const { user, sellHref } = useAccount();
+    const isSellPage = usePage().component === 'marketplace/sell';
     const live = !contact.placeholder;
     const digits = (value: string) => value.replace(/\D/g, '');
 
@@ -133,7 +134,9 @@ export default function StorefrontFooter({
             title: 'Sell',
             links: [
                 { label: 'Sell on ShopMate', href: sellHref },
-                { label: 'Become a broker', href: '/suppliers' },
+                ...(!isSellPage
+                    ? [{ label: 'Become a broker', href: '/suppliers' }]
+                    : []),
                 {
                     label: 'Seller agreement',
                     href: support('Seller agreement'),

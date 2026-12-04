@@ -1,6 +1,16 @@
 import { Link, router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
+import { useState } from 'react';
 import SellerShell from '@/components/seller/seller-shell';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Badge, card, Chips } from '@/components/workspace/ui';
 import type { Tone } from '@/components/workspace/ui';
 import {
@@ -29,6 +39,8 @@ type Props = {
 };
 
 export default function SellerProducts({ products, archived }: Props) {
+    const [archiveProduct, setArchiveProduct] = useState<Row | null>(null);
+    const [archiving, setArchiving] = useState(false);
     const change = (product: Row, action: 'archive' | 'restore') =>
         router.post(
             `/seller/products/${product.id}/${action}`,
@@ -140,10 +152,7 @@ export default function SellerProducts({ products, archived }: Props) {
                                             <button
                                                 type="button"
                                                 onClick={() =>
-                                                    window.confirm(
-                                                        `Stop selling ${product.name}? Past orders are kept.`,
-                                                    ) &&
-                                                    change(product, 'archive')
+                                                    setArchiveProduct(product)
                                                 }
                                                 className={`${secondaryButtonClass} flex-1`}
                                             >
@@ -157,6 +166,55 @@ export default function SellerProducts({ products, archived }: Props) {
                     );
                 })}
             </ul>
+            <Dialog
+                open={archiveProduct !== null}
+                onOpenChange={(open) => {
+                    if (!open && !archiving) setArchiveProduct(null);
+                }}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>
+                            Archive {archiveProduct?.name}?
+                        </DialogTitle>
+                        <DialogDescription>
+                            This product will be removed from sale. Past orders
+                            are kept, and you can restore the product later.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={archiving}
+                            onClick={() => setArchiveProduct(null)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={!archiveProduct || archiving}
+                            onClick={() => {
+                                if (!archiveProduct) return;
+                                router.post(
+                                    `/seller/products/${archiveProduct.id}/archive`,
+                                    {},
+                                    {
+                                        preserveScroll: true,
+                                        onStart: () => setArchiving(true),
+                                        onSuccess: () =>
+                                            setArchiveProduct(null),
+                                        onFinish: () => setArchiving(false),
+                                    },
+                                );
+                            }}
+                        >
+                            Archive product
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </SellerShell>
     );
 }

@@ -113,7 +113,7 @@ class BrokerApplicationTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_customer_application_approved_by_seller_promotes_customer_to_broker(): void
+    public function test_approval_enables_broker_capability_without_replacing_the_account_role(): void
     {
         $seller = User::factory()->create(['role' => UserRole::Seller]);
         $customer = User::factory()->create(['role' => UserRole::Customer]);
@@ -138,7 +138,8 @@ class BrokerApplicationTest extends TestCase
             ->assertRedirect(route('seller.dashboard', ['view' => 'brokers']));
 
         $customer->refresh();
-        $this->assertSame(UserRole::Broker, $customer->role);
+        $this->assertSame(UserRole::Customer, $customer->role);
+        $this->assertTrue($customer->canBroker());
 
         $this->actingAs($customer)
             ->get(route('broker.dashboard'))

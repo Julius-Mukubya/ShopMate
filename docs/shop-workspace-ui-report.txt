@@ -1,0 +1,316 @@
+Seller flow UI refinement - 3 December 2026
+
+Scope and branch
+Frontend only on feat/seller-flow-refinement, based on the existing seller UI
+branch at f009339. Backend inspection used the existing Phase 4a checkout
+currently serving http://127.0.0.1:8000. That backend is not included in this
+frontend branch; integrating it remains separate work. No migrations, models,
+policies, controllers, routes, seeders, publishing rules or authentication
+responses are changed. No pushes or PRs.
+
+Cart stays separate: feat/cart-ui-restored / ae2bf0d contains the restored
+cart; feat/cart-header-focus / c7430f4 contains its header refinement. Neither
+cart commit is added to this branch. The combined local preview retains them.
+
+1. STEP 0 - existing contracts, inspected before editing
+
+Sell landing and opening
+- GET /sell -> marketplace/sell: signedIn:boolean, categories:Category[].
+  Owners with an existing shop redirect to /workspace.
+- POST /sell accepts business_name (required string, max 255); category
+  (nullable, max 100), location (nullable, max 255), description (nullable,
+  max 2000). Existing server validation errors are returned by Inertia.
+  ShopOpeningController redirects successful creation straight to /workspace.
+- Existing StoreShopRequest has no account type, unique-name rule, terms
+  acceptance or shipping fields. OpenShop already uses a transaction, locks
+  the owner and firstOrCreate by user_id. No server behavior is changed here.
+- GET /sell/start requires auth and redirects to /sell. Its guest redirect
+  stores Laravel's session intended URL. Both the installed Fortify
+  LoginResponse and RegisterResponse use redirect()->intended(...).
+- GET/POST /login and GET/POST /register are existing Fortify routes/pages
+  auth/login and auth/register. Existing props include canResetPassword/status
+  for login and passwordRules for registration. Their contracts are unchanged.
+
+Overview and settings
+- GET /workspace -> workspace/index: summary {products, pendingProducts}
+  or null when no shop exists.
+- Shared workspaceContext: shop {id, name, ownerId}|null, canSell, canBroker.
+  Shared auth.user, cartCount, wishlistCount and sidebarOpen are unchanged.
+  There is no list of shops or active-shop switching contract.
+- GET /workspace/shop -> workspace/shop: shop {business_name, category,
+  location, description}, categories. No shop redirects to /sell.
+- PATCH /seller/store-settings accepts the same four shop-detail fields.
+  The existing endpoint permits changing business_name. It does not accept
+  shipping settings, contact fields, shop images or delivery-fee settings.
+
+Products and orders
+- GET /seller/products -> seller/products: archived:boolean and products
+  [{id,name,price,image,status,moderationNote,stock,options}].
+- GET /seller/products/create and /seller/products/{product}/edit return
+  seller/product-form with existing product/category/variant/image data.
+  Existing POST/PATCH/archive/restore actions are unchanged. Creation stores
+  pending_review, not a draft status. No shipping-readiness prop is returned.
+- Before this task, Orders linked to /workspace?view=orders. This selected a
+  frontend unavailable-data view, not a backend seller order-list page.
+  There is no GET /workspace/orders in the running Phase 4a backend.
+- PATCH /seller/orders/{order} is an existing owner-authorized fulfilment
+  action. GET /orders -> orders/index is BUYER purchase history and must not
+  be used as seller data. Its rows contain orderNumber, productName,
+  sellerName, brokerName, quantity, grossAmount, currency, status,
+  paymentStatus and createdAt.
+- The older ProductController::dashboard defines an owner-scoped recent-100
+  order payload, but the running /seller/dashboard route now opens the
+  workspace overview. Its projection can be reused in a future order feed.
+- Product::isPublished() and scopePublished() currently check approval and
+  archive state. Neither requires a shipping location. No publishing helper
+  or condition is modified in this UI task.
+
+Navigation before -> after
+- Overview: /workspace -> unchanged.
+- Products: /seller/products (or /sell without a shop/capability) -> unchanged.
+- Orders: /workspace?view=orders unavailable-data preview -> disabled
+  Coming soon, with no href. Removed that unsupported preview selection.
+- Shop settings: /workspace/shop (or /sell without a shop) -> unchanged.
+- Shop as customer: / in the sidebar footer -> unchanged.
+- My Workspace appears only in the sidebar header. The top bar displays the
+  current screen title; the overview has no repeated workspace eyebrow.
+- No Finance/Payouts navigation and no context switcher.
+
+2. Files changed and screens updated
+
+resources/js/pages/marketplace/sell.tsx
+  Short seller-benefit copy, no broker wording in the page content, separate
+  Create account and Sign in buttons, busy/error states and entry-click guard.
+  Sign in visits /sell/start. Create account first GETs that same entry using
+  text/html and same-origin credentials, letting existing middleware store the
+  intended destination, then opens /register. If already authenticated in
+  another tab, it returns to /sell. No new return parameter or route is used.
+  The account-details/no-repeat-verification line remains.
+
+resources/js/components/storefront-footer.tsx
+  Sell-specific footer copy and links omit brokering; the default footer on
+  other Inertia pages is unchanged. No account-menu entry points are changed.
+
+resources/js/components/shop-details-form.tsx
+  Single-column 48px+ fields, requested shop-name guidance, unchanged optional
+  Town or district/Category/About fields and their limits. Disabled Individual
+  and Company cards have no selection or submitted value. Existing inline
+  server errors and submission indicator remain. A synchronous ref guard plus
+  processing state prevents duplicate submissions; onFinish releases it.
+  POST /sell and PATCH /seller/store-settings still send only the same four
+  fields. Successful opening relies on the existing direct workspace redirect.
+
+resources/js/lib/seller-flow-features.ts
+  shopTermsPreview:false and uniqueShopNamePreview:false. Terms preview is a
+  disabled checkbox explicitly labelled placeholder; it records no consent
+  and contains no legal wording. Name-check preview is an unavailable-state
+  message. Both are off by default and are not readiness switches: backend
+  rules/payload integration must exist before enabling production features.
+  Actual field errors always render from the existing business_name error,
+  including a future backend unique-name error using that same key.
+
+resources/js/components/workspace-shell.tsx
+  Supported nav links retained; Orders is disabled Coming soon. One workspace
+  label, static shop card, mobile drawer, customer link and notification bell.
+
+resources/js/pages/workspace/index.tsx
+  Seven setup rows in the requested order. Only Create your shop (shared
+  workspaceContext.shop) and Add your first product (summary.products) can
+  currently be computed. Completion denominator includes only known steps.
+  Example: owner with zero products shows 1 of 2, with five coming-soon rows;
+  owner with products shows 2 of 2. A no-shop response with summary:null has
+  only one computable step. Unknown data is never treated as zero or complete.
+  Accessible progressbar uses derived counts. Real counters/empty states stay.
+
+resources/js/components/workspace-orders.tsx (removed)
+  Removed the unsupported order preview; the seller order table from the
+  previous branch remains untouched for its existing legacy payload.
+
+resources/js/pages/workspace/shop.tsx
+resources/js/components/shop-shipping-settings.tsx
+  Replaced the editable, unsaved shipping preview with one disabled Coming
+  soon field: Where do you ship from? Helper: Where your products are stored
+  and sent from. It is separate from general Town or district, outside the
+  existing save form, with no default location or fake save action. Removed
+  the default Uganda zone, dispatch/return drafts and copy-address checkbox.
+  No upload UI was added because shop logo/cover uploads are unsupported.
+
+docs/shop-workspace-ui-report.txt
+  This current report replaces the earlier iteration's report.
+
+3. Flags, Coming soon and skipped work
+- Account type: disabled cards because the server cannot store it.
+- Terms and dedicated name-check previews: implemented behind false flags.
+  No client uniqueness claim, reserved-name enforcement or legal text.
+- Orders: disabled until a real seller order-list page/data contract exists.
+- Logo/cover, contact-and-description, shipping location, delivery fees and
+  verification checklist rows: disabled Coming soon because their completion
+  cannot be computed from the overview response. Description on the settings
+  screen alone cannot prove that a shop has public contact details.
+- Shipping location: disabled field; no hard-coded location or public-location
+  fallback. Editable zone/dispatch/return settings are removed under this scope.
+- Product publishing notice is NOT shown: the response does not establish
+  shipping-location state, and the backend does not enforce this requirement.
+  Showing Set your shipping location to publish products would currently be
+  misleading. Existing product creation stays available; it is not relabelled
+  Save draft because that is not the backend's current behavior.
+- Shop-image upload placeholders, verification badges, context switching,
+  Finance/Payouts and new UI libraries were not added.
+
+4. Backend requests (proposed contracts only; none implemented)
+
+BR-01 Account type
+Screen: Shop opening, later Shop settings.
+Need: Store Individual/Company against the existing shop, independently of
+the user's role/capabilities.
+Suggested contract: shop.accountType on GET /workspace/shop, with supported
+accountTypeOptions/capability on GET /sell;
+account_type on existing POST /sell (and settings PATCH if editing is allowed).
+Rule: Validate enum individual|company; owner-authorize edits; decide whether
+required before enabling cards. Do not default existing shops to either type
+or create another identity. Current disabled cards submit no account_type.
+
+BR-02 Unique shop name
+Screen: Shop opening and Shop settings.
+Need: Friendly duplicate/reserved-name validation using business_name errors.
+Suggested contract: Extend existing POST /sell and PATCH /seller/store-settings;
+return errors.business_name through existing Inertia validation.
+Rule: Trim and compare case-insensitively, enforce uniqueness atomically,
+ignore the current shop on updates, and maintain a server-owned reserved-name
+list. Suggested message: This shop name is already in use. Choose another
+name. Existing case/whitespace collisions require a deliberate data policy.
+
+BR-03 Terms acceptance
+Screen: Shop opening.
+Need: Approved document plus persisted acceptance.
+Suggested contract: GET /sell prop shopTerms {version,url,text}; POST /sell
+accepts terms_accepted and terms_version.
+Rule: Require explicit acceptance of the current server version and store
+user, shop, version and server timestamp atomically with opening. Approved
+wording must be supplied by the owner. Placeholder text is not consent.
+
+BR-04 Shipping location and publishing
+Screens: Shop settings, Products notice, product detail Ships from, overview.
+Need: Separate shop shipping_location, never inferred from public location.
+Suggested contract: GET /workspace/shop prop shippingLocation
+{districtId,districtName,address?}|null and districtOptions [{id,name}]; extend
+the existing settings PATCH with shipping_location. Use a server-maintained
+Ugandan district list with a searchable UI; suggested initial labels for
+review include Kampala, Wakiso, Mukono, Jinja, Gulu, Mbarara, Mbale and Arua.
+The backend owns canonical IDs/options; none are defaults in this frontend.
+Products needs publishing {requiresShippingLocation,hasShippingLocation,
+canPublish,reasons}; product detail needs product.shippingLocation from the
+same canonical shop field. Explicit null means unset; missing prop means
+unknown, not unset.
+Rule: Validate district against the maintained list, validate optional address
+length, authorize shop ownership. Require shipping location in the existing
+central publishing logic (Product::isPublished/scopePublished and relevant
+publish transitions) consistently. Only then show the requested notice when
+requiresShippingLocation && !hasShippingLocation, linking to Shop settings.
+Do not prevent saving a genuine draft or silently use the public shop town.
+
+BR-05 Draft product behavior
+Screen: Product create/edit and Products.
+Need: A genuine draft-save path if sellers must save before shipping setup.
+Suggested contract: Extend existing product POST/PATCH with a validated intent
+draft|submit_for_review and return draft status/capabilities in existing props.
+Rule: Define draft persistence separately from pending_review, preserve stock
+and ownership rules, and apply shipping requirements to publishing rather
+than saving a draft. Current creation always stores pending_review; the UI
+cannot introduce or promise a draft state on its own.
+
+BR-06 Shop logo and cover
+Screens: Shop settings and overview Add logo and cover.
+Need: Real shop-owned uploads and persisted URLs/completion data.
+Suggested contract: shop.media {logoUrl,coverUrl} plus upload capability;
+POST /seller/shop-media accepting multipart logo/cover, or extend the existing
+shop settings endpoint if multipart handling is supported.
+Rule: Authorize current owner, validate real image MIME and dimensions, define
+approved size limits and replacement/removal behavior, and return field errors.
+Never treat product images as a shop logo/cover. No fake upload placeholders.
+
+BR-07 Delivery fees
+Screens: Shop settings and overview Set delivery fees.
+Need: Server-owned delivery settings and an explicit completion state.
+Suggested contract: deliverySettings {zones,currency,feesConfigured} on shop
+settings; PATCH /seller/delivery-settings using approved fields/rules.
+Rule: Define fees/zones and unknown versus deliberately free delivery. Validate
+nonnegative amounts in the canonical currency, authorize owner edits, and
+expose completion only from persisted data. No rates/fees are proposed here.
+
+BR-08 Verification status
+Screen: Overview Verify your shop.
+Need: A policy-backed, read-only shop verification status/completion value.
+Suggested contract: shop.verificationStatus and setup.verificationComplete.
+Rule: Decide the verification policy and server-owned enum first; do not make
+status owner-writable or equate legacy is_verified with an approved policy.
+No Verified badge is requested or rendered.
+
+BR-09 Context switcher
+Screen: Workspace shell.
+Need: All manageable shops and per-shop capabilities, not just one shop card.
+Suggested contract: workspaceContext.shops [{id,name,capabilities}], activeShopId;
+PATCH /workspace/context {shop_id} if selection should persist.
+Rule: Authorize the canonical current user's shop access before switching.
+Never trust supplied owner/beneficiary IDs or transfer stock ownership.
+Delegated management remains out of scope. Until supported, keep static card.
+
+BR-10 Rate limiting
+Screen: Shop-opening submission.
+Need: Server-enforced POST /sell limit with a useful retry response.
+Suggested contract: throttle existing POST /sell and return HTTP 429 with
+Retry-After and an Inertia-compatible field/form message.
+Rule: Agree a configurable limit keyed by authenticated identity and suitable
+network context; retain transaction/owner uniqueness safeguards. The frontend
+submission guard does not replace server throttling or idempotency.
+
+BR-11 Overview completion data and public contact
+Screen: Overview setup checklist (plus Shop settings when contacts are built).
+Need: Actual completion data for each supported step.
+Suggested contract: GET /workspace prop setup {mediaComplete,
+contactAndDescriptionComplete,shippingLocationComplete,deliveryFeesComplete,
+verificationComplete}, each boolean|null. If public contact editing is added,
+return shop.contactPhone/contactEmail via settings rather than exposing the
+private account's details automatically.
+Rule: Derive values from real persisted fields and approved completion rules;
+null means unsupported/unknown, false means known incomplete. Agree what
+contact-and-description completion requires; normalize/validate contact data
+server-side. Do not claim completion from description alone or invent totals.
+
+BR-12 Seller orders page
+Screen: Workspace Orders.
+Need: Real owner-scoped order-list route and data before enabling navigation.
+Suggested contract: GET /workspace/orders -> workspace/orders with orders
+{data,links,meta}; reuse the old seller dashboard row projection where possible.
+Rule: Scope all reads to the authenticated shop, validate enum/date/sort
+filters, search strictly by order_number, and preserve existing fulfilment
+authorization/payment/stock rules. Do not substitute the buyer /orders feed.
+
+Return-to-after-auth is already supported, not a backend request. The two
+CTAs reuse /sell/start and existing Fortify intended redirects. No query
+parameter, auth response, new identity or repeated verification was added.
+
+5. Validation
+TypeScript, targeted lint and combined production build passed. Chromium
+checks passed at 360px, 768px and 1280px for guest Sell, opening, overview,
+Products and Shop settings. No horizontal page overflow or browser errors.
+Checked both CTAs, failure recovery, retained intended URL, optional fields,
+disabled/flagged controls, synchronous double-submit prevention, the original
+four-field payload, real server inline validation, and retry after errors.
+Checked three working nav links plus disabled Orders, mobile keyboard/drawer
+navigation, one workspace label, persistent customer link, seven setup rows,
+and real empty/populated-shop progress. Existing product create stays usable.
+Unsupported shipping input is disabled/empty and separate from the save form.
+The follow-up footer check passed at all three widths: Sell body/footer omit
+brokering and the normal footer returns after Inertia navigation to Home.
+
+Registration GET was tested with the real intended-session mechanism, then
+login with an existing fixture account verified its retained destination.
+The registration-success redirect is confirmed by the installed Fortify
+RegisterResponse source; a new account was not created to exercise it.
+Shop submissions were deliberately made invalid at interception (location
+over the existing server limit), so validation was real and no shop was
+created. Existing-owner GET /sell directly redirected to the workspace.
+No production data, sample dataset, seeders or .env were changed. All 128
+existing backend files matched their pre-task hashes. The frontend diff
+contains no cart files. No new UI dependency, push, PR or deployment.

@@ -1,0 +1,75 @@
+Phase 4a: self-service shop opening and workspace shell
+Base: origin/main, 3971023 (fetched 2 December 2026).
+
+Inspection and proposed schema (recorded before implementation)
+
+User is the account/identity. Existing seller and broker roles are legacy
+compatibility values; can_sell and can_broker already support both abilities
+on one account. New shop opening will not replace the user's role, password,
+email verification state, phone, or broker capability.
+
+SellerProfile / seller_profiles is already the shop entity. Keep that model
+and table rather than introducing a second shops table. Its unique user_id
+is the canonical owner, stock owner and financial beneficiary. Existing
+products.seller_id and orders.seller_id continue to identify that same user.
+This release preserves the existing limit of one owned shop per account.
+
+Add shop_memberships: id, shop_id (FK seller_profiles.id), user_id (FK users.id),
+role (owner), timestamps, and a unique (shop_id, user_id) constraint. Backfill
+one owner membership for each existing seller profile. Do not create profiles,
+accounts, products or any sample records during the migration. No invitation,
+delegation, manager permissions or ownership-transfer endpoint is introduced.
+The canonical owner ID is authoritative; membership alone cannot grant
+someone else access to another user's shop or its products.
+
+Make the existing broker_pricing_model, default_commission_rate,
+max_markup_percent and min_order_value fields nullable with null defaults.
+Preserve every existing row's values. Remove the model's default markup term.
+Newly opened shops receive no commercial terms, do not accept brokers, and
+are not verified. No rate, commission, payout, withdrawal or fee is decided
+or implemented by this phase. Legacy financial/broker processing is outside
+this change. On rollback the membership table can be dropped; nullable legacy
+term fields deliberately remain nullable, because making them mandatory
+again would require inventing replacement commercial terms for new shops.
+
+Routes and authorization
+
+Public GET /sell explains shop opening; authenticated POST /sell creates the
+shop on the current identity. GET /sell/start uses existing authentication
+and its intended-URL handling so login or registration returns to opening.
+Creation runs in a transaction, locks the owner, and uses the existing unique
+owner constraint to make repeated submissions idempotent. Owner/capability,
+verification and commercial fields cannot be supplied in the opening form.
+
+GET /workspace is available to authenticated users, including a buyer with
+no shop. GET /workspace/shop opens owner shop settings. Settings reuse the
+existing PATCH /seller/store-settings endpoint and existing shop attributes.
+A SellerProfilePolicy guards shop reads/updates by canonical ownership.
+Existing product routes and ownership checks are reused. /seller/dashboard
+renders the shared workspace overview without the legacy financial panels.
+The existing seller
+shell will use the shared workspace shell. Existing admin routes and role
+restrictions remain in place. Customer/seller/broker dashboard entry resolves
+to the shared workspace; admin roles retain their admin entry.
+
+GET /workspace/brokering is a capability-aware shell. Become a Broker retains
+the existing supplier-discovery/application entry. This phase neither grants
+broker capability through shop opening nor implements broker listings or
+markup tools. An account with existing broker capability keeps it when a
+shop is opened and can see both areas in its workspace.
+Existing seller approval still activates brokering through its existing
+workflow; it now sets can_broker instead of replacing the customer's role.
+
+No extra email/phone verification is introduced. No shop verification badge
+is rendered. Dataset selection, catalog queries, preview-marketplace behavior
+and all seeders remain unchanged. Do not run seeders or production migrations
+as part of local validation. Use an isolated database for migration/browser
+checks. Existing unrelated uncommitted work stays in its original checkout.
+
+Cart UI integration
+
+The previously designed cart UI has also been restored into this checkout:
+seller groups, order summary, mobile checkout bar, mini-cart drawer, and
+add-to-cart drawer entry points. Its existing API and checkout behavior are
+reused. Shared product components retain Phase 4a's removal of verification
+badges. The original checkout is preserved as a backup of the earlier work.

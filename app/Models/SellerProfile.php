@@ -7,6 +7,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
@@ -19,10 +20,10 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $description
  * @property string|null $logo_path
  * @property bool $is_accepting_brokers
- * @property BrokerPricingModel $broker_pricing_model
- * @property string $default_commission_rate
- * @property string $max_markup_percent
- * @property string $min_order_value
+ * @property BrokerPricingModel|null $broker_pricing_model
+ * @property string|null $default_commission_rate
+ * @property string|null $max_markup_percent
+ * @property string|null $min_order_value
  * @property bool $is_verified
  * @property Carbon|CarbonImmutable|null $created_at
  */
@@ -63,6 +64,18 @@ class SellerProfile extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /** @return HasMany<ShopMembership, $this> */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(ShopMembership::class, 'shop_id');
     }
 
     public function logoUrl(): ?string

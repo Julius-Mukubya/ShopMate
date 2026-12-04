@@ -66,7 +66,7 @@ const quickLinks = [
     },
     {
         title: 'Sell on ShopMate',
-        description: 'Request selling access or open your seller dashboard.',
+        description: 'Open your shop or return to My Workspace.',
         href: '/sell',
         icon: Store,
     },

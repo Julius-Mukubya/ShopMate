@@ -17,7 +17,7 @@ const highlights = [
         icon: ShieldCheck,
         title: 'Reviewed Listings',
         description:
-            'Products are checked before they appear. Verified shops carry a badge.',
+            'Product listings are reviewed before they appear in the marketplace.',
     },
     {
         icon: BadgeCheck,

@@ -21,7 +21,11 @@ class DashboardController extends Controller
             UserRole::Operations => to_route('admin.operations.dashboard'),
             UserRole::Support => to_route('admin.support.dashboard'),
             UserRole::Finance => to_route('admin.finance.dashboard'),
-            UserRole::Customer => to_route('home'),
+            UserRole::Customer => match (true) {
+                $user->canSell() => to_route('seller.dashboard'),
+                $user->canBroker() => to_route('broker.dashboard'),
+                default => to_route('home'),
+            },
         };
     }
 }

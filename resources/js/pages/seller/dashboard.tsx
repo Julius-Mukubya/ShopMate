@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import OrdersDataTable from '@/components/seller/orders-data-table';
 import SellerShell, { sellerSectionOf } from '@/components/seller/seller-shell';
 import type { SellerView } from '@/components/seller/seller-shell';
 import {
@@ -577,12 +578,32 @@ export default function SellerDashboard(props: Props) {
                                 : 'No orders match this filter.'}
                         </EmptyState>
                     ) : (
-                        <ul className="space-y-3">
+                        <ul className="space-y-3 md:hidden">
                             {orders
                                 .filter((order) => inFilter(order, filter))
                                 .map(orderCard)}
                         </ul>
                     )}
+                    <div className="hidden md:block">
+                        <OrdersDataTable
+                            orders={orders.filter((order) =>
+                                inFilter(order, filter),
+                            )}
+                            renderAction={(order) => {
+                                const step = nextStep(order);
+                                return step ? (
+                                    <button
+                                        type="button"
+                                        disabled={action.processing}
+                                        onClick={() => advance(order, step[0])}
+                                        className={buttonClass}
+                                    >
+                                        {step[1]}
+                                    </button>
+                                ) : null;
+                            }}
+                        />
+                    </div>
                 </div>
             )}
 

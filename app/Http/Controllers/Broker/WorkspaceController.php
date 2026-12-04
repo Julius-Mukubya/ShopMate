@@ -55,7 +55,7 @@ class WorkspaceController extends Controller
                     'category' => $profile->category,
                     'location' => $profile->location,
                     'description' => $profile->description,
-                    'pricingModel' => $profile->broker_pricing_model->value,
+                    'pricingModel' => $profile->broker_pricing_model?->value,
                     'defaultCommissionRate' => $profile->default_commission_rate,
                     'maxMarkupPercent' => $profile->max_markup_percent,
                     'minOrderValue' => $profile->min_order_value,
