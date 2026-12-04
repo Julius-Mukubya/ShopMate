@@ -280,17 +280,19 @@ export function AreaChart({
                     <span className="font-semibold">{format(shown.value)}</span>
                 </div>
             )}
-            <table className="sr-only">
-                <caption>{title}</caption>
-                <tbody>
-                    {data.map((datum, index) => (
-                        <tr key={datum.label + index}>
-                            <th scope="row">{datum.label}</th>
-                            <td>{format(datum.value)}</td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
+            <div className="sr-only">
+                <table>
+                    <caption>{title}</caption>
+                    <tbody>
+                        {data.map((datum, index) => (
+                            <tr key={datum.label + index}>
+                                <th scope="row">{datum.label}</th>
+                                <td>{format(datum.value)}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
         </div>
     );
 }

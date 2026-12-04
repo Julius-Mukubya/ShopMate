@@ -528,7 +528,7 @@ export default function SupplierShell<T extends string>({
                     </div>
                 </header>
 
-                <main className="mx-auto max-w-[1400px] px-4 py-4 sm:px-6 sm:py-6">
+                <main className="mx-auto max-w-[1400px] px-3 py-3 sm:px-6 sm:py-6">
                     {children}
                 </main>
             </div>

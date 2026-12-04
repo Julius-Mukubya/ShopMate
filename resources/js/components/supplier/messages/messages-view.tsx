@@ -76,9 +76,9 @@ export default function MessagesView({
                         These conversations are examples. Replies you type here
                         are not sent.
                     </DemoNotice>
-                    <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
                         <div
-                            className={`space-y-3 ${current ? 'hidden lg:block' : ''}`}
+                            className={`min-w-0 space-y-3 ${current ? 'hidden lg:block' : ''}`}
                         >
                             <SearchField
                                 value={search}
@@ -160,7 +160,9 @@ export default function MessagesView({
                             )}
                         </div>
 
-                        <div className={current ? '' : 'hidden lg:block'}>
+                        <div
+                            className={`min-w-0 ${current ? '' : 'hidden lg:block'}`}
+                        >
                             {!current ? (
                                 <EmptyPanel
                                     icon={MessageSquare}

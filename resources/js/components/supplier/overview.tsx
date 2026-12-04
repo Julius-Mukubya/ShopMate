@@ -121,14 +121,14 @@ function Panel({
 }) {
     return (
         <section className={`${card} min-w-0 ${className}`}>
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pt-4 pb-3 sm:px-5 sm:pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 pt-3 pb-2 sm:px-5 sm:pt-5 sm:pb-3">
                 <h2 className="flex items-center gap-2 font-bold">
                     {title}
                     {sample && <Sample />}
                 </h2>
                 {action}
             </div>
-            <div className={flush ? '' : 'px-4 pb-4 sm:px-5 sm:pb-5'}>
+            <div className={flush ? '' : 'px-3 pb-3 sm:px-5 sm:pb-5'}>
                 {children}
             </div>
         </section>
@@ -198,7 +198,7 @@ function Growth({
                 {value}
                 {suffix}
             </span>
-            <span className="text-muted-ink">vs {since}</span>
+            <span className="hidden text-muted-ink sm:inline">vs {since}</span>
         </p>
     );
 }
@@ -219,23 +219,28 @@ function Kpi({
     children: ReactNode;
 }) {
     return (
-        <div className={`${card} flex flex-col gap-3 p-4 sm:p-5`}>
-            <div className="flex items-start justify-between gap-2">
-                <span
-                    className={`flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}
-                >
-                    <Icon aria-hidden="true" className="h-5 w-5" />
+        <div className={`${card} flex flex-col gap-1.5 p-3 sm:gap-2 sm:p-5`}>
+            <div className="flex items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2 text-xs text-muted-ink sm:text-sm">
+                    <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg sm:h-9 sm:w-9 sm:rounded-xl ${tone}`}
+                    >
+                        <Icon
+                            aria-hidden="true"
+                            className="h-4 w-4 sm:h-5 sm:w-5"
+                        />
+                    </span>
+                    {label}
                 </span>
                 {spark && (
-                    <Sparkline values={spark.values} color={spark.color} />
+                    <span className="hidden sm:block">
+                        <Sparkline values={spark.values} color={spark.color} />
+                    </span>
                 )}
             </div>
-            <div>
-                <p className="text-sm text-muted-ink">{label}</p>
-                <p className="mt-0.5 text-[22px] leading-tight font-bold tracking-tight sm:text-2xl">
-                    {value}
-                </p>
-            </div>
+            <p className="text-lg leading-tight font-bold tracking-tight sm:text-2xl">
+                {value}
+            </p>
             {children}
         </div>
     );
@@ -349,7 +354,7 @@ export default function SupplierOverview({
         { label: 'View my shop', icon: Eye, href: shopHref },
     ];
     const tile =
-        'flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border border-line bg-white p-3 text-center text-[13px] font-semibold hover:border-brand hover:bg-brand-light active:bg-brand-light';
+        'flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-white px-3.5 text-[13px] font-semibold whitespace-nowrap hover:border-brand hover:bg-brand-light active:bg-brand-light sm:min-h-16 sm:flex-col sm:gap-1.5 sm:whitespace-normal sm:p-3 sm:text-center';
 
     return (
         <div className="space-y-4 sm:space-y-5">
@@ -412,7 +417,7 @@ export default function SupplierOverview({
             {/* Real figures, kept apart from the sample data below. */}
             <section
                 aria-label="Live shop figures"
-                className="rounded-2xl border border-green-200 bg-green-50/60 p-4"
+                className="rounded-2xl border border-green-200 bg-green-50/60 p-3 sm:p-4"
             >
                 <p className="flex items-center gap-2 text-sm font-semibold">
                     <span
@@ -466,21 +471,20 @@ export default function SupplierOverview({
 
             <p
                 role="note"
-                className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900"
+                className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900 sm:px-4 sm:py-3 sm:text-sm"
             >
                 <FlaskConical
                     aria-hidden="true"
                     className="mt-0.5 h-4 w-4 shrink-0"
                 />
                 <span>
-                    <strong>Sample data.</strong> Everything below marked
-                    “Sample” is made-up example data for design review. It is
-                    not your shop’s real activity.
+                    <strong>Sample data.</strong> Sections marked “Sample” are
+                    examples, not your shop’s real activity.
                 </span>
             </p>
 
             {/* Summary cards */}
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
                 <Kpi
                     icon={Banknote}
                     tone="bg-brand-light text-brand"
@@ -540,7 +544,7 @@ export default function SupplierOverview({
                     sample={false}
                     className="max-xl:order-2 xl:col-span-3"
                 >
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+                    <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:grid sm:grid-cols-5 sm:gap-2.5 sm:overflow-visible sm:px-0 sm:pb-0">
                         {actions.map((action, index) => {
                             const Icon = action.icon;
                             const body = (

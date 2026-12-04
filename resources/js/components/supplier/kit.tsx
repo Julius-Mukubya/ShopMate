@@ -83,7 +83,7 @@ export function Panel({
     return (
         <section className={`${card} min-w-0 ${className}`}>
             {(title || action) && (
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pt-4 pb-3 sm:px-5 sm:pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 pt-3 pb-2 sm:px-5 sm:pt-5 sm:pb-3">
                     <h2 className="flex items-center gap-2 font-bold">
                         {title}
                         {sample && <SampleTag />}
@@ -95,7 +95,7 @@ export function Panel({
                 className={
                     flush
                         ? ''
-                        : `px-4 pb-4 sm:px-5 sm:pb-5 ${title || action ? '' : 'pt-4 sm:pt-5'}`
+                        : `px-3 pb-3 sm:px-5 sm:pb-5 ${title || action ? '' : 'pt-3 sm:pt-5'}`
                 }
             >
                 {children}
@@ -163,31 +163,33 @@ export function Metric({
 }) {
     const inner = (
         <>
-            <div className="flex items-start justify-between gap-2">
-                <span
-                    className={`flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}
-                >
-                    <Icon aria-hidden="true" className="h-5 w-5" />
+            <div className="flex items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2 text-xs leading-tight text-muted-ink sm:text-sm">
+                    <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${tone}`}
+                    >
+                        <Icon aria-hidden="true" className="h-4 w-4" />
+                    </span>
+                    {label}
                 </span>
                 {spark && (
-                    <Sparkline values={spark.values} color={spark.color} />
+                    <span className="hidden sm:block">
+                        <Sparkline values={spark.values} color={spark.color} />
+                    </span>
                 )}
             </div>
-            <div>
-                <p className="text-sm text-muted-ink">{label}</p>
-                <p className="mt-0.5 text-[22px] leading-tight font-bold tracking-tight sm:text-2xl">
-                    {value}
+            <p className="text-lg leading-tight font-bold tracking-tight sm:text-2xl">
+                {value}
+            </p>
+            {hint && (
+                <p className="line-clamp-2 text-[11px] leading-snug text-muted-ink sm:text-xs">
+                    {hint}
                 </p>
-                {hint && (
-                    <p className="mt-1 text-xs leading-snug text-muted-ink">
-                        {hint}
-                    </p>
-                )}
-            </div>
+            )}
             {children}
         </>
     );
-    const className = `${card} flex min-w-0 flex-col gap-3 p-4 text-left sm:p-5`;
+    const className = `${card} flex min-w-0 flex-col gap-1.5 p-3 text-left sm:p-4`;
 
     return onClick ? (
         <button
@@ -218,7 +220,7 @@ export function Tabs<T extends string>({
         <div
             role="tablist"
             aria-label={label}
-            className="-mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0"
+            className="-mx-3 flex gap-1 overflow-x-auto border-b border-line px-3 sm:mx-0 sm:px-0"
         >
             {tabs.map((tab) => (
                 <button
@@ -646,4 +648,20 @@ export function SourceSwitch({
             ))}
         </div>
     );
+}
+
+const noop = () => () => undefined;
+
+/**
+ * Draws its children in the browser only. Dates and times depend on the
+ * visitor's clock and time zone, so the server's version would not match.
+ */
+export function ClientOnly({ children }: { children: ReactNode }) {
+    const ready = useSyncExternalStore(
+        noop,
+        () => true,
+        () => false,
+    );
+
+    return ready ? children : null;
 }

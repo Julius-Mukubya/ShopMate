@@ -416,7 +416,7 @@ export default function OrderDetail({
                 </div>
             </div>
 
-            <div className="rounded-2xl border border-line bg-white p-4 sm:p-5">
+            <div className="rounded-2xl border border-line bg-white p-3 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                         <div className="flex items-center gap-1">

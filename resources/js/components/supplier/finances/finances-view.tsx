@@ -270,7 +270,7 @@ export default function FinancesView({
 
     return (
         <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white p-3 sm:p-4">
                 <div>
                     <p className="text-sm text-muted-ink">
                         Your real earnings from paid orders
