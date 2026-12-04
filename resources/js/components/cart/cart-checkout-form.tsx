@@ -3,6 +3,7 @@ import { LockKeyhole } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import {
     Select,
     SelectContent,
@@ -183,7 +184,11 @@ export default function CartCheckoutForm({
                         disabled={!selected || form.processing}
                         className="h-12 rounded-xl"
                     >
-                        <LockKeyhole className="size-4" />
+                        {form.processing ? (
+                            <Spinner />
+                        ) : (
+                            <LockKeyhole className="size-4" />
+                        )}
                         {form.processing
                             ? 'Preparing payment…'
                             : `Pay ${money(selected?.lineTotal ?? 0)}`}

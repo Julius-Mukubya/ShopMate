@@ -62,7 +62,7 @@ function PinIllustration() {
             />
             <path
                 d="M160 96 C148 80 144 72 144 64 a16 16 0 1 1 32 0 c0 8 -4 16 -16 32 z"
-                fill="#2563eb"
+                fill="#082763"
                 stroke="#ffffff"
                 strokeWidth="2.5"
             />

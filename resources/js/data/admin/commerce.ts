@@ -1298,7 +1298,7 @@ export const disputes: Dispute[] = (() => {
                 {
                     at: time(opened, 8),
                     text: 'Asked the seller to respond within 48 hours',
-                    by: 'ShopMate support',
+                    by: 'Aire support',
                 },
                 ...(index % 2 === 0
                     ? [
@@ -1489,7 +1489,7 @@ const requestRows: [
         'Kawempe',
         'reported',
         2,
-        'Asks buyers to pay outside ShopMate.',
+        'Asks buyers to pay outside Aire.',
     ],
     [
         'USR-1144',

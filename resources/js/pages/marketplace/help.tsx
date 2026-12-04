@@ -19,7 +19,7 @@ const faqs = [
     },
     {
         category: 'Payments',
-        question: 'What payment methods does ShopMate support?',
+        question: 'What payment methods does Aire support?',
         answer: 'You can pay securely using MTN Mobile Money, Airtel Money, or Visa/Mastercard via Flutterwave checkout.',
     },
     {
@@ -29,13 +29,13 @@ const faqs = [
     },
     {
         category: 'Brokers',
-        question: 'How do I become a broker on ShopMate?',
+        question: 'How do I become a broker on Aire?',
         answer: 'Visit the Become a Broker page, pick a shop that accepts brokers, and apply. Once approved, you add your own markup within the supplier limit and earn it on each sale.',
     },
     {
         category: 'Sellers',
-        question: 'How do I start selling on ShopMate?',
-        answer: 'Open Sell on ShopMate, sign in or create an account, and send your shop details for review. Creating an account does not activate selling. Once selling access is enabled, the same link opens your Seller Dashboard to manage your store and products.',
+        question: 'How do I start selling on Aire?',
+        answer: 'Open Sell on Aire, sign in or create an account, and send your shop details for review. Creating an account does not activate selling. Once selling access is enabled, the same link opens your Seller Dashboard to manage your store and products.',
     },
     {
         category: 'Orders & Support',
@@ -64,7 +64,7 @@ const quickLinks = [
         icon: Users,
     },
     {
-        title: 'Sell on ShopMate',
+        title: 'Sell on Aire',
         description: 'Request selling access or open your seller dashboard.',
         href: '/sell',
         icon: Store,
@@ -88,7 +88,7 @@ export default function HelpCenterPage() {
 
     return (
         <StorefrontPageLayout>
-            <Head title="Help Center — ShopMate" />
+            <Head title="Help Center — Aire" />
 
             <section className="relative overflow-hidden border-b border-gray-200 bg-gray-800 py-12 sm:py-16">
                 <img
@@ -102,7 +102,7 @@ export default function HelpCenterPage() {
                 <div className="absolute inset-0 bg-gray-900/65" />
                 <div className="relative mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
                     <h1 className="text-2xl font-bold text-white sm:text-4xl">
-                        ShopMate Help Center
+                        Aire Help Center
                     </h1>
                     <p className="mt-2 text-sm text-white/90 sm:text-base">
                         Find answers about orders, Mobile Money payments,

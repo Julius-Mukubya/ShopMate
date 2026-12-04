@@ -35,6 +35,7 @@ import {
 import type { NavItem, SectionId } from '@/components/admin-centre/nav';
 import AdminSearch from '@/components/admin-centre/search';
 import type { SearchHit } from '@/components/admin-centre/search';
+import Logo from '@/components/brand/logo';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -146,12 +147,13 @@ export default function AdminShell({
                 onClick={() => go('overview')}
                 className={`flex items-center gap-3 py-3 text-left ${compact ? 'justify-center px-0' : 'px-5'}`}
             >
-                <img src="/images/logo.svg" alt="" width={34} height={34} />
+                {compact ? (
+                    <Logo variant="mark" tone="light" height={30} />
+                ) : (
+                    <Logo variant="wordmark" tone="light" height={30} />
+                )}
                 {!compact && (
                     <span>
-                        <span className="block text-base leading-tight font-bold text-white">
-                            ShopMate
-                        </span>
                         <span className="flex items-center gap-1 text-xs text-sky-200">
                             <ShieldCheck
                                 aria-hidden="true"

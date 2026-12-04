@@ -227,7 +227,7 @@ export default function BrokersView({
                             {list.map((application) => (
                                 <li
                                     key={application.id}
-                                    className="rounded-2xl border border-line bg-white p-4 sm:p-5"
+                                    className="rounded-2xl border border-line bg-white p-3 sm:p-5"
                                 >
                                     <div className="flex flex-wrap items-center gap-2">
                                         <p className="font-semibold">
@@ -321,7 +321,7 @@ export default function BrokersView({
                             return (
                                 <li
                                     key={broker.id}
-                                    className="rounded-2xl border border-line bg-white p-4 sm:p-5"
+                                    className="rounded-2xl border border-line bg-white p-3 sm:p-5"
                                 >
                                     <div className="flex flex-wrap items-start justify-between gap-3">
                                         <div className="flex min-w-0 items-center gap-3">

@@ -1,11 +1,12 @@
 import { createInertiaApp, router } from '@inertiajs/react';
+import NavigationSpinner from '@/components/brand/navigation-spinner';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 
-const appName = import.meta.env.VITE_APP_NAME || 'ShopMate';
+const appName = import.meta.env.VITE_APP_NAME || 'Aire';
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
@@ -38,12 +39,12 @@ void createInertiaApp({
             <TooltipProvider delayDuration={0}>
                 {app}
                 <Toaster />
+                <NavigationSpinner />
             </TooltipProvider>
         );
     },
-    progress: {
-        color: '#4B5563',
-    },
+    // The spinner in NavigationSpinner replaces the thin progress bar.
+    progress: false,
 });
 
 // This will set light / dark mode on load...

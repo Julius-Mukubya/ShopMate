@@ -37,7 +37,7 @@ class PhoneCodeService
         ]);
 
         $minutes = (int) config('sms.code_minutes');
-        $this->sms->send($phone, "Your ShopMate code is {$code}. It expires in {$minutes} minutes. Never share it with anyone.");
+        $this->sms->send($phone, "Your Aire code is {$code}. It expires in {$minutes} minutes. Never share it with anyone.");
     }
 
     /**

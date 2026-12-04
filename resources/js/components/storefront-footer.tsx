@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import Logo from '@/components/brand/logo';
 import {
     ArrowUp,
     Facebook,
@@ -132,7 +133,7 @@ export default function StorefrontFooter({
         {
             title: 'Sell',
             links: [
-                { label: 'Sell on ShopMate', href: sellHref },
+                { label: 'Sell on Aire', href: sellHref },
                 { label: 'Become a broker', href: '/suppliers' },
                 {
                     label: 'Seller agreement',
@@ -141,7 +142,7 @@ export default function StorefrontFooter({
             ],
         },
         {
-            title: 'ShopMate',
+            title: 'Aire',
             links: [
                 { label: 'Terms of service', href: support('Terms') },
                 { label: 'Privacy policy', href: support('Privacy') },
@@ -186,17 +187,12 @@ export default function StorefrontFooter({
                                 href="/"
                                 className="inline-flex items-center gap-2"
                             >
-                                <img
-                                    src="/images/logo.svg"
-                                    alt=""
-                                    width={32}
-                                    height={32}
+                                <Logo
+                                    variant="wordmark"
+                                    tone="light"
+                                    height={36}
                                     loading="lazy"
-                                    className="rounded-md bg-white p-0.5"
                                 />
-                                <span className="text-lg font-bold text-white">
-                                    ShopMate
-                                </span>
                             </Link>
                             <p className="mt-2 max-w-sm">
                                 Shop from trusted local stores across Uganda,
@@ -317,7 +313,7 @@ export default function StorefrontFooter({
                                             {live ? (
                                                 <a
                                                     href={url}
-                                                    aria-label={`ShopMate on ${name}`}
+                                                    aria-label={`Aire on ${name}`}
                                                     target="_blank"
                                                     rel="noreferrer"
                                                     className={`${className} hover:bg-white/10 hover:text-white`}
@@ -345,8 +341,8 @@ export default function StorefrontFooter({
                 <div className="border-t border-white/10">
                     <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3.5 py-4 text-xs text-slate-400 md:px-6 lg:px-8">
                         <p>
-                            &copy; {new Date().getFullYear()} ShopMate. Prices
-                            in Ugandan shillings (UGX).
+                            &copy; {new Date().getFullYear()} Aire. Prices in
+                            Ugandan shillings (UGX).
                         </p>
                         <a
                             href="#top"

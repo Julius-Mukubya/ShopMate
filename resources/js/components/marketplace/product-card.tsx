@@ -1,8 +1,11 @@
 import { Link, router, usePage } from '@inertiajs/react';
+import { LOCAL_SPINNER } from '@/components/brand/navigation-spinner';
 import { BadgeCheck, Heart, ShoppingCart, Star } from 'lucide-react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
 import { money, Photo } from '@/lib/shop';
 import type { ProductCardData } from '@/lib/shop';
 import { openMiniCart } from '@/hooks/use-mini-cart';
@@ -115,19 +118,28 @@ export const cardActionClass =
 export function SaveButton({
     name,
     onClick,
+    busy = false,
 }: {
     name: string;
     onClick: () => void;
+    /** True while the request is in progress; the button ignores taps. */
+    busy?: boolean;
 }) {
     return (
         <button
             type="button"
             aria-label={`Save ${name}`}
+            aria-busy={busy}
+            disabled={busy}
             onClick={onClick}
             className={`${cardActionClass} top-0.5 right-0.5`}
         >
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-ink shadow-sm">
-                <Heart aria-hidden="true" className="h-4 w-4" />
+                {busy ? (
+                    <Spinner className="h-4 w-4" />
+                ) : (
+                    <Heart aria-hidden="true" className="h-4 w-4" />
+                )}
             </span>
         </button>
     );
@@ -148,6 +160,7 @@ export default function ProductCard({
 
     // Guests can fill a cart (it moves to their account at sign-in);
     // saving to the wishlist needs an account.
+    const [busy, setBusy] = useState<'cart' | 'save' | null>(null);
     const send = (
         url: string,
         data: Record<string, number>,
@@ -156,6 +169,15 @@ export default function ProductCard({
         signedIn || url === '/cart'
             ? router.post(url, data, {
                   preserveScroll: true,
+                  headers: LOCAL_SPINNER,
+                  onStart: () => setBusy(url === '/cart' ? 'cart' : 'save'),
+                  onFinish: () => setBusy(null),
+                  onError: () =>
+                      toast.error(
+                          url === '/cart'
+                              ? 'Could not add this to your cart. Please try again.'
+                              : 'Could not save this item. Please try again.',
+                      ),
                   onSuccess: () => {
                       if (url === '/cart') openMiniCart();
                       onSuccess?.();
@@ -182,6 +204,7 @@ export default function ProductCard({
             open={(content) => (
                 <Link
                     href={`/product/${product.id}`}
+                    prefetch="hover"
                     className="block flex-1 text-left active:opacity-80"
                 >
                     {content}
@@ -220,6 +243,8 @@ export default function ProductCard({
                     <button
                         type="button"
                         aria-label={`Add ${product.name} to cart`}
+                        disabled={busy !== null}
+                        aria-busy={busy === 'cart'}
                         onClick={() =>
                             send(
                                 '/cart',
@@ -238,10 +263,17 @@ export default function ProductCard({
                                     }),
                             )
                         }
-                        className={cartButtonClass}
+                        className={`${cartButtonClass} disabled:opacity-70`}
                     >
-                        <ShoppingCart aria-hidden="true" className="h-4 w-4" />
-                        Add to cart
+                        {busy === 'cart' ? (
+                            <Spinner className="h-4 w-4" />
+                        ) : (
+                            <ShoppingCart
+                                aria-hidden="true"
+                                className="h-4 w-4"
+                            />
+                        )}
+                        {busy === 'cart' ? 'Adding…' : 'Add to cart'}
                     </button>
                 ) : (
                     <Link
@@ -268,6 +300,7 @@ export default function ProductCard({
                 <>
                     <SaveButton
                         name={product.name}
+                        busy={busy === 'save'}
                         onClick={() =>
                             send('/wishlist/toggle', { product_id: product.id })
                         }

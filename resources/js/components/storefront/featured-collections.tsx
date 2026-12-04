@@ -34,7 +34,7 @@ export default function FeaturedCollections() {
             <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                 <div className="mb-6 sm:mb-8">
                     <h2 className="mb-1 text-xl font-bold text-gray-900 sm:mb-2 sm:text-2xl">
-                        Why Choose ShopMate?
+                        Why Choose Aire?
                     </h2>
                     <p className="text-sm text-gray-600 sm:text-base">
                         We make shopping easy, safe, and convenient for

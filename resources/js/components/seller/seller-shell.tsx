@@ -17,6 +17,7 @@ import {
     Wallet,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { ClientOnly } from '@/components/supplier/kit';
 import SupplierShell from '@/components/supplier/supplier-shell';
 import type { SupplierNavGroup } from '@/components/supplier/supplier-shell';
 
@@ -202,8 +203,8 @@ export default function SellerShell({
             messagesId="messages"
             notificationsId="notifications"
         >
-            <Head title={`${title} — ShopMate`} />
-            {children}
+            <Head title={`${title} — Aire`} />
+            <ClientOnly>{children}</ClientOnly>
         </SupplierShell>
     );
 }

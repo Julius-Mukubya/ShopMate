@@ -1,4 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
+import Logo from '@/components/brand/logo';
 import {
     Bell,
     ChevronsLeft,
@@ -172,12 +173,13 @@ export default function SupplierShell<T extends string>({
                 href="/"
                 className={`flex items-center gap-3 px-5 py-3 ${rail ? 'justify-center px-0' : ''}`}
             >
-                <img src="/images/logo.svg" alt="" width={34} height={34} />
+                {rail ? (
+                    <Logo variant="mark" tone="light" height={30} />
+                ) : (
+                    <Logo variant="wordmark" tone="light" height={30} />
+                )}
                 {!rail && (
                     <span>
-                        <span className="block text-base leading-tight font-bold text-white">
-                            ShopMate
-                        </span>
                         <span className="text-xs text-sky-200">
                             Supplier Centre
                         </span>
@@ -528,7 +530,7 @@ export default function SupplierShell<T extends string>({
                     </div>
                 </header>
 
-                <main className="mx-auto max-w-[1400px] px-4 py-4 sm:px-6 sm:py-6">
+                <main className="mx-auto max-w-[1400px] px-3 py-3 sm:px-6 sm:py-6">
                     {children}
                 </main>
             </div>

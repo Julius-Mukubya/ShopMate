@@ -240,7 +240,7 @@ function StaffWorkspace(props: Props) {
                     : undefined
             }
         >
-            <Head title={`${props.workspace} workspace — ShopMate`} />
+            <Head title={`${props.workspace} workspace — Aire`} />
             <Errors errors={action.errors} />
 
             {section === 'Overview' && (

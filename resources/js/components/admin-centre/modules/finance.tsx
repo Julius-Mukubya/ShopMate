@@ -95,7 +95,7 @@ export function FinanceOverview({ live }: ModuleProps) {
         <div className="space-y-4">
             <PageIntro
                 title="Financial overview"
-                description="Money received from customers, money owed to sellers and brokers, and ShopMate’s earnings."
+                description="Money received from customers, money owed to sellers and brokers, and Aire’s earnings."
                 tag="mixed"
             />
 
@@ -159,7 +159,7 @@ export function FinanceOverview({ live }: ModuleProps) {
                     <MoneyItem
                         label="Platform earnings"
                         value={short(t.platformRevenue)}
-                        note="ShopMate’s charges only"
+                        note="Aire’s charges only"
                     />
                     <MoneyItem
                         label="Refunds"
@@ -350,7 +350,7 @@ export function FinanceOverview({ live }: ModuleProps) {
                                         amount: t.brokerEarnings,
                                     },
                                     {
-                                        label: 'ShopMate',
+                                        label: 'Aire',
                                         amount: t.platformRevenue,
                                     },
                                     {

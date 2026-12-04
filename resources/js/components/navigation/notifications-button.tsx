@@ -5,7 +5,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-/** ShopMate has no notifications yet, so there is no unread marker. */
+/** Aire has no notifications yet, so there is no unread marker. */
 export default function NotificationsButton() {
     return (
         <DropdownMenu>

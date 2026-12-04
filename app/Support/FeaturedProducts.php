@@ -30,7 +30,7 @@ final class FeaturedProducts
                 'reviews' => 1500,
                 'image' => 'https://images.unsplash.com/photo-1541643600914-78b084683601?w=900&h=900&fit=crop',
                 'icon' => '🧴',
-                'description' => 'A refined signature scent presented in a classic glass bottle. Explore this featured ShopMate pick.',
+                'description' => 'A refined signature scent presented in a classic glass bottle. Explore this featured Aire pick.',
                 'seller' => 'Élair Parfumerie',
             ],
             [
@@ -43,7 +43,7 @@ final class FeaturedProducts
                 'image' => 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=900&h=900&fit=crop',
                 'icon' => '🛋️',
                 'description' => 'A spacious, modern sectional designed to make a comfortable centerpiece for your living room.',
-                'seller' => 'ShopMate home collection',
+                'seller' => 'Aire home collection',
             ],
             [
                 'slug' => 'amber-silk-signature-scent',
@@ -67,7 +67,7 @@ final class FeaturedProducts
                 'image' => 'https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=900&h=900&fit=crop',
                 'icon' => '🍳',
                 'description' => 'A versatile cookware set for everyday meal preparation at home.',
-                'seller' => 'ShopMate home collection',
+                'seller' => 'Aire home collection',
             ],
             [
                 'slug' => 'maxicook-oven-pro-50l',
@@ -79,7 +79,7 @@ final class FeaturedProducts
                 'image' => 'https://images.unsplash.com/photo-1574269909862-7e1d70bb8078?w=900&h=900&fit=crop',
                 'icon' => '🍲',
                 'description' => 'A digital countertop oven with a roomy 50-litre capacity for home cooking.',
-                'seller' => 'ShopMate kitchen collection',
+                'seller' => 'Aire kitchen collection',
             ],
             [
                 'slug' => 'toastmate-classic-2-slice-toaster',
@@ -91,7 +91,7 @@ final class FeaturedProducts
                 'image' => 'https://images.unsplash.com/photo-1585659722983-3a675dabf23d?w=900&h=900&fit=crop',
                 'icon' => '🍞',
                 'description' => 'A compact two-slice toaster with simple controls for quick breakfasts.',
-                'seller' => 'ShopMate kitchen collection',
+                'seller' => 'Aire kitchen collection',
             ],
         ];
     }

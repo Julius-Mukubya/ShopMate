@@ -186,7 +186,7 @@ function buildTasks(live: ModuleProps['live']): Task[] {
             .map((row): Task => ({
                 id: `live-seller-${row.id}`,
                 queue: 'Verifications',
-                what: 'Asks to sell on ShopMate',
+                what: 'Asks to sell on Aire',
                 who: row.customer,
                 reference: `Case ${row.id}`,
                 since: null,
@@ -338,7 +338,7 @@ export function Overview({ live }: ModuleProps) {
     const tasks = useMemo(() => buildTasks(live), [live]);
     const { now, before } = useMemo(() => compare(range), [range]);
     const points = useMemo(() => series(range), [range]);
-    const first = live.actorName.split(' ')[0] || 'ShopMate';
+    const first = live.actorName.split(' ')[0] || 'Aire';
     const hour = new Date().getHours();
     const greeting =
         hour < 12

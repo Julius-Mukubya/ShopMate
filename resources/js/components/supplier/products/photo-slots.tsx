@@ -80,7 +80,7 @@ function AngleArt({ angle }: { angle: Angle }) {
                         height="44"
                         rx="6"
                         fill="#bfdbfe"
-                        stroke="#2563eb"
+                        stroke="#082763"
                         strokeWidth="2"
                     />
                     <text
@@ -123,7 +123,7 @@ function AngleArt({ angle }: { angle: Angle }) {
                         height="30"
                         rx="4"
                         fill="#bfdbfe"
-                        stroke="#2563eb"
+                        stroke="#082763"
                         strokeWidth="2"
                     />
                     <g
@@ -141,7 +141,7 @@ function AngleArt({ angle }: { angle: Angle }) {
                     </g>
                     <path
                         d={angle === 'top' ? 'M60 30 V44' : 'M60 90 V82'}
-                        stroke="#0ea5e9"
+                        stroke="#009afa"
                         strokeWidth="2"
                     />
                     <text

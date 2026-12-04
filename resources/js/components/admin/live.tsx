@@ -304,7 +304,7 @@ export function PlatformSettings({ settings }: { settings: LiveSettings }) {
         <form onSubmit={save} className={`${card} max-w-2xl p-5 sm:p-6`}>
             <h2 className="font-bold">Marketplace settings</h2>
             <p className="text-sm text-muted-ink">
-                These apply to every shop on ShopMate.
+                These apply to every shop on Aire.
             </p>
             <div className="mt-5 grid gap-5 sm:grid-cols-2">
                 {fields.map(([field, text, type, hint]) => (

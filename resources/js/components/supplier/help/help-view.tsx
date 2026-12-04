@@ -49,7 +49,7 @@ export default function HelpView() {
                     [
                         MessageCircle,
                         'Ask support',
-                        'Chat with the ShopMate team',
+                        'Chat with the Aire team',
                         '/help',
                     ],
                     [

@@ -285,7 +285,7 @@ export default function AdminCentre({ live }: { live: AdminProps }) {
         <CentreContext.Provider
             value={{ go, section: place.section, record: place.record }}
         >
-            <Head title="Super Admin Centre — ShopMate" />
+            <Head title="Super Admin Centre — Aire" />
             <AdminShell
                 badges={badges}
                 recordLabel={

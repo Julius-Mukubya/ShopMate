@@ -692,7 +692,7 @@ export const tickets: Ticket[] = ticketRows.map(
                           {
                               at: ago(Math.max(days - 1, 0), 14),
                               text: 'Thanks for writing. We are looking into it and will update you here.',
-                              by: 'ShopMate support',
+                              by: 'Aire support',
                           },
                       ]
                     : []),
@@ -701,7 +701,7 @@ export const tickets: Ticket[] = ticketRows.map(
                           {
                               at: ago(Math.max(days - 2, 0), 10),
                               text: 'This is now sorted. Reply if anything is still wrong.',
-                              by: 'ShopMate support',
+                              by: 'Aire support',
                           },
                       ]
                     : []),
@@ -822,7 +822,7 @@ export const moderationCases: ModerationCase[] = [
     {
         kind: 'User profile',
         target: { section: 'users', id: 'USR-1117', label: 'Profile name' },
-        reason: 'Impersonating ShopMate support in the display name',
+        reason: 'Impersonating Aire support in the display name',
         accountId: 'USR-1117',
         reports: 2,
         previous: 0,
@@ -1410,7 +1410,7 @@ export const templates: Template[] = [
         'Account registration',
         'Email',
         'Everyone',
-        'Welcome to ShopMate, {name}. Start shopping from local shops.',
+        'Welcome to Aire, {name}. Start shopping from local shops.',
         ['name'],
     ],
     [
@@ -2199,7 +2199,7 @@ export const featureFlags = [
     {
         name: 'Supplier registration',
         live: true,
-        note: 'Works today through “Sell on ShopMate”.',
+        note: 'Works today through “Sell on Aire”.',
     },
     {
         name: 'Broker registration',

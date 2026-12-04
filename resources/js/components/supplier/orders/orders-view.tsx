@@ -15,7 +15,6 @@ import {
     CopyButton,
     dateTime,
     EmptyPanel,
-    Metric,
     MoreButton,
     Panel,
     SearchField,
@@ -238,52 +237,36 @@ export default function SampleOrders({
 
     return (
         <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div
+                role="group"
+                aria-label="Filter by status"
+                className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:px-0"
+            >
                 {cards.map((entry) => (
-                    <Metric
+                    <button
                         key={entry.id}
-                        icon={entry.icon}
-                        tone={entry.tone}
-                        label={entry.label}
-                        value={entry.value}
-                        onClick={() =>
-                            set(
-                                'status',
-                                filters.status === entry.id ? 'all' : entry.id,
-                            )
-                        }
+                        type="button"
+                        aria-pressed={filters.status === entry.id}
+                        onClick={() => set('status', entry.id)}
+                        className={`flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors ${
+                            filters.status === entry.id
+                                ? 'border-brand bg-brand text-white'
+                                : 'border-line bg-white hover:bg-page'
+                        }`}
                     >
-                        {filters.status === entry.id && entry.id !== 'all' && (
-                            <span className="text-xs font-semibold text-brand">
-                                Filtered
-                            </span>
-                        )}
-                    </Metric>
+                        <entry.icon aria-hidden="true" className="h-4 w-4" />
+                        {entry.label}
+                        <span
+                            className={`rounded-full px-1.5 text-xs font-bold ${filters.status === entry.id ? 'bg-white/20' : entry.value > 0 && entry.id === 'attention' ? 'bg-red-50 text-red-700' : 'bg-page'}`}
+                        >
+                            {entry.value}
+                        </span>
+                    </button>
                 ))}
             </div>
 
             <Panel>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                    <SelectField
-                        label="Status"
-                        value={filters.status}
-                        onChange={(value) =>
-                            set('status', value as Filters['status'])
-                        }
-                        options={[
-                            { value: 'all', label: 'All statuses' },
-                            { value: 'new', label: 'New' },
-                            {
-                                value: 'processing',
-                                label: 'Awaiting processing',
-                            },
-                            { value: 'ready', label: 'Ready for dispatch' },
-                            { value: 'in_transit', label: 'In transit' },
-                            { value: 'delivered', label: 'Delivered' },
-                            { value: 'cancelled', label: 'Cancelled' },
-                            { value: 'attention', label: 'Needs attention' },
-                        ]}
-                    />
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <SelectField
                         label="Date"
                         value={filters.date}
@@ -467,25 +450,33 @@ export default function SampleOrders({
                         {more.visible.map((order) => (
                             <li
                                 key={order.number}
-                                className="rounded-2xl border border-line bg-white p-4"
+                                onClick={() => onSelect(order.number)}
+                                className="cursor-pointer rounded-2xl border border-line bg-white p-3 active:bg-page sm:p-4"
                             >
                                 <div className="flex items-start justify-between gap-2">
                                     <div className="min-w-0">
                                         <div className="flex items-center gap-1">
                                             <button
                                                 type="button"
-                                                onClick={() =>
-                                                    onSelect(order.number)
-                                                }
+                                                onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    onSelect(order.number);
+                                                }}
                                                 className="min-h-8 text-left text-sm font-bold break-all text-brand"
                                             >
                                                 {order.number}
                                             </button>
-                                            <CopyButton
-                                                text={order.number}
-                                                label="Copy order number"
-                                                iconOnly
-                                            />
+                                            <span
+                                                onClick={(event) =>
+                                                    event.stopPropagation()
+                                                }
+                                            >
+                                                <CopyButton
+                                                    text={order.number}
+                                                    label="Copy order number"
+                                                    iconOnly
+                                                />
+                                            </span>
                                         </div>
                                         <p className="text-xs text-muted-ink">
                                             {dateTime.format(createdOf(order))}
@@ -506,13 +497,6 @@ export default function SampleOrders({
                                     <PaymentBadge status={order.payment} />
                                     <ChannelBadge order={order} />
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={() => onSelect(order.number)}
-                                    className="mt-2 flex min-h-11 w-full items-center justify-center rounded-lg border border-line text-sm font-semibold text-brand"
-                                >
-                                    View order
-                                </button>
                             </li>
                         ))}
                     </ul>

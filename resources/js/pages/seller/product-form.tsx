@@ -270,7 +270,7 @@ export default function ProductForm({
             <path
                 d="M30 40 L90 40 L120 20 L60 20 Z"
                 fill="#dbeafe"
-                stroke="#2563eb"
+                stroke="#082763"
                 strokeWidth="1.5"
             />
             <rect
@@ -279,13 +279,13 @@ export default function ProductForm({
                 width="60"
                 height="50"
                 fill="#bfdbfe"
-                stroke="#2563eb"
+                stroke="#082763"
                 strokeWidth="1.5"
             />
             <path
                 d="M90 40 L120 20 L120 70 L90 90 Z"
                 fill="#93c5fd"
-                stroke="#2563eb"
+                stroke="#082763"
                 strokeWidth="1.5"
             />
             <text
@@ -316,7 +316,7 @@ export default function ProductForm({
                 <div className="grid gap-5 lg:grid-cols-[13rem_minmax(0,1fr)]">
                     <nav
                         aria-label="Product sections"
-                        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:sticky lg:top-20 lg:mx-0 lg:block lg:space-y-1 lg:self-start lg:overflow-visible lg:px-0"
+                        className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 lg:sticky lg:top-20 lg:mx-0 lg:block lg:space-y-1 lg:self-start lg:overflow-visible lg:px-0"
                     >
                         {sections.map(([id, text]) => (
                             <a
@@ -1112,7 +1112,7 @@ export default function ProductForm({
                             them.
                         </p>
                         <Errors errors={form.errors} />
-                        <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-t border-line bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border">
+                        <div className="sticky bottom-0 z-10 -mx-3 flex flex-wrap items-center gap-2 border-t border-line bg-white/95 px-3 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border">
                             <button
                                 disabled={form.processing}
                                 className={primaryButton}

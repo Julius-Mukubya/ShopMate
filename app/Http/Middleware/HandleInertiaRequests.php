@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\CartItem;
 use App\Models\WishlistItem;
 use App\Services\CartService;
+use App\Support\Catalog;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -52,6 +53,11 @@ class HandleInertiaRequests extends Middleware
             'wishlistCount' => $user !== null
                 ? WishlistItem::query()->where('user_id', $user->id)->count()
                 : 0,
+            // The category list for the header's Categories menu (from config, no query).
+            'categoryMenu' => fn (): array => array_map(
+                fn (array $category): array => ['id' => $category['id'], 'name' => $category['name'], 'subcategories' => $category['subcategories']],
+                Catalog::categories(),
+            ),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

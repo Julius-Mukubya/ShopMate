@@ -244,7 +244,7 @@ export function Notifications() {
                             />
                             <p className="mt-2 text-sm text-muted-ink">
                                 {channelReady[channel]
-                                    ? 'Shown inside ShopMate.'
+                                    ? 'Shown inside Aire.'
                                     : 'Needs a provider and approval before it is set up.'}
                             </p>
                         </Block>

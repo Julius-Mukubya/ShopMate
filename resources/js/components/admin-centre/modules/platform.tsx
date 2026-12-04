@@ -1029,7 +1029,7 @@ export function Settings({ live, record }: ModuleProps) {
                                     <div className="grid gap-4 md:grid-cols-2">
                                         <Field
                                             label="Marketplace name"
-                                            value="ShopMate"
+                                            value="Aire"
                                         />
                                         <Field
                                             label="Support email"

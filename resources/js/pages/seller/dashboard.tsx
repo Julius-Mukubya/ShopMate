@@ -448,16 +448,18 @@ export default function SellerDashboard(props: Props) {
                         />
                     ) : (
                         <>
-                            <Chips
-                                value={filter}
-                                onChange={setFilter}
-                                options={orderFilters.map((option) => ({
-                                    ...option,
-                                    count: orders.filter((order) =>
-                                        inFilter(order, option.value),
-                                    ).length,
-                                }))}
-                            />
+                            <div className="overflow-x-clip">
+                                <Chips
+                                    value={filter}
+                                    onChange={setFilter}
+                                    options={orderFilters.map((option) => ({
+                                        ...option,
+                                        count: orders.filter((order) =>
+                                            inFilter(order, option.value),
+                                        ).length,
+                                    }))}
+                                />
+                            </div>
                             {orders.filter((order) => inFilter(order, filter))
                                 .length === 0 ? (
                                 <EmptyState

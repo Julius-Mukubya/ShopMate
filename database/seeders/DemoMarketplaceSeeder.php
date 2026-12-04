@@ -169,7 +169,7 @@ class DemoMarketplaceSeeder extends Seeder
         }
 
         $customers = [
-            $this->user('customer@shopmate.ug', 'ShopMate Customer', UserRole::Customer),
+            $this->user('customer@shopmate.ug', 'Aire Customer', UserRole::Customer),
             $this->user('demo.amina@shopmate.ug', 'Amina Nakato', UserRole::Customer),
             $this->user('demo.okello@shopmate.ug', 'David Okello', UserRole::Customer),
         ];
@@ -203,7 +203,7 @@ class DemoMarketplaceSeeder extends Seeder
         $this->product($sellers['demo.home'], 900, 'Handwoven Floor Mat', 'home-living', 'Decor', 60000, 10, [], ProductStatus::PendingReview);
 
         $brokers = [
-            $this->user('broker@shopmate.ug', 'ShopMate Broker', UserRole::Broker),
+            $this->user('broker@shopmate.ug', 'Aire Broker', UserRole::Broker),
             $this->user('demo.broker@shopmate.ug', 'Sarah\'s Online Deals', UserRole::Broker),
         ];
 
