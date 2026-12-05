@@ -30,7 +30,7 @@ const faqs = [
     {
         category: 'Brokers',
         question: 'How do I become a broker on Aire?',
-        answer: 'Visit the Become a Broker page, pick verified suppliers whose products you want to promote, and apply. Once approved, you add your own markup within the supplier limit and earn it on each sale.',
+        answer: 'Open Become a Broker, sign in and send your request. Our team approves brokers. Once you are approved, ask the verified suppliers whose products you want to promote for permission to resell. An account can be a supplier or a broker, not both. Once approved, you add your own markup within the supplier limit and earn it on each sale.',
     },
     {
         category: 'Sellers',
@@ -61,7 +61,7 @@ const quickLinks = [
         title: 'Become a Broker',
         description:
             'Partner with verified suppliers and earn from your markup.',
-        href: '/suppliers',
+        href: '/become-broker',
         icon: Users,
     },
     {

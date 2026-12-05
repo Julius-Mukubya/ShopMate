@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     ChevronRight,
     ClipboardList,
+    Handshake,
     Heart,
     LayoutDashboard,
     Package,
@@ -9,15 +10,13 @@ import {
     Settings,
     Shield,
     ShoppingCart,
+    Store,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import BrokerCentreLayout from '@/components/broker/centre-layout';
-import { useAccount } from '@/components/navigation/account-links';
 import SellerShell from '@/components/seller/seller-shell';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import SettingsTabs from '@/components/supplier/settings/settings-tabs';
 import type { SettingsTab } from '@/components/supplier/settings/settings-tabs';
-import type { WorkspaceContext } from '@/types/workspace';
 
 type NavItem = {
     label: string;
@@ -38,14 +37,15 @@ export default function AccountSidebarLayout({
     children,
 }: Props) {
     const page = usePage<{
+        auth?: { user?: { role?: string } | null };
+        cartCount?: number;
         wishlistCount?: number;
-        workspaceContext?: WorkspaceContext | null;
     }>();
-    const { user, cartCount, brokerLink, canBroker } = useAccount();
     const currentPath = page.url.split('?')[0];
+    const role = page.props.auth?.user?.role;
+    const cartCount = page.props.cartCount ?? 0;
     const wishlistCount = page.props.wishlistCount ?? 0;
-    const hasWorkspace =
-        user?.role && user.role !== 'customer' && user.role !== 'broker';
+    const hasWorkspace = role && role !== 'customer';
 
     const myAccountItems: NavItem[] = [
         {
@@ -89,11 +89,20 @@ export default function AccountSidebarLayout({
             href: '/requests',
             icon: <ClipboardList className="h-4 w-4 shrink-0" />,
         },
-        {
-            label: brokerLink.label,
-            href: brokerLink.href,
-            icon: <brokerLink.icon className="h-4 w-4 shrink-0" />,
-        },
+        ...(!hasWorkspace
+            ? [
+                  {
+                      label: 'Sell on Aire',
+                      href: '/sell',
+                      icon: <Store className="h-4 w-4 shrink-0" />,
+                  },
+                  {
+                      label: 'Become a Broker',
+                      href: '/become-broker',
+                      icon: <Handshake className="h-4 w-4 shrink-0" />,
+                  },
+              ]
+            : []),
         ...(hasWorkspace
             ? [
                   {
@@ -104,35 +113,6 @@ export default function AccountSidebarLayout({
               ]
             : []),
     ];
-
-    if (canBroker && page.component.startsWith('settings/')) {
-        return (
-            <BrokerCentreLayout section="settings" title={breadcrumbLabel}>
-                <nav
-                    className="mb-4 flex flex-wrap gap-2"
-                    aria-label="Broker account settings"
-                >
-                    {[
-                        { label: 'Profile', href: '/settings/profile' },
-                        { label: 'Security', href: '/settings/security' },
-                        { label: 'Appearance', href: '/settings/appearance' },
-                    ].map((item) => (
-                        <Link
-                            key={item.href}
-                            href={item.href}
-                            aria-current={
-                                currentPath === item.href ? 'page' : undefined
-                            }
-                            className="inline-flex min-h-11 items-center rounded-xl border border-line bg-white px-4 text-sm font-semibold hover:bg-sky-50 aria-[current=page]:border-sky-300 aria-[current=page]:bg-sky-50"
-                        >
-                            {item.label}
-                        </Link>
-                    ))}
-                </nav>
-                <div className="max-w-3xl">{children}</div>
-            </BrokerCentreLayout>
-        );
-    }
 
     const renderGroup = (heading: string, items: NavItem[]) => (
         <div>
@@ -189,10 +169,7 @@ export default function AccountSidebarLayout({
     const allNavItems = [...myAccountItems, ...tradingItems];
 
     // Sellers keep their own sidebar and top bar while they change settings.
-    const canSell =
-        page.props.workspaceContext?.canSell ??
-        (user?.role === 'seller' || user?.can_sell === true);
-    if (canSell && currentPath.startsWith('/settings/')) {
+    if (role === 'seller' && currentPath.startsWith('/settings/')) {
         const active: SettingsTab = currentPath.startsWith('/settings/security')
             ? 'security'
             : currentPath.startsWith('/settings/appearance')

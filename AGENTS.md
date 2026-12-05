@@ -22,7 +22,8 @@ composer ci:check
 ```
 
 - `npx vp check --fix` formats and lints the frontend and all Markdown, then fixes what it can. It changes files, so run it first and review what it changed.
-- `composer ci:check` is exactly what GitHub runs. It checks formatting and lint (`npm run check`), TypeScript (`npm run types:check`), then Pint, PHPStan and the PHPUnit suite.
+- `composer ci:check` is what GitHub's `ci` job runs. It checks formatting and lint (`npm run check`), TypeScript (`npm run types:check`), then Pint, PHPStan and the PHPUnit suite on SQLite.
+- GitHub also runs a second job, `mariadb`, which runs every migration and the whole PHPUnit suite on **MariaDB 11.4**, the production database. Both jobs must pass, and a deployment is refused unless they do. SQLite accepts things MariaDB rejects, such as names over 64 characters, so passing `composer ci:check` alone does not prove a migration works in production.
 - Fix every failure at its cause. Then run `composer ci:check` again until it passes.
 - Do not commit or push anything that you know fails these checks.
 
@@ -31,7 +32,14 @@ composer ci:check
 - Do not say a task is complete, or that it "passes CI", unless you ran both commands and they passed in this working copy after your last edit.
 - If you could not run a check (missing PHP 8.4, no network, no disk space, a tool that will not start), say exactly which check, why, and that the change has **not** passed CI. Do not imply that it has.
 - Quote the real result: the number of tests passed and skipped, and the PHPStan result.
-- Local success does not replace GitHub. When you push, report the GitHub result for the commit, or say that you have not seen it.
+- Local success does not replace GitHub. When you push, report the GitHub result for the commit (both the `ci` and the `mariadb` job), or say that you have not seen it.
+
+### Migrations and the database
+
+- Any new or changed migration, and any change that depends on the database (raw SQL, JSON queries, indexes, constraints, column types), must also pass on MariaDB 11.4. Run it locally if you can (see "Running the tests on MariaDB" in the README), otherwise say that you could not, and wait for the `mariadb` job on GitHub before you call the work done.
+- Keep every table, column, index and foreign key name within 64 characters, and give long indexes an explicit short name. `MigrationIdentifierLengthTest` checks this on SQLite.
+- Write a migration so that it can run again over a half-finished earlier attempt when that is cheap (`Schema::hasTable`, `Schema::hasIndex`). MariaDB cannot undo a failed schema change.
+- Never weaken or remove the `mariadb` job, and do not mark it as allowed to fail.
 
 ### Environment notes
 

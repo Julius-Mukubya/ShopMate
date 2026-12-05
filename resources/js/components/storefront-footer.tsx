@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import Logo from '@/components/brand/logo';
 import {
     ArrowUp,
@@ -16,7 +16,10 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useAccount } from '@/components/navigation/account-links';
+import {
+    canStartSelling,
+    useAccount,
+} from '@/components/navigation/account-links';
 import MobileBottomNavigation from '@/components/navigation/mobile-bottom-navigation';
 import {
     contact,
@@ -107,8 +110,7 @@ export default function StorefrontFooter({
 }: {
     hasMobileActions?: boolean;
 }) {
-    const { user, sellHref, canBroker, brokerLink } = useAccount();
-    const isSellPage = usePage().component === 'marketplace/sell';
+    const { user, sellHref } = useAccount();
     const live = !contact.placeholder;
     const digits = (value: string) => value.replace(/\D/g, '');
 
@@ -134,8 +136,12 @@ export default function StorefrontFooter({
         {
             title: 'Sell',
             links: [
-                { label: 'Sell on Aire', href: sellHref },
-                ...(!isSellPage || canBroker ? [brokerLink] : []),
+                ...(canStartSelling(user)
+                    ? [
+                          { label: 'Sell on Aire', href: sellHref },
+                          { label: 'Become a broker', href: '/become-broker' },
+                      ]
+                    : []),
                 {
                     label: 'Seller agreement',
                     href: support('Seller agreement'),

@@ -1,6 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
 import Logo from '@/components/brand/logo';
-import { ChevronDown, Download, LogOut, ShoppingCart } from 'lucide-react';
+import {
+    ChevronDown,
+    Download,
+    LogOut,
+    ShoppingCart,
+    User,
+} from 'lucide-react';
 import {
     useAccount,
     useAccountLinks,
@@ -44,7 +50,11 @@ function AccountMenu() {
                 >
                     <Avatar className="h-8 w-8">
                         <AvatarFallback className="bg-brand-soft text-xs font-semibold text-brand-hover">
-                            {user ? initials(user.name) : '?'}
+                            {user ? (
+                                initials(user.name)
+                            ) : (
+                                <User aria-hidden="true" className="h-4 w-4" />
+                            )}
                         </AvatarFallback>
                     </Avatar>
                     <span className="hidden lg:block">
@@ -133,7 +143,6 @@ export default function DesktopHeader({
     const cartOpen = useMiniCart();
     const install = useInstallApp();
     const path = usePage().url.split(/[?#]/)[0];
-    const isCartPage = path.replace(/\/+$/, '') === '/cart';
 
     return (
         <header className="sticky top-0 z-40 hidden border-b border-line bg-white md:block">
@@ -169,8 +178,7 @@ export default function DesktopHeader({
                     <AccountMenu />
                 </div>
             </div>
-            {!isCartPage && (
-                <div className="border-t border-line">
+            <div className="border-t border-line">
                 <nav
                     aria-label="Shopping"
                     className="mx-auto flex h-11 max-w-[1440px] items-center gap-1 px-4 text-sm font-medium lg:px-6"
@@ -199,7 +207,7 @@ export default function DesktopHeader({
                                     aria-hidden="true"
                                     className="h-4 w-4"
                                 />
-                                Install app
+                                Install Aire
                             </button>
                         )}
                         <Link
@@ -216,8 +224,7 @@ export default function DesktopHeader({
                         </Link>
                     </div>
                 </nav>
-                </div>
-            )}
+            </div>
         </header>
     );
 }

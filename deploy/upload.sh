@@ -17,6 +17,8 @@ PHP_BIN="${PHP_BIN:-/usr/bin/php8.4}"
 RUN_NUMBER="${RUN_NUMBER:-0}"
 RUN_ID="${RUN_ID:-manual-$(date -u +%Y%m%d%H%M%S)}"
 FORCE="${FORCE:-0}"
+# Recovery only: lets a deployment start while the site is in maintenance mode.
+ALLOW_MAINTENANCE="${ALLOW_MAINTENANCE:-0}"
 MIN_FREE_MB="${MIN_FREE_MB:-300}"
 TMP_MB="${TMP_MB:-100}"
 ALLOW_OUTDATED="${ALLOW_OUTDATED:-0}"
@@ -108,5 +110,5 @@ rsync -rlz --checksum --chmod=D755,F644 --link-dest="$APP_DIR" \
 # Uploading takes time, so check once more before going live.
 require_latest
 
-remote "$SETTINGS RELEASE_SHA='$RELEASE_SHA' RUN_NUMBER='$RUN_NUMBER' FORCE='$FORCE' \
+remote "$SETTINGS RELEASE_SHA='$RELEASE_SHA' RUN_NUMBER='$RUN_NUMBER' FORCE='$FORCE' ALLOW_MAINTENANCE='$ALLOW_MAINTENANCE' \
     MIN_FREE_MB='$MIN_FREE_MB' TMP_MB='$TMP_MB' bash '$STAGE/deploy/remote.sh' deploy '$STAGE'"

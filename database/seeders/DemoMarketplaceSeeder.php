@@ -207,22 +207,9 @@ class DemoMarketplaceSeeder extends Seeder
             $this->user('demo.broker@shopmate.ug', 'Sarah\'s Online Deals', UserRole::Broker),
         ];
 
-        // A trader who both sells and brokers from one account.
-        $hybrid = $this->user('demo.hybrid@shopmate.ug', 'Peter Traders', UserRole::Seller);
-        $hybrid->forceFill(['can_broker' => true])->save();
-        SellerProfile::query()->firstOrCreate(['user_id' => $hybrid->id], [
-            'business_name' => 'Peter Traders',
-            'category' => 'hobbies',
-            'location' => 'Mukono',
-            'description' => 'Sells own products and resells for others. Demonstration shop.',
-        ]);
-        $this->product($hybrid, 901, 'Acoustic Guitar', 'hobbies', 'Music', 240000, 3);
-        $brokers[] = $hybrid;
-
         $pairs = [
             [$brokers[0], $sellers['demo.fashion'], 12], [$brokers[0], $sellers['demo.electronics'], 8],
             [$brokers[1], $sellers['demo.electronics'], 10], [$brokers[1], $sellers['demo.farm'], 15],
-            [$hybrid, $sellers['demo.foods'], 10],
         ];
 
         foreach ($pairs as [$broker, $seller, $markup]) {

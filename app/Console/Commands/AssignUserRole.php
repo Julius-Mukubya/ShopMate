@@ -30,6 +30,24 @@ class AssignUserRole extends Command
             return self::FAILURE;
         }
 
+        // Supplier and broker are separate paths. Turning one into the other
+        // is not supported yet, and an account with conflicting marks must be
+        // looked at first (see shopmate:audit-roles).
+        $business = [UserRole::Seller, UserRole::Broker];
+        $current = $user->businessRole();
+
+        if (in_array($role, $business, true)
+            && ($user->hasConflictingBusinessRoles()
+                || ($current !== null && $current !== $role)
+                || ($user->role !== UserRole::Customer && ! in_array($user->role, $business, true)))) {
+            $this->error(
+                "{$user->email} cannot become a {$role->label()}: it is already ".
+                ($current?->label() ?? $user->role->label()).' (or has conflicting roles). Role conversion is not supported yet.'
+            );
+
+            return self::FAILURE;
+        }
+
         $user->role = $role;
         $user->save();
 

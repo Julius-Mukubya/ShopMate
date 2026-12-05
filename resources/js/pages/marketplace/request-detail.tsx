@@ -1,7 +1,5 @@
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import BrokerCentreLayout from '@/components/broker/centre-layout';
-import { useAccount } from '@/components/navigation/account-links';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import { buttonClass, Errors, inputClass, label, money } from '@/lib/shop';
 import { categoryPhoto } from '@/lib/category-photos';
@@ -24,12 +22,15 @@ type Props = {
 
 export default function RequestDetailPage({ dbRequest }: Props) {
     const banner = categoryPhoto(dbRequest.categoryId, 'wide');
-    const { user, canBroker } = useAccount();
-    const { url } = usePage();
-    const brokerMode =
-        canBroker &&
-        new URL(url, 'https://shopmate.local').searchParams.get('workspace') ===
-            'broker';
+    const page = usePage<{
+        auth?: {
+            user?: {
+                id: number;
+                role?: string;
+            } | null;
+        };
+    }>();
+    const user = page.props.auth?.user;
     const form = useForm({
         unit_price: '',
         delivery_estimate: '2-3 days',
@@ -38,9 +39,7 @@ export default function RequestDetailPage({ dbRequest }: Props) {
     const accept = useForm({});
     const closed = ['accepted', 'closed'].includes(dbRequest.status);
     const canOffer =
-        !closed &&
-        user &&
-        (user.role === 'seller' || user.can_sell || canBroker);
+        !closed && user && (user.role === 'seller' || user.role === 'broker');
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -50,18 +49,10 @@ export default function RequestDetailPage({ dbRequest }: Props) {
         });
     };
 
-    const content = (
-        <>
+    return (
+        <StorefrontPageLayout>
             <Head title={`${dbRequest.title} — Aire`} />
             <div className="mx-auto max-w-3xl space-y-4 px-4 py-5">
-                {brokerMode && (
-                    <Link
-                        className={buttonClass}
-                        href="/requests?workspace=broker"
-                    >
-                        Back to buyer requests
-                    </Link>
-                )}
                 <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
                     {banner && (
                         // The category's photo; buyers do not add pictures.
@@ -102,14 +93,6 @@ export default function RequestDetailPage({ dbRequest }: Props) {
                         <h2 className="font-bold text-gray-900">
                             Send an offer
                         </h2>
-                        {brokerMode && (
-                            <p className="text-sm text-slate-600">
-                                Before you send an offer, confirm that an
-                                approved supplier has the quantity available and
-                                agree on delivery. Only quote an amount you can
-                                honour.
-                            </p>
-                        )}
                         <label className="block text-sm">
                             Price per item (UGX)
                             <input
@@ -209,13 +192,6 @@ export default function RequestDetailPage({ dbRequest }: Props) {
                     )}
                 </section>
             </div>
-        </>
-    );
-    return brokerMode ? (
-        <BrokerCentreLayout section="requests" title="Buyer request">
-            {content}
-        </BrokerCentreLayout>
-    ) : (
-        <StorefrontPageLayout>{content}</StorefrontPageLayout>
+        </StorefrontPageLayout>
     );
 }

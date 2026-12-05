@@ -14,7 +14,7 @@ import { useState } from 'react';
 import {
     useAccount,
     useAccountLinks,
-    useInstallApp,
+    useInstallOffer,
 } from '@/components/navigation/account-links';
 import { CountBadge } from '@/components/navigation/mobile-header';
 import {
@@ -62,7 +62,7 @@ export default function MobileBottomNavigation() {
     const path = usePage().url.split(/[?#]/)[0];
     const { user, cartCount } = useAccount();
     const { main, more } = useAccountLinks();
-    const install = useInstallApp();
+    const { mode: installMode, install } = useInstallOffer();
     const [open, setOpen] = useState(false);
     const inAccount = ['/settings', '/orders', '/wishlist'].some((prefix) =>
         path.startsWith(prefix),
@@ -157,7 +157,7 @@ export default function MobileBottomNavigation() {
                                 </li>
                             ),
                         )}
-                        {install && (
+                        {installMode === 'prompt' && (
                             <li>
                                 <button
                                     type="button"
@@ -168,7 +168,7 @@ export default function MobileBottomNavigation() {
                                         aria-hidden="true"
                                         className="h-5 w-5 text-brand"
                                     />
-                                    Install app
+                                    Install Aire app
                                 </button>
                             </li>
                         )}

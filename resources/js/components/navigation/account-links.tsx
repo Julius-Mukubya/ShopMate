@@ -1,8 +1,8 @@
 import { usePage } from '@inertiajs/react';
 import {
     ClipboardList,
-    Handshake,
     Heart,
+    Handshake,
     HelpCircle,
     LayoutDashboard,
     Package,
@@ -15,33 +15,45 @@ import type { LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { hasBrokerCapability } from '@/lib/broker';
 import type { User } from '@/types';
-import type { WorkspaceContext } from '@/types/workspace';
+
+export type AccountUser = User & { role?: string };
 
 type AccountLink = { label: string; href: string; icon: LucideIcon };
 
+/** Guests and customers may start selling; suppliers and brokers already do. */
+export function canStartSelling(user: AccountUser | null): boolean {
+    return !user || user.role === 'customer';
+}
+
 export function useAccount() {
-    const { auth, cartCount = 0, workspaceContext } = usePage<{
-        auth?: { user?: User | null };
+    const { auth, cartCount = 0 } = usePage<{
+        auth?: { user?: AccountUser | null };
         cartCount?: number;
-        workspaceContext?: WorkspaceContext | null;
     }>().props;
     const user = auth?.user ?? null;
-    const canBroker = hasBrokerCapability(user);
+    // Staging grants one business role at a time. Treat stale conflicting flags
+    // as unresolved until support assigns the account's business role.
     const canSell =
-        workspaceContext?.canSell ??
-        (user?.role === 'seller' || user?.can_sell === true);
+        user?.role === 'seller' ||
+        (user?.can_sell === true && user.can_broker !== true);
+    const canBroker =
+        user?.role === 'broker' ||
+        (hasBrokerCapability(user) && user?.can_sell !== true);
+    const brokerLink = canBroker
+        ? {
+              label: 'Broker Workspace',
+              href: '/broker/dashboard',
+              icon: Handshake,
+          }
+        : { label: 'Become a broker', href: '/become-broker', icon: Handshake };
 
     return {
         user,
         cartCount,
-        canBroker,
-        canSell,
-        brokerLink: {
-            label: canBroker ? 'Broker Workspace' : 'Become a broker',
-            href: canBroker ? '/broker/dashboard' : '/suppliers',
-            icon: Handshake,
-        },
         sellHref: '/sell',
+        canSell,
+        canBroker,
+        brokerLink,
     };
 }
 
@@ -50,10 +62,18 @@ export function useAccountLinks(): {
     main: AccountLink[];
     more: AccountLink[];
 } {
-    const { user, sellHref, canBroker, canSell, brokerLink } = useAccount();
+    const { user, sellHref, canBroker, brokerLink } = useAccount();
+    // Suppliers and brokers already have their own workspace; the way in is
+    // for guests and customers.
     const more: AccountLink[] = [
-        { label: 'Sell on Aire', href: sellHref, icon: Store },
-        ...(!canBroker ? [brokerLink] : []),
+        ...(!canBroker && canStartSelling(user)
+            ? [
+                  { label: 'Sell on Aire', href: sellHref, icon: Store },
+                  brokerLink,
+              ]
+            : canBroker
+              ? [brokerLink]
+              : []),
         { label: 'Help centre', href: '/help', icon: HelpCircle },
     ];
 
@@ -62,10 +82,6 @@ export function useAccountLinks(): {
     }
 
     const main: AccountLink[] = [
-        ...(canSell
-            ? [{ label: 'Seller Centre', href: '/seller/products', icon: Store }]
-            : []),
-        ...(canBroker ? [brokerLink] : []),
         { label: 'My orders', href: '/orders', icon: Package },
         { label: 'Saved items', href: '/wishlist', icon: Heart },
         { label: 'Product requests', href: '/requests', icon: ClipboardList },
@@ -82,12 +98,9 @@ export function useAccountLinks(): {
         { label: 'Appearance', href: '/settings/appearance', icon: Palette },
     ];
 
-    if (
-        user.role &&
-        ['superadmin', 'operations', 'support', 'finance'].includes(user.role)
-    ) {
+    if (user.role && user.role !== 'customer') {
         main.unshift({
-            label: 'Admin workspace',
+            label: 'Open workspace',
             href: '/dashboard',
             icon: LayoutDashboard,
         });
@@ -143,4 +156,43 @@ export function useInstallApp(): (() => Promise<void>) | null {
             setAvailable(false);
         }
     };
+}
+
+/** True when Aire is already running as an installed app. */
+function isInstalled() {
+    return (
+        window.matchMedia('(display-mode: standalone)').matches ||
+        (navigator as Navigator & { standalone?: boolean }).standalone === true
+    );
+}
+
+/** iPhones and iPads cannot be asked; the shopper adds it from Safari's Share menu. */
+function isIos() {
+    return (
+        /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    );
+}
+
+/**
+ * How this device can get the Aire app, or null when it cannot or already has
+ * it: "prompt" (the browser shows its own install box) or "ios" (show the
+ * Share-menu steps).
+ */
+export function useInstallOffer(): {
+    mode: 'prompt' | 'ios' | null;
+    install: () => Promise<void>;
+} {
+    const install = useInstallApp();
+    const [ios, setIos] = useState(false);
+
+    useEffect(() => {
+        setIos(isIos() && !isInstalled());
+    }, []);
+
+    if (install) {
+        return { mode: 'prompt', install };
+    }
+
+    return { mode: ios ? 'ios' : null, install: async () => {} };
 }

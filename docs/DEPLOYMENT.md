@@ -17,10 +17,12 @@ The server needs no Node.js, Composer or Docker. It needs `rsync`, `flock`, `cur
 
 Deployment is **manual** until production has been verified.
 
-1. Merge to `main` and wait for the `tests` workflow to succeed.
+1. Merge to `main` and wait for the `tests` workflow to succeed. It has two jobs, `ci` (SQLite, formatting, types, PHPStan, tests) and `mariadb` (every migration and test on MariaDB 11.4, the production database). The workflow only succeeds when both pass.
 2. On GitHub, open **Actions → deploy → Run workflow**, and choose `main`.
 
-The run refuses a commit whose `tests` run has not succeeded.
+The run refuses a commit whose `tests` run has not succeeded, so a failure in either job blocks deployment. Treat `ci` and `mariadb` as required checks; if branch protection is used on `main` and `staging`, list both.
+
+The `mariadb` job exists because SQLite, which `ci` uses, accepts things that MariaDB rejects (deployment 33 failed on an index name over 64 characters). Keep its image (`mariadb:11.4`) in step with the version in HestiaCP; change both together.
 
 To deploy automatically after every successful `tests` run on `main`, add a repository **variable** (Settings → Secrets and variables → Actions → Variables) named `AUTO_DEPLOY` with the value `true`. Remove it to go back to manual.
 
@@ -40,7 +42,7 @@ A deployment never seeds the database and never creates, changes or disables an 
 
 ## What a deployment does
 
-1. The workflow confirms the commit passed `tests` and is still the newest on `main`.
+1. The workflow confirms the commit passed `tests` (both the `ci` and `mariadb` jobs) and is still the newest on `main`.
 2. It never runs for pull requests.
 3. The runner checks out the exact tested commit, installs production Composer packages, and builds the frontend with Node.js 22.
 4. `deploy/upload.sh` packages the committed files, `vendor/` and `public/build/`, checks free space, and uploads with `rsync`. Files identical to the live ones are not sent again.
@@ -151,7 +153,7 @@ Read the error in `$DEPLOY/deploy.log` first. If the new code is fine and only t
 /usr/bin/php8.4 $APP/artisan up
 ```
 
-If the code is at fault, prefer fixing it in a new commit and deploying that manually with `FORCE=1`.
+If the code is at fault, prefer fixing it in a new commit and deploying that with the workflow's **force** option (see below).
 
 ### A migration failed
 
@@ -170,9 +172,22 @@ MariaDB commits each schema change as it happens. A migration that fails part wa
 
         Dropping the database removes tables the failed migration had already created, which a plain restore would leave behind. If the database user may not drop it, empty or recreate it in HestiaCP.
 
-    - **Fix the migration** in a new commit that copes with the partly applied state, and deploy it manually with `FORCE=1`.
+    - **Fix the migration** in a new commit that copes with the partly applied state (see "Deploying a fix while the site is in maintenance mode" below). This keeps all data and needs no restore.
 
 4. Check the site, then run `/usr/bin/php8.4 $APP/artisan up` if it is still in maintenance mode.
+
+### Deploying a fix while the site is in maintenance mode
+
+After a failed migration the site stays in maintenance mode, and a normal deployment refuses to start ("The site is already in maintenance mode"). Once the fix is on `main` and its `tests` run has passed:
+
+1. Check what the failed attempt left, without changing anything: `artisan migrate:status`, the tables and indexes involved, and that the `held-` backup exists (`gunzip -t` it). Do not run `artisan up`.
+2. In GitHub, open **Actions → deploy → Run workflow**, choose `main`, and tick **force**. Leave it unticked for every ordinary deployment.
+3. The deployment runs as usual: the same checks, snapshot, database backup, `migrate --force`, caches, health checks and the outside check. Only the maintenance-mode refusal is lifted. It still refuses an old commit or a failed `tests` run, and it still keeps the earlier snapshot rather than taking a new one.
+4. A successful run brings the site up itself. If it fails, the site stays in maintenance mode and the rules in the table above apply.
+
+The **force** option is available only when a person starts the workflow by hand. An automatic run can never set it. It does not relax the run-order check or the rollback refusal that `FORCE=1` also lifts; for the manual route below, set `ALLOW_MAINTENANCE=1` instead of `FORCE=1` to get the same narrow behaviour.
+
+Migrations that may be re-run over a half-finished attempt should check what exists first (`Schema::hasTable`, `Schema::hasIndex`), as `2026_12_06_000001_create_supplier_applications` does.
 
 ### Go back to the previous release
 
@@ -205,6 +220,6 @@ SSH_KEY_FILE=~/.ssh/<key> KNOWN_HOSTS_FILE=~/.ssh/known_hosts \
     bash deploy/upload.sh
 ```
 
-Add `FORCE=1` only to deploy while the site is already in maintenance mode, or to deploy over a newer run on purpose. A forced deployment during maintenance keeps the earlier snapshot. Afterwards, run `composer install` to restore your development packages.
+To deploy while the site is already in maintenance mode, add `ALLOW_MAINTENANCE=1`; this relaxes nothing else. Add `FORCE=1` only to deploy over a newer run on purpose, because it also lifts the run-order check. A forced deployment during maintenance keeps the earlier snapshot. Afterwards, run `composer install` to restore your development packages.
 
 To redeploy the current commit from GitHub, open the `deploy` run and choose **Re-run all jobs**.

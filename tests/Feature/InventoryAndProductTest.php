@@ -338,17 +338,6 @@ class InventoryAndProductTest extends TestCase
         $this->checkout(User::factory()->create(), $product->fresh(), 1)->assertSessionHasErrors('product_id');
     }
 
-    public function test_one_account_can_both_sell_and_broker(): void
-    {
-        $trader = User::factory()->create(['role' => UserRole::Seller]);
-        $this->actingAs($trader)->get(route('broker.dashboard'))->assertForbidden();
-
-        $trader->forceFill(['can_broker' => true])->save();
-
-        $this->actingAs($trader)->get(route('broker.dashboard'))->assertOk();
-        $this->actingAs($trader)->get(route('seller.dashboard'))->assertOk();
-    }
-
     public function test_demo_data_seeds_twice_without_duplicating(): void
     {
         $this->seed(DatabaseSeeder::class);

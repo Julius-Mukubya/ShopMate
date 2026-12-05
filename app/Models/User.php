@@ -56,24 +56,57 @@ class User extends Authenticatable implements PasskeyUser
             'email_verified_at' => 'datetime',
             'mobile_verified_at' => 'datetime',
             'role' => UserRole::class,
-            'can_sell' => 'boolean',
-            'can_broker' => 'boolean',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];
     }
 
-    /** Whether this account may sell, whatever its main role is. */
-    public function canSell(): bool
+    /**
+     * The one business role this account has, besides being a customer:
+     * supplier (Seller), broker (Broker) or none. Staff have none. The old
+     * can_sell and can_broker marks still count when only one is set; when
+     * both are set the account's own role decides and a customer with both
+     * has none until support settles it.
+     */
+    public function businessRole(): ?UserRole
     {
-        return $this->role === UserRole::Seller
-            || (bool) $this->getAttribute('can_sell')
-            || $this->sellerProfile !== null;
+        if ($this->role === UserRole::Seller || $this->role === UserRole::Broker) {
+            return $this->role;
+        }
+
+        if ($this->role !== UserRole::Customer) {
+            return null;
+        }
+
+        $sells = (bool) $this->getAttribute('can_sell');
+        $brokers = (bool) $this->getAttribute('can_broker');
+
+        return match (true) {
+            $sells && ! $brokers => UserRole::Seller,
+            $brokers && ! $sells => UserRole::Broker,
+            default => null,
+        };
     }
 
+    /** True when the account is marked as both a supplier and a broker. */
+    public function hasConflictingBusinessRoles(): bool
+    {
+        $sells = $this->role === UserRole::Seller || (bool) $this->getAttribute('can_sell');
+        $brokers = $this->role === UserRole::Broker || (bool) $this->getAttribute('can_broker');
+
+        return $sells && $brokers;
+    }
+
+    /** Whether this account is a supplier: it sells its own products. */
+    public function canSell(): bool
+    {
+        return $this->businessRole() === UserRole::Seller;
+    }
+
+    /** Whether this account is a broker: it resells approved suppliers' products. */
     public function canBroker(): bool
     {
-        return $this->role === UserRole::Broker || (bool) $this->getAttribute('can_broker');
+        return $this->businessRole() === UserRole::Broker;
     }
 
     /** @return HasMany<Product, $this> */
@@ -88,10 +121,10 @@ class User extends Authenticatable implements PasskeyUser
         return $this->hasOne(SellerProfile::class);
     }
 
-    /** @return HasMany<ShopMembership, $this> */
-    public function shopMemberships(): HasMany
+    /** @return HasMany<SupplierApplication, $this> */
+    public function supplierApplications(): HasMany
     {
-        return $this->hasMany(ShopMembership::class);
+        return $this->hasMany(SupplierApplication::class);
     }
 
     /** @return HasMany<BrokerApplication, $this> */
