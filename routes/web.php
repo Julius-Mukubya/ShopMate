@@ -38,6 +38,7 @@ use App\Http\Controllers\Seller\CampaignController as SellerCampaignController;
 use App\Http\Controllers\Seller\CentreController as SellerCentreController;
 use App\Http\Controllers\Seller\OrderController as SellerOrderController;
 use App\Http\Controllers\Seller\ProductController;
+use App\Http\Controllers\Seller\ProductImportController as SellerProductImportController;
 use App\Http\Controllers\Seller\StoreSettingsController as SellerStoreSettingsController;
 use App\Http\Controllers\SellerEntryController;
 use App\Http\Controllers\ShopFollowController;
@@ -112,6 +113,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('dashboard', [ProductController::class, 'dashboard'])->name('dashboard');
         Route::get('products', [ProductController::class, 'index'])->name('products.index');
         Route::post('products', [ProductController::class, 'store'])->name('products.store');
+        Route::get('products/import/template', [SellerProductImportController::class, 'template'])->name('products.import.template');
+        Route::post('products/import', [SellerProductImportController::class, 'store'])->middleware('throttle:10,1')->name('products.import');
+        Route::post('products/{product}/duplicate', [ProductController::class, 'duplicate'])->whereNumber('product')->name('products.duplicate');
         Route::get('products/create', [ProductController::class, 'create'])->name('products.create');
         Route::get('products/{product}/edit', [ProductController::class, 'edit'])->name('products.edit');
         Route::patch('products/{product}', [ProductController::class, 'update'])->name('products.update');

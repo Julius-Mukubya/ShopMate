@@ -14,6 +14,7 @@ use App\Models\Payout;
 use App\Models\Product;
 use App\Models\ProductReview;
 use App\Models\ReturnRequest;
+use App\Models\SellerProfile;
 use App\Models\StoreMessage;
 use App\Models\User;
 use App\Notifications\AppNotice;
@@ -237,7 +238,50 @@ class ProductController extends Controller
             $this->saveImages($product, $request);
         });
 
+        if ($request->boolean('add_another')) {
+            return to_route('seller.products.create')->with('success', 'Product saved. Add the next one.');
+        }
+
         return to_route('seller.products.index')->with('success', 'Product saved. It will appear after review.');
+    }
+
+    /**
+     * A copy to start from: the same details and options, with no stock, no
+     * photos and no product code (stock and codes belong to one product), and
+     * it is reviewed like any new product.
+     */
+    public function duplicate(Request $request, Product $product): RedirectResponse
+    {
+        $this->authorizeOwner($request, $product);
+        $product->load(['variants', 'details']);
+
+        $copy = DB::transaction(function () use ($product): Product {
+            $copy = $product->replicate([
+                'slug', 'sku', 'status', 'moderation_note', 'archived_at', 'stock_quantity', 'name', 'reviewed_by', 'reviewed_at',
+            ]);
+            $copy->name = mb_substr($product->name, 0, 240).' (copy)';
+            $copy->status = ProductStatus::PendingReview;
+            $copy->stock_quantity = $product->stock_quantity === null ? null : 0;
+            $copy->save();
+
+            $copy->details()->createMany($product->details->map(fn ($detail): array => [
+                'name' => $detail->name,
+                'value' => $detail->value,
+            ])->all());
+
+            foreach ($product->variants->whereNull('archived_at') as $variant) {
+                $copy->variants()->create([
+                    'size' => $variant->size,
+                    'color' => $variant->color,
+                    'price' => $variant->price,
+                    'stock_quantity' => $variant->stock_quantity === null ? null : 0,
+                ]);
+            }
+
+            return $copy;
+        });
+
+        return to_route('seller.products.edit', $copy)->with('success', 'Copy made. Add its photos and stock, then save.');
     }
 
     public function update(StoreProductRequest $request, Product $product): RedirectResponse
@@ -328,6 +372,7 @@ class ProductController extends Controller
         return Inertia::render('seller/product-form', [
             'categories' => Catalog::categories(),
             'details' => Catalog::detailDefinitions(),
+            'shopDeliveryPolicy' => SellerProfile::query()->where('user_id', $this->seller(request())->id)->value('delivery_policy'),
             'limits' => [
                 'maxImages' => (int) config('catalog.images.max_per_product', 6),
                 'maxMegabytes' => round(config('catalog.images.max_kilobytes', 5120) / 1024),
@@ -381,8 +426,12 @@ class ProductController extends Controller
         $data['min_order_quantity'] = (int) ($request->validated('min_order_quantity') ?? 1);
         $data['is_resellable'] = $request->boolean('is_resellable', true);
 
+        // Only what the form sent: a field the form no longer shows (for example
+        // the product's own measurements) keeps what is already stored.
         foreach (self::OPTIONAL_FIELDS as $field) {
-            $data[$field] = $request->validated($field);
+            if ($request->exists($field)) {
+                $data[$field] = $request->validated($field);
+            }
         }
 
         return $data;
@@ -468,12 +517,38 @@ class ProductController extends Controller
             $this->images->delete($image);
         }
 
-        foreach ($request->file('images', []) as $file) {
-            $this->images->store($product, $file);
+        // New photos arrive in the order the supplier arranged them; "new:N" names the Nth.
+        $created = [];
+
+        foreach (array_values($request->file('images', [])) as $index => $file) {
+            $created[$index] = $this->images->store($product, $file);
         }
 
-        if ($request->validated('primary_image_id') !== null) {
-            $this->images->makePrimary($product, (int) $request->validated('primary_image_id'));
+        $ids = $product->images()->pluck('id')->all();
+        $resolve = function (string $token) use ($created, $ids): ?int {
+            if (str_starts_with($token, 'new:')) {
+                return ($created[(int) substr($token, 4)] ?? null)?->id;
+            }
+
+            return in_array((int) $token, $ids, true) ? (int) $token : null;
+        };
+
+        $position = 0;
+
+        foreach ((array) ($request->validated('image_order') ?? []) as $token) {
+            $id = $resolve((string) $token);
+
+            if ($id !== null) {
+                $product->images()->whereKey($id)->update(['position' => ++$position]);
+            }
+        }
+
+        $cover = $request->validated('image_cover') !== null
+            ? $resolve((string) $request->validated('image_cover'))
+            : ($request->validated('primary_image_id') !== null ? (int) $request->validated('primary_image_id') : null);
+
+        if ($cover !== null) {
+            $this->images->makePrimary($product, $cover);
         }
     }
 }

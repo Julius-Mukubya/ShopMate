@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import { Package, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import SellerShell from '@/components/seller/seller-shell';
+import ProductImport from '@/components/supplier/products/product-import';
 import {
     EmptyPanel,
     MoreButton,
@@ -118,6 +119,7 @@ export default function SellerProducts({ products, archived }: Props) {
             active="products"
         >
             <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
+                <ProductImport />
                 <Link href="/seller/products/create" className={buttonClass}>
                     <Plus aria-hidden="true" className="h-4 w-4" />
                     Add product
@@ -219,6 +221,17 @@ export default function SellerProducts({ products, archived }: Props) {
                                                         >
                                                             Edit
                                                         </Link>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                router.post(
+                                                                    `/seller/products/${product.id}/duplicate`,
+                                                                )
+                                                            }
+                                                            className={`${secondaryButtonClass} flex-1`}
+                                                        >
+                                                            Duplicate
+                                                        </button>
                                                         <button
                                                             type="button"
                                                             onClick={() =>

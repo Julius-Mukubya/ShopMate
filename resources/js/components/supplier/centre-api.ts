@@ -83,3 +83,32 @@ export function useCentre<T>(path: string) {
 
     return { data, error, reload: load, replace: setData };
 }
+
+/** Sends a file (with other fields) to the Supplier Centre and returns what comes back. */
+export async function centreUpload<T>(
+    path: string,
+    body: FormData,
+): Promise<T> {
+    const response = await fetch(path, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'X-XSRF-TOKEN': xsrf() },
+        body,
+    });
+
+    const data = (await response.json().catch(() => ({}))) as {
+        message?: string;
+        errors?: Record<string, string[]>;
+    };
+
+    if (!response.ok) {
+        throw new CentreError(
+            data.errors
+                ? Object.values(data.errors).flat()[0]
+                : (data.message ?? 'The file could not be sent.'),
+            data.errors,
+        );
+    }
+
+    return data as T;
+}

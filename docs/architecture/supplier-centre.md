@@ -46,6 +46,17 @@ The browser helper is `resources/js/components/supplier/centre-api.ts`. The JSON
 - Orders are never edited by the centre beyond the existing status step, which keeps its own checks.
 - Paid orders with no earnings entry are counted on the Finances page, never hidden or invented.
 
+## 4a. The product form
+
+One page with five collapsible sections (Basic information is open; the others open on request, and by themselves when they hold an error). Compulsory fields carry a red asterisk: name, category, price, and stock when no options are used.
+
+- One `description` field. `short_description` is no longer collected; stored values are kept.
+- The form sends only the fields it shows. Fields it no longer shows (the product's own size and weight, `short_description`, `low_stock_threshold`) keep what is stored, because the controller only updates optional fields that the request contains.
+- Photos are one gallery. The request carries the new files in order, `image_order` (a photo's id or `new:N`) for the full arrangement, and `image_cover` for the cover. Camera capture is an `<input capture>`.
+- Delivery follows the shop's delivery policy; the product note is only for differences. Broker resale follows the partnership rules.
+- `POST /seller/products/{product}/duplicate` copies details and options with no stock, no code and no photos, and the copy is reviewed like any new product.
+- `POST /seller/products/import` (CSV, up to 200 rows, template at `/seller/products/import/template`) validates each row like the form, saves the good rows for review, and reports the rest by row number.
+
 ## 5. Reconciling paid orders that have no earnings
 
 `php artisan shopmate:reconcile-ledger` reports paid orders that have no ledger entries.

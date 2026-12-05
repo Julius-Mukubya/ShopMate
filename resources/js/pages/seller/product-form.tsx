@@ -1,7 +1,7 @@
-import { Link, useForm } from '@inertiajs/react';
-import { Check, Eye, Ruler } from 'lucide-react';
-import { useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import { Link, router, useForm } from '@inertiajs/react';
+import { ChevronDown, Copy, Eye } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import SellerShell from '@/components/seller/seller-shell';
 import {
     ConfirmDialog,
@@ -10,11 +10,9 @@ import {
     Pill,
     primaryButton,
 } from '@/components/supplier/kit';
-import PhotoSlots, {
-    orderedFiles,
-} from '@/components/supplier/products/photo-slots';
-import type { Slots } from '@/components/supplier/products/photo-slots';
-import { Errors, money, Photo } from '@/lib/shop';
+import PhotoGallery from '@/components/supplier/products/photo-gallery';
+import type { GalleryItem } from '@/components/supplier/products/photo-gallery';
+import { Errors, money } from '@/lib/shop';
 import type { Category } from '@/lib/shop';
 
 type Variant = {
@@ -39,6 +37,7 @@ type Props = {
     categories: Category[];
     details: Record<string, DetailDefinition>;
     limits: { maxImages: number; maxMegabytes: number };
+    shopDeliveryPolicy: string | null;
     product: null | {
         id: number;
         name: string;
@@ -51,18 +50,12 @@ type Props = {
         stockQuantity: number | null;
         minOrderQuantity: number;
         isResellable: boolean;
-        shortDescription: string | null;
         sku: string | null;
-        weightKg: string | null;
-        lengthCm: string | null;
-        widthCm: string | null;
-        heightCm: string | null;
         packageWeightKg: string | null;
         packageLengthCm: string | null;
         packageWidthCm: string | null;
         packageHeightCm: string | null;
         deliveryNote: string | null;
-        lowStockThreshold: number | null;
         variants: {
             id: number;
             size: string | null;
@@ -74,54 +67,112 @@ type Props = {
     };
 };
 
-const sections = [
-    ['basics', 'Basic information'],
-    ['photos', 'Photos'],
-    ['specs', 'Specifications and size'],
-    ['pricing', 'Pricing and options'],
-    ['stock', 'Stock and delivery'],
-    ['brokers', 'Brokers and visibility'],
-] as const;
+type SectionId = 'basics' | 'photos' | 'pricing' | 'specs' | 'delivery';
+
+const sectionOf = (key: string): SectionId => {
+    if (/^(name|category|subcategory|description)$/.test(key)) {
+        return 'basics';
+    }
+    if (/^(images|image_|primary_image|remove_image)/.test(key)) {
+        return 'photos';
+    }
+    if (
+        /^(price|compare_at_price|stock_quantity|stock_loaded|min_order_quantity|sku)$/.test(
+            key,
+        )
+    ) {
+        return 'pricing';
+    }
+    if (/^(details|variants)/.test(key)) {
+        return 'specs';
+    }
+
+    return 'delivery';
+};
+
+/** A red asterisk straight after a compulsory label. */
+const Star = () => (
+    <span className="text-red-600" aria-hidden="true">
+        *
+    </span>
+);
 
 function Section({
-    id,
     title,
-    hint,
+    required,
+    open,
+    toggle,
+    summary,
+    problem,
     children,
 }: {
-    id: string;
     title: string;
-    hint?: string;
+    required?: boolean;
+    open: boolean;
+    toggle: () => void;
+    summary?: string;
+    problem?: boolean;
     children: ReactNode;
 }) {
     return (
-        <section
-            id={id}
-            className="scroll-mt-24 rounded-2xl border border-line bg-white p-4 sm:p-6"
-        >
-            <div className="mb-4 flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-bold">{title}</h2>
+        <section className="rounded-2xl border border-line bg-white">
+            <button
+                type="button"
+                aria-expanded={open}
+                onClick={toggle}
+                className="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left sm:px-5"
+            >
+                <h2 className="text-base font-bold">
+                    {title}
+                    {required && <Star />}
+                </h2>
+                {problem && (
+                    <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">
+                        Needs attention
+                    </span>
+                )}
+                {!open && summary && (
+                    <span className="min-w-0 flex-1 truncate text-xs text-muted-ink">
+                        {summary}
+                    </span>
+                )}
+                <ChevronDown
+                    aria-hidden="true"
+                    className={`ml-auto h-5 w-5 shrink-0 text-muted-ink transition-transform ${open ? 'rotate-180' : ''}`}
+                />
+            </button>
+            {/* Kept in the page when closed, so nothing typed is lost. */}
+            <div hidden={!open} className="border-t border-line p-3 sm:p-5">
+                {children}
             </div>
-            {hint && (
-                <p className="-mt-2 mb-4 text-sm text-muted-ink">{hint}</p>
-            )}
-            {children}
         </section>
     );
 }
 
 const Field = ({
     label,
-    children,
+    required,
+    error,
     hint,
+    children,
 }: {
     label: string;
-    children: ReactNode;
+    required?: boolean;
+    error?: string;
     hint?: string;
+    children: ReactNode;
 }) => (
     <label className="block text-sm font-medium">
-        {label}
+        <span>
+            {label}
+            {required && <Star />}
+        </span>
         <span className="mt-1 block">{children}</span>
+        {error && (
+            <span role="alert" className="mt-1 block text-xs text-red-600">
+                {error}
+            </span>
+        )}
         {hint && (
             <span className="mt-1 block text-xs font-normal text-muted-ink">
                 {hint}
@@ -134,6 +185,7 @@ export default function ProductForm({
     categories,
     details,
     limits,
+    shopDeliveryPolicy,
     product,
 }: Props) {
     const form = useForm({
@@ -147,18 +199,12 @@ export default function ProductForm({
         stock_quantity: String(product?.stockQuantity ?? ''),
         min_order_quantity: String(product?.minOrderQuantity ?? 1),
         is_resellable: product?.isResellable ?? true,
-        short_description: product?.shortDescription ?? '',
         sku: product?.sku ?? '',
-        weight_kg: String(product?.weightKg ?? ''),
-        length_cm: String(product?.lengthCm ?? ''),
-        width_cm: String(product?.widthCm ?? ''),
-        height_cm: String(product?.heightCm ?? ''),
         package_weight_kg: String(product?.packageWeightKg ?? ''),
         package_length_cm: String(product?.packageLengthCm ?? ''),
         package_width_cm: String(product?.packageWidthCm ?? ''),
         package_height_cm: String(product?.packageHeightCm ?? ''),
         delivery_note: product?.deliveryNote ?? '',
-        low_stock_threshold: String(product?.lowStockThreshold ?? ''),
         // The counts this form was opened with, so a sale made meanwhile is kept.
         stock_loaded: product?.stockQuantity ?? undefined,
         variants: (product?.variants ?? []).map((variant): Variant => ({
@@ -169,30 +215,125 @@ export default function ProductForm({
             stock_quantity: String(variant.stockQuantity ?? ''),
             stock_loaded: variant.stockQuantity ?? undefined,
         })),
-        images: [] as File[],
-        remove_image_ids: [] as number[],
-        primary_image_id: product?.images.find((image) => image.isPrimary)
-            ?.id as number | undefined,
     });
     const category = categories.find((item) => item.id === form.data.category);
-    const [slots, setSlots] = useState<Slots>({});
-    const [cover, setCover] = useState('front');
-    const [preview, setPreview] = useState<{ cover: string | null } | null>(
-        null,
-    );
-    const keptExisting = (product?.images ?? []).filter(
-        (image) => !form.data.remove_image_ids.includes(image.id),
-    ).length;
-    const newCount = Object.values(slots).filter(Boolean).length;
-    const room = Math.max(limits.maxImages - keptExisting, 0);
 
-    const submit = (event: FormEvent) => {
+    const [items, setItems] = useState<GalleryItem[]>(() =>
+        (product?.images ?? []).map((image) => ({
+            key: `img-${image.id}`,
+            id: image.id,
+            file: null,
+            url: image.url,
+        })),
+    );
+    const [cover, setCover] = useState<string | null>(() => {
+        const main = product?.images.find((image) => image.isPrimary);
+
+        return main
+            ? `img-${main.id}`
+            : product?.images[0]
+              ? `img-${product.images[0].id}`
+              : null;
+    });
+    const [open, setOpen] = useState<Record<SectionId, boolean>>({
+        basics: true,
+        photos: false,
+        pricing: false,
+        specs: false,
+        delivery: false,
+    });
+    const [preview, setPreview] = useState(false);
+    const root = useRef<HTMLFormElement>(null);
+
+    // Sections with a validation error open by themselves.
+    const errorKeys = Object.keys(form.errors).join('|');
+    useEffect(() => {
+        const keys = errorKeys === '' ? [] : errorKeys.split('|');
+
+        if (keys.length === 0) {
+            return;
+        }
+
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setOpen((current) => {
+            const next = { ...current };
+            keys.forEach((key) => {
+                next[sectionOf(key)] = true;
+            });
+
+            return next;
+        });
+    }, [errorKeys]);
+
+    const problems = new Set(Object.keys(form.errors).map(sectionOf));
+    const toggle = (id: SectionId) =>
+        setOpen((current) => ({ ...current, [id]: !current[id] }));
+
+    const needsStock =
+        form.data.variants.length === 0 &&
+        (!product ||
+            product.stockQuantity !== null ||
+            product.variants.length > 0);
+
+    /** The compulsory fields, checked before sending so the right section opens. */
+    const missing = () => {
+        const found: Record<string, string> = {};
+
+        if (form.data.name.trim() === '') {
+            found.name = 'Enter the product name.';
+        }
+        if (!category) {
+            found.category = 'Choose a category.';
+        }
+        if (!(Number(form.data.price) > 0)) {
+            found.price = 'Enter the price.';
+        }
+        if (needsStock && form.data.stock_quantity === '') {
+            found.stock_quantity = 'Enter how many you have in stock.';
+        }
+
+        return found;
+    };
+
+    const submit = (
+        event: { preventDefault: () => void },
+        addAnother = false,
+    ) => {
         event.preventDefault();
+
+        const found = missing();
+
+        if (Object.keys(found).length > 0) {
+            form.clearErrors();
+            Object.entries(found).forEach(([key, message]) =>
+                form.setError(key as keyof typeof form.data, message),
+            );
+            requestAnimationFrame(() =>
+                root.current
+                    ?.querySelector('[role="alert"]')
+                    ?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+            );
+
+            return;
+        }
+
+        // New photos are sent in the order shown; the tokens say how all photos are arranged.
+        let uploads = 0;
+        const tokens = items.map((item) =>
+            item.id === null ? `new:${uploads++}` : String(item.id),
+        );
+        const coverItem = items.findIndex((item) => item.key === cover);
+        const kept = new Set(items.map((item) => item.id));
+
         // Files can only be sent by POST, so edits spoof the PATCH method.
         form.transform((data) => ({
             ...data,
-            // The cover photo goes first, then the other angles in the order they were added.
-            images: orderedFiles(slots, cover),
+            images: items.flatMap((item) => (item.file ? [item.file] : [])),
+            image_order: tokens,
+            image_cover: coverItem >= 0 ? tokens[coverItem] : undefined,
+            remove_image_ids: (product?.images ?? [])
+                .filter((image) => !kept.has(image.id))
+                .map((image) => image.id),
             // One-choice details are sent as text, the others as lists.
             details: Object.fromEntries(
                 (category?.details ?? []).map((name) => {
@@ -212,6 +353,7 @@ export default function ProductForm({
                 }),
             ),
             is_resellable: data.is_resellable ? 1 : 0,
+            ...(addAnother ? { add_another: 1 } : {}),
             ...(product ? { _method: 'patch' } : {}),
         }));
         form.post(
@@ -239,59 +381,37 @@ export default function ProductForm({
             ),
         );
 
-    const done: Record<string, boolean> = {
-        basics: form.data.name.trim().length > 2 && !!category,
-        photos: newCount + keptExisting > 0,
-        specs: true,
-        pricing: Number(form.data.price) > 0,
-        stock: form.data.variants.length > 0 || form.data.stock_quantity !== '',
-        brokers: true,
-    };
+    const visibleDetails = (category?.details ?? []).filter((name) => {
+        const detail = details[name];
 
-    const dimensionBox = (
-        <svg
-            viewBox="0 0 180 110"
-            role="img"
-            aria-label="How to measure: length, width and height of a box"
-            className="h-28 w-44 shrink-0"
-        >
-            <path
-                d="M30 40 L90 40 L120 20 L60 20 Z"
-                fill="#dbeafe"
-                stroke="#082763"
-                strokeWidth="1.5"
+        return (
+            detail &&
+            (!detail.types || detail.types.includes(form.data.subcategory))
+        );
+    });
+
+    const error = (key: string) =>
+        (form.errors as Record<string, string | undefined>)[key];
+
+    const numberInput = (
+        key:
+            | 'package_weight_kg'
+            | 'package_length_cm'
+            | 'package_width_cm'
+            | 'package_height_cm',
+        text: string,
+    ) => (
+        <Field label={text} error={error(key)}>
+            <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="any"
+                value={form.data[key]}
+                onChange={(event) => form.setData(key, event.target.value)}
+                className={fieldClass}
             />
-            <rect
-                x="30"
-                y="40"
-                width="60"
-                height="50"
-                fill="#bfdbfe"
-                stroke="#082763"
-                strokeWidth="1.5"
-            />
-            <path
-                d="M90 40 L120 20 L120 70 L90 90 Z"
-                fill="#93c5fd"
-                stroke="#082763"
-                strokeWidth="1.5"
-            />
-            <text
-                x="60"
-                y="104"
-                textAnchor="middle"
-                fontSize="9"
-                fill="#0b1f4d"
-            >
-                Length
-            </text>
-            <text x="128" y="52" fontSize="9" fill="#0b1f4d">
-                Height
-            </text>
-            <text x="112" y="12" fontSize="9" fill="#0b1f4d">
-                Width
-            </text>
-        </svg>
+        </Field>
     );
 
     return (
@@ -300,718 +420,584 @@ export default function ProductForm({
             subtitle="Products"
             active="products"
         >
-            <form onSubmit={submit} className="mx-auto max-w-5xl">
-                <div className="grid gap-5 lg:grid-cols-[13rem_minmax(0,1fr)]">
-                    <nav
-                        aria-label="Product sections"
-                        className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 lg:sticky lg:top-20 lg:mx-0 lg:block lg:space-y-1 lg:self-start lg:overflow-visible lg:px-0"
-                    >
-                        {sections.map(([id, text]) => (
-                            <a
-                                key={id}
-                                href={`#${id}`}
-                                className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-medium whitespace-nowrap hover:bg-brand-light lg:border-0 lg:bg-transparent"
+            <form
+                ref={root}
+                noValidate
+                onSubmit={(event) => submit(event)}
+                className="mx-auto max-w-3xl space-y-3"
+            >
+                <Section
+                    title="Basic information"
+                    required
+                    open={open.basics}
+                    toggle={() => toggle('basics')}
+                    problem={problems.has('basics')}
+                    summary={[form.data.name, category?.name]
+                        .filter(Boolean)
+                        .join(' · ')}
+                >
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                            <Field
+                                label="Product name"
+                                required
+                                error={error('name')}
                             >
-                                <span
-                                    className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] ${done[id] ? 'bg-green-100 text-green-700' : 'bg-page text-slate-400'}`}
-                                >
-                                    {done[id] ? (
-                                        <Check
-                                            aria-hidden="true"
-                                            className="h-3 w-3"
-                                        />
-                                    ) : (
-                                        '•'
-                                    )}
-                                </span>
-                                {text}
-                            </a>
-                        ))}
-                    </nav>
+                                <input
+                                    aria-required="true"
+                                    value={form.data.name}
+                                    onChange={(event) =>
+                                        form.setData('name', event.target.value)
+                                    }
+                                    className={fieldClass}
+                                />
+                            </Field>
+                        </div>
+                        <Field
+                            label="Category"
+                            required
+                            error={error('category')}
+                        >
+                            <select
+                                aria-required="true"
+                                value={category ? form.data.category : ''}
+                                onChange={(event) =>
+                                    form.setData((data) => ({
+                                        ...data,
+                                        category: event.target.value,
+                                        subcategory: '',
+                                    }))
+                                }
+                                className={fieldClass}
+                            >
+                                <option value="">Choose…</option>
+                                {categories.map((item) => (
+                                    <option key={item.id} value={item.id}>
+                                        {item.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </Field>
+                        <Field label="Type" error={error('subcategory')}>
+                            <select
+                                value={form.data.subcategory}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'subcategory',
+                                        event.target.value,
+                                    )
+                                }
+                                className={fieldClass}
+                            >
+                                <option value="">Choose…</option>
+                                {category?.subcategories.map((item) => (
+                                    <option key={item}>{item}</option>
+                                ))}
+                            </select>
+                        </Field>
+                        <div className="sm:col-span-2">
+                            <Field
+                                label="Description"
+                                error={error('description')}
+                                hint="What it is, what it is made of, and anything a buyer should know."
+                            >
+                                <textarea
+                                    rows={4}
+                                    maxLength={5000}
+                                    value={form.data.description}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'description',
+                                            event.target.value,
+                                        )
+                                    }
+                                    className={`${fieldClass} py-2`}
+                                />
+                            </Field>
+                        </div>
+                    </div>
+                </Section>
 
-                    <div className="min-w-0 space-y-5">
-                        <Section id="basics" title="Basic information">
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                <div className="sm:col-span-2">
-                                    <Field label="Product name">
-                                        <input
-                                            required
-                                            value={form.data.name}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'name',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            className={fieldClass}
-                                        />
-                                    </Field>
-                                </div>
-                                <Field label="Category">
-                                    <select
-                                        required
-                                        value={
-                                            category ? form.data.category : ''
-                                        }
-                                        onChange={(event) =>
-                                            form.setData((data) => ({
-                                                ...data,
-                                                category: event.target.value,
-                                                subcategory: '',
-                                            }))
-                                        }
-                                        className={fieldClass}
-                                    >
-                                        <option value="">Choose…</option>
-                                        {categories.map((item) => (
-                                            <option
-                                                key={item.id}
-                                                value={item.id}
-                                            >
-                                                {item.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </Field>
-                                <Field label="Type (optional)">
-                                    <select
-                                        value={form.data.subcategory}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'subcategory',
-                                                event.target.value,
-                                            )
-                                        }
-                                        className={fieldClass}
-                                    >
-                                        <option value="">Choose…</option>
-                                        {category?.subcategories.map((item) => (
-                                            <option key={item}>{item}</option>
-                                        ))}
-                                    </select>
-                                </Field>
-                                <div className="sm:col-span-2">
-                                    <Field
-                                        label="Short description"
-                                        hint="One or two lines that summarise the product."
-                                    >
-                                        <input
-                                            maxLength={140}
-                                            value={form.data.short_description}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'short_description',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            className={fieldClass}
-                                        />
-                                    </Field>
-                                </div>
-                                <div className="sm:col-span-2">
-                                    <Field label="Detailed description">
-                                        <textarea
-                                            value={form.data.description}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'description',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            className={`${fieldClass} min-h-32 py-2`}
-                                        />
-                                    </Field>
-                                </div>
-                            </div>
-                            <p className="mt-3 text-xs text-muted-ink">
-                                Brand, condition and the short description are
-                                shown so you can see the finished form. They are
-                                not saved yet.
-                            </p>
-                        </Section>
+                <Section
+                    title="Product photos"
+                    open={open.photos}
+                    toggle={() => toggle('photos')}
+                    problem={problems.has('photos')}
+                    summary={
+                        items.length === 0
+                            ? 'No photos yet'
+                            : `${items.length} ${items.length === 1 ? 'photo' : 'photos'}`
+                    }
+                >
+                    <PhotoGallery
+                        items={items}
+                        setItems={setItems}
+                        cover={cover}
+                        setCover={setCover}
+                        max={limits.maxImages}
+                        maxMegabytes={limits.maxMegabytes}
+                    />
+                </Section>
 
-                        <Section id="photos" title="Photos">
-                            {product && product.images.length > 0 && (
-                                <div className="mb-5">
-                                    <p className="mb-2 text-sm font-semibold">
-                                        Your current photos
-                                    </p>
-                                    <div className="flex flex-wrap gap-3">
-                                        {product.images.map((image) => {
-                                            const removed =
-                                                form.data.remove_image_ids.includes(
-                                                    image.id,
-                                                );
-
-                                            return (
-                                                <div
-                                                    key={image.id}
-                                                    className="w-28"
-                                                >
-                                                    <Photo
-                                                        src={image.url}
-                                                        alt="Product photo"
-                                                        className={`h-28 w-28 rounded-lg ${removed ? 'opacity-30' : ''}`}
-                                                    />
-                                                    <label className="mt-1 flex min-h-9 items-center gap-1 text-xs">
-                                                        <input
-                                                            type="radio"
-                                                            name="primary"
-                                                            checked={
-                                                                form.data
-                                                                    .primary_image_id ===
-                                                                image.id
-                                                            }
-                                                            onChange={() =>
-                                                                form.setData(
-                                                                    'primary_image_id',
-                                                                    image.id,
-                                                                )
-                                                            }
-                                                        />
-                                                        Main photo
-                                                    </label>
-                                                    <button
-                                                        type="button"
-                                                        className="min-h-9 text-xs font-semibold text-red-600 underline"
-                                                        onClick={() =>
-                                                            form.setData(
-                                                                'remove_image_ids',
-                                                                removed
-                                                                    ? form.data.remove_image_ids.filter(
-                                                                          (
-                                                                              id,
-                                                                          ) =>
-                                                                              id !==
-                                                                              image.id,
-                                                                      )
-                                                                    : [
-                                                                          ...form
-                                                                              .data
-                                                                              .remove_image_ids,
-                                                                          image.id,
-                                                                      ],
-                                                            )
-                                                        }
-                                                    >
-                                                        {removed
-                                                            ? 'Keep'
-                                                            : 'Remove'}
-                                                    </button>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                            )}
-                            <PhotoSlots
-                                category={form.data.category}
-                                slots={slots}
-                                setSlots={setSlots}
-                                cover={cover}
-                                setCover={setCover}
-                                room={room}
-                                maxMegabytes={limits.maxMegabytes}
-                                existingCount={keptExisting}
+                <Section
+                    title="Pricing and stock"
+                    required
+                    open={open.pricing}
+                    toggle={() => toggle('pricing')}
+                    problem={problems.has('pricing')}
+                    summary={[
+                        form.data.price ? money(form.data.price) : '',
+                        form.data.variants.length > 0
+                            ? `${form.data.variants.length} options`
+                            : form.data.stock_quantity !== ''
+                              ? `${form.data.stock_quantity} in stock`
+                              : '',
+                    ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                >
+                    <div className="grid gap-3 sm:grid-cols-3">
+                        <Field
+                            label="Price (UGX)"
+                            required
+                            error={error('price')}
+                        >
+                            <input
+                                aria-required="true"
+                                type="number"
+                                min={1}
+                                value={form.data.price}
+                                onChange={(event) =>
+                                    form.setData('price', event.target.value)
+                                }
+                                className={fieldClass}
                             />
-                            <p className="mt-3 text-xs text-muted-ink">
-                                Up to {limits.maxImages} photos in all. Which
-                                angle each photo shows is for your guidance and
-                                is not stored.
+                        </Field>
+                        <Field
+                            label="Original price"
+                            error={error('compare_at_price')}
+                        >
+                            <input
+                                type="number"
+                                min={1}
+                                value={form.data.compare_at_price}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'compare_at_price',
+                                        event.target.value,
+                                    )
+                                }
+                                className={fieldClass}
+                            />
+                        </Field>
+                        <Field
+                            label="Smallest order"
+                            error={error('min_order_quantity')}
+                        >
+                            <input
+                                type="number"
+                                min={1}
+                                value={form.data.min_order_quantity}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'min_order_quantity',
+                                        event.target.value,
+                                    )
+                                }
+                                className={fieldClass}
+                            />
+                        </Field>
+                        {form.data.variants.length === 0 ? (
+                            <Field
+                                label="In stock"
+                                required={needsStock}
+                                error={error('stock_quantity')}
+                            >
+                                <input
+                                    aria-required={needsStock}
+                                    type="number"
+                                    min={0}
+                                    value={form.data.stock_quantity}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'stock_quantity',
+                                            event.target.value,
+                                        )
+                                    }
+                                    className={fieldClass}
+                                />
+                            </Field>
+                        ) : (
+                            <p className="rounded-lg bg-page px-3 py-2 text-xs text-muted-ink sm:self-end">
+                                Stock is set for each option under
+                                Specifications and variants.
                             </p>
-                        </Section>
+                        )}
+                        <Field
+                            label="Your product code (SKU)"
+                            error={error('sku')}
+                        >
+                            <input
+                                maxLength={60}
+                                value={form.data.sku}
+                                onChange={(event) =>
+                                    form.setData('sku', event.target.value)
+                                }
+                                className={fieldClass}
+                            />
+                        </Field>
+                    </div>
+                    <p className="mt-2 text-xs text-muted-ink">
+                        Add an original price only for a real discount: shoppers
+                        see it crossed out. Low-stock alerts are set under
+                        Inventory.
+                    </p>
+                </Section>
 
-                        <Section id="specs" title="Specifications and size">
-                            {category?.details &&
-                            category.details.length > 0 ? (
-                                <div className="space-y-4">
-                                    <p className="text-sm font-semibold">
-                                        Details shoppers filter by
-                                    </p>
-                                    {category.details.map((name) => {
-                                        const detail = details[name];
+                <Section
+                    title="Specifications and variants"
+                    open={open.specs}
+                    toggle={() => toggle('specs')}
+                    problem={problems.has('specs')}
+                    summary={
+                        form.data.variants.length > 0
+                            ? `${form.data.variants.length} options`
+                            : 'Details shoppers filter by'
+                    }
+                >
+                    {visibleDetails.length > 0 ? (
+                        <div className="space-y-3">
+                            {visibleDetails.map((name) => {
+                                const detail = details[name];
 
-                                        if (
-                                            !detail ||
-                                            (detail.types &&
-                                                !detail.types.includes(
-                                                    form.data.subcategory,
-                                                ))
-                                        ) {
-                                            return null;
-                                        }
-
-                                        if (detail.options === null) {
-                                            return (
-                                                <Field
-                                                    key={name}
-                                                    label={`${detail.label} (optional)`}
-                                                >
-                                                    <input
-                                                        maxLength={60}
-                                                        value={
-                                                            form.data.details[
-                                                                name
-                                                            ]?.[0] ?? ''
-                                                        }
-                                                        onChange={(event) =>
-                                                            form.setData(
-                                                                'details',
-                                                                {
-                                                                    ...form.data
-                                                                        .details,
-                                                                    [name]: [
-                                                                        event
-                                                                            .target
-                                                                            .value,
-                                                                    ],
-                                                                },
-                                                            )
-                                                        }
-                                                        className={fieldClass}
-                                                    />
-                                                </Field>
-                                            );
-                                        }
-
-                                        return (
-                                            <div key={name}>
-                                                <p className="text-sm font-medium">
-                                                    {detail.label}
-                                                    <span className="font-normal text-muted-ink">
-                                                        {detail.multiple
-                                                            ? ' (choose any)'
-                                                            : ' (choose one)'}
-                                                    </span>
-                                                </p>
-                                                <div className="mt-1.5 flex flex-wrap gap-2">
-                                                    {Object.entries(
-                                                        detail.options,
-                                                    ).map(([value, text]) => {
-                                                        const on = (
-                                                            form.data.details[
-                                                                name
-                                                            ] ?? []
-                                                        ).includes(value);
-
-                                                        return (
-                                                            <button
-                                                                key={value}
-                                                                type="button"
-                                                                aria-pressed={
-                                                                    on
-                                                                }
-                                                                onClick={() =>
-                                                                    toggleDetail(
-                                                                        name,
-                                                                        value,
-                                                                    )
-                                                                }
-                                                                className={`min-h-11 rounded-full border px-3.5 text-sm ${on ? 'border-brand bg-brand-light font-semibold text-brand' : 'border-line bg-white hover:border-brand'}`}
-                                                            >
-                                                                {text}
-                                                            </button>
-                                                        );
-                                                    })}
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            ) : (
-                                <p className="text-sm text-muted-ink">
-                                    Choose a category to see the details
-                                    shoppers filter by.
-                                </p>
-                            )}
-
-                            <div className="mt-6 rounded-xl bg-page p-4">
-                                <div className="mb-3 flex flex-wrap items-center gap-2">
-                                    <Ruler
-                                        aria-hidden="true"
-                                        className="h-4 w-4 text-brand"
-                                    />
-                                    <h3 className="font-semibold">
-                                        Size and weight
-                                    </h3>
-                                </div>
-                                <div className="flex flex-col gap-4 md:flex-row">
-                                    {dimensionBox}
-                                    <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-3">
-                                        {(
-                                            [
-                                                ['length_cm', 'Length (cm)'],
-                                                ['width_cm', 'Width (cm)'],
-                                                ['height_cm', 'Height (cm)'],
-                                                ['weight_kg', 'Weight (kg)'],
-                                            ] as const
-                                        ).map(([key, text]) => (
-                                            <Field key={key} label={text}>
-                                                <input
-                                                    type="number"
-                                                    inputMode="decimal"
-                                                    min={0}
-                                                    step="any"
-                                                    value={form.data[key]}
-                                                    onChange={(event) =>
-                                                        form.setData(
-                                                            key,
-                                                            event.target.value,
-                                                        )
-                                                    }
-                                                    className={fieldClass}
-                                                />
-                                            </Field>
-                                        ))}
-                                    </div>
-                                </div>
-                                <p className="mt-4 text-sm font-medium">
-                                    Packaged size, for delivery
-                                </p>
-                                <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                    {(
-                                        [
-                                            [
-                                                'package_length_cm',
-                                                'Length (cm)',
-                                            ],
-                                            ['package_width_cm', 'Width (cm)'],
-                                            [
-                                                'package_height_cm',
-                                                'Height (cm)',
-                                            ],
-                                            [
-                                                'package_weight_kg',
-                                                'Weight (kg)',
-                                            ],
-                                        ] as const
-                                    ).map(([key, text]) => (
-                                        <Field key={key} label={text}>
+                                if (detail.options === null) {
+                                    return (
+                                        <Field key={name} label={detail.label}>
                                             <input
-                                                type="number"
-                                                inputMode="decimal"
-                                                min={0}
-                                                step="any"
-                                                value={form.data[key]}
+                                                maxLength={60}
+                                                value={
+                                                    form.data.details[
+                                                        name
+                                                    ]?.[0] ?? ''
+                                                }
                                                 onChange={(event) =>
-                                                    form.setData(
-                                                        key,
-                                                        event.target.value,
-                                                    )
+                                                    form.setData('details', {
+                                                        ...form.data.details,
+                                                        [name]: [
+                                                            event.target.value,
+                                                        ],
+                                                    })
                                                 }
                                                 className={fieldClass}
                                             />
                                         </Field>
-                                    ))}
-                                </div>
-                                <p className="mt-3 text-xs text-muted-ink">
-                                    Measure the longest side as the length. This
-                                    is separate from photos and helps riders and
-                                    couriers plan delivery.
-                                </p>
-                            </div>
-                        </Section>
+                                    );
+                                }
 
-                        <Section id="pricing" title="Pricing and options">
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                <Field label="Price (UGX)">
-                                    <input
-                                        required
-                                        type="number"
-                                        min={1}
-                                        value={form.data.price}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'price',
-                                                event.target.value,
-                                            )
-                                        }
-                                        className={fieldClass}
-                                    />
-                                </Field>
-                                <Field
-                                    label="Original price (optional)"
-                                    hint="Only for a real discount. Shoppers see it crossed out, with the percentage saved."
-                                >
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        value={form.data.compare_at_price}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'compare_at_price',
-                                                event.target.value,
-                                            )
-                                        }
-                                        className={fieldClass}
-                                    />
-                                </Field>
-                                <Field label="Smallest order">
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        value={form.data.min_order_quantity}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'min_order_quantity',
-                                                event.target.value,
-                                            )
-                                        }
-                                        className={fieldClass}
-                                    />
-                                </Field>
-                            </div>
+                                return (
+                                    <div key={name}>
+                                        <p className="text-sm font-medium">
+                                            {detail.label}
+                                            <span className="font-normal text-muted-ink">
+                                                {detail.multiple
+                                                    ? ' (choose any)'
+                                                    : ' (choose one)'}
+                                            </span>
+                                        </p>
+                                        <div className="mt-1 flex flex-wrap gap-1.5">
+                                            {Object.entries(detail.options).map(
+                                                ([value, text]) => {
+                                                    const on = (
+                                                        form.data.details[
+                                                            name
+                                                        ] ?? []
+                                                    ).includes(value);
 
-                            <fieldset className="mt-6 space-y-3 rounded-xl bg-page p-4">
-                                <legend className="px-1 font-semibold">
-                                    Sizes or colours (optional)
-                                </legend>
-                                {form.data.variants.map((variant, index) => (
-                                    <div
-                                        key={variant.id ?? `new-${index}`}
-                                        className="grid grid-cols-2 gap-2 border-b border-line pb-3 sm:grid-cols-5"
-                                    >
-                                        {(
-                                            [
-                                                ['size', 'Size', 'text'],
-                                                ['color', 'Colour', 'text'],
-                                                [
-                                                    'price',
-                                                    'Price if different',
-                                                    'number',
-                                                ],
-                                                [
-                                                    'stock_quantity',
-                                                    'In stock',
-                                                    'number',
-                                                ],
-                                            ] as const
-                                        ).map(([key, text, type]) => (
-                                            <input
-                                                key={key}
-                                                type={type}
-                                                min={
-                                                    type === 'number'
-                                                        ? 0
-                                                        : undefined
-                                                }
-                                                required={
-                                                    key === 'stock_quantity'
-                                                }
-                                                aria-label={text}
-                                                placeholder={text}
-                                                value={variant[key]}
-                                                onChange={(event) =>
-                                                    setVariant(
-                                                        index,
-                                                        key,
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                className={fieldClass}
-                                            />
-                                        ))}
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                form.setData(
-                                                    'variants',
-                                                    form.data.variants.filter(
-                                                        (_, i) => i !== index,
-                                                    ),
-                                                )
-                                            }
-                                            className="min-h-11 text-sm font-semibold text-red-600 underline"
-                                        >
-                                            Remove
-                                        </button>
+                                                    return (
+                                                        <button
+                                                            key={value}
+                                                            type="button"
+                                                            aria-pressed={on}
+                                                            onClick={() =>
+                                                                toggleDetail(
+                                                                    name,
+                                                                    value,
+                                                                )
+                                                            }
+                                                            className={`min-h-9 rounded-full border px-3 text-sm ${on ? 'border-brand bg-brand-light font-semibold text-brand' : 'border-line bg-white hover:border-brand'}`}
+                                                        >
+                                                            {text}
+                                                        </button>
+                                                    );
+                                                },
+                                            )}
+                                        </div>
                                     </div>
+                                );
+                            })}
+                        </div>
+                    ) : (
+                        <p className="text-sm text-muted-ink">
+                            {category
+                                ? 'This category has no extra details to fill in.'
+                                : 'Choose a category in Basic information to see the details that apply.'}
+                        </p>
+                    )}
+
+                    <fieldset className="mt-4 space-y-2 rounded-xl bg-page p-3">
+                        <legend className="px-1 text-sm font-semibold">
+                            Sizes or colours
+                        </legend>
+                        {form.data.variants.map((variant, index) => (
+                            <div
+                                key={variant.id ?? `new-${index}`}
+                                className="grid grid-cols-2 gap-2 border-b border-line pb-2 sm:grid-cols-5"
+                            >
+                                {(
+                                    [
+                                        ['size', 'Size', 'text'],
+                                        ['color', 'Colour', 'text'],
+                                        [
+                                            'price',
+                                            'Price if different',
+                                            'number',
+                                        ],
+                                        [
+                                            'stock_quantity',
+                                            'In stock',
+                                            'number',
+                                        ],
+                                    ] as const
+                                ).map(([key, text, type]) => (
+                                    <input
+                                        key={key}
+                                        type={type}
+                                        min={type === 'number' ? 0 : undefined}
+                                        aria-label={text}
+                                        placeholder={
+                                            key === 'stock_quantity'
+                                                ? 'In stock *'
+                                                : text
+                                        }
+                                        value={variant[key]}
+                                        onChange={(event) =>
+                                            setVariant(
+                                                index,
+                                                key,
+                                                event.target.value,
+                                            )
+                                        }
+                                        className={fieldClass}
+                                    />
                                 ))}
                                 <button
                                     type="button"
                                     onClick={() =>
-                                        form.setData('variants', [
-                                            ...form.data.variants,
-                                            {
-                                                id: null,
-                                                size: '',
-                                                color: '',
-                                                price: '',
-                                                stock_quantity: '',
-                                            },
-                                        ])
-                                    }
-                                    className={outlineButton}
-                                >
-                                    Add a size or colour
-                                </button>
-                                <p className="text-xs text-muted-ink">
-                                    Each option can have its own price and
-                                    stock. Prices are in UGX.
-                                </p>
-                            </fieldset>
-                        </Section>
-
-                        <Section id="stock" title="Stock and delivery">
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                {form.data.variants.length === 0 ? (
-                                    <Field label="How many do you have?">
-                                        <input
-                                            type="number"
-                                            min={0}
-                                            required={
-                                                !product ||
-                                                product.stockQuantity !==
-                                                    null ||
-                                                product.variants.length > 0
-                                            }
-                                            value={form.data.stock_quantity}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'stock_quantity',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            className={fieldClass}
-                                        />
-                                    </Field>
-                                ) : (
-                                    <p className="rounded-lg bg-page px-3 py-2 text-sm text-muted-ink sm:col-span-1">
-                                        Stock is set for each size or colour
-                                        above.
-                                    </p>
-                                )}
-                                <Field
-                                    label="SKU (optional)"
-                                    hint="Your own code for this product."
-                                >
-                                    <input
-                                        maxLength={60}
-                                        value={form.data.sku}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'sku',
-                                                event.target.value,
-                                            )
-                                        }
-                                        className={fieldClass}
-                                    />
-                                </Field>
-                                <Field
-                                    label="Warn me when stock reaches"
-                                    hint="You get a notice when the stock falls to this number. Leave empty for none."
-                                >
-                                    <input
-                                        type="number"
-                                        min={0}
-                                        value={form.data.low_stock_threshold}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'low_stock_threshold',
-                                                event.target.value,
-                                            )
-                                        }
-                                        className={fieldClass}
-                                    />
-                                </Field>
-                                <div className="sm:col-span-2">
-                                    <Field
-                                        label="Delivery information"
-                                        hint="For example: ready to dispatch within a day."
-                                    >
-                                        <textarea
-                                            rows={2}
-                                            maxLength={500}
-                                            value={form.data.delivery_note}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'delivery_note',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            className={`${fieldClass} py-2`}
-                                        />
-                                    </Field>
-                                </div>
-                            </div>
-                        </Section>
-
-                        <Section id="brokers" title="Brokers and visibility">
-                            <label className="flex min-h-11 items-center gap-3 text-sm">
-                                <input
-                                    type="checkbox"
-                                    checked={form.data.is_resellable}
-                                    onChange={(event) =>
                                         form.setData(
-                                            'is_resellable',
-                                            event.target.checked,
+                                            'variants',
+                                            form.data.variants.filter(
+                                                (_, i) => i !== index,
+                                            ),
                                         )
                                     }
-                                    className="h-5 w-5"
-                                />
-                                Allow my approved brokers to resell this product
-                            </label>
-                            <p className="mt-3 rounded-xl bg-page p-4 text-sm text-muted-ink">
-                                Brokers share your stock, and you are always
-                                paid your own price. How much a broker may add
-                                is set for each partnership under Brokers, and a
-                                broker needs your approval there before they can
-                                list anything. To stop selling a product,
-                                archive it from your product list.
-                            </p>
-                        </Section>
-
+                                    className="min-h-11 text-sm font-semibold text-red-600 underline"
+                                >
+                                    Remove
+                                </button>
+                            </div>
+                        ))}
+                        {Object.keys(form.errors)
+                            .filter((key) => key.startsWith('variants'))
+                            .map((key) => (
+                                <p
+                                    key={key}
+                                    role="alert"
+                                    className="text-xs text-red-600"
+                                >
+                                    {error(key)}
+                                </p>
+                            ))}
+                        <button
+                            type="button"
+                            onClick={() =>
+                                form.setData('variants', [
+                                    ...form.data.variants,
+                                    {
+                                        id: null,
+                                        size: '',
+                                        color: '',
+                                        price: '',
+                                        stock_quantity: '',
+                                    },
+                                ])
+                            }
+                            className={outlineButton}
+                        >
+                            Add a size or colour
+                        </button>
                         <p className="text-xs text-muted-ink">
-                            New products, and changes to the name, description,
-                            category or photos, are checked before buyers see
-                            them.
+                            Each option can have its own price and stock, and a
+                            size or a colour is needed.
                         </p>
-                        <Errors errors={form.errors} />
-                        <div className="sticky bottom-0 z-10 -mx-3 flex flex-wrap items-center gap-2 border-t border-line bg-white/95 px-3 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border">
-                            <button
-                                disabled={form.processing}
-                                className={primaryButton}
-                            >
-                                {form.processing ? 'Saving…' : 'Save product'}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    const file =
-                                        slots[cover as keyof Slots] ??
-                                        Object.values(slots).find(Boolean);
+                    </fieldset>
+                </Section>
 
-                                    setPreview({
-                                        cover: file
-                                            ? URL.createObjectURL(file)
-                                            : null,
-                                    });
-                                }}
-                                className={outlineButton}
-                            >
-                                <Eye aria-hidden="true" className="h-4 w-4" />
-                                Preview
-                            </button>
-                            <Link
-                                href="/seller/products"
-                                className={`${outlineButton} ml-auto`}
-                            >
-                                Cancel
-                            </Link>
+                <Section
+                    title="Delivery and broker settings"
+                    open={open.delivery}
+                    toggle={() => toggle('delivery')}
+                    problem={problems.has('delivery')}
+                    summary={
+                        form.data.is_resellable
+                            ? 'Brokers can resell'
+                            : 'Not open to brokers'
+                    }
+                >
+                    <p className="text-xs text-muted-ink">
+                        Delivery follows your shop's delivery policy
+                        {shopDeliveryPolicy
+                            ? `: “${shopDeliveryPolicy.slice(0, 140)}${shopDeliveryPolicy.length > 140 ? '…' : ''}”`
+                            : '. You can write one under My Shop'}
+                        . Add a note here only if this product is different.
+                    </p>
+                    <div className="mt-2 grid gap-3">
+                        <Field
+                            label="Delivery note for this product"
+                            error={error('delivery_note')}
+                        >
+                            <textarea
+                                rows={2}
+                                maxLength={500}
+                                value={form.data.delivery_note}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'delivery_note',
+                                        event.target.value,
+                                    )
+                                }
+                                className={`${fieldClass} py-2`}
+                            />
+                        </Field>
+                        <div>
+                            <p className="text-sm font-medium">
+                                Packaged for delivery
+                            </p>
+                            <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                {numberInput(
+                                    'package_weight_kg',
+                                    'Weight (kg)',
+                                )}
+                                {numberInput(
+                                    'package_length_cm',
+                                    'Length (cm)',
+                                )}
+                                {numberInput('package_width_cm', 'Width (cm)')}
+                                {numberInput(
+                                    'package_height_cm',
+                                    'Height (cm)',
+                                )}
+                            </div>
                         </div>
+                        <label className="flex min-h-11 items-center gap-3 text-sm">
+                            <input
+                                type="checkbox"
+                                checked={form.data.is_resellable}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'is_resellable',
+                                        event.target.checked,
+                                    )
+                                }
+                                className="h-5 w-5"
+                            />
+                            Allow my approved brokers to resell this product
+                        </label>
+                        <p className="text-xs text-muted-ink">
+                            Brokers share your stock and you are always paid
+                            your own price. A broker needs your approval, and
+                            how much they may add is set for each partnership,
+                            under Brokers.
+                        </p>
                     </div>
+                </Section>
+
+                <p className="text-xs text-muted-ink">
+                    New products, and changes to the name, description, category
+                    or photos, are checked before buyers see them.
+                </p>
+                <Errors
+                    errors={Object.fromEntries(
+                        Object.entries(form.errors).filter(
+                            ([key]) =>
+                                ![
+                                    'name',
+                                    'category',
+                                    'subcategory',
+                                    'description',
+                                    'price',
+                                    'compare_at_price',
+                                    'stock_quantity',
+                                    'min_order_quantity',
+                                    'sku',
+                                    'delivery_note',
+                                ].includes(key) &&
+                                !key.startsWith('variants') &&
+                                !key.startsWith('package_'),
+                        ),
+                    )}
+                />
+                <div className="sticky bottom-0 z-10 -mx-3 flex flex-wrap items-center gap-2 border-t border-line bg-white/95 px-3 py-2 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border">
+                    <button
+                        disabled={form.processing}
+                        className={primaryButton}
+                    >
+                        {form.processing ? 'Saving…' : 'Save product'}
+                    </button>
+                    {!product && (
+                        <button
+                            type="button"
+                            disabled={form.processing}
+                            onClick={(event) => submit(event, true)}
+                            className={outlineButton}
+                        >
+                            Save and add another
+                        </button>
+                    )}
+                    {product && (
+                        <button
+                            type="button"
+                            onClick={() =>
+                                router.post(
+                                    `/seller/products/${product.id}/duplicate`,
+                                )
+                            }
+                            className={outlineButton}
+                        >
+                            <Copy aria-hidden="true" className="h-4 w-4" />
+                            Duplicate
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => setPreview(true)}
+                        className={outlineButton}
+                    >
+                        <Eye aria-hidden="true" className="h-4 w-4" />
+                        Preview
+                    </button>
+                    <Link
+                        href="/seller/products"
+                        className={`${outlineButton} ml-auto`}
+                    >
+                        Cancel
+                    </Link>
                 </div>
             </form>
 
             {preview && (
                 <ConfirmDialog
                     open
-                    onClose={() => {
-                        if (preview.cover) {
-                            URL.revokeObjectURL(preview.cover);
-                        }
-                        setPreview(null);
-                    }}
+                    onClose={() => setPreview(false)}
                     title="How shoppers will see it"
                     description="A preview of your product card."
                     confirm="Close preview"
@@ -1019,15 +1005,18 @@ export default function ProductForm({
                 >
                     <div className="overflow-hidden rounded-2xl border border-line">
                         <div className="flex aspect-[4/3] items-center justify-center bg-page">
-                            {preview.cover ? (
+                            {items.find((item) => item.key === cover) ? (
                                 <img
-                                    src={preview.cover}
+                                    src={
+                                        items.find((item) => item.key === cover)
+                                            ?.url
+                                    }
                                     alt=""
                                     className="h-full w-full object-cover"
                                 />
                             ) : (
                                 <p className="text-sm text-muted-ink">
-                                    No new photo yet
+                                    No photo yet
                                 </p>
                             )}
                         </div>
@@ -1040,19 +1029,14 @@ export default function ProductForm({
                                     ? money(form.data.price)
                                     : 'UGX 0'}
                             </p>
-                            {form.data.short_description && (
-                                <p className="text-sm text-muted-ink">
-                                    {form.data.short_description}
+                            {form.data.description && (
+                                <p className="line-clamp-3 text-sm text-muted-ink">
+                                    {form.data.description}
                                 </p>
                             )}
                             <div className="flex flex-wrap gap-1.5 pt-1">
                                 {category && (
                                     <Pill tone="blue">{category.name}</Pill>
-                                )}
-                                {form.data.details.condition?.[0] && (
-                                    <Pill tone="grey">
-                                        {form.data.details.condition[0]}
-                                    </Pill>
                                 )}
                                 {form.data.is_resellable && (
                                     <Pill tone="green">Brokers can resell</Pill>

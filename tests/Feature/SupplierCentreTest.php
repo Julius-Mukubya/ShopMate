@@ -19,6 +19,8 @@ use App\Models\User;
 use App\Services\MessagingService;
 use App\Services\ShopService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -272,6 +274,96 @@ class SupplierCentreTest extends TestCase
 
         $titles = $this->seller->fresh()->notifications->pluck('data.title')->all();
         $this->assertSame(['Low stock: Desk lamp'], $titles);
+    }
+
+    // ------------------------------------------------------ the simplified form
+
+    public function test_a_form_that_leaves_out_advanced_fields_keeps_what_is_stored(): void
+    {
+        $product = $this->product(['sku' => 'KEEP-1', 'weight_kg' => 4.5, 'length_cm' => 40, 'low_stock_threshold' => 3, 'short_description' => 'Short words']);
+
+        $this->actingAs($this->seller)->patch(route('seller.products.update', $product), $this->form(['stock_quantity' => 10, 'stock_loaded' => 10]))
+            ->assertRedirect();
+
+        $fresh = $product->fresh();
+        $this->assertSame('KEEP-1', $fresh->sku);
+        $this->assertSame('4.500', $fresh->weight_kg);
+        $this->assertSame(3, $fresh->low_stock_threshold);
+        $this->assertSame('Short words', $fresh->short_description);
+    }
+
+    public function test_save_and_add_another_returns_to_an_empty_form(): void
+    {
+        $this->actingAs($this->seller)->post(route('seller.products.store'), $this->form(['add_another' => 1]))
+            ->assertRedirect(route('seller.products.create'));
+
+        $this->assertDatabaseHas('products', ['name' => 'Steel toolbox', 'status' => ProductStatus::PendingReview->value]);
+    }
+
+    public function test_photos_are_stored_in_the_chosen_order_with_the_chosen_cover(): void
+    {
+        Storage::fake('public');
+
+        $this->actingAs($this->seller)->post(route('seller.products.store'), $this->form([
+            'images' => [
+                UploadedFile::fake()->image('a.jpg', 300, 300),
+                UploadedFile::fake()->image('b.jpg', 300, 300),
+                UploadedFile::fake()->image('c.jpg', 300, 300),
+            ],
+            'image_order' => ['new:2', 'new:0', 'new:1'],
+            'image_cover' => 'new:1',
+        ]))->assertRedirect();
+
+        $product = Product::query()->where('name', 'Steel toolbox')->firstOrFail();
+        $stored = $product->images()->reorder()->orderBy('id')->get();
+        $arranged = $product->images()->reorder()->orderBy('position')->get();
+
+        $this->assertCount(3, $stored);
+        // Uploaded as a, b, c (ids ascending) and arranged c, a, b.
+        $this->assertSame([$stored[2]->id, $stored[0]->id, $stored[1]->id], $arranged->pluck('id')->all());
+        $this->assertSame(1, $product->images()->where('is_primary', true)->count());
+        $this->assertTrue($stored[1]->fresh()->is_primary);
+    }
+
+    public function test_a_product_can_be_duplicated_without_its_stock_code_or_photos(): void
+    {
+        $product = $this->product(['sku' => 'LAMP-1', 'stock_quantity' => 7]);
+        $product->variants()->create(['size' => 'Large', 'stock_quantity' => 4]);
+
+        $this->actingAs($this->seller)->post(route('seller.products.duplicate', $product))->assertRedirect();
+
+        $copy = Product::query()->where('name', 'Desk lamp (copy)')->firstOrFail();
+        $this->assertNull($copy->sku);
+        $this->assertSame(0, $copy->stock_quantity);
+        $this->assertSame(ProductStatus::PendingReview, $copy->status);
+        $this->assertSame([0], $copy->variants()->pluck('stock_quantity')->all());
+        $this->assertSame(7, $product->fresh()->stock_quantity);
+
+        $stranger = User::factory()->create(['role' => UserRole::Seller]);
+        $this->actingAs($stranger)->post(route('seller.products.duplicate', $product))->assertForbidden();
+    }
+
+    public function test_products_can_be_imported_from_a_csv_and_bad_rows_are_reported(): void
+    {
+        $this->product(['sku' => 'TAKEN']);
+        $csv = "name,category,type,description,price,original_price,stock,smallest_order,sku,package_weight_kg,delivery_note\n"
+            ."Steel toolbox,Tools & Hardware,Hand tools,Strong box,90000,,8,1,TB-1,5,\n"
+            ."No price,tools-hardware,,,,,3,,,,\n"
+            ."Odd category,Nonsense,,,1000,,3,,,,\n"
+            ."Repeated code,tools-hardware,,,1000,,3,,TAKEN,,\n"
+            ."Second box,tools-hardware,,,1000,,2,,TB-1,,\n";
+        $file = UploadedFile::fake()->createWithContent('products.csv', $csv);
+
+        $this->actingAs($this->seller)->post(route('seller.products.import'), ['file' => $file], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('created', 1)
+            ->assertJsonPath('skipped', 4);
+
+        $this->assertDatabaseHas('products', ['name' => 'Steel toolbox', 'sku' => 'TB-1', 'status' => ProductStatus::PendingReview->value, 'seller_id' => $this->seller->id]);
+        $this->assertDatabaseMissing('products', ['name' => 'Second box']);
+
+        $this->actingAs($this->seller)->get(route('seller.products.import.template'))->assertOk();
+        $this->actingAs(User::factory()->create())->postJson(route('seller.products.import'), [])->assertForbidden();
     }
 
     // --------------------------------------------------------- orders and money

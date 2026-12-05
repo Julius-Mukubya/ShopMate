@@ -77,6 +77,11 @@ class StoreProductRequest extends FormRequest
                 'file', 'image', 'mimes:jpg,jpeg,png,webp',
                 'max:'.(int) config('catalog.images.max_kilobytes', 5120),
             ],
+            // The order the supplier arranged all photos in: a photo's id, or "new:N" for the Nth upload.
+            'image_order' => ['nullable', 'array', "max:{$maxImages}"],
+            'image_order.*' => ['string', 'regex:/^(\d+|new:\d+)$/'],
+            'image_cover' => ['nullable', 'string', 'regex:/^(\d+|new:\d+)$/'],
+            'add_another' => ['nullable', 'boolean'],
             'remove_image_ids' => ['nullable', 'array'],
             'remove_image_ids.*' => ['integer'],
             'primary_image_id' => ['nullable', 'integer'],
