@@ -148,7 +148,7 @@ class ProductImportController extends Controller
 
         DB::transaction(fn () => $seller->products()->create([
             ...$validator->validated(),
-            'status' => ProductStatus::PendingReview,
+            'status' => ProductStatus::Incomplete,
         ]));
 
         if ($sku !== null) {

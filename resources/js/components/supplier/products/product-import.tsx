@@ -97,8 +97,10 @@ export default function ProductImport() {
                                     .
                                 </p>
                                 <p className="text-muted-ink">
-                                    New products are checked before buyers see
-                                    them. Add their photos by editing each one.
+                                    Imported products stay incomplete until you
+                                    open each one, add its photos and
+                                    description, and save it. Then it is sent
+                                    for review.
                                 </p>
                                 {result.errors.length > 0 && (
                                     <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg bg-red-50 p-3 text-xs text-red-700">

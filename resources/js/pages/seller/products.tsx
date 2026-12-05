@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import { Package, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import SellerShell from '@/components/seller/seller-shell';
+import DuplicateProduct from '@/components/supplier/products/duplicate-product';
 import ProductImport from '@/components/supplier/products/product-import';
 import {
     EmptyPanel,
@@ -56,11 +57,13 @@ export default function SellerProducts({ products, archived }: Props) {
     const state = (product: Row): [string, Tone] =>
         product.status === 'approved'
             ? ['Live', 'green']
-            : product.status === 'pending_review'
-              ? ['Waiting for review', 'amber']
-              : product.status === 'rejected'
-                ? ['Needs changes', 'red']
-                : [label(product.status), 'grey'];
+            : product.status === 'incomplete'
+              ? ['Incomplete', 'red']
+              : product.status === 'pending_review'
+                ? ['Waiting for review', 'amber']
+                : product.status === 'rejected'
+                  ? ['Needs changes', 'red']
+                  : [label(product.status), 'grey'];
 
     const liveList = useMemo(
         () =>
@@ -194,6 +197,15 @@ export default function SellerProducts({ products, archived }: Props) {
                                                 {product.options > 0 &&
                                                     ` · ${product.options} options`}
                                             </p>
+                                            {product.status ===
+                                                'incomplete' && (
+                                                <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                                    Open it, add what is missing
+                                                    (a description and a photo)
+                                                    and save. Then it is sent
+                                                    for review.
+                                                </p>
+                                            )}
                                             {product.moderationNote && (
                                                 <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
                                                     {product.moderationNote}
@@ -221,17 +233,16 @@ export default function SellerProducts({ products, archived }: Props) {
                                                         >
                                                             Edit
                                                         </Link>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                router.post(
-                                                                    `/seller/products/${product.id}/duplicate`,
-                                                                )
+                                                        <DuplicateProduct
+                                                            productId={
+                                                                product.id
+                                                            }
+                                                            hasPhotos={
+                                                                product.image !==
+                                                                null
                                                             }
                                                             className={`${secondaryButtonClass} flex-1`}
-                                                        >
-                                                            Duplicate
-                                                        </button>
+                                                        />
                                                         <button
                                                             type="button"
                                                             onClick={() =>

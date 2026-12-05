@@ -253,16 +253,24 @@ class ProductController extends Controller
     public function duplicate(Request $request, Product $product): RedirectResponse
     {
         $this->authorizeOwner($request, $product);
-        $product->load(['variants', 'details']);
+        $product->load(['variants', 'details', 'images']);
+        $withPhotos = $request->boolean('include_photos');
 
-        $copy = DB::transaction(function () use ($product): Product {
+        $copy = DB::transaction(function () use ($product, $withPhotos): Product {
             $copy = $product->replicate([
                 'slug', 'sku', 'status', 'moderation_note', 'archived_at', 'stock_quantity', 'name', 'reviewed_by', 'reviewed_at',
             ]);
             $copy->name = mb_substr($product->name, 0, 240).' (copy)';
-            $copy->status = ProductStatus::PendingReview;
+            // Not reviewed until the supplier has checked the copy and saved it.
+            $copy->status = ProductStatus::Incomplete;
             $copy->stock_quantity = $product->stock_quantity === null ? null : 0;
             $copy->save();
+
+            if ($withPhotos) {
+                foreach ($product->images as $image) {
+                    $this->images->copy($image, $copy);
+                }
+            }
 
             $copy->details()->createMany($product->details->map(fn ($detail): array => [
                 'name' => $detail->name,
@@ -281,7 +289,7 @@ class ProductController extends Controller
             return $copy;
         });
 
-        return to_route('seller.products.edit', $copy)->with('success', 'Copy made. Add its photos and stock, then save.');
+        return to_route('seller.products.edit', $copy)->with('success', 'Copy made. Check it, add what is missing and save to send it for review.');
     }
 
     public function update(StoreProductRequest $request, Product $product): RedirectResponse
@@ -307,7 +315,7 @@ class ProductController extends Controller
                 || $product->status === ProductStatus::Rejected;
             $priceChanged = $product->isDirty('price');
 
-            if ($needsReview) {
+            if ($needsReview || $product->status === ProductStatus::Incomplete) {
                 $product->status = ProductStatus::PendingReview;
                 $product->moderation_note = null;
             }
@@ -372,6 +380,7 @@ class ProductController extends Controller
         return Inertia::render('seller/product-form', [
             'categories' => Catalog::categories(),
             'details' => Catalog::detailDefinitions(),
+            'measuredCategories' => (array) config('catalog.measured', []),
             'shopDeliveryPolicy' => SellerProfile::query()->where('user_id', $this->seller(request())->id)->value('delivery_policy'),
             'limits' => [
                 'maxImages' => (int) config('catalog.images.max_per_product', 6),

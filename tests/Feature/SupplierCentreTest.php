@@ -45,14 +45,14 @@ class SupplierCentreTest extends TestCase
     /** @param array<string, mixed> $attributes */
     private function product(array $attributes = [], ?User $owner = null): Product
     {
-        return ($owner ?? $this->seller)->products()->create([
+        return $this->complete(($owner ?? $this->seller)->products()->create([
             'name' => 'Desk lamp',
             'category' => 'gadget',
             'price' => '50000.00',
             'stock_quantity' => 10,
             'status' => ProductStatus::Approved,
             ...$attributes,
-        ]);
+        ]));
     }
 
     /** @param array<string, mixed> $attributes */
@@ -86,9 +86,11 @@ class SupplierCentreTest extends TestCase
     {
         return [
             'name' => 'Steel toolbox',
+            'description' => 'A strong steel box for a workshop.',
             'category' => 'tools-hardware',
             'price' => 90000,
             'stock_quantity' => 8,
+            'images' => [UploadedFile::fake()->image('toolbox.jpg')],
             ...$extra,
         ];
     }
@@ -292,6 +294,73 @@ class SupplierCentreTest extends TestCase
         $this->assertSame('Short words', $fresh->short_description);
     }
 
+    public function test_the_backend_requires_a_description_and_a_photo(): void
+    {
+        $post = fn (array $data) => $this->actingAs($this->seller)->post(route('seller.products.store'), $this->form($data));
+
+        $post(['description' => ''])->assertSessionHasErrors('description');
+        $post(['images' => []])->assertSessionHasErrors('images');
+        $this->assertDatabaseCount('products', 0);
+
+        // Removing the last photo of a product is refused too.
+        $product = $this->product();
+        $this->actingAs($this->seller)->patch(route('seller.products.update', $product), $this->form([
+            'images' => [],
+            'remove_image_ids' => $product->images()->pluck('id')->all(),
+            'stock_loaded' => 10,
+        ]))->assertSessionHasErrors('images');
+        $this->assertSame(1, $product->images()->count());
+    }
+
+    public function test_an_incomplete_product_cannot_be_reviewed_and_completes_when_saved(): void
+    {
+        $incomplete = $this->product(['status' => ProductStatus::Incomplete, 'description' => null]);
+        $incomplete->images()->delete();
+        $operations = User::factory()->create(['role' => UserRole::Operations]);
+
+        // Not in the moderation queue, and refused if approved directly.
+        $this->actingAs($operations)->post(route('admin.operations.products.approve', $incomplete))->assertSessionHasErrors();
+        $this->assertSame(ProductStatus::Incomplete, $incomplete->fresh()->status);
+        $this->assertFalse($incomplete->fresh()->isPublished());
+
+        // Saved from the form with everything compulsory, it goes to review.
+        $this->actingAs($this->seller)->patch(route('seller.products.update', $incomplete), $this->form(['stock_loaded' => 10]))->assertSessionHasNoErrors();
+        $this->assertSame(ProductStatus::PendingReview, $incomplete->fresh()->status);
+    }
+
+    public function test_size_and_weight_are_saved_when_given(): void
+    {
+        $this->actingAs($this->seller)->post(route('seller.products.store'), $this->form(['weight_kg' => 4.5, 'length_cm' => 40, 'width_cm' => 20, 'height_cm' => 18]))->assertSessionHasNoErrors();
+
+        $product = Product::query()->where('name', 'Steel toolbox')->firstOrFail();
+        $this->assertSame('4.500', $product->weight_kg);
+        $this->assertSame('40.00', $product->length_cm);
+
+        $this->actingAs($this->seller)->get(route('seller.products.edit', $product))
+            ->assertInertia(fn (Assert $page) => $page->where('product.weightKg', '4.500')->where('product.heightCm', '18.00')->has('measuredCategories'));
+    }
+
+    public function test_photos_are_copied_only_when_the_supplier_chooses(): void
+    {
+        Storage::fake('public');
+        $this->actingAs($this->seller)->post(route('seller.products.store'), $this->form(['images' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')]]))->assertSessionHasNoErrors();
+        $product = Product::query()->where('name', 'Steel toolbox')->firstOrFail();
+
+        $this->actingAs($this->seller)->post(route('seller.products.duplicate', $product), ['include_photos' => false])->assertRedirect();
+        $without = Product::query()->where('name', 'Steel toolbox (copy)')->firstOrFail();
+        $this->assertSame(0, $without->images()->count());
+        $this->assertSame(ProductStatus::Incomplete, $without->status);
+
+        $this->actingAs($this->seller)->post(route('seller.products.duplicate', $product), ['include_photos' => true])->assertRedirect();
+        $with = Product::query()->where('name', 'Steel toolbox (copy)')->latest('id')->firstOrFail();
+        $this->assertSame(2, $with->images()->count());
+        $this->assertSame(1, $with->images()->where('is_primary', true)->count());
+        $this->assertNull($with->sku);
+        Storage::disk('public')->assertExists($with->images()->first()->path);
+        $this->assertNotSame($product->images()->first()->path, $with->images()->first()->path);
+        $this->assertSame(ProductStatus::Incomplete, $with->status);
+    }
+
     public function test_save_and_add_another_returns_to_an_empty_form(): void
     {
         $this->actingAs($this->seller)->post(route('seller.products.store'), $this->form(['add_another' => 1]))
@@ -335,9 +404,10 @@ class SupplierCentreTest extends TestCase
         $copy = Product::query()->where('name', 'Desk lamp (copy)')->firstOrFail();
         $this->assertNull($copy->sku);
         $this->assertSame(0, $copy->stock_quantity);
-        $this->assertSame(ProductStatus::PendingReview, $copy->status);
+        $this->assertSame(ProductStatus::Incomplete, $copy->status);
         $this->assertSame([0], $copy->variants()->pluck('stock_quantity')->all());
         $this->assertSame(7, $product->fresh()->stock_quantity);
+        $this->assertSame(0, $copy->images()->count());
 
         $stranger = User::factory()->create(['role' => UserRole::Seller]);
         $this->actingAs($stranger)->post(route('seller.products.duplicate', $product))->assertForbidden();
@@ -359,7 +429,7 @@ class SupplierCentreTest extends TestCase
             ->assertJsonPath('created', 1)
             ->assertJsonPath('skipped', 4);
 
-        $this->assertDatabaseHas('products', ['name' => 'Steel toolbox', 'sku' => 'TB-1', 'status' => ProductStatus::PendingReview->value, 'seller_id' => $this->seller->id]);
+        $this->assertDatabaseHas('products', ['name' => 'Steel toolbox', 'sku' => 'TB-1', 'status' => ProductStatus::Incomplete->value, 'seller_id' => $this->seller->id]);
         $this->assertDatabaseMissing('products', ['name' => 'Second box']);
 
         $this->actingAs($this->seller)->get(route('seller.products.import.template'))->assertOk();

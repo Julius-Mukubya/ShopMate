@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -24,6 +25,7 @@ class ProductModerationTest extends TestCase
             'price' => '45000',
             'category' => 'home-living',
             'stock_quantity' => 3,
+            'images' => [UploadedFile::fake()->image('basket.jpg')],
             'status' => 'approved',
         ])->assertRedirect(route('seller.products.index'));
 
@@ -124,10 +126,10 @@ class ProductModerationTest extends TestCase
 
     private function pendingProductFor(User $seller, string $name = 'Pending product'): Product
     {
-        return $seller->products()->create([
+        return $this->complete($seller->products()->create([
             'name' => $name,
             'price' => '12500.00',
             'status' => ProductStatus::PendingReview,
-        ]);
+        ]));
     }
 }

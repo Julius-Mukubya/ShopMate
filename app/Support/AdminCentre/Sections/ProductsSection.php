@@ -62,7 +62,7 @@ class ProductsSection extends Section
 
     public function filters(): array
     {
-        return [['id' => 'status', 'label' => 'Status', 'options' => self::options(['pending_review' => 'Waiting for review', 'approved' => 'Approved', 'rejected' => 'Rejected', 'archived' => 'Archived'])]];
+        return [['id' => 'status', 'label' => 'Status', 'options' => self::options(['incomplete' => 'Incomplete', 'pending_review' => 'Waiting for review', 'approved' => 'Approved', 'rejected' => 'Rejected', 'archived' => 'Archived'])]];
     }
 
     protected function search(Builder $query, string $term): void

@@ -45,14 +45,14 @@ class InventoryAndProductTest extends TestCase
     /** @param array<string, mixed> $attributes */
     private function product(array $attributes = []): Product
     {
-        return $this->seller->products()->create([
+        return $this->complete($this->seller->products()->create([
             'name' => 'Lamp',
             'category' => 'gadget',
             'price' => '10000.00',
             'stock_quantity' => 5,
             'status' => ProductStatus::Approved,
             ...$attributes,
-        ]);
+        ]));
     }
 
     /** @param array<string, mixed> $extra */
@@ -271,7 +271,7 @@ class InventoryAndProductTest extends TestCase
     /** @return array<string, mixed> */
     private function form(array $extra = []): array
     {
-        return ['name' => 'Basket', 'category' => 'home-living', 'price' => 20000, 'stock_quantity' => 7, ...$extra];
+        return ['name' => 'Basket', 'description' => 'A strong basket.', 'category' => 'home-living', 'price' => 20000, 'stock_quantity' => 7, 'images' => [UploadedFile::fake()->image('basket.jpg')], ...$extra];
     }
 
     public function test_photos_are_re_encoded_resized_and_removed(): void
@@ -310,12 +310,12 @@ class InventoryAndProductTest extends TestCase
 
     public function test_editing_content_returns_to_review_but_price_and_stock_do_not(): void
     {
-        $product = $this->product(['name' => 'Basket', 'category' => 'home-living']);
+        $product = $this->product(['name' => 'Basket', 'category' => 'home-living', 'description' => 'A strong basket.']);
         $update = fn (array $data) => $this->actingAs($this->seller)
             ->patch(route('seller.products.update', $product), $this->form($data))
             ->assertSessionHasNoErrors();
 
-        $update(['price' => 25000, 'stock_quantity' => 2]);
+        $update(['price' => 25000, 'stock_quantity' => 2, 'images' => []]);
         $this->assertSame(ProductStatus::Approved, $product->fresh()->status);
 
         $update(['name' => 'Bigger basket']);

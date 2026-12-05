@@ -107,6 +107,31 @@ class Product extends Model
     }
 
     /** Whether buyers may see and order this product. */
+    /**
+     * What a product still needs before it can be reviewed: a description and
+     * at least one photo (the name, category and price are required on save).
+     *
+     * @return list<string>
+     */
+    public function missingRequirements(): array
+    {
+        $missing = [];
+
+        if (trim((string) $this->description) === '') {
+            $missing[] = 'a description';
+        }
+
+        if (! $this->images()->exists()) {
+            $missing[] = 'at least one photo';
+        }
+
+        if ((float) $this->price <= 0) {
+            $missing[] = 'a price';
+        }
+
+        return $missing;
+    }
+
     public function isPublished(): bool
     {
         return $this->status === ProductStatus::Approved

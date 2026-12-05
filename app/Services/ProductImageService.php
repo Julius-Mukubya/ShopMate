@@ -61,6 +61,34 @@ class ProductImageService
         return $path;
     }
 
+    /** A copy of a saved photo for another product, with its own files. */
+    public function copy(ProductImage $image, Product $to): ?ProductImage
+    {
+        $storage = Storage::disk($image->disk);
+
+        if (! $storage->exists($image->path)) {
+            return null;
+        }
+
+        $base = trim((string) config('catalog.images.directory', 'products'), '/')."/{$to->id}/".Str::random(32);
+        $extension = pathinfo($image->path, PATHINFO_EXTENSION);
+        $path = "{$base}.{$extension}";
+        $thumbnailPath = "{$base}-thumb.{$extension}";
+
+        $storage->copy($image->path, $path);
+        $storage->exists($image->thumbnail_path)
+            ? $storage->copy($image->thumbnail_path, $thumbnailPath)
+            : $storage->copy($image->path, $thumbnailPath);
+
+        return $to->images()->create([
+            'disk' => $image->disk,
+            'path' => $path,
+            'thumbnail_path' => $thumbnailPath,
+            'position' => $image->position,
+            'is_primary' => $image->is_primary,
+        ]);
+    }
+
     public function delete(ProductImage $image): void
     {
         Storage::disk($image->disk)->delete([$image->path, $image->thumbnail_path]);

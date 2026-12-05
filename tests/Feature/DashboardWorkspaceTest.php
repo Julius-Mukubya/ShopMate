@@ -6,6 +6,7 @@ use App\Enums\ProductStatus;
 use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -62,6 +63,7 @@ class DashboardWorkspaceTest extends TestCase
                 'price' => '45000',
                 'category' => 'home-living',
                 'stock_quantity' => 4,
+                'images' => [UploadedFile::fake()->image('basket.jpg')],
             ])
             ->assertRedirect(route('seller.products.index'));
 
@@ -96,11 +98,11 @@ class DashboardWorkspaceTest extends TestCase
     {
         $seller = $this->userWithRole(UserRole::Seller);
         $operations = $this->userWithRole(UserRole::Operations);
-        $product = $seller->products()->create([
+        $product = $this->complete($seller->products()->create([
             'name' => 'Pending listing',
             'price' => '12000',
             'status' => ProductStatus::PendingReview,
-        ]);
+        ]));
 
         $this->actingAs($operations)
             ->post(route('admin.operations.dashboard.products.approve', $product))

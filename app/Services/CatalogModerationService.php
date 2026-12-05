@@ -23,6 +23,10 @@ class CatalogModerationService
                 throw ValidationException::withMessages(['product' => 'This product has already been reviewed.']);
             }
 
+            if ($status === ProductStatus::Approved && $pending->missingRequirements() !== []) {
+                throw ValidationException::withMessages(['product' => 'This product cannot be approved yet. It needs '.implode(' and ', $pending->missingRequirements()).'.']);
+            }
+
             $pending->status = $status;
             $pending->moderation_note = $note;
             $pending->reviewed_by = $reviewer->id;

@@ -26,6 +26,12 @@ return [
     ],
 
     /*
+     * Categories where length, width and height are worth asking for. Weight is
+     * asked for in every category; all of it is optional.
+     */
+    'measured' => ['home-living', 'gadget', 'baby-kids', 'hobbies', 'pet-supplies', 'sports-fitness', 'automotive', 'tools-hardware', 'agri-farm', 'office-business', 'books-stationery'],
+
+    /*
      * Details a seller can give a product and a shopper can filter by. Each
      * category above lists the ones that apply to it. Option keys are stored;
      * labels can change freely. "multiple" lets a product have several values.

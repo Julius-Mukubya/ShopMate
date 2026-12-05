@@ -71,7 +71,7 @@ class AdminCentreTest extends TestCase
     public function test_actions_run_through_the_services_and_are_audited(): void
     {
         $seller = User::factory()->create(['role' => UserRole::Seller]);
-        $product = $seller->products()->create(['name' => 'Bark cloth bag', 'price' => '30000.00', 'status' => ProductStatus::PendingReview]);
+        $product = $this->complete($seller->products()->create(['name' => 'Bark cloth bag', 'price' => '30000.00', 'status' => ProductStatus::PendingReview]));
         $operations = $this->staff(UserRole::Operations);
         $support = $this->staff(UserRole::Support);
 

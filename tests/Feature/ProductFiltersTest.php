@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -137,6 +138,8 @@ class ProductFiltersTest extends TestCase
     {
         $this->actingAs($this->seller)->post(route('seller.products.store'), [
             'name' => 'Kitenge Dress',
+            'description' => 'A bright kitenge dress.',
+            'images' => [UploadedFile::fake()->image('dress.jpg')],
             'category' => 'fashion',
             'subcategory' => 'Dresses',
             'price' => 85000,
@@ -159,7 +162,7 @@ class ProductFiltersTest extends TestCase
 
         // Electronics has no "occasion": it is dropped, not stored.
         $this->actingAs($this->seller)->post(route('seller.products.store'), [
-            'name' => 'Phone', 'category' => 'gadget', 'price' => 500000, 'stock_quantity' => 2,
+            'name' => 'Phone', 'description' => 'A phone.', 'images' => [UploadedFile::fake()->image('phone.jpg')], 'category' => 'gadget', 'price' => 500000, 'stock_quantity' => 2,
             'details' => ['brand' => 'Tecno', 'occasion' => ['wedding']],
         ])->assertSessionHasNoErrors();
 

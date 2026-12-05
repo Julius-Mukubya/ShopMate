@@ -33,7 +33,7 @@ class StoreProductRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'category' => ['required', Rule::in(array_keys(config('catalog.categories')))],
             'subcategory' => ['nullable', Rule::in(config("catalog.categories.{$category}.subcategories", []))],
-            'description' => ['nullable', 'string', 'max:5000'],
+            'description' => ['required', 'string', 'max:5000'],
             'price' => ['required', 'numeric', 'min:1', 'max:9999999999'],
             // The price before a discount; shown struck through.
             'compare_at_price' => ['nullable', 'numeric', 'gt:price', 'max:9999999999'],
@@ -122,6 +122,10 @@ class StoreProductRequest extends FormRequest
                 : 0;
             $max = (int) config('catalog.images.max_per_product', 6);
 
+            if ($kept + count((array) $this->file('images', [])) < 1) {
+                $validator->errors()->add('images', 'Add at least one photo of the product.');
+            }
+
             if ($kept + count((array) $this->file('images', [])) > $max) {
                 $validator->errors()->add('images', "A product can have at most {$max} photos.");
             }
@@ -139,6 +143,7 @@ class StoreProductRequest extends FormRequest
     {
         return [
             'category.required' => 'Choose a category.',
+            'description.required' => 'Describe the product for buyers.',
             'sku.unique' => 'You already use this code on another product.',
             'compare_at_price.gt' => 'The original price must be higher than the selling price.',
             'stock_quantity.required' => 'Enter how many you have in stock.',

@@ -1,5 +1,5 @@
-import { Link, router, useForm } from '@inertiajs/react';
-import { ChevronDown, Copy, Eye } from 'lucide-react';
+import { Link, useForm } from '@inertiajs/react';
+import { ChevronDown, Eye } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import SellerShell from '@/components/seller/seller-shell';
@@ -10,6 +10,7 @@ import {
     Pill,
     primaryButton,
 } from '@/components/supplier/kit';
+import DuplicateProduct from '@/components/supplier/products/duplicate-product';
 import PhotoGallery from '@/components/supplier/products/photo-gallery';
 import type { GalleryItem } from '@/components/supplier/products/photo-gallery';
 import { Errors, money } from '@/lib/shop';
@@ -38,6 +39,7 @@ type Props = {
     details: Record<string, DetailDefinition>;
     limits: { maxImages: number; maxMegabytes: number };
     shopDeliveryPolicy: string | null;
+    measuredCategories: string[];
     product: null | {
         id: number;
         name: string;
@@ -51,6 +53,10 @@ type Props = {
         minOrderQuantity: number;
         isResellable: boolean;
         sku: string | null;
+        weightKg: string | null;
+        lengthCm: string | null;
+        widthCm: string | null;
+        heightCm: string | null;
         packageWeightKg: string | null;
         packageLengthCm: string | null;
         packageWidthCm: string | null;
@@ -83,7 +89,9 @@ const sectionOf = (key: string): SectionId => {
     ) {
         return 'pricing';
     }
-    if (/^(details|variants)/.test(key)) {
+    if (
+        /^(details|variants|weight_kg|length_cm|width_cm|height_cm)/.test(key)
+    ) {
         return 'specs';
     }
 
@@ -186,6 +194,7 @@ export default function ProductForm({
     details,
     limits,
     shopDeliveryPolicy,
+    measuredCategories,
     product,
 }: Props) {
     const form = useForm({
@@ -200,6 +209,10 @@ export default function ProductForm({
         min_order_quantity: String(product?.minOrderQuantity ?? 1),
         is_resellable: product?.isResellable ?? true,
         sku: product?.sku ?? '',
+        weight_kg: String(product?.weightKg ?? ''),
+        length_cm: String(product?.lengthCm ?? ''),
+        width_cm: String(product?.widthCm ?? ''),
+        height_cm: String(product?.heightCm ?? ''),
         package_weight_kg: String(product?.packageWeightKg ?? ''),
         package_length_cm: String(product?.packageLengthCm ?? ''),
         package_width_cm: String(product?.packageWidthCm ?? ''),
@@ -284,6 +297,12 @@ export default function ProductForm({
         }
         if (!category) {
             found.category = 'Choose a category.';
+        }
+        if (form.data.description.trim() === '') {
+            found.description = 'Describe the product for buyers.';
+        }
+        if (items.length === 0) {
+            found.images = 'Add at least one photo of the product.';
         }
         if (!(Number(form.data.price) > 0)) {
             found.price = 'Enter the price.';
@@ -393,6 +412,25 @@ export default function ProductForm({
     const error = (key: string) =>
         (form.errors as Record<string, string | undefined>)[key];
 
+    const measured = measuredCategories.includes(form.data.category);
+
+    const sizeInput = (
+        key: 'weight_kg' | 'length_cm' | 'width_cm' | 'height_cm',
+        text: string,
+    ) => (
+        <Field label={text} error={error(key)}>
+            <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="any"
+                value={form.data[key]}
+                onChange={(event) => form.setData(key, event.target.value)}
+                className={fieldClass}
+            />
+        </Field>
+    );
+
     const numberInput = (
         key:
             | 'package_weight_kg'
@@ -498,10 +536,12 @@ export default function ProductForm({
                         <div className="sm:col-span-2">
                             <Field
                                 label="Description"
+                                required
                                 error={error('description')}
                                 hint="What it is, what it is made of, and anything a buyer should know."
                             >
                                 <textarea
+                                    aria-required="true"
                                     rows={4}
                                     maxLength={5000}
                                     value={form.data.description}
@@ -520,6 +560,7 @@ export default function ProductForm({
 
                 <Section
                     title="Product photos"
+                    required
                     open={open.photos}
                     toggle={() => toggle('photos')}
                     problem={problems.has('photos')}
@@ -537,6 +578,11 @@ export default function ProductForm({
                         max={limits.maxImages}
                         maxMegabytes={limits.maxMegabytes}
                     />
+                    {(error('images') || error('images.0')) && (
+                        <p role="alert" className="mt-2 text-xs text-red-600">
+                            {error('images') ?? error('images.0')}
+                        </p>
+                    )}
                 </Section>
 
                 <Section
@@ -744,6 +790,20 @@ export default function ProductForm({
                         </p>
                     )}
 
+                    <div className="mt-4">
+                        <p className="text-sm font-medium">Size and weight</p>
+                        <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                            {sizeInput('weight_kg', 'Weight (kg)')}
+                            {measured && (
+                                <>
+                                    {sizeInput('length_cm', 'Length (cm)')}
+                                    {sizeInput('width_cm', 'Width (cm)')}
+                                    {sizeInput('height_cm', 'Height (cm)')}
+                                </>
+                            )}
+                        </div>
+                    </div>
+
                     <fieldset className="mt-4 space-y-2 rounded-xl bg-page p-3">
                         <legend className="px-1 text-sm font-semibold">
                             Sizes or colours
@@ -940,6 +1000,11 @@ export default function ProductForm({
                                     'min_order_quantity',
                                     'sku',
                                     'delivery_note',
+                                    'images',
+                                    'weight_kg',
+                                    'length_cm',
+                                    'width_cm',
+                                    'height_cm',
                                 ].includes(key) &&
                                 !key.startsWith('variants') &&
                                 !key.startsWith('package_'),
@@ -964,18 +1029,10 @@ export default function ProductForm({
                         </button>
                     )}
                     {product && (
-                        <button
-                            type="button"
-                            onClick={() =>
-                                router.post(
-                                    `/seller/products/${product.id}/duplicate`,
-                                )
-                            }
-                            className={outlineButton}
-                        >
-                            <Copy aria-hidden="true" className="h-4 w-4" />
-                            Duplicate
-                        </button>
+                        <DuplicateProduct
+                            productId={product.id}
+                            hasPhotos={items.length > 0}
+                        />
                     )}
                     <button
                         type="button"
