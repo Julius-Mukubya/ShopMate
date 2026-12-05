@@ -27,8 +27,6 @@ export default function RequestDetailPage({ dbRequest }: Props) {
             user?: {
                 id: number;
                 role?: string;
-                can_sell?: boolean;
-                can_broker?: boolean;
             } | null;
         };
     }>();
@@ -41,12 +39,7 @@ export default function RequestDetailPage({ dbRequest }: Props) {
     const accept = useForm({});
     const closed = ['accepted', 'closed'].includes(dbRequest.status);
     const canOffer =
-        !closed &&
-        user &&
-        (user.role === 'seller' ||
-            user.role === 'broker' ||
-            user.can_sell ||
-            user.can_broker);
+        !closed && user && (user.role === 'seller' || user.role === 'broker');
 
     const submit = (event: FormEvent) => {
         event.preventDefault();

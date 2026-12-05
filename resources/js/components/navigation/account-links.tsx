@@ -1,8 +1,8 @@
 import { usePage } from '@inertiajs/react';
 import {
     ClipboardList,
-    Handshake,
     Heart,
+    Handshake,
     HelpCircle,
     LayoutDashboard,
     Package,
@@ -15,9 +15,14 @@ import type { LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { User } from '@/types';
 
-export type AccountUser = User & { role?: string; can_sell?: boolean };
+export type AccountUser = User & { role?: string };
 
 type AccountLink = { label: string; href: string; icon: LucideIcon };
+
+/** Guests and customers may start selling; suppliers and brokers already do. */
+export function canStartSelling(user: AccountUser | null): boolean {
+    return !user || user.role === 'customer';
+}
 
 export function useAccount() {
     const { auth, cartCount = 0 } = usePage<{
@@ -39,9 +44,19 @@ export function useAccountLinks(): {
     more: AccountLink[];
 } {
     const { user, sellHref } = useAccount();
+    // Suppliers and brokers already have their own workspace; the way in is
+    // for guests and customers.
     const more: AccountLink[] = [
-        { label: 'Sell on Aire', href: sellHref, icon: Store },
-        { label: 'Become a broker', href: '/suppliers', icon: Handshake },
+        ...(canStartSelling(user)
+            ? [
+                  { label: 'Sell on Aire', href: sellHref, icon: Store },
+                  {
+                      label: 'Become a broker',
+                      href: '/become-broker',
+                      icon: Handshake,
+                  },
+              ]
+            : []),
         { label: 'Help centre', href: '/help', icon: HelpCircle },
     ];
 

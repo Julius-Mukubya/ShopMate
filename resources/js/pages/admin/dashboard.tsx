@@ -358,13 +358,20 @@ export default function AdminDashboard(props: Props) {
                                             <p className="mt-3 break-words whitespace-pre-wrap text-ink">
                                                 {item.message}
                                             </p>
-                                            {item.subject ===
-                                                'Seller access request' && (
+                                            {(item.subject ===
+                                                'Seller access request' ||
+                                                item.subject ===
+                                                    'Broker access request') && (
                                                 <p className="mt-3 text-xs text-amber-800">
                                                     Resolving this request does
-                                                    not enable selling. An
-                                                    administrator must enable
-                                                    selling access separately.
+                                                    not enable{' '}
+                                                    {item.subject ===
+                                                    'Broker access request'
+                                                        ? 'brokering'
+                                                        : 'selling'}
+                                                    . An administrator must
+                                                    enable that access
+                                                    separately.
                                                 </p>
                                             )}
                                         </details>
