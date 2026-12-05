@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     ChevronRight,
     ClipboardList,
+    Handshake,
     Heart,
     LayoutDashboard,
     Package,
@@ -88,11 +89,20 @@ export default function AccountSidebarLayout({
             href: '/requests',
             icon: <ClipboardList className="h-4 w-4 shrink-0" />,
         },
-        {
-            label: 'Become a Broker',
-            href: '/suppliers',
-            icon: <Store className="h-4 w-4 shrink-0" />,
-        },
+        ...(!hasWorkspace
+            ? [
+                  {
+                      label: 'Sell on Aire',
+                      href: '/sell',
+                      icon: <Store className="h-4 w-4 shrink-0" />,
+                  },
+                  {
+                      label: 'Become a Broker',
+                      href: '/become-broker',
+                      icon: <Handshake className="h-4 w-4 shrink-0" />,
+                  },
+              ]
+            : []),
         ...(hasWorkspace
             ? [
                   {

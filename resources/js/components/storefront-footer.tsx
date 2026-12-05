@@ -16,7 +16,10 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useAccount } from '@/components/navigation/account-links';
+import {
+    canStartSelling,
+    useAccount,
+} from '@/components/navigation/account-links';
 import MobileBottomNavigation from '@/components/navigation/mobile-bottom-navigation';
 import {
     contact,
@@ -133,8 +136,12 @@ export default function StorefrontFooter({
         {
             title: 'Sell',
             links: [
-                { label: 'Sell on Aire', href: sellHref },
-                { label: 'Become a broker', href: '/suppliers' },
+                ...(canStartSelling(user)
+                    ? [
+                          { label: 'Sell on Aire', href: sellHref },
+                          { label: 'Become a broker', href: '/become-broker' },
+                      ]
+                    : []),
                 {
                     label: 'Seller agreement',
                     href: support('Seller agreement'),

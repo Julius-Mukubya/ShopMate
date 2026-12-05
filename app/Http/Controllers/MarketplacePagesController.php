@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\BrokerListingStatus;
-use App\Enums\UserRole;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
 use App\Models\Product;
@@ -14,6 +13,7 @@ use App\Models\ShopFollow;
 use App\Models\SourcingRequest;
 use App\Models\WishlistItem;
 use App\Services\BrokerPricingService;
+use App\Support\BusinessAccess;
 use App\Support\Catalog;
 use App\Support\ProductFilters;
 use App\Support\ShopDirectory;
@@ -111,7 +111,11 @@ class MarketplacePagesController extends Controller
             'supplierId' => $supplierId,
             'shop' => Catalog::shop($profile),
             'canApply' => $user !== null && $user->id !== $supplierId
-                && (in_array($user->role, [UserRole::Broker, UserRole::Customer], true) || $user->canSell()),
+                && BusinessAccess::partnershipBlock($user) === null,
+            // Why a signed-in visitor cannot apply, in words, when that is why.
+            'applyBlocked' => $user === null || $user->id === $supplierId ? null : BusinessAccess::partnershipBlock($user),
+            // A customer who could ask to become a broker first.
+            'canBecomeBroker' => $user !== null && BusinessAccess::brokerBlock($user) === null,
             'applicationStatus' => $user === null ? null : BrokerApplication::query()
                 ->where('broker_id', $user->id)
                 ->where('seller_id', $supplierId)

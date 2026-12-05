@@ -165,7 +165,7 @@ After running `php artisan migrate --seed` (or `php artisan db:seed --class=Role
 
 **Production:** these accounts are never seeded when `APP_ENV=production`, and the container start script replaces any leftover default passwords. To create or recover a superadmin, set `SHOPMATE_ADMIN_EMAIL` and `SHOPMATE_ADMIN_PASSWORD` (12 or more characters), redeploy, sign in, then remove both.
 
-**Demo marketplace (development only):** `php artisan db:seed` also creates demonstration shops, products with generated photos, brokers, requests, reviews and sample orders. It is safe to run again. Extra accounts use `demo.<name>@shopmate.ug` (for example `demo.fashion`, `demo.hybrid`) with the password `password`.
+**Demo marketplace (development only):** `php artisan db:seed` also creates demonstration shops, products with generated photos, brokers, requests, reviews and sample orders. It is safe to run again. Extra accounts use `demo.<name>@shopmate.ug` (for example `demo.fashion`, `demo.electronics`) with the password `password`.
 
 **Product photos:** run `php artisan storage:link` once. PHP needs the `gd` and `exif` extensions, and `upload_max_filesize` of at least 8M. Choose the disk with `PRODUCT_IMAGE_DISK`. `php artisan shopmate:prune-product-images` removes unused files.
 

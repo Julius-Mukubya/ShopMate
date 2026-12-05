@@ -19,6 +19,8 @@ type Props = {
     supplierId: number;
     shop: ShopData;
     canApply: boolean;
+    applyBlocked: string | null;
+    canBecomeBroker: boolean;
     applicationStatus: string | null;
     products: Paginated<ProductCardData>;
 };
@@ -27,6 +29,8 @@ export default function SupplierDetailPage({
     supplierId,
     shop,
     canApply,
+    applyBlocked,
+    canBecomeBroker,
     applicationStatus,
     products,
 }: Props) {
@@ -172,6 +176,19 @@ export default function SupplierDetailPage({
                                         Apply to resell
                                     </button>
                                 </form>
+                            )}
+                            {applyBlocked && (
+                                <p className="mt-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-700">
+                                    {applyBlocked}
+                                </p>
+                            )}
+                            {canBecomeBroker && (
+                                <Link
+                                    href="/become-broker"
+                                    className="mt-3 inline-block font-semibold text-primary underline"
+                                >
+                                    Become a broker
+                                </Link>
                             )}
                             {!page.props.auth?.user && (
                                 <Link
