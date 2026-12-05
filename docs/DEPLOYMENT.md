@@ -17,10 +17,12 @@ The server needs no Node.js, Composer or Docker. It needs `rsync`, `flock`, `cur
 
 Deployment is **manual** until production has been verified.
 
-1. Merge to `main` and wait for the `tests` workflow to succeed.
+1. Merge to `main` and wait for the `tests` workflow to succeed. It has two jobs, `ci` (SQLite, formatting, types, PHPStan, tests) and `mariadb` (every migration and test on MariaDB 11.4, the production database). The workflow only succeeds when both pass.
 2. On GitHub, open **Actions → deploy → Run workflow**, and choose `main`.
 
-The run refuses a commit whose `tests` run has not succeeded.
+The run refuses a commit whose `tests` run has not succeeded, so a failure in either job blocks deployment. Treat `ci` and `mariadb` as required checks; if branch protection is used on `main` and `staging`, list both.
+
+The `mariadb` job exists because SQLite, which `ci` uses, accepts things that MariaDB rejects (deployment 33 failed on an index name over 64 characters). Keep its image (`mariadb:11.4`) in step with the version in HestiaCP; change both together.
 
 To deploy automatically after every successful `tests` run on `main`, add a repository **variable** (Settings → Secrets and variables → Actions → Variables) named `AUTO_DEPLOY` with the value `true`. Remove it to go back to manual.
 
@@ -40,7 +42,7 @@ A deployment never seeds the database and never creates, changes or disables an 
 
 ## What a deployment does
 
-1. The workflow confirms the commit passed `tests` and is still the newest on `main`.
+1. The workflow confirms the commit passed `tests` (both the `ci` and `mariadb` jobs) and is still the newest on `main`.
 2. It never runs for pull requests.
 3. The runner checks out the exact tested commit, installs production Composer packages, and builds the frontend with Node.js 22.
 4. `deploy/upload.sh` packages the committed files, `vendor/` and `public/build/`, checks free space, and uploads with `rsync`. Files identical to the live ones are not sent again.
