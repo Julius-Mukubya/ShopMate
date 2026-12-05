@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\StockReservation;
+use App\Observers\StockObserver;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -143,7 +144,7 @@ class InventoryService
                 return false;
             }
 
-            $row->decrement('stock_quantity', $order->quantity);
+            StockObserver::during('sale', $order->id, fn () => $row->decrement('stock_quantity', $order->quantity));
 
             StockReservation::query()->updateOrCreate(['order_id' => $order->id], [
                 'product_id' => $product->id,

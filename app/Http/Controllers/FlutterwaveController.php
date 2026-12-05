@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\CartItem;
 use App\Models\Order;
+use App\Models\PaymentAttempt;
 use App\Services\FlutterwaveService;
 use App\Services\InventoryService;
 use Illuminate\Http\JsonResponse;
@@ -94,6 +95,19 @@ class FlutterwaveController extends Controller
         $flwTxRef = $data['tx_ref'] ?? null;
         $flwCurrency = $data['currency'] ?? null;
         $flwAmount = isset($data['amount']) ? (float) $data['amount'] : 0.0;
+
+        // One row per provider transaction, however often it is verified.
+        PaymentAttempt::query()->updateOrCreate(
+            ['provider_transaction_id' => $transactionId],
+            [
+                'order_id' => $order->id,
+                'tx_ref' => is_string($flwTxRef) ? mb_substr($flwTxRef, 0, 100) : $order->tx_ref,
+                'status' => is_string($flwStatus) ? mb_substr($flwStatus, 0, 20) : 'unknown',
+                'amount' => number_format($flwAmount, 2, '.', ''),
+                'currency' => is_string($flwCurrency) ? mb_substr($flwCurrency, 0, 3) : null,
+                'note' => $flwTxRef !== $order->tx_ref ? 'Reference does not match the order.' : null,
+            ],
+        );
 
         // Mobile money can still be in progress. Leave the order open.
         if ($flwStatus === 'pending') {

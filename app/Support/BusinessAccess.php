@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\BrokerApplicationStatus;
 use App\Enums\SupplierApplicationStatus;
 use App\Enums\UserRole;
+use App\Models\SupplierApplication;
 use App\Models\SupportCase;
 use App\Models\User;
 
@@ -33,7 +34,15 @@ class BusinessAccess
             return 'supplier';
         }
 
-        return self::openRequest($user, self::BROKER_REQUEST) ? 'broker' : null;
+        $applied = $user->brokerOnboardingApplications()
+            ->whereIn('status', [
+                SupplierApplicationStatus::Draft,
+                SupplierApplicationStatus::Submitted,
+                SupplierApplicationStatus::ChangesRequested,
+            ])
+            ->exists();
+
+        return $applied || self::openRequest($user, self::BROKER_REQUEST) ? 'broker' : null;
     }
 
     /** Why this account may not ask to sell its own products, or null if it may. */
@@ -82,6 +91,100 @@ class BusinessAccess
             ?? ($user->canSell() ? 'This is a supplier account. An account can be a supplier or a broker, not both.' : null)
             ?? (self::startedPath($user) === 'supplier' ? 'You have asked to sell your own products. An account can be a supplier or a broker, not both.' : null)
             ?? (self::startedPath($user) === 'broker' ? 'Your request to become a broker is already with our team.' : null);
+    }
+
+    /**
+     * Why broker access may not be given to this account, or null if the
+     * account itself allows it. Used by the console command, which is the only
+     * way to make a broker until broker onboarding exists.
+     */
+    public static function brokerApprovalBlock(User $user): ?string
+    {
+        return self::accountBlock($user)
+            ?? ($user->canBroker() ? 'This account is already a broker.' : null)
+            ?? self::supplierSide($user);
+    }
+
+    /**
+     * Why an administrator may not turn broker access on from the admin
+     * screens. Always a reason: broker approval waits for broker onboarding,
+     * so there is no second, unchecked way to make a broker.
+     */
+    public static function adminBrokerGrantBlock(User $user): string
+    {
+        return self::brokerApprovalBlock($user)
+            ?? 'Broker access is given by approving a broker application under Verification. It cannot be turned on from here.';
+    }
+
+    /**
+     * Why an administrator may not give selling (back) to this account, or
+     * null if they may. Selling only ever comes from an approved supplier
+     * application, so the documents and checks are never skipped.
+     */
+    public static function sellingRestoreBlock(User $user): ?string
+    {
+        if ($user->canSell()) {
+            return 'This account already sells its own products.';
+        }
+
+        if (($reason = self::approvalBlock($user)) !== null) {
+            return $reason;
+        }
+
+        return self::approvedSupplierApplication($user) === null
+            ? 'Selling starts with an approved supplier application. Ask them to apply from Sell on Aire.'
+            : null;
+    }
+
+    /** The account's most recent approved supplier application, if any. */
+    public static function approvedSupplierApplication(User $user): ?SupplierApplication
+    {
+        return $user->supplierApplications()
+            ->where('status', SupplierApplicationStatus::Approved)
+            ->latest('decided_at')
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * Why this account may not be given a staff role, or moved back to plain
+     * customer, or null if it may. Supplier and broker standing is never
+     * converted by a role change: it is turned off on its own first.
+     */
+    public static function staffRoleBlock(User $user, UserRole $role): ?string
+    {
+        if ($user->hasConflictingBusinessRoles()) {
+            return 'This account has conflicting business roles. Settle them before changing its role.';
+        }
+
+        $business = $user->role === UserRole::Seller || $user->role === UserRole::Broker
+            || (bool) $user->getAttribute('can_sell') || (bool) $user->getAttribute('can_broker');
+
+        if ($role === UserRole::Customer) {
+            return $business
+                ? 'Turn off selling or broker access instead. A role change does not remove it.'
+                : null;
+        }
+
+        if ($business || $user->products()->exists() || $user->brokerListings()->exists()) {
+            return 'Suppliers and brokers cannot be staff. Turn off their selling or broker access first.';
+        }
+
+        return self::startedPath($user) !== null
+            ? 'This account has asked to sell or broker. Settle that request before making it staff.'
+            : null;
+    }
+
+    /** Why the supplier side of an account rules out brokering, or null. */
+    private static function supplierSide(User $user): ?string
+    {
+        if ($user->canSell() || $user->products()->exists()) {
+            return 'This is a supplier account. An account can be a supplier or a broker, not both.';
+        }
+
+        return self::startedPath($user) === 'supplier'
+            ? 'This account has asked to sell its own products. An account can be a supplier or a broker, not both.'
+            : null;
     }
 
     /**

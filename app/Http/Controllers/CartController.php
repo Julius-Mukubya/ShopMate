@@ -25,9 +25,9 @@ class CartController extends Controller
                 'product',
                 'product.primaryImage',
                 'variant',
-                'product.seller:id,name',
+                'product.seller:id,name,role,can_sell,suspended_at',
                 'brokerListing',
-                'brokerListing.broker:id,name',
+                'brokerListing.broker:id,name,role,can_broker,suspended_at',
             ])
             ->where('user_id', $user->id)
             ->latest()

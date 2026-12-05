@@ -3,14 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
-use App\Models\ProductReview;
 use App\Models\User;
+use App\Services\ReviewService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class ProductReviewController extends Controller
 {
-    public function store(Request $request, Product $product): RedirectResponse
+    public function store(Request $request, Product $product, ReviewService $review): RedirectResponse
     {
         $user = $request->user();
         abort_unless($user instanceof User && $product->isPublished(), 403);
@@ -20,12 +20,7 @@ class ProductReviewController extends Controller
             'comment' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        ProductReview::query()->create([
-            'product_id' => $product->id,
-            'user_id' => $user->id,
-            'rating' => (int) $validated['rating'],
-            'comment' => $validated['comment'] ?? null,
-        ]);
+        $review->submit($user, $product, (int) $validated['rating'], $validated['comment'] ?? null);
 
         return back()->with('success', 'Review submitted.');
     }

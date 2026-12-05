@@ -19,7 +19,7 @@ class WishlistController extends Controller
         abort_unless($user instanceof User, 403);
 
         $items = WishlistItem::query()
-            ->with(['product.seller:id,name', 'product.primaryImage'])
+            ->with(['product.seller:id,name,role,can_sell,suspended_at', 'product.primaryImage'])
             ->where('user_id', $user->id)
             ->latest()
             ->get()

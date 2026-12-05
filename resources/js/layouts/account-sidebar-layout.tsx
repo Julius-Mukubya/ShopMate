@@ -1,10 +1,13 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    Bell,
     ChevronRight,
     ClipboardList,
     Handshake,
     Heart,
     LayoutDashboard,
+    MapPin,
+    MessageSquare,
     Package,
     Palette,
     Settings,
@@ -70,6 +73,21 @@ export default function AccountSidebarLayout({
             label: 'Account Settings',
             href: '/settings/profile',
             icon: <Settings className="h-4 w-4 shrink-0" />,
+        },
+        {
+            label: 'Addresses',
+            href: '/settings/addresses',
+            icon: <MapPin className="h-4 w-4 shrink-0" />,
+        },
+        {
+            label: 'Messages',
+            href: '/messages',
+            icon: <MessageSquare className="h-4 w-4 shrink-0" />,
+        },
+        {
+            label: 'Notifications',
+            href: '/settings/notifications',
+            icon: <Bell className="h-4 w-4 shrink-0" />,
         },
         {
             label: 'Security & Passkeys',

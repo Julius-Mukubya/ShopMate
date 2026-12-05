@@ -270,9 +270,12 @@ export default function OrdersIndexPage({ orders }: Props) {
                                             className="h-14 w-14"
                                         />
                                         <div className="min-w-0 flex-1">
-                                            <p className="text-xs font-semibold text-gray-500">
+                                            <Link
+                                                href={`/orders/${order.id}`}
+                                                className="text-xs font-semibold text-primary hover:underline"
+                                            >
                                                 {order.orderNumber}
-                                            </p>
+                                            </Link>
                                             <p className="font-semibold text-gray-900">
                                                 {order.productName} (×
                                                 {order.quantity})
@@ -329,7 +332,12 @@ export default function OrdersIndexPage({ orders }: Props) {
                                     {orders.map((order) => (
                                         <tr key={order.id}>
                                             <td className="px-4 py-3 font-medium">
-                                                {order.orderNumber}
+                                                <Link
+                                                    href={`/orders/${order.id}`}
+                                                    className="text-primary hover:underline"
+                                                >
+                                                    {order.orderNumber}
+                                                </Link>
                                             </td>
                                             <td className="px-4 py-3">
                                                 <div className="flex items-center gap-3">

@@ -22,6 +22,7 @@ export type ProductImage = {
 };
 
 export type ProductDetail = ProductCardData & {
+    sellerId: number;
     description: string | null;
     categoryId: string;
     categoryName: string | null;

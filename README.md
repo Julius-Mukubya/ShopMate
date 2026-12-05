@@ -187,6 +187,12 @@ After running `php artisan migrate --seed` (or `php artisan db:seed --class=Role
 
     Supported roles: `customer`, `seller`, `broker`, `operations`, `support`, `finance`, `superadmin`.
 
+    The command follows the same rules as the admin screens (`App\Support\BusinessAccess`, applied by `App\Services\BusinessRoleService`):
+    - `seller` only gives selling back to an account whose supplier application was approved. New suppliers apply from **Sell on Aire** and are approved under Verification.
+    - `broker` is the only way to make a broker until broker onboarding exists. It refuses suppliers, supplier applicants and accounts with conflicting roles.
+    - Staff roles are refused for suppliers and brokers, and for accounts that own products or broker listings.
+    - Every change is written to the admin activity log. Run `php artisan shopmate:audit-roles` to list accounts whose roles conflict; nothing is converted automatically.
+
 - **Product submission & moderation:**
     - Sellers submit products at `/seller/products` or `/seller/dashboard` (new submissions start in `pending_review`).
     - Operations admins and Superadmins approve or reject submissions at `/admin/operations/moderation`.

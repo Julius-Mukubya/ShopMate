@@ -7,10 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Campaign;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\CatalogModerationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -19,7 +18,7 @@ class OperationsModerationController extends Controller
     public function index(): Response
     {
         $products = Product::query()
-            ->with(['seller:id,name,email', 'images'])
+            ->with(['seller:id,name,email,role,can_sell,suspended_at', 'images'])
             ->whereNull('archived_at')
             ->where('status', ProductStatus::PendingReview)
             ->oldest()
@@ -37,7 +36,7 @@ class OperationsModerationController extends Controller
                 'createdAt' => $product->created_at?->toDateString(),
             ])->values(),
             'campaigns' => Campaign::query()
-                ->with(['seller:id,name,email', 'products' => fn ($query) => $query->with('primaryImage')])
+                ->with(['seller:id,name,email,role,can_sell,suspended_at', 'products' => fn ($query) => $query->with('primaryImage')])
                 ->where('status', ProductStatus::PendingReview)
                 ->whereDate('ends_on', '>=', today())
                 ->oldest()
@@ -80,25 +79,7 @@ class OperationsModerationController extends Controller
         $reviewer = $request->user();
         abort_unless($reviewer instanceof User, 403);
 
-        $reviewed = DB::transaction(function () use ($campaign, $reviewer, $status, $note): bool {
-            $pending = Campaign::query()->whereKey($campaign->getKey())->lockForUpdate()->firstOrFail();
-
-            if ($pending->status !== ProductStatus::PendingReview) {
-                return false;
-            }
-
-            $pending->status = $status;
-            $pending->moderation_note = $note;
-            $pending->reviewed_by = $reviewer->id;
-            $pending->reviewed_at = now();
-            $pending->save();
-
-            return true;
-        });
-
-        if (! $reviewed) {
-            throw ValidationException::withMessages(['campaign' => 'This campaign has already been reviewed.']);
-        }
+        app(CatalogModerationService::class)->reviewCampaign($campaign, $reviewer, $status, $note);
 
         return to_route('admin.operations.moderation.index');
     }
@@ -141,30 +122,7 @@ class OperationsModerationController extends Controller
         ?string $note,
         bool $fromDashboard,
     ): RedirectResponse {
-        $reviewed = DB::transaction(function () use ($product, $reviewer, $status, $note): bool {
-            $pendingProduct = Product::query()
-                ->whereKey($product->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if ($pendingProduct->status !== ProductStatus::PendingReview) {
-                return false;
-            }
-
-            $pendingProduct->status = $status;
-            $pendingProduct->moderation_note = $note;
-            $pendingProduct->reviewed_by = $reviewer->id;
-            $pendingProduct->reviewed_at = now();
-            $pendingProduct->save();
-
-            return true;
-        });
-
-        if (! $reviewed) {
-            throw ValidationException::withMessages([
-                'product' => 'This product has already been reviewed.',
-            ]);
-        }
+        app(CatalogModerationService::class)->reviewProduct($product, $reviewer, $status, $note);
 
         return $fromDashboard
             ? to_route('admin.operations.dashboard', ['section' => 'catalog'])
