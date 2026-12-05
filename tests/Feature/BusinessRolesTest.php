@@ -8,6 +8,7 @@ use App\Models\BrokerApplication;
 use App\Models\SellerProfile;
 use App\Models\SupportCase;
 use App\Models\User;
+use App\Services\SupplierApplicationService;
 use App\Support\BusinessAccess;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -46,17 +47,18 @@ class BusinessRolesTest extends TestCase
 
     public function test_a_customer_can_ask_to_be_a_supplier_or_a_broker_but_not_both(): void
     {
+        // Supplier requests are applications now, not support cases.
         $supplier = User::factory()->create();
-        $this->ask($supplier, BusinessAccess::SUPPLIER_REQUEST)->assertSessionHasNoErrors();
-        $this->ask($supplier, BusinessAccess::BROKER_REQUEST)->assertSessionHasErrors('subject');
+        app(SupplierApplicationService::class)->start($supplier);
         $this->ask($supplier, BusinessAccess::SUPPLIER_REQUEST)->assertSessionHasErrors('subject');
+        $this->ask($supplier, BusinessAccess::BROKER_REQUEST)->assertSessionHasErrors('subject');
 
         $broker = User::factory()->create();
         $this->ask($broker, BusinessAccess::BROKER_REQUEST)->assertSessionHasNoErrors();
         $this->ask($broker, BusinessAccess::SUPPLIER_REQUEST)->assertSessionHasErrors('subject');
         $this->ask($broker, BusinessAccess::BROKER_REQUEST)->assertSessionHasErrors('subject');
 
-        $this->assertSame(1, SupportCase::query()->where('user_id', $supplier->id)->count());
+        $this->assertSame(0, SupportCase::query()->where('user_id', $supplier->id)->count());
         $this->assertSame(1, SupportCase::query()->where('user_id', $broker->id)->count());
         // Asking changes nothing about the account itself.
         $this->assertSame(UserRole::Customer, $supplier->fresh()->role);
@@ -150,7 +152,7 @@ class BusinessRolesTest extends TestCase
 
     public function test_sell_on_aire_and_become_a_broker_are_separate_entry_points(): void
     {
-        $this->get(route('sell'))->assertInertia(fn (Assert $page) => $page->component('marketplace/sell'));
+        $this->get(route('sell'))->assertRedirect(route('login'));
         $this->get(route('become-broker'))->assertInertia(fn (Assert $page) => $page
             ->component('marketplace/become-broker')
             ->where('signedIn', false));

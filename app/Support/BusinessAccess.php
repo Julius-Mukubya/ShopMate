@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\BrokerApplicationStatus;
+use App\Enums\SupplierApplicationStatus;
 use App\Enums\UserRole;
 use App\Models\SupportCase;
 use App\Models\User;
@@ -28,7 +29,7 @@ class BusinessAccess
     /** 'supplier' or 'broker' once the account has asked for that role, else null. */
     public static function startedPath(User $user): ?string
     {
-        if (self::openRequest($user, self::SUPPLIER_REQUEST)) {
+        if (self::asksToSupply($user)) {
             return 'supplier';
         }
 
@@ -43,6 +44,34 @@ class BusinessAccess
             ?? ($user->canBroker() ? 'This is a broker account. An account can be a supplier or a broker, not both.' : null)
             ?? (self::startedPath($user) === 'broker' ? 'You have asked to become a broker. An account can be a supplier or a broker, not both.' : null)
             ?? (self::startedPath($user) === 'supplier' ? 'Your request to sell your own products is already with our team.' : null);
+    }
+
+    /**
+     * Why this account may not start (or send) a supplier application, or null
+     * if it may. Unlike supplierBlock, an application of its own is not a reason.
+     */
+    public static function supplierApplicationBlock(User $user): ?string
+    {
+        return self::accountBlock($user)
+            ?? ($user->canSell() ? 'This account already sells its own products.' : null)
+            ?? self::brokerSide($user);
+    }
+
+    /** Why an administrator may not make this account a supplier, or null if they may. */
+    public static function approvalBlock(User $user): ?string
+    {
+        return self::accountBlock($user) ?? self::brokerSide($user);
+    }
+
+    private static function brokerSide(User $user): ?string
+    {
+        if ($user->canBroker()) {
+            return 'This is a broker account. An account can be a supplier or a broker, not both.';
+        }
+
+        return self::startedPath($user) === 'broker'
+            ? 'This account has asked to become a broker. An account can be a supplier or a broker, not both.'
+            : null;
     }
 
     /** Why this account may not ask to become a broker, or null if it may. */
@@ -125,11 +154,24 @@ class BusinessAccess
             $found[] = 'Has a partnership application with a supplier but is not an approved broker.';
         }
 
-        if (self::openRequest($user, self::SUPPLIER_REQUEST) && self::openRequest($user, self::BROKER_REQUEST)) {
+        if (self::asksToSupply($user) && self::openRequest($user, self::BROKER_REQUEST)) {
             $found[] = 'Has asked to be a supplier and a broker at the same time.';
         }
 
         return $found;
+    }
+
+    /** A supplier application being worked on or waiting, or an older request still open. */
+    private static function asksToSupply(User $user): bool
+    {
+        return self::openRequest($user, self::SUPPLIER_REQUEST)
+            || $user->supplierApplications()
+                ->whereIn('status', [
+                    SupplierApplicationStatus::Draft,
+                    SupplierApplicationStatus::Submitted,
+                    SupplierApplicationStatus::ChangesRequested,
+                ])
+                ->exists();
     }
 
     private static function openRequest(User $user, string $subject): bool

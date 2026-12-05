@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowRight,
@@ -10,6 +10,7 @@ import {
     Settings,
     ShoppingBag,
     Store,
+    UserCheck,
     Users,
     Wallet,
 } from 'lucide-react';
@@ -51,6 +52,7 @@ type Section =
     | 'Orders'
     | 'Users'
     | 'Payouts'
+    | 'Supplier applications'
     | 'Support'
     | 'Settings';
 
@@ -116,6 +118,21 @@ type Props = {
         age: string;
         status: string;
     }[];
+    supplierApplications: {
+        id: number;
+        reference: string;
+        shop: string | null;
+        applicant: string;
+        email: string;
+        status: string;
+        statusLabel: string;
+        submittedAt: string | null;
+    }[];
+    verificationDocuments: {
+        type: string;
+        label: string;
+        mode: 'required' | 'optional' | 'off';
+    }[];
     dbPlatformSettings: {
         commission: string;
         brokerCap: string;
@@ -133,10 +150,17 @@ const sections: Record<Role, Section[]> = {
         'Orders',
         'Users',
         'Payouts',
+        'Supplier applications',
         'Support',
         'Settings',
     ],
-    Operations: ['Overview', 'Catalog & Moderation', 'Orders', 'Users'],
+    Operations: [
+        'Overview',
+        'Catalog & Moderation',
+        'Supplier applications',
+        'Orders',
+        'Users',
+    ],
     Support: ['Overview', 'Support', 'Orders'],
     Finance: ['Overview', 'Payouts', 'Orders'],
 };
@@ -147,6 +171,7 @@ const icons = {
     Orders: ShoppingBag,
     Users,
     Payouts: Wallet,
+    'Supplier applications': UserCheck,
     Support: LifeBuoy,
     Settings,
 } satisfies Record<Section, unknown>;
@@ -158,6 +183,7 @@ const sectionKeys: Record<Section, string> = {
     Orders: 'orders',
     Users: 'users',
     Payouts: 'payouts',
+    'Supplier applications': 'suppliers',
     Support: 'support',
     Settings: 'settings',
 };
@@ -181,6 +207,9 @@ export default function AdminDashboard(props: Props) {
     const badges: Partial<Record<Section, number>> = {
         'Catalog & Moderation': stats.pendingModerationCount,
         Payouts: pendingPayouts,
+        'Supplier applications': props.supplierApplications.filter(
+            (item) => item.status === 'submitted',
+        ).length,
         Support: openCases,
     };
 
@@ -400,8 +429,21 @@ export default function AdminDashboard(props: Props) {
                     </ul>
                 ))}
 
+            {section === 'Supplier applications' && (
+                <SupplierApplicationsSection
+                    applications={props.supplierApplications}
+                />
+            )}
+
             {section === 'Settings' && (
-                <PlatformSettings settings={props.dbPlatformSettings} />
+                <div className="space-y-5">
+                    <PlatformSettings settings={props.dbPlatformSettings} />
+                    {props.verificationDocuments.length > 0 && (
+                        <VerificationDocuments
+                            documents={props.verificationDocuments}
+                        />
+                    )}
+                </div>
             )}
         </WorkspaceShell>
     );
@@ -1040,6 +1082,137 @@ function PlatformSettings({
             <div className="mt-6 flex items-center gap-3">
                 <button disabled={form.processing} className={buttonClass}>
                     Save settings
+                </button>
+                {form.recentlySuccessful && (
+                    <p
+                        role="status"
+                        className="text-sm font-medium text-green-700"
+                    >
+                        Saved.
+                    </p>
+                )}
+            </div>
+        </form>
+    );
+}
+
+const applicationTone = (status: string) =>
+    (
+        {
+            submitted: 'blue',
+            changes_requested: 'amber',
+            approved: 'green',
+            rejected: 'red',
+        } as const
+    )[status as 'submitted'] ?? 'grey';
+
+function SupplierApplicationsSection({
+    applications,
+}: {
+    applications: Props['supplierApplications'];
+}) {
+    if (applications.length === 0) {
+        return (
+            <EmptyState title="No supplier applications yet">
+                Applications appear here once someone sends them from Sell on
+                Aire.
+            </EmptyState>
+        );
+    }
+
+    return (
+        <ul className={`${card} divide-y divide-line`}>
+            {applications.map((application) => (
+                <li key={application.id}>
+                    <Link
+                        href={`/admin/supplier-applications/${application.id}`}
+                        className="flex items-center gap-3 p-4 hover:bg-page"
+                    >
+                        <Avatar
+                            name={application.shop ?? application.applicant}
+                        />
+                        <span className="min-w-0 flex-1">
+                            <span className="block truncate font-semibold">
+                                {application.shop ?? 'Unnamed shop'}
+                            </span>
+                            <span className="block truncate text-sm text-muted-ink">
+                                {application.applicant} ·{' '}
+                                {application.reference}
+                                {application.submittedAt
+                                    ? ` · ${formatDate(application.submittedAt)}`
+                                    : ''}
+                            </span>
+                        </span>
+                        <Badge tone={applicationTone(application.status)}>
+                            {application.statusLabel}
+                        </Badge>
+                        <ArrowRight
+                            aria-hidden="true"
+                            className="h-4 w-4 shrink-0 text-muted-ink"
+                        />
+                    </Link>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+function VerificationDocuments({
+    documents,
+}: {
+    documents: Props['verificationDocuments'];
+}) {
+    const form = useForm({
+        documents: Object.fromEntries(
+            documents.map((document) => [document.type, document.mode]),
+        ) as Record<string, string>,
+    });
+    const save = (event: FormEvent) => {
+        event.preventDefault();
+        form.patch('/admin/settings/documents', { preserveScroll: true });
+    };
+
+    return (
+        <form onSubmit={save} className={`${card} max-w-2xl p-5 sm:p-6`}>
+            <h2 className="font-bold">Verification documents</h2>
+            <p className="text-sm text-muted-ink">
+                Choose which papers suppliers must send. Papers about a
+                registered business are only asked of registered businesses.
+            </p>
+            <ul className="mt-4 divide-y divide-line">
+                {documents.map((document) => (
+                    <li
+                        key={document.type}
+                        className="flex items-center justify-between gap-3 py-3"
+                    >
+                        <label
+                            htmlFor={`doc-${document.type}`}
+                            className="text-sm font-medium"
+                        >
+                            {document.label}
+                        </label>
+                        <select
+                            id={`doc-${document.type}`}
+                            value={form.data.documents[document.type]}
+                            onChange={(event) =>
+                                form.setData('documents', {
+                                    ...form.data.documents,
+                                    [document.type]: event.target.value,
+                                })
+                            }
+                            className={`${inputClass} w-36`}
+                        >
+                            <option value="required">Required</option>
+                            <option value="optional">Optional</option>
+                            <option value="off">Not asked</option>
+                        </select>
+                    </li>
+                ))}
+            </ul>
+            <Errors errors={form.errors} />
+            <div className="mt-5 flex items-center gap-3">
+                <button disabled={form.processing} className={buttonClass}>
+                    Save documents
                 </button>
                 {form.recentlySuccessful && (
                     <p

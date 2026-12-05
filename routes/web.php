@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\OperationsModerationController;
 use App\Http\Controllers\Admin\PayoutController as AdminPayoutController;
 use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
+use App\Http\Controllers\Admin\SupplierApplicationController as AdminSupplierApplicationController;
 use App\Http\Controllers\Admin\SupportCaseController as AdminSupportCaseController;
 use App\Http\Controllers\Admin\WorkspaceController;
 use App\Http\Controllers\Auth\GoogleAuthController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\FlutterwaveController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\MarketplacePagesController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderHistoryController;
 use App\Http\Controllers\PayoutController;
 use App\Http\Controllers\ProductCatalogController;
@@ -34,6 +36,8 @@ use App\Http\Controllers\SellerEntryController;
 use App\Http\Controllers\ShopFollowController;
 use App\Http\Controllers\SourcingRequestController;
 use App\Http\Controllers\StoreMessageController;
+use App\Http\Controllers\SupplierApplicationController;
+use App\Http\Controllers\SupplierDocumentController;
 use App\Http\Controllers\SupportCaseController;
 use App\Http\Controllers\WishlistController;
 use App\Support\AuthPage;
@@ -44,7 +48,8 @@ use Inertia\Inertia;
 
 Route::get('/', HomeController::class)->name('home');
 Route::get('help', [MarketplacePagesController::class, 'helpCenter'])->name('help');
-Route::get('sell', SellerEntryController::class)->name('sell');
+// Signing in first is part of applying; the sign-in page brings people back here.
+Route::get('sell', SellerEntryController::class)->middleware('auth')->name('sell');
 Route::get('sell/start', fn () => redirect()->route('sell'))->middleware('auth')->name('sell.start');
 Route::get('become-broker', BrokerEntryController::class)->name('become-broker');
 Route::get('become-broker/start', fn () => redirect()->route('become-broker'))->middleware('auth')->name('become-broker.start');
@@ -126,12 +131,33 @@ Route::middleware(['auth'])->group(function () {
     Route::post('messages', [StoreMessageController::class, 'store'])->name('messages.store');
     Route::post('shops/{sellerId}/follow', [ShopFollowController::class, 'toggle'])->whereNumber('sellerId')->name('shops.follow');
     Route::post('support-cases', [SupportCaseController::class, 'store'])->name('support-cases.store');
+
+    Route::prefix('sell/application')->name('sell.')->group(function () {
+        Route::post('steps/{step}', [SupplierApplicationController::class, 'step'])->whereIn('step', [1, 2, 3])->name('application.step');
+        Route::post('submit', [SupplierApplicationController::class, 'submit'])->name('application.submit');
+        Route::post('restart', [SupplierApplicationController::class, 'restart'])->name('application.restart');
+        Route::post('documents', [SupplierDocumentController::class, 'store'])->middleware('throttle:40,1')->name('documents.store');
+        Route::get('documents/{document}', [SupplierDocumentController::class, 'show'])->whereNumber('document')->name('documents.show');
+        Route::delete('documents/{document}', [SupplierDocumentController::class, 'destroy'])->whereNumber('document')->name('documents.destroy');
+    });
+
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('notifications/read', [NotificationController::class, 'read'])->name('notifications.read');
     Route::middleware('role:seller,broker')->post('payouts', [PayoutController::class, 'store'])->name('payouts.store');
 
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::middleware('role:superadmin')->group(function () {
             Route::get('dashboard', [WorkspaceController::class, 'superadmin'])->name('dashboard');
             Route::patch('settings', [AdminSettingsController::class, 'update'])->name('settings.update');
+            Route::patch('settings/documents', [AdminSupplierApplicationController::class, 'updateDocuments'])->name('settings.documents.update');
+        });
+
+        Route::middleware('role:superadmin,operations')->prefix('supplier-applications')->name('supplier-applications.')->group(function () {
+            Route::get('{application}', [AdminSupplierApplicationController::class, 'show'])->whereNumber('application')->name('show');
+            Route::get('{application}/documents/{document}', [AdminSupplierApplicationController::class, 'document'])->whereNumber(['application', 'document'])->name('documents.show');
+            Route::post('{application}/approve', [AdminSupplierApplicationController::class, 'approve'])->whereNumber('application')->name('approve');
+            Route::post('{application}/reject', [AdminSupplierApplicationController::class, 'reject'])->whereNumber('application')->name('reject');
+            Route::post('{application}/request-changes', [AdminSupplierApplicationController::class, 'requestChanges'])->whereNumber('application')->name('request-changes');
         });
 
         Route::middleware('role:superadmin,operations')

@@ -29,7 +29,14 @@ function Wave() {
  * column and a blue wave at the bottom. The same on phones and desktop; the
  * column just has more air around it on a large screen.
  */
-export default function AireAuthShell({ children }: { children: ReactNode }) {
+export default function AireAuthShell({
+    children,
+    wide = false,
+}: {
+    children: ReactNode;
+    /** For longer forms: a roomier column and a smaller logo. */
+    wide?: boolean;
+}) {
     const back = () => {
         if (window.history.length > 1) {
             window.history.back();
@@ -49,7 +56,13 @@ export default function AireAuthShell({ children }: { children: ReactNode }) {
                 <ArrowLeft aria-hidden="true" className="h-5 w-5" />
             </button>
             <Wave />
-            <main className="relative z-[1] mx-auto flex min-h-svh w-full max-w-[26rem] flex-col px-5 pt-6 pb-28 sm:pt-12 sm:pb-36 lg:justify-center lg:pt-10">
+            <main
+                className={`relative z-[1] mx-auto flex min-h-svh w-full flex-col px-5 pt-6 sm:pt-12 lg:pt-10 ${
+                    wide
+                        ? 'max-w-[36rem] pb-32 sm:pb-40'
+                        : 'max-w-[26rem] pb-28 sm:pb-36 lg:justify-center'
+                }`}
+            >
                 <Link
                     href="/"
                     aria-label="Aire home"

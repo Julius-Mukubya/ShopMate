@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Lock } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, Lock } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
@@ -114,6 +114,85 @@ export function PillPassword({
                     <Eye aria-hidden="true" className="h-5 w-5" />
                 )}
             </button>
+        </PillField>
+    );
+}
+
+/** A multi-line answer, rounded like the pill fields. */
+export function PillTextarea({
+    id,
+    label,
+    error,
+    ...props
+}: Omit<ComponentProps<'textarea'>, 'className'> & {
+    id: string;
+    label: string;
+    error?: string;
+}) {
+    return (
+        <div>
+            <label htmlFor={id} className="sr-only">
+                {label}
+            </label>
+            <textarea
+                id={id}
+                aria-invalid={error ? true : undefined}
+                className={`w-full rounded-3xl border bg-white px-5 py-3.5 text-base text-ink shadow-sm placeholder:text-muted-ink/80 focus:ring-2 focus:outline-none ${
+                    error
+                        ? 'border-danger focus:border-danger focus:ring-danger/20'
+                        : 'border-line focus:border-brand focus:ring-brand/20'
+                }`}
+                {...props}
+            />
+            {error && (
+                <p role="alert" className="mt-1.5 text-sm text-danger">
+                    {error}
+                </p>
+            )}
+        </div>
+    );
+}
+
+/** A drop-down with a leading icon, rounded like the pill fields. */
+export function PillSelect({
+    id,
+    label,
+    icon,
+    error,
+    value,
+    onChange,
+    placeholder,
+    options,
+}: {
+    id: string;
+    label: string;
+    icon: LucideIcon;
+    error?: string;
+    value: string;
+    onChange: (value: string) => void;
+    placeholder: string;
+    options: { value: string; label: string }[];
+}) {
+    return (
+        <PillField id={id} label={label} icon={icon} error={error}>
+            <select
+                id={id}
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+                aria-invalid={error ? true : undefined}
+                className={`${pillInput(Boolean(error))} appearance-none pr-11 ${value === '' ? 'text-muted-ink/80' : ''}`}
+            >
+                <option value="">{placeholder}</option>
+                {options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                        {option.label}
+                    </option>
+                ))}
+            </select>
+            <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 right-4 h-5 w-5 -translate-y-1/2 text-muted-ink"
+            />
         </PillField>
     );
 }

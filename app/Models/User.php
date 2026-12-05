@@ -121,6 +121,12 @@ class User extends Authenticatable implements PasskeyUser
         return $this->hasOne(SellerProfile::class);
     }
 
+    /** @return HasMany<SupplierApplication, $this> */
+    public function supplierApplications(): HasMany
+    {
+        return $this->hasMany(SupplierApplication::class);
+    }
+
     /** @return HasMany<BrokerApplication, $this> */
     public function brokerApplications(): HasMany
     {
