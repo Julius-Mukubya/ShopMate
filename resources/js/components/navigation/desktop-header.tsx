@@ -59,7 +59,7 @@ function AccountMenu() {
                         </AvatarFallback>
                     </Avatar>
                     <span className="hidden lg:block">
-                        {user ? 'Account' : 'Sign in'}
+                        {user ? 'My Aire' : 'Sign in'}
                     </span>
                     <ChevronDown
                         aria-hidden="true"

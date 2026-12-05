@@ -57,7 +57,7 @@ function Item({
     );
 }
 
-/** Phones only. "Account" opens a sheet with everything account related. */
+/** Phones only. "My Aire" opens a sheet with everything account related. */
 export default function MobileBottomNavigation() {
     const path = usePage().url.split(/[?#]/)[0];
     const { user, cartCount } = useAccount();
@@ -103,7 +103,7 @@ export default function MobileBottomNavigation() {
                     <span className="px-3">
                         <UserRound aria-hidden="true" className="h-5.5 w-5.5" />
                     </span>
-                    Account
+                    My Aire
                 </button>
             </nav>
             <Sheet open={open} onOpenChange={setOpen}>
