@@ -29,11 +29,7 @@ import {
     SummaryCard,
 } from '@/components/broker/ui';
 import { Button } from '@/components/ui/button';
-import {
-    Badge,
-    formatDate,
-    orderTone,
-} from '@/components/workspace/ui';
+import { Badge, formatDate, orderTone } from '@/components/workspace/ui';
 import { earningsByCurrency, formatBrokerMoney as money } from '@/lib/broker';
 import type { User } from '@/types/auth';
 import type { BrokerOrderItem } from '@/types/broker';
@@ -188,7 +184,7 @@ export default function BrokerHome({
                         <p className="text-xs font-medium text-sky-200">
                             Your business on Aire
                         </p>
-                        <p className="break-words text-sm font-semibold">
+                        <p className="text-sm font-semibold break-words">
                             {brokerName}
                         </p>
                     </div>
@@ -206,13 +202,15 @@ export default function BrokerHome({
                         className="min-h-11 w-full bg-sky-200 font-semibold text-slate-950 hover:bg-sky-100 sm:w-auto"
                         onClick={() => onSection('find-products')}
                     >
-                        <Search aria-hidden="true" className="size-4" /> Find products to sell
+                        <Search aria-hidden="true" className="size-4" /> Find
+                        products to sell
                     </Button>
                     <Button
                         className="min-h-11 w-full border border-sky-200/60 bg-white/10 text-white hover:bg-white/20 sm:w-auto"
                         onClick={() => onSection('shop')}
                     >
-                        <Store aria-hidden="true" className="size-4" /> View my shop
+                        <Store aria-hidden="true" className="size-4" /> View my
+                        shop
                     </Button>
                 </div>
             </section>
@@ -257,13 +255,20 @@ export default function BrokerHome({
                                             <button
                                                 type="button"
                                                 className="flex min-h-11 w-full items-center gap-2 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
-                                                onClick={() => onSection(item.section)}
+                                                onClick={() =>
+                                                    onSection(item.section)
+                                                }
                                             >
                                                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-sky-50 font-bold text-sky-900">
                                                     {item.count}
                                                 </span>
-                                                <span className="min-w-0 flex-1">{item.title}</span>
-                                                <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
+                                                <span className="min-w-0 flex-1">
+                                                    {item.title}
+                                                </span>
+                                                <ChevronRight
+                                                    aria-hidden="true"
+                                                    className="size-4 shrink-0"
+                                                />
                                             </button>
                                         </li>
                                     ))}
@@ -271,8 +276,14 @@ export default function BrokerHome({
                         </Panel>
                     ) : (
                         <div className="flex min-h-12 items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-sm text-slate-600">
-                            <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-emerald-700" />
-                            <p>You’re all caught up. Find a supplier to start building your shop.</p>
+                            <CircleCheck
+                                aria-hidden="true"
+                                className="size-4 shrink-0 text-emerald-700"
+                            />
+                            <p>
+                                You’re all caught up. Find a supplier to start
+                                building your shop.
+                            </p>
                         </div>
                     )}
                 </section>
@@ -286,8 +297,13 @@ export default function BrokerHome({
                                     key={action.id}
                                     onClick={() => onSection(action.id)}
                                 >
-                                    <action.icon aria-hidden="true" className="size-4 shrink-0 text-sky-800" />
-                                    <span className="whitespace-nowrap">{action.title}</span>
+                                    <action.icon
+                                        aria-hidden="true"
+                                        className="size-4 shrink-0 text-sky-800"
+                                    />
+                                    <span className="whitespace-nowrap">
+                                        {action.title}
+                                    </span>
                                 </button>
                             ))}
                             {canSell && (
@@ -295,8 +311,13 @@ export default function BrokerHome({
                                     href="/seller/products/create"
                                     className="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-line px-1.5 py-2 text-center text-[10px] leading-tight font-semibold hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 min-[640px]:text-xs"
                                 >
-                                    <Plus aria-hidden="true" className="size-4 shrink-0 text-sky-800" />
-                                    <span className="whitespace-nowrap">Add my own product</span>
+                                    <Plus
+                                        aria-hidden="true"
+                                        className="size-4 shrink-0 text-sky-800"
+                                    />
+                                    <span className="whitespace-nowrap">
+                                        Add my own product
+                                    </span>
                                 </Link>
                             )}
                         </div>
@@ -318,37 +339,68 @@ export default function BrokerHome({
                                 next ? 'expanded' : 'minimized',
                             );
                         }}
-                        className="shrink-0 whitespace-nowrap text-xs font-medium text-sky-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 sm:text-sm"
+                        className="shrink-0 text-xs font-medium whitespace-nowrap text-sky-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 sm:text-sm"
                     >
-                        {completedSteps} of {steps.length} · {checklist ? 'Minimise' : 'Expand'}
+                        {completedSteps} of {steps.length} ·{' '}
+                        {checklist ? 'Minimise' : 'Expand'}
                     </button>
                 </div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Getting started progress" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={completedSteps}>
-                    <div className="h-full rounded-full bg-sky-700 motion-safe:transition-[width] motion-safe:duration-300 motion-reduce:transition-none" style={{ width: `${(completedSteps / steps.length) * 100}%` }} />
+                <div
+                    className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"
+                    role="progressbar"
+                    aria-label="Getting started progress"
+                    aria-valuemin={0}
+                    aria-valuemax={steps.length}
+                    aria-valuenow={completedSteps}
+                >
+                    <div
+                        className="h-full rounded-full bg-sky-700 motion-safe:transition-[width] motion-safe:duration-300 motion-reduce:transition-none"
+                        style={{
+                            width: `${(completedSteps / steps.length) * 100}%`,
+                        }}
+                    />
                 </div>
                 <div
                     aria-hidden={!checklist}
                     className={`grid motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-200 motion-reduce:transition-none ${checklist ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
                 >
                     <ul className="mt-2 grid min-h-0 gap-1 overflow-hidden md:grid-cols-2">
-                    {steps.map((step) => (
-                        <li key={step.title}>
-                            <button
-                                type="button"
-                                tabIndex={checklist ? 0 : -1}
-                                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
-                                onClick={() => onSection(step.section)}
-                            >
-                                {step.completed ? (
-                                    <Check aria-hidden="true" className="size-4 shrink-0 text-emerald-700" />
-                                ) : (
-                                    <Circle aria-hidden="true" className="size-4 shrink-0 text-slate-400" />
-                                )}
-                                <span className="sr-only">{step.completed ? 'Completed: ' : 'Remaining: '}</span>
-                                <span className={step.completed ? 'text-slate-500 line-through' : ''}>{step.title}</span>
-                            </button>
-                        </li>
-                    ))}
+                        {steps.map((step) => (
+                            <li key={step.title}>
+                                <button
+                                    type="button"
+                                    tabIndex={checklist ? 0 : -1}
+                                    className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+                                    onClick={() => onSection(step.section)}
+                                >
+                                    {step.completed ? (
+                                        <Check
+                                            aria-hidden="true"
+                                            className="size-4 shrink-0 text-emerald-700"
+                                        />
+                                    ) : (
+                                        <Circle
+                                            aria-hidden="true"
+                                            className="size-4 shrink-0 text-slate-400"
+                                        />
+                                    )}
+                                    <span className="sr-only">
+                                        {step.completed
+                                            ? 'Completed: '
+                                            : 'Remaining: '}
+                                    </span>
+                                    <span
+                                        className={
+                                            step.completed
+                                                ? 'text-slate-500 line-through'
+                                                : ''
+                                        }
+                                    >
+                                        {step.title}
+                                    </span>
+                                </button>
+                            </li>
+                        ))}
                     </ul>
                 </div>
             </section>
@@ -361,7 +413,8 @@ export default function BrokerHome({
                         className="min-h-9 shrink-0 px-2.5 text-xs sm:min-h-11 sm:px-4 sm:text-sm"
                         onClick={() => onSection('orders')}
                     >
-                        View all orders <ArrowRight aria-hidden="true" className="size-4" />
+                        View all orders{' '}
+                        <ArrowRight aria-hidden="true" className="size-4" />
                     </Button>
                 </div>
                 {orders.length ? (
@@ -370,25 +423,64 @@ export default function BrokerHome({
                             <table className="w-full text-left text-sm">
                                 <thead className="bg-slate-50 text-xs text-slate-600">
                                     <tr>
-                                        <th scope="col" className="px-4 py-3">Order</th>
-                                        <th scope="col" className="px-4 py-3">Customer / product</th>
-                                        <th scope="col" className="px-4 py-3">Amount</th>
-                                        <th scope="col" className="px-4 py-3">Date</th>
+                                        <th scope="col" className="px-4 py-3">
+                                            Order
+                                        </th>
+                                        <th scope="col" className="px-4 py-3">
+                                            Customer / product
+                                        </th>
+                                        <th scope="col" className="px-4 py-3">
+                                            Amount
+                                        </th>
+                                        <th scope="col" className="px-4 py-3">
+                                            Date
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-line">
                                     {orders.slice(0, 5).map((order) => (
                                         <tr key={order.id}>
                                             <td className="px-4 py-3">
-                                                <button type="button" onClick={() => onOrder(order.id)} className="font-semibold text-sky-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600">{order.orderNumber}</button>
-                                                <div className="mt-1"><Badge tone={orderTone(order.status)}>{orderLabels[order.status]}</Badge></div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        onOrder(order.id)
+                                                    }
+                                                    className="font-semibold text-sky-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+                                                >
+                                                    {order.orderNumber}
+                                                </button>
+                                                <div className="mt-1">
+                                                    <Badge
+                                                        tone={orderTone(
+                                                            order.status,
+                                                        )}
+                                                    >
+                                                        {
+                                                            orderLabels[
+                                                                order.status
+                                                            ]
+                                                        }
+                                                    </Badge>
+                                                </div>
                                             </td>
                                             <td className="px-4 py-3">
-                                                <p className="font-semibold">{order.buyerName}</p>
-                                                <p className="text-xs text-slate-600">{order.productName}</p>
+                                                <p className="font-semibold">
+                                                    {order.buyerName}
+                                                </p>
+                                                <p className="text-xs text-slate-600">
+                                                    {order.productName}
+                                                </p>
                                             </td>
-                                            <td className="px-4 py-3 font-semibold tabular-nums">{money(order.grossAmount, order.currency)}</td>
-                                            <td className="px-4 py-3 text-slate-600">{formatDate(order.createdAt)}</td>
+                                            <td className="px-4 py-3 font-semibold tabular-nums">
+                                                {money(
+                                                    order.grossAmount,
+                                                    order.currency,
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-3 text-slate-600">
+                                                {formatDate(order.createdAt)}
+                                            </td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -397,15 +489,35 @@ export default function BrokerHome({
                         <ul className="space-y-2 md:hidden">
                             {orders.slice(0, 3).map((order) => (
                                 <li key={order.id}>
-                                    <button type="button" onClick={() => onOrder(order.id)} className="w-full rounded-xl border border-line bg-white p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600">
+                                    <button
+                                        type="button"
+                                        onClick={() => onOrder(order.id)}
+                                        className="w-full rounded-xl border border-line bg-white p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+                                    >
                                         <span className="flex items-center justify-between gap-2">
-                                            <span className="font-semibold">{order.orderNumber}</span>
-                                            <Badge tone={orderTone(order.status)}>{orderLabels[order.status]}</Badge>
+                                            <span className="font-semibold">
+                                                {order.orderNumber}
+                                            </span>
+                                            <Badge
+                                                tone={orderTone(order.status)}
+                                            >
+                                                {orderLabels[order.status]}
+                                            </Badge>
                                         </span>
-                                        <span className="mt-2 block truncate text-sm">{order.buyerName} · {order.productName}</span>
+                                        <span className="mt-2 block truncate text-sm">
+                                            {order.buyerName} ·{' '}
+                                            {order.productName}
+                                        </span>
                                         <span className="mt-2 flex justify-between gap-2 text-xs text-slate-600">
-                                            <span className="font-semibold tabular-nums text-slate-900">{money(order.grossAmount, order.currency)}</span>
-                                            <span>{formatDate(order.createdAt)}</span>
+                                            <span className="font-semibold text-slate-900 tabular-nums">
+                                                {money(
+                                                    order.grossAmount,
+                                                    order.currency,
+                                                )}
+                                            </span>
+                                            <span>
+                                                {formatDate(order.createdAt)}
+                                            </span>
                                         </span>
                                     </button>
                                 </li>
@@ -414,8 +526,13 @@ export default function BrokerHome({
                     </>
                 ) : (
                     <div className="flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-slate-300 px-4 py-6 text-center">
-                        <ReceiptText aria-hidden="true" className="size-5 text-slate-500" />
-                        <p className="text-sm text-slate-600">Your first order will appear here...</p>
+                        <ReceiptText
+                            aria-hidden="true"
+                            className="size-5 text-slate-500"
+                        />
+                        <p className="text-sm text-slate-600">
+                            Your first order will appear here...
+                        </p>
                     </div>
                 )}
             </section>

@@ -149,19 +149,42 @@ export function SalesChart({
 
     return (
         <section className={`${card} min-w-0 p-4 sm:p-5 ${className}`}>
-            <div className={compact ? 'grid grid-cols-1 items-start gap-x-3 sm:grid-cols-[minmax(0,1fr)_auto]' : 'flex flex-wrap items-end justify-between gap-2'}>
+            <div
+                className={
+                    compact
+                        ? 'grid grid-cols-1 items-start gap-x-3 sm:grid-cols-[minmax(0,1fr)_auto]'
+                        : 'flex flex-wrap items-end justify-between gap-2'
+                }
+            >
                 <div className="min-w-0">
                     <h2 className="font-bold">{title}</h2>
                     <p className="text-sm text-muted-ink">{note}</p>
                 </div>
-                {action && <div className={compact ? 'mt-2 sm:mt-0 sm:col-start-2 sm:row-start-1' : ''}>{action}</div>}
-                <p className={`${compact ? 'col-span-1 mt-3 text-left text-xl sm:col-span-2 sm:text-2xl' : 'text-2xl'} font-bold tracking-tight tabular-nums`}>
+                {action && (
+                    <div
+                        className={
+                            compact
+                                ? 'mt-2 sm:col-start-2 sm:row-start-1 sm:mt-0'
+                                : ''
+                        }
+                    >
+                        {action}
+                    </div>
+                )}
+                <p
+                    className={`${compact ? 'col-span-1 mt-3 text-left text-xl sm:col-span-2 sm:text-2xl' : 'text-2xl'} font-bold tracking-tight tabular-nums`}
+                >
                     {money(total)}
                 </p>
             </div>
             {total === 0 ? (
-                <div className={`${compact ? 'mt-4 min-h-20' : 'mt-10 mb-8'} flex items-center justify-center gap-2 text-sm text-muted-ink`}>
-                    <ChartNoAxesCombined aria-hidden="true" className="size-4 shrink-0" />
+                <div
+                    className={`${compact ? 'mt-4 min-h-20' : 'mt-10 mb-8'} flex items-center justify-center gap-2 text-sm text-muted-ink`}
+                >
+                    <ChartNoAxesCombined
+                        aria-hidden="true"
+                        className="size-4 shrink-0"
+                    />
                     <p>No paid orders in the last two weeks.</p>
                 </div>
             ) : (
@@ -175,7 +198,9 @@ export function SalesChart({
                             className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
                         >
                             {(compact ? activeDate === day.date : true) && (
-                                <span className={`pointer-events-none absolute -top-1 z-10 -translate-y-full rounded-md bg-ink px-2 py-1 text-xs whitespace-nowrap text-white ${compact ? '' : 'hidden group-hover:block'}`}>
+                                <span
+                                    className={`pointer-events-none absolute -top-1 z-10 -translate-y-full rounded-md bg-ink px-2 py-1 text-xs whitespace-nowrap text-white ${compact ? '' : 'hidden group-hover:block'}`}
+                                >
                                     {formatDate(day.date)}: {money(day.amount)}
                                 </span>
                             )}
@@ -183,7 +208,13 @@ export function SalesChart({
                                 type="button"
                                 aria-label={`${formatDate(day.date)}: ${money(day.amount)}${compact ? ', tap to show amount' : ''}`}
                                 aria-pressed={activeDate === day.date}
-                                onClick={() => setActiveDate(activeDate === day.date ? null : day.date)}
+                                onClick={() =>
+                                    setActiveDate(
+                                        activeDate === day.date
+                                            ? null
+                                            : day.date,
+                                    )
+                                }
                                 className="flex w-full min-w-0 flex-1 items-end justify-center rounded-t-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                             >
                                 <span

@@ -115,8 +115,8 @@ export default function AnalyticsView() {
         <div className="space-y-4">
             <DemoNotice>
                 The figures are examples drawn from the same sample orders as
-                the rest of the Seller Centre. Customers are only ever shown
-                as totals.
+                the rest of the Seller Centre. Customers are only ever shown as
+                totals.
             </DemoNotice>
             <RangeBar
                 value={range}

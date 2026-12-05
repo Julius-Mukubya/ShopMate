@@ -7,11 +7,8 @@ import BrokerCentreLayout, {
     brokerSectionHref,
 } from '@/components/broker/centre-layout';
 import type { BrokerSection } from '@/components/broker/centre-layout';
-import {
-    FindProducts,
-    productPhoto,
-    Suppliers,
-} from '@/components/broker/catalogue';
+import { productPhoto, Suppliers } from '@/components/broker/catalogue';
+import FindProducts from '@/components/broker/find-products';
 import type { BrokerCatalogue } from '@/components/broker/catalogue';
 import BrokerHome from '@/components/broker/home';
 import { MyProducts, SellingPriceDialog } from '@/components/broker/listings';
@@ -219,7 +216,13 @@ export default function BrokerDashboard({
 
     return (
         <BrokerCentreLayout section={section} onSection={go}>
-            <Head title={section === 'orders' ? 'Orders · Aire' : 'Broker Centre · Aire'} />
+            <Head
+                title={
+                    section === 'orders'
+                        ? 'Orders · Aire'
+                        : 'Broker Centre · Aire'
+                }
+            />
             {sections[section]}
             {openOrder && (
                 <OrderDetails

@@ -320,11 +320,41 @@ const sampleStatuses: {
     icon: typeof Clock;
     badge: string;
 }[] = [
-    { status: 'new', label: 'New', cardLabel: 'New orders', icon: Clock, badge: 'bg-amber-50 text-amber-800 ring-amber-600/20' },
-    { status: 'preparing', label: 'Being prepared', cardLabel: 'Being prepared', icon: Package, badge: 'bg-blue-50 text-blue-800 ring-blue-600/20' },
-    { status: 'on_the_way', label: 'On the way', cardLabel: 'On the way', icon: Truck, badge: 'bg-indigo-50 text-indigo-800 ring-indigo-600/20' },
-    { status: 'delivered', label: 'Delivered', cardLabel: 'Delivered', icon: Check, badge: 'bg-green-50 text-green-800 ring-green-600/20' },
-    { status: 'needs_attention', label: 'Needs attention', cardLabel: 'Needs attention', icon: CircleAlert, badge: 'bg-red-50 text-red-800 ring-red-600/20' },
+    {
+        status: 'new',
+        label: 'New',
+        cardLabel: 'New orders',
+        icon: Clock,
+        badge: 'bg-amber-50 text-amber-800 ring-amber-600/20',
+    },
+    {
+        status: 'preparing',
+        label: 'Being prepared',
+        cardLabel: 'Being prepared',
+        icon: Package,
+        badge: 'bg-blue-50 text-blue-800 ring-blue-600/20',
+    },
+    {
+        status: 'on_the_way',
+        label: 'On the way',
+        cardLabel: 'On the way',
+        icon: Truck,
+        badge: 'bg-indigo-50 text-indigo-800 ring-indigo-600/20',
+    },
+    {
+        status: 'delivered',
+        label: 'Delivered',
+        cardLabel: 'Delivered',
+        icon: Check,
+        badge: 'bg-green-50 text-green-800 ring-green-600/20',
+    },
+    {
+        status: 'needs_attention',
+        label: 'Needs attention',
+        cardLabel: 'Needs attention',
+        icon: CircleAlert,
+        badge: 'bg-red-50 text-red-800 ring-red-600/20',
+    },
 ];
 
 const sampleStatus = (status: SampleOrderStatus) =>
@@ -335,7 +365,9 @@ const sampleMoney = (amount: number) => money(amount, 'UGX');
 function SampleStatusBadge({ status }: { status: SampleOrderStatus }) {
     const meta = sampleStatus(status);
     return (
-        <span className={`inline-flex min-h-6 items-center rounded-full px-2 py-0.5 text-xs leading-tight font-semibold whitespace-nowrap ring-1 ring-inset ${meta.badge}`}>
+        <span
+            className={`inline-flex min-h-6 items-center rounded-full px-2 py-0.5 text-xs leading-tight font-semibold whitespace-nowrap ring-1 ring-inset ${meta.badge}`}
+        >
             {meta.label}
         </span>
     );
@@ -349,16 +381,23 @@ function SampleOrderDetails({
     onClose: () => void;
 }) {
     return (
-        <Dialog open={Boolean(order)} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="!fixed !inset-x-0 !top-auto !bottom-0 !left-0 !right-0 !max-h-[85dvh] !w-full !max-w-none !translate-x-0 !translate-y-0 overflow-y-auto rounded-t-2xl border-x-0 border-b-0 p-5 md:!inset-y-0 md:!left-auto md:!right-0 md:!top-0 md:!h-dvh md:!max-h-none md:!w-[28rem] md:!rounded-none md:!border-y-0 md:!border-r-0 md:!border-l md:!p-6">
+        <Dialog
+            open={Boolean(order)}
+            onOpenChange={(open) => !open && onClose()}
+        >
+            <DialogContent className="!fixed !inset-x-0 !top-auto !right-0 !bottom-0 !left-0 !max-h-[85dvh] !w-full !max-w-none !translate-x-0 !translate-y-0 overflow-y-auto rounded-t-2xl border-x-0 border-b-0 p-5 md:!inset-y-0 md:!top-0 md:!right-0 md:!left-auto md:!h-dvh md:!max-h-none md:!w-[28rem] md:!rounded-none md:!border-y-0 md:!border-r-0 md:!border-l md:!p-6">
                 {order && (
                     <>
                         <DialogHeader className="pr-10 text-left">
                             <div className="flex flex-wrap items-center gap-2">
-                                <DialogTitle className="font-mono text-sm sm:text-base">{order.id}</DialogTitle>
+                                <DialogTitle className="font-mono text-sm sm:text-base">
+                                    {order.id}
+                                </DialogTitle>
                                 <SampleStatusBadge status={order.status} />
                             </div>
-                            <DialogDescription>Sample order details for design review.</DialogDescription>
+                            <DialogDescription>
+                                Sample order details for design review.
+                            </DialogDescription>
                         </DialogHeader>
                         <dl className="divide-y divide-line rounded-xl border border-line px-3">
                             {[
@@ -366,20 +405,37 @@ function SampleOrderDetails({
                                 ['Product', order.product],
                                 ['Supplier', order.supplier],
                                 ['Amount', sampleMoney(order.amount)],
-                                ['My commission', sampleMoney(order.commission)],
+                                [
+                                    'My commission',
+                                    sampleMoney(order.commission),
+                                ],
                                 ['Date', order.date],
                             ].map(([label, value]) => (
-                                <div key={label} className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 py-3 text-sm">
+                                <div
+                                    key={label}
+                                    className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 py-3 text-sm"
+                                >
                                     <dt className="text-slate-600">{label}</dt>
-                                    <dd className={`min-w-0 text-right font-medium ${label === 'My commission' ? 'text-emerald-700' : ''}`}>{value}</dd>
+                                    <dd
+                                        className={`min-w-0 text-right font-medium ${label === 'My commission' ? 'text-emerald-700' : ''}`}
+                                    >
+                                        {value}
+                                    </dd>
                                 </div>
                             ))}
                         </dl>
                         {order.attentionReason && (
-                            <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">{order.attentionReason}</p>
+                            <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+                                {order.attentionReason}
+                            </p>
                         )}
                         <DialogClose asChild>
-                            <Button variant="outline" className="min-h-11 w-full">Close order details</Button>
+                            <Button
+                                variant="outline"
+                                className="min-h-11 w-full"
+                            >
+                                Close order details
+                            </Button>
                         </DialogClose>
                     </>
                 )}
@@ -394,12 +450,17 @@ export function OrdersView() {
     const [sort, setSort] = useState<SampleSort>('date');
     const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
     const [page, setPage] = useState(1);
-    const [selectedOrder, setSelectedOrder] = useState<SampleBrokerOrder | null>(null);
+    const [selectedOrder, setSelectedOrder] =
+        useState<SampleBrokerOrder | null>(null);
     const [showSampleNotice, setShowSampleNotice] = useState(true);
     const pageSize = 10;
 
     useEffect(() => {
-        setShowSampleNotice(window.sessionStorage.getItem('aire.broker.orders.sample-notice') !== 'dismissed');
+        setShowSampleNotice(
+            window.sessionStorage.getItem(
+                'aire.broker.orders.sample-notice',
+            ) !== 'dismissed',
+        );
     }, []);
 
     const activeFilters = Boolean(query.trim() || status);
@@ -407,12 +468,18 @@ export function OrdersView() {
         .filter((order) => !status || order.status === status)
         .filter((order) => {
             const needle = query.trim().toLocaleLowerCase();
-            return !needle || [order.id, order.customer, order.product, order.supplier].some((value) => value.toLocaleLowerCase().includes(needle));
+            return (
+                !needle ||
+                [order.id, order.customer, order.product, order.supplier].some(
+                    (value) => value.toLocaleLowerCase().includes(needle),
+                )
+            );
         })
         .sort((a, b) => {
-            const comparison = sort === 'date'
-                ? a.sortDate.localeCompare(b.sortDate)
-                : a.amount - b.amount;
+            const comparison =
+                sort === 'date'
+                    ? a.sortDate.localeCompare(b.sortDate)
+                    : a.amount - b.amount;
             return sortDirection === 'asc' ? comparison : -comparison;
         });
     const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -429,7 +496,10 @@ export function OrdersView() {
     }
 
     function changeSort(next: SampleSort) {
-        if (sort === next) setSortDirection((current) => current === 'desc' ? 'asc' : 'desc');
+        if (sort === next)
+            setSortDirection((current) =>
+                current === 'desc' ? 'asc' : 'desc',
+            );
         else {
             setSort(next);
             setSortDirection('desc');
@@ -437,10 +507,20 @@ export function OrdersView() {
     }
 
     function sortButton(label: string, key: SampleSort) {
-        const Icon = sort === key ? (sortDirection === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown;
+        const Icon =
+            sort === key
+                ? sortDirection === 'asc'
+                    ? ArrowUp
+                    : ArrowDown
+                : ArrowUpDown;
         return (
-            <button type="button" onClick={() => changeSort(key)} className="inline-flex items-center gap-1 rounded-sm font-semibold hover:text-sky-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600">
-                {label}<Icon aria-hidden="true" className="size-3.5" />
+            <button
+                type="button"
+                onClick={() => changeSort(key)}
+                className="inline-flex items-center gap-1 rounded-sm font-semibold hover:text-sky-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+            >
+                {label}
+                <Icon aria-hidden="true" className="size-3.5" />
             </button>
         );
     }
@@ -449,40 +529,80 @@ export function OrdersView() {
         <div className="space-y-4 md:space-y-5">
             {showSampleNotice && (
                 <div className="flex min-w-0 items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-950">
-                    <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 font-bold text-sky-900">Sample</span>
-                    <p title="Sample data. Everything marked Sample is made-up example data for design review." className="min-w-0 flex-1 truncate whitespace-nowrap">
-                        <span aria-hidden="true" className="hidden sm:inline">Sample data. Everything marked Sample is made-up example data for design review.</span>
-                        <span aria-hidden="true" className="sm:hidden">Made-up design review data.</span>
-                        <span className="sr-only">Sample data. Everything marked Sample is made-up example data for design review.</span>
+                    <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 font-bold text-sky-900">
+                        Sample
+                    </span>
+                    <p
+                        title="Sample data. Everything marked Sample is made-up example data for design review."
+                        className="min-w-0 flex-1 truncate whitespace-nowrap"
+                    >
+                        <span aria-hidden="true" className="hidden sm:inline">
+                            Sample data. Everything marked Sample is made-up
+                            example data for design review.
+                        </span>
+                        <span aria-hidden="true" className="sm:hidden">
+                            Made-up design review data.
+                        </span>
+                        <span className="sr-only">
+                            Sample data. Everything marked Sample is made-up
+                            example data for design review.
+                        </span>
                     </p>
-                    <button type="button" aria-label="Dismiss sample data notice" onClick={() => { setShowSampleNotice(false); window.sessionStorage.setItem('aire.broker.orders.sample-notice', 'dismissed'); }} className="grid size-8 shrink-0 place-items-center rounded-md hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">
+                    <button
+                        type="button"
+                        aria-label="Dismiss sample data notice"
+                        onClick={() => {
+                            setShowSampleNotice(false);
+                            window.sessionStorage.setItem(
+                                'aire.broker.orders.sample-notice',
+                                'dismissed',
+                            );
+                        }}
+                        className="grid size-8 shrink-0 place-items-center rounded-md hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
+                    >
                         <X aria-hidden="true" className="size-4" />
                     </button>
                 </div>
             )}
 
-            <div className="-mx-4 overflow-x-auto px-4 pb-1 snap-x snap-mandatory md:mx-0 md:overflow-visible md:px-0 md:pb-0 md:snap-none">
+            <div className="-mx-4 snap-x snap-mandatory overflow-x-auto px-4 pb-1 md:mx-0 md:snap-none md:overflow-visible md:px-0 md:pb-0">
                 <div className="flex w-max gap-2 md:grid md:w-auto md:grid-cols-5 md:gap-3">
-                    {sampleStatuses.map(({ status: itemStatus, cardLabel, icon: Icon }) => {
-                        const selected = status === itemStatus;
-                        const count = sampleBrokerOrders.filter((order) => order.status === itemStatus).length;
-                        return (
-                            <button
-                                key={itemStatus}
-                                type="button"
-                                role="button"
-                                aria-pressed={selected}
-                                onClick={() => { setStatus(selected ? null : itemStatus); setPage(1); }}
-                                className={`min-h-20 w-[132px] snap-start rounded-xl border bg-white p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 md:w-auto ${selected ? 'border-sky-400 bg-sky-50 ring-1 ring-sky-100' : 'border-line hover:border-sky-200 hover:bg-slate-50'}`}
-                            >
-                                <span className="flex min-w-0 items-center gap-2">
-                                    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-sky-50 text-sky-800"><Icon aria-hidden="true" className="size-3.5" /></span>
-                                    <span className="truncate text-[11px] leading-tight font-medium text-slate-600">{cardLabel}</span>
-                                </span>
-                                <span className="mt-2 block text-xl leading-none font-semibold tabular-nums text-slate-950">{count}</span>
-                            </button>
-                        );
-                    })}
+                    {sampleStatuses.map(
+                        ({ status: itemStatus, cardLabel, icon: Icon }) => {
+                            const selected = status === itemStatus;
+                            const count = sampleBrokerOrders.filter(
+                                (order) => order.status === itemStatus,
+                            ).length;
+                            return (
+                                <button
+                                    key={itemStatus}
+                                    type="button"
+                                    role="button"
+                                    aria-pressed={selected}
+                                    onClick={() => {
+                                        setStatus(selected ? null : itemStatus);
+                                        setPage(1);
+                                    }}
+                                    className={`min-h-20 w-[132px] snap-start rounded-xl border bg-white p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 md:w-auto ${selected ? 'border-sky-400 bg-sky-50 ring-1 ring-sky-100' : 'border-line hover:border-sky-200 hover:bg-slate-50'}`}
+                                >
+                                    <span className="flex min-w-0 items-center gap-2">
+                                        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-sky-50 text-sky-800">
+                                            <Icon
+                                                aria-hidden="true"
+                                                className="size-3.5"
+                                            />
+                                        </span>
+                                        <span className="truncate text-[11px] leading-tight font-medium text-slate-600">
+                                            {cardLabel}
+                                        </span>
+                                    </span>
+                                    <span className="mt-2 block text-xl leading-none font-semibold text-slate-950 tabular-nums">
+                                        {count}
+                                    </span>
+                                </button>
+                            );
+                        },
+                    )}
                 </div>
             </div>
 
@@ -491,20 +611,39 @@ export function OrdersView() {
                     <SearchField
                         label="Search order number, product or supplier"
                         value={query}
-                        onChange={(value) => { setQuery(value); setPage(1); }}
+                        onChange={(value) => {
+                            setQuery(value);
+                            setPage(1);
+                        }}
                     />
                 </div>
                 <select
                     aria-label="Order status"
                     value={status ?? ''}
                     className={`${fieldClass} md:w-[180px] md:shrink-0`}
-                    onChange={(event) => { setStatus((event.target.value || null) as SampleOrderStatus | null); setPage(1); }}
+                    onChange={(event) => {
+                        setStatus(
+                            (event.target.value ||
+                                null) as SampleOrderStatus | null,
+                        );
+                        setPage(1);
+                    }}
                 >
                     <option value="">All orders</option>
-                    {sampleStatuses.map((item) => <option key={item.status} value={item.status}>{item.label}</option>)}
+                    {sampleStatuses.map((item) => (
+                        <option key={item.status} value={item.status}>
+                            {item.label}
+                        </option>
+                    ))}
                 </select>
                 {activeFilters && (
-                    <button type="button" onClick={clearFilters} className="min-h-10 self-start px-1 text-sm font-semibold text-sky-800 underline-offset-2 hover:underline md:shrink-0 md:self-center">Clear filters</button>
+                    <button
+                        type="button"
+                        onClick={clearFilters}
+                        className="min-h-10 self-start px-1 text-sm font-semibold text-sky-800 underline-offset-2 hover:underline md:shrink-0 md:self-center"
+                    >
+                        Clear filters
+                    </button>
                 )}
             </div>
 
@@ -512,14 +651,31 @@ export function OrdersView() {
                 <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-7 text-center">
                     {sampleBrokerOrders.length === 0 ? (
                         <>
-                            <ReceiptText aria-hidden="true" className="size-5 text-slate-500" />
-                            <p className="text-sm text-slate-600">No orders yet. Orders made through your broker offers appear here.</p>
+                            <ReceiptText
+                                aria-hidden="true"
+                                className="size-5 text-slate-500"
+                            />
+                            <p className="text-sm text-slate-600">
+                                No orders yet. Orders made through your broker
+                                offers appear here.
+                            </p>
                         </>
                     ) : (
                         <>
-                            <Search aria-hidden="true" className="size-5 text-slate-500" />
-                            <p className="text-sm text-slate-600">No orders match your filters</p>
-                            <Button variant="outline" className="min-h-10" onClick={clearFilters}>Clear filters</Button>
+                            <Search
+                                aria-hidden="true"
+                                className="size-5 text-slate-500"
+                            />
+                            <p className="text-sm text-slate-600">
+                                No orders match your filters
+                            </p>
+                            <Button
+                                variant="outline"
+                                className="min-h-10"
+                                onClick={clearFilters}
+                            >
+                                Clear filters
+                            </Button>
                         </>
                     )}
                 </div>
@@ -530,14 +686,53 @@ export function OrdersView() {
                             <table className="w-full min-w-[1050px] text-left text-xs">
                                 <thead className="sticky top-0 z-10 border-b border-line bg-slate-50 text-slate-600">
                                     <tr className="h-11">
-                                        <th scope="col" className="px-3 py-2">Order</th>
-                                        <th scope="col" className="px-3 py-2">Customer</th>
-                                        <th scope="col" className="px-3 py-2">Product</th>
-                                        <th scope="col" className="px-3 py-2">Supplier</th>
-                                        <th scope="col" aria-sort={sort === 'amount' ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'} className="px-3 py-2 text-right">{sortButton('Amount', 'amount')}</th>
-                                        <th scope="col" className="px-3 py-2 text-right">My commission</th>
-                                        <th scope="col" aria-sort={sort === 'date' ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'} className="px-3 py-2">{sortButton('Date', 'date')}</th>
-                                        <th scope="col" className="px-3 py-2">Status</th>
+                                        <th scope="col" className="px-3 py-2">
+                                            Order
+                                        </th>
+                                        <th scope="col" className="px-3 py-2">
+                                            Customer
+                                        </th>
+                                        <th scope="col" className="px-3 py-2">
+                                            Product
+                                        </th>
+                                        <th scope="col" className="px-3 py-2">
+                                            Supplier
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            aria-sort={
+                                                sort === 'amount'
+                                                    ? sortDirection === 'asc'
+                                                        ? 'ascending'
+                                                        : 'descending'
+                                                    : 'none'
+                                            }
+                                            className="px-3 py-2 text-right"
+                                        >
+                                            {sortButton('Amount', 'amount')}
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            className="px-3 py-2 text-right"
+                                        >
+                                            My commission
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            aria-sort={
+                                                sort === 'date'
+                                                    ? sortDirection === 'asc'
+                                                        ? 'ascending'
+                                                        : 'descending'
+                                                    : 'none'
+                                            }
+                                            className="px-3 py-2"
+                                        >
+                                            {sortButton('Date', 'date')}
+                                        </th>
+                                        <th scope="col" className="px-3 py-2">
+                                            Status
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-line">
@@ -546,20 +741,55 @@ export function OrdersView() {
                                             key={order.id}
                                             tabIndex={0}
                                             aria-label={`Open order ${order.id}`}
-                                            onClick={() => setSelectedOrder(order)}
-                                            onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedOrder(order); } }}
-                                            className="h-12 cursor-pointer hover:bg-sky-50/60 focus-visible:bg-sky-50 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-sky-600"
+                                            onClick={() =>
+                                                setSelectedOrder(order)
+                                            }
+                                            onKeyDown={(event) => {
+                                                if (
+                                                    event.key === 'Enter' ||
+                                                    event.key === ' '
+                                                ) {
+                                                    event.preventDefault();
+                                                    setSelectedOrder(order);
+                                                }
+                                            }}
+                                            className="focus-visible:outline-inset h-12 cursor-pointer hover:bg-sky-50/60 focus-visible:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-600"
                                         >
-                                            <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px]">{order.id}</td>
-                                            <td className="whitespace-nowrap px-3 py-2">{order.customer}</td>
-                                            <td className="max-w-52 px-3 py-2"><span className="block truncate" title={order.product}>{order.product}</span></td>
-                                            <td className="whitespace-nowrap px-3 py-2">{order.supplier}</td>
-                                            <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">{sampleMoney(order.amount)}</td>
-                                            <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-emerald-700">{sampleMoney(order.commission)}</td>
-                                            <td className="whitespace-nowrap px-3 py-2 text-slate-500">{order.date}</td>
+                                            <td className="px-3 py-2 font-mono text-[11px] whitespace-nowrap">
+                                                {order.id}
+                                            </td>
+                                            <td className="px-3 py-2 whitespace-nowrap">
+                                                {order.customer}
+                                            </td>
+                                            <td className="max-w-52 px-3 py-2">
+                                                <span
+                                                    className="block truncate"
+                                                    title={order.product}
+                                                >
+                                                    {order.product}
+                                                </span>
+                                            </td>
+                                            <td className="px-3 py-2 whitespace-nowrap">
+                                                {order.supplier}
+                                            </td>
+                                            <td className="px-3 py-2 text-right font-medium whitespace-nowrap tabular-nums">
+                                                {sampleMoney(order.amount)}
+                                            </td>
+                                            <td className="px-3 py-2 text-right font-semibold whitespace-nowrap text-emerald-700 tabular-nums">
+                                                {sampleMoney(order.commission)}
+                                            </td>
+                                            <td className="px-3 py-2 whitespace-nowrap text-slate-500">
+                                                {order.date}
+                                            </td>
                                             <td className="px-3 py-1.5">
-                                                <SampleStatusBadge status={order.status} />
-                                                {order.attentionReason && <p className="mt-1 max-w-40 text-xs leading-tight text-slate-500">{order.attentionReason}</p>}
+                                                <SampleStatusBadge
+                                                    status={order.status}
+                                                />
+                                                {order.attentionReason && (
+                                                    <p className="mt-1 max-w-40 text-xs leading-tight text-slate-500">
+                                                        {order.attentionReason}
+                                                    </p>
+                                                )}
                                             </td>
                                         </tr>
                                     ))}
@@ -571,18 +801,41 @@ export function OrdersView() {
                     <ul className="space-y-2 md:hidden">
                         {visible.map((order) => (
                             <li key={order.id}>
-                                <button type="button" onClick={() => setSelectedOrder(order)} aria-label={`Open order ${order.id}, ${order.customer}, ${order.product}`} className="block min-h-24 w-full rounded-xl border border-line bg-white p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedOrder(order)}
+                                    aria-label={`Open order ${order.id}, ${order.customer}, ${order.product}`}
+                                    className="block min-h-24 w-full rounded-xl border border-line bg-white p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
+                                >
                                     <span className="flex min-w-0 items-center justify-between gap-2">
-                                        <span className="truncate font-mono text-xs">{order.id}</span>
-                                        <SampleStatusBadge status={order.status} />
+                                        <span className="truncate font-mono text-xs">
+                                            {order.id}
+                                        </span>
+                                        <SampleStatusBadge
+                                            status={order.status}
+                                        />
                                     </span>
-                                    <span className="mt-1.5 block truncate text-sm font-semibold">{order.product}</span>
-                                    <span className="block truncate text-xs text-slate-500">{order.customer} · {order.supplier}</span>
-                                    {order.attentionReason && <span className="mt-1 block text-[11px] leading-tight text-red-800">{order.attentionReason}</span>}
+                                    <span className="mt-1.5 block truncate text-sm font-semibold">
+                                        {order.product}
+                                    </span>
+                                    <span className="block truncate text-xs text-slate-500">
+                                        {order.customer} · {order.supplier}
+                                    </span>
+                                    {order.attentionReason && (
+                                        <span className="mt-1 block text-[11px] leading-tight text-red-800">
+                                            {order.attentionReason}
+                                        </span>
+                                    )}
                                     <span className="mt-1.5 flex min-w-0 items-center justify-between gap-2 text-xs">
-                                        <span className="shrink-0 font-semibold tabular-nums">{sampleMoney(order.amount)}</span>
-                                        <span className="shrink-0 font-medium tabular-nums text-emerald-700">+ {sampleMoney(order.commission)}</span>
-                                        <span className="truncate text-right text-slate-500">{order.date}</span>
+                                        <span className="shrink-0 font-semibold tabular-nums">
+                                            {sampleMoney(order.amount)}
+                                        </span>
+                                        <span className="shrink-0 font-medium text-emerald-700 tabular-nums">
+                                            + {sampleMoney(order.commission)}
+                                        </span>
+                                        <span className="truncate text-right text-slate-500">
+                                            {order.date}
+                                        </span>
                                     </span>
                                 </button>
                             </li>
@@ -590,16 +843,55 @@ export function OrdersView() {
                     </ul>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-3 py-2">
-                        <p className="text-xs text-slate-600">Showing {startLabel}-{endLabel} of {filtered.length}</p>
+                        <p className="text-xs text-slate-600">
+                            Showing {startLabel}-{endLabel} of {filtered.length}
+                        </p>
                         <div className="flex items-center gap-2">
-                            <button type="button" disabled={currentPage === 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="flex min-h-9 items-center gap-1 rounded-lg border border-line px-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"><ChevronLeft aria-hidden="true" className="size-4" /><span className="hidden min-[380px]:inline">Previous</span></button>
-                            <span className="text-xs tabular-nums text-slate-600">{currentPage} / {pageCount}</span>
-                            <button type="button" disabled={currentPage >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))} className="flex min-h-9 items-center gap-1 rounded-lg border border-line px-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"><span className="hidden min-[380px]:inline">Next</span><ChevronRight aria-hidden="true" className="size-4" /></button>
+                            <button
+                                type="button"
+                                disabled={currentPage === 1}
+                                onClick={() =>
+                                    setPage((value) => Math.max(1, value - 1))
+                                }
+                                className="flex min-h-9 items-center gap-1 rounded-lg border border-line px-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                <ChevronLeft
+                                    aria-hidden="true"
+                                    className="size-4"
+                                />
+                                <span className="hidden min-[380px]:inline">
+                                    Previous
+                                </span>
+                            </button>
+                            <span className="text-xs text-slate-600 tabular-nums">
+                                {currentPage} / {pageCount}
+                            </span>
+                            <button
+                                type="button"
+                                disabled={currentPage >= pageCount}
+                                onClick={() =>
+                                    setPage((value) =>
+                                        Math.min(pageCount, value + 1),
+                                    )
+                                }
+                                className="flex min-h-9 items-center gap-1 rounded-lg border border-line px-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                <span className="hidden min-[380px]:inline">
+                                    Next
+                                </span>
+                                <ChevronRight
+                                    aria-hidden="true"
+                                    className="size-4"
+                                />
+                            </button>
                         </div>
                     </div>
                 </>
             )}
-            <SampleOrderDetails order={selectedOrder} onClose={() => setSelectedOrder(null)} />
+            <SampleOrderDetails
+                order={selectedOrder}
+                onClose={() => setSelectedOrder(null)}
+            />
         </div>
     );
 }
@@ -995,11 +1287,7 @@ export function HomeEarningsChart({ orders }: { orders: BrokerOrderItem[] }) {
             orders={periodOrders(orders, period)}
             period={period}
             action={
-                <PeriodSelect
-                    value={period}
-                    onChange={setPeriod}
-                    compact
-                />
+                <PeriodSelect value={period} onChange={setPeriod} compact />
             }
         />
     );

@@ -35,7 +35,11 @@ const groups = [
         title: 'Find and Sell',
         items: [
             { id: 'find-products', label: 'Find Products', icon: Search },
-            { id: 'find-suppliers', label: 'Find Suppliers', icon: ShoppingBag },
+            {
+                id: 'find-suppliers',
+                label: 'Find Suppliers',
+                icon: ShoppingBag,
+            },
             { id: 'suppliers', label: 'My Suppliers', icon: Handshake },
             { id: 'requests', label: 'Buyer Requests', icon: ClipboardList },
         ],
@@ -44,7 +48,11 @@ const groups = [
         title: 'Grow My Business',
         items: [
             { id: 'promote', label: 'Share and Promote', icon: Share2 },
-            { id: 'performance', label: 'Business Performance', icon: ChartNoAxesCombined },
+            {
+                id: 'performance',
+                label: 'Business Performance',
+                icon: ChartNoAxesCombined,
+            },
             { id: 'businesses', label: 'Managed Businesses', icon: Building2 },
         ],
     },
@@ -101,14 +109,19 @@ export default function BrokerCentreLayout({
             })),
         }),
     );
-    const label = title ?? items.find((item) => item.id === section)?.label ?? 'Home';
+    const label =
+        title ?? items.find((item) => item.id === section)?.label ?? 'Home';
 
     return (
         <SupplierShell
             groups={navigation}
             active={section}
             title={label}
-            subtitle={section === 'orders' ? 'Track orders made through your broker offers.' : undefined}
+            subtitle={
+                section === 'orders'
+                    ? 'Track orders made through your broker offers.'
+                    : undefined
+            }
             shop={{ name: 'Broker Workspace' }}
             messagesId="messages"
             notificationsId="notifications"

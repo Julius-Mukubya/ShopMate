@@ -38,9 +38,7 @@ export default function ShopView({
     const [cover, setCover] = useState<string | null>(null);
     const [visible, setVisible] = useState(true);
     const link = shopId ? `${window.location.origin}/suppliers/${shopId}` : '';
-    const message = encodeURIComponent(
-        `Visit ${shopName} on Aire: ${link}`,
-    );
+    const message = encodeURIComponent(`Visit ${shopName} on Aire: ${link}`);
 
     return (
         <div className="space-y-4">

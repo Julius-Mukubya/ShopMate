@@ -110,7 +110,9 @@ export default function SupplierShell<T extends string>({
     const [collapsed, setCollapsed] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
     const [searching, setSearching] = useState(false);
-    const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+    const [expandedGroups, setExpandedGroups] = useState<
+        Record<string, boolean>
+    >({});
     const items = groups.flatMap((group) => group.items);
     const mobileAction =
         mobileFooterAction === undefined
@@ -338,7 +340,7 @@ export default function SupplierShell<T extends string>({
                                     {group.title}
                                     <ChevronDown
                                         aria-hidden="true"
-                                        className="size-3 transition-transform motion-reduce:transition-none open:rotate-180"
+                                        className="size-3 transition-transform open:rotate-180 motion-reduce:transition-none"
                                     />
                                 </summary>
                                 {groupItems}
@@ -391,7 +393,9 @@ export default function SupplierShell<T extends string>({
                     side="left"
                     className="w-[75vw] max-w-[24rem] gap-0 border-0 bg-navy p-0 text-white [&>button]:text-white"
                 >
-                    <SheetTitle className="sr-only">{workspaceName} menu</SheetTitle>
+                    <SheetTitle className="sr-only">
+                        {workspaceName} menu
+                    </SheetTitle>
                     <SheetDescription className="sr-only">
                         Pages in your {workspaceName}
                     </SheetDescription>
@@ -469,182 +473,192 @@ export default function SupplierShell<T extends string>({
                         </div>
                     ) : (
                         <>
-                    {searching ? (
-                        <div className="flex h-16 items-center gap-2 px-3 md:hidden">
-                            <div className="flex-1">
-                                <SupplierSearch
-                                    entries={entries}
-                                    autoFocus
-                                    onDone={() => setSearching(false)}
-                                />
-                            </div>
-                            <button
-                                type="button"
-                                aria-label="Close search"
-                                onClick={() => setSearching(false)}
-                                className={iconButton}
-                            >
-                                <X aria-hidden="true" className="h-5 w-5" />
-                            </button>
-                        </div>
-                    ) : null}
-                    <div
-                        className={`h-16 items-center gap-2 px-3 sm:px-5 ${searching ? 'hidden md:flex' : 'flex'}`}
-                    >
-                        <button
-                            type="button"
-                            onClick={() => setMenuOpen(true)}
-                            aria-label="Open menu"
-                            className={`${iconButton} lg:hidden`}
-                        >
-                            <Menu aria-hidden="true" className="h-5 w-5" />
-                        </button>
-                        <button
-                            type="button"
-                            onClick={toggleCollapsed}
-                            aria-label={
-                                collapsed
-                                    ? 'Expand sidebar'
-                                    : 'Collapse sidebar'
-                            }
-                            aria-expanded={!collapsed}
-                            className={`${iconButton} hidden lg:flex`}
-                        >
-                            {collapsed ? (
-                                <ChevronsRight
-                                    aria-hidden="true"
-                                    className="h-5 w-5"
-                                />
-                            ) : (
-                                <ChevronsLeft
-                                    aria-hidden="true"
-                                    className="h-5 w-5"
-                                />
-                            )}
-                        </button>
-
-                        <div className="min-w-0 flex-1 md:flex-none md:basis-56 lg:basis-64">
-                            <h1 className="truncate text-base font-bold sm:text-lg">
-                                {title}
-                            </h1>
-                            {subtitle && (
-                                <p className="hidden truncate text-xs text-muted-ink sm:block">
-                                    {subtitle}
-                                </p>
-                            )}
-                        </div>
-
-                        <div className="hidden max-w-md flex-1 md:block">
-                            <SupplierSearch entries={entries} />
-                        </div>
-                        <span className="hidden flex-1 md:block lg:hidden" />
-
-                        <div className="flex items-center gap-0.5 sm:gap-1">
-                            <button
-                                type="button"
-                                aria-label="Search"
-                                onClick={() => setSearching(true)}
-                                className={`${iconButton} md:hidden`}
-                            >
-                                <Search
-                                    aria-hidden="true"
-                                    className="h-5 w-5"
-                                />
-                            </button>
-                            <Link
-                                href={shopHref}
-                                className="hidden h-10 items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold text-ink hover:bg-page md:flex"
-                            >
-                                <Eye
-                                    aria-hidden="true"
-                                    className="h-4 w-4 text-brand"
-                                />
-                                <span className="hidden xl:inline">
-                                    View my shop
-                                </span>
-                                <span className="xl:hidden">Shop</span>
-                            </Link>
-                            {messages && (
-                                <button
-                                    type="button"
-                                    onClick={() => go(messages)}
-                                    aria-label={
-                                        unreadMessages > 0
-                                            ? `Messages, ${unreadMessages} unread`
-                                            : 'Messages'
-                                    }
-                                    className={`${iconButton} hidden sm:flex`}
-                                >
-                                    <MessageSquare
-                                        aria-hidden="true"
-                                        className="h-5 w-5"
-                                    />
-                                    {unreadMessages > 0 && (
-                                        <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">
-                                            {unreadMessages}
-                                        </span>
-                                    )}
-                                </button>
-                            )}
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
+                            {searching ? (
+                                <div className="flex h-16 items-center gap-2 px-3 md:hidden">
+                                    <div className="flex-1">
+                                        <SupplierSearch
+                                            entries={entries}
+                                            autoFocus
+                                            onDone={() => setSearching(false)}
+                                        />
+                                    </div>
                                     <button
                                         type="button"
-                                        aria-label="Notifications"
+                                        aria-label="Close search"
+                                        onClick={() => setSearching(false)}
                                         className={iconButton}
                                     >
-                                        <Bell
+                                        <X
                                             aria-hidden="true"
                                             className="h-5 w-5"
                                         />
-                                        <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-sky-brand ring-2 ring-white" />
                                     </button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent
-                                    align="end"
-                                    className="w-80 max-w-[calc(100vw-1.5rem)] bg-white p-0"
+                                </div>
+                            ) : null}
+                            <div
+                                className={`h-16 items-center gap-2 px-3 sm:px-5 ${searching ? 'hidden md:flex' : 'flex'}`}
+                            >
+                                <button
+                                    type="button"
+                                    onClick={() => setMenuOpen(true)}
+                                    aria-label="Open menu"
+                                    className={`${iconButton} lg:hidden`}
                                 >
-                                    <div className="border-b border-line px-4 py-3">
-                                        <p className="text-sm font-semibold">
-                                            Notifications
+                                    <Menu
+                                        aria-hidden="true"
+                                        className="h-5 w-5"
+                                    />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={toggleCollapsed}
+                                    aria-label={
+                                        collapsed
+                                            ? 'Expand sidebar'
+                                            : 'Collapse sidebar'
+                                    }
+                                    aria-expanded={!collapsed}
+                                    className={`${iconButton} hidden lg:flex`}
+                                >
+                                    {collapsed ? (
+                                        <ChevronsRight
+                                            aria-hidden="true"
+                                            className="h-5 w-5"
+                                        />
+                                    ) : (
+                                        <ChevronsLeft
+                                            aria-hidden="true"
+                                            className="h-5 w-5"
+                                        />
+                                    )}
+                                </button>
+
+                                <div className="min-w-0 flex-1 md:flex-none md:basis-56 lg:basis-64">
+                                    <h1 className="truncate text-base font-bold sm:text-lg">
+                                        {title}
+                                    </h1>
+                                    {subtitle && (
+                                        <p className="hidden truncate text-xs text-muted-ink sm:block">
+                                            {subtitle}
                                         </p>
-                                        <p className="text-xs text-muted-ink">
-                                            Sample notifications for design
-                                            review
-                                        </p>
-                                    </div>
-                                    <ul className="max-h-72 divide-y divide-line overflow-y-auto">
-                                        {demoNotifications.map((note) => (
-                                            <li
-                                                key={note.id}
-                                                className="px-4 py-3 text-sm"
-                                            >
-                                                <p>{note.text}</p>
-                                                <p className="mt-0.5 text-xs text-muted-ink">
-                                                    {note.when}
-                                                </p>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                    {notifications && (
+                                    )}
+                                </div>
+
+                                <div className="hidden max-w-md flex-1 md:block">
+                                    <SupplierSearch entries={entries} />
+                                </div>
+                                <span className="hidden flex-1 md:block lg:hidden" />
+
+                                <div className="flex items-center gap-0.5 sm:gap-1">
+                                    <button
+                                        type="button"
+                                        aria-label="Search"
+                                        onClick={() => setSearching(true)}
+                                        className={`${iconButton} md:hidden`}
+                                    >
+                                        <Search
+                                            aria-hidden="true"
+                                            className="h-5 w-5"
+                                        />
+                                    </button>
+                                    <Link
+                                        href={shopHref}
+                                        className="hidden h-10 items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold text-ink hover:bg-page md:flex"
+                                    >
+                                        <Eye
+                                            aria-hidden="true"
+                                            className="h-4 w-4 text-brand"
+                                        />
+                                        <span className="hidden xl:inline">
+                                            View my shop
+                                        </span>
+                                        <span className="xl:hidden">Shop</span>
+                                    </Link>
+                                    {messages && (
                                         <button
                                             type="button"
-                                            onClick={() => go(notifications)}
-                                            className="min-h-11 w-full border-t border-line text-sm font-semibold text-brand hover:bg-page"
+                                            onClick={() => go(messages)}
+                                            aria-label={
+                                                unreadMessages > 0
+                                                    ? `Messages, ${unreadMessages} unread`
+                                                    : 'Messages'
+                                            }
+                                            className={`${iconButton} hidden sm:flex`}
                                         >
-                                            See all notifications
+                                            <MessageSquare
+                                                aria-hidden="true"
+                                                className="h-5 w-5"
+                                            />
+                                            {unreadMessages > 0 && (
+                                                <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">
+                                                    {unreadMessages}
+                                                </span>
+                                            )}
                                         </button>
                                     )}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                            <div className="ml-1 flex items-center gap-2 border-l border-line pl-2">
-                                <WorkspaceProfileMenu />
-                                <span className="hidden max-w-36 truncate text-sm font-semibold xl:block">
-                                    {shop.name}
-                                </span>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <button
+                                                type="button"
+                                                aria-label="Notifications"
+                                                className={iconButton}
+                                            >
+                                                <Bell
+                                                    aria-hidden="true"
+                                                    className="h-5 w-5"
+                                                />
+                                                <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-sky-brand ring-2 ring-white" />
+                                            </button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent
+                                            align="end"
+                                            className="w-80 max-w-[calc(100vw-1.5rem)] bg-white p-0"
+                                        >
+                                            <div className="border-b border-line px-4 py-3">
+                                                <p className="text-sm font-semibold">
+                                                    Notifications
+                                                </p>
+                                                <p className="text-xs text-muted-ink">
+                                                    Sample notifications for
+                                                    design review
+                                                </p>
+                                            </div>
+                                            <ul className="max-h-72 divide-y divide-line overflow-y-auto">
+                                                {demoNotifications.map(
+                                                    (note) => (
+                                                        <li
+                                                            key={note.id}
+                                                            className="px-4 py-3 text-sm"
+                                                        >
+                                                            <p>{note.text}</p>
+                                                            <p className="mt-0.5 text-xs text-muted-ink">
+                                                                {note.when}
+                                                            </p>
+                                                        </li>
+                                                    ),
+                                                )}
+                                            </ul>
+                                            {notifications && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        go(notifications)
+                                                    }
+                                                    className="min-h-11 w-full border-t border-line text-sm font-semibold text-brand hover:bg-page"
+                                                >
+                                                    See all notifications
+                                                </button>
+                                            )}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                    <div className="ml-1 flex items-center gap-2 border-l border-line pl-2">
+                                        <WorkspaceProfileMenu />
+                                        <span className="hidden max-w-36 truncate text-sm font-semibold xl:block">
+                                            {shop.name}
+                                        </span>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                    </div>
                         </>
                     )}
                 </header>
