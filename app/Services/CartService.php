@@ -73,9 +73,9 @@ class CartService
     public function guestItems(Session $session, BrokerPricingService $pricing): array
     {
         $lines = $this->guestLines($session);
-        $products = Product::query()->with(['primaryImage', 'seller:id,name', 'variants'])
+        $products = Product::query()->with(['primaryImage', 'seller:id,name,role,can_sell,suspended_at', 'variants'])
             ->whereIn('id', array_column($lines, 'product_id'))->get()->keyBy('id');
-        $listings = BrokerListing::query()->with(['application', 'broker:id,name'])
+        $listings = BrokerListing::query()->with(['application', 'broker:id,name,role,can_broker,suspended_at'])
             ->whereIn('id', array_filter(array_column($lines, 'broker_listing_id')))->get()->keyBy('id');
         $items = [];
         foreach ($lines as $key => $line) {

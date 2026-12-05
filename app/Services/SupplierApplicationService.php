@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\SupplierApplicationStatus;
 use App\Enums\UserRole;
+use App\Models\AdminAction;
 use App\Models\SellerProfile;
 use App\Models\SupplierApplication;
 use App\Models\SupplierApplicationEvent;
@@ -36,6 +37,7 @@ class SupplierApplicationService
     {
         return SupplierApplication::query()
             ->where('user_id', $user->id)
+            ->where('kind', SupplierApplication::KIND_SUPPLIER)
             ->latest('id')
             ->first();
     }
@@ -180,6 +182,8 @@ class SupplierApplicationService
 
     public function requestChanges(SupplierApplication $application, User $admin, string $note): void
     {
+        $what = $application->kindLabel();
+
         $this->decide($application, $admin, SupplierApplicationStatus::ChangesRequested, 'changes_requested', $note, function (SupplierApplication $locked): void {
             // Take them back to the start so they can look over everything.
             $locked->current_step = 4;
@@ -188,24 +192,33 @@ class SupplierApplicationService
         $application->user->notify(new SupplierApplicationUpdated(
             $application,
             'More information needed',
-            "About your supplier application {$application->reference}: {$note}",
+            "About your {$what} {$application->reference}: {$note}",
         ));
     }
 
     public function reject(SupplierApplication $application, User $admin, string $reason): void
     {
+        $what = $application->kindLabel();
+
         $this->decide($application, $admin, SupplierApplicationStatus::Rejected, 'rejected', $reason);
 
         $application->user->notify(new SupplierApplicationUpdated(
             $application,
             'Application not approved',
-            "Your supplier application {$application->reference} was not approved. {$reason}",
+            "Your {$what} {$application->reference} was not approved. {$reason}",
         ));
     }
 
     /** Gives the account supplier access, keeping everything it could already do as a customer. */
     public function approve(SupplierApplication $application, User $admin, ?string $note): void
     {
+        // Broker onboarding shares the review queue but has its own approval.
+        if ($application->kind === SupplierApplication::KIND_BROKER) {
+            app(BrokerOnboardingService::class)->approve($application, $admin, $note);
+
+            return;
+        }
+
         $this->decide($application, $admin, SupplierApplicationStatus::Approved, 'approved', $note, function (SupplierApplication $locked): void {
             $user = $locked->user;
 
@@ -247,7 +260,7 @@ class SupplierApplicationService
     }
 
     /** Moves a submitted application to its next status, once, and writes it down. */
-    private function decide(
+    public function decide(
         SupplierApplication $application,
         User $admin,
         SupplierApplicationStatus $to,
@@ -274,6 +287,10 @@ class SupplierApplicationService
 
             $locked->save();
             $this->record($locked, $admin, $event, $from, $to, $note);
+            AdminAction::record($admin, 'application_'.$event, $locked->user, [
+                'kind' => $locked->kind,
+                'reference' => $locked->reference,
+            ], $locked, $note);
             $application->setRawAttributes($locked->getAttributes(), true);
         });
     }

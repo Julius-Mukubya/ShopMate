@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -22,6 +23,12 @@ use Illuminate\Support\Carbon;
 #[Fillable(['user_id', 'order_id', 'subject', 'message', 'priority', 'status', 'assigned_to'])]
 class SupportCase extends Model
 {
+    /** @return HasMany<SupportCaseReply, $this> */
+    public function replies(): HasMany
+    {
+        return $this->hasMany(SupportCaseReply::class)->orderBy('id');
+    }
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {

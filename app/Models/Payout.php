@@ -2,8 +2,11 @@
 
 namespace App\Models;
 
+use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\ProtectsHistory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -18,14 +21,18 @@ use Illuminate\Support\Carbon;
  * @property Carbon|CarbonImmutable|null $reviewed_at
  * @property Carbon|CarbonImmutable|null $created_at
  */
-#[Fillable(['user_id', 'amount', 'method', 'status', 'reviewed_by', 'reviewed_at'])]
+#[Fillable(['user_id', 'amount', 'method', 'status', 'reviewed_by', 'reviewed_at', 'payout_account_id', 'reference', 'note', 'paid_at'])]
+#[UseEloquentBuilder(ProtectedBuilder::class)]
 class Payout extends Model
 {
+    use ProtectsHistory;
+
     protected function casts(): array
     {
         return [
             'amount' => 'decimal:2',
             'reviewed_at' => 'datetime',
+            'paid_at' => 'datetime',
         ];
     }
 

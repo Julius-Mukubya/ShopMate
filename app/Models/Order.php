@@ -4,10 +4,18 @@ namespace App\Models;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Exceptions\ProtectedRecordException;
+use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\ProtectsHistory;
+use App\Observers\OrderObserver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -34,6 +42,17 @@ use Illuminate\Support\Carbon;
  * @property int|null $product_variant_id
  * @property string|null $product_name
  * @property string|null $variant_label
+ * @property string|null $shipping_address
+ * @property string|null $shipping_city
+ * @property string|null $shipping_phone
+ * @property int $snapshot_version
+ * @property string|null $base_unit_price
+ * @property string|null $broker_markup_percent
+ * @property string|null $platform_fee_percent
+ * @property string|null $shop_name
+ * @property string|null $buyer_name
+ * @property string|null $broker_name
+ * @property array<string, mixed>|null $snapshot
  * @property Carbon|CarbonImmutable|null $paid_at
  * @property Carbon|CarbonImmutable|null $created_at
  * @property Carbon|CarbonImmutable|null $updated_at
@@ -65,9 +84,43 @@ use Illuminate\Support\Carbon;
     'product_variant_id',
     'product_name',
     'variant_label',
+    'snapshot_version',
+    'base_unit_price',
+    'broker_markup_percent',
+    'platform_fee_percent',
+    'shop_name',
+    'buyer_name',
+    'broker_name',
+    'snapshot',
 ])]
+#[UseEloquentBuilder(ProtectedBuilder::class)]
+#[ObservedBy([OrderObserver::class])]
 class Order extends Model
 {
+    use ProtectsHistory;
+
+    /**
+     * What was sold, to whom, by whom and for how much. Fixed once the order
+     * exists; corrections are refunds or ledger entries, never edits.
+     */
+    public const SALE_RECORD = [
+        'buyer_id', 'seller_id', 'broker_id', 'product_id', 'quantity', 'product_name', 'variant_label',
+        'unit_price', 'gross_amount', 'platform_fee_amount', 'broker_earning_amount', 'seller_net_amount',
+        'currency', 'base_unit_price', 'broker_markup_percent', 'platform_fee_percent',
+        'shop_name', 'broker_name', 'snapshot', 'snapshot_version', 'order_number', 'tx_ref',
+    ];
+
+    protected static function booted(): void
+    {
+        static::updating(function (Order $order): void {
+            $changed = array_intersect(array_keys($order->getDirty()), self::SALE_RECORD);
+
+            if ($changed !== []) {
+                throw new ProtectedRecordException('An order’s sale record can’t be changed once it exists ('.implode(', ', $changed).'). Record a refund or adjustment instead.');
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
@@ -80,6 +133,11 @@ class Order extends Model
             'status' => OrderStatus::class,
             'payment_status' => PaymentStatus::class,
             'paid_at' => 'datetime',
+            'snapshot_version' => 'integer',
+            'base_unit_price' => 'decimal:2',
+            'broker_markup_percent' => 'decimal:2',
+            'platform_fee_percent' => 'decimal:2',
+            'snapshot' => 'array',
         ];
     }
 
@@ -111,5 +169,47 @@ class Order extends Model
     public function brokerListing(): BelongsTo
     {
         return $this->belongsTo(BrokerListing::class);
+    }
+
+    /** @return HasMany<OrderEvent, $this> */
+    public function events(): HasMany
+    {
+        return $this->hasMany(OrderEvent::class)->orderBy('id');
+    }
+
+    /** @return HasOne<Delivery, $this> */
+    public function delivery(): HasOne
+    {
+        return $this->hasOne(Delivery::class);
+    }
+
+    /** @return HasOne<Settlement, $this> */
+    public function settlement(): HasOne
+    {
+        return $this->hasOne(Settlement::class);
+    }
+
+    /** @return HasMany<Refund, $this> */
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class);
+    }
+
+    /** @return HasMany<Dispute, $this> */
+    public function disputes(): HasMany
+    {
+        return $this->hasMany(Dispute::class);
+    }
+
+    /** @return HasMany<ReturnRequest, $this> */
+    public function returnRequests(): HasMany
+    {
+        return $this->hasMany(ReturnRequest::class);
+    }
+
+    /** Whether the sale-time snapshot was recorded (orders from batch A on). */
+    public function hasSnapshot(): bool
+    {
+        return $this->snapshot_version > 0;
     }
 }

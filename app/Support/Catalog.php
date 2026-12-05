@@ -19,7 +19,7 @@ class Catalog
     {
         return Product::query()
             ->published()
-            ->with(['seller:id,name', 'seller.sellerProfile', 'primaryImage', 'variants', 'activeReservations'])
+            ->with(['seller:id,name,role,can_sell,suspended_at', 'seller.sellerProfile', 'primaryImage', 'variants', 'activeReservations'])
             ->withAvg('reviews', 'rating')
             ->withCount('reviews');
     }
@@ -68,7 +68,7 @@ class Catalog
     /** @return Builder<SellerProfile> */
     public static function shops(): Builder
     {
-        return SellerProfile::query()->addSelect([
+        return SellerProfile::query()->open()->addSelect([
             'products_count' => Product::query()
                 ->published()
                 ->selectRaw('count(*)')

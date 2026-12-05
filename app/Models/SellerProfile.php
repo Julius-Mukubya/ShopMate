@@ -3,8 +3,13 @@
 namespace App\Models;
 
 use App\Enums\BrokerPricingModel;
+use App\Enums\UserRole;
+use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\ProtectsHistory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -24,6 +29,12 @@ use Illuminate\Support\Facades\Storage;
  * @property string $max_markup_percent
  * @property string $min_order_value
  * @property bool $is_verified
+ * @property string|null $district
+ * @property string|null $town
+ * @property string|null $phone
+ * @property string|null $email
+ * @property string $status
+ * @property string|null $status_reason
  * @property Carbon|CarbonImmutable|null $created_at
  */
 #[Fillable([
@@ -39,9 +50,20 @@ use Illuminate\Support\Facades\Storage;
     'max_markup_percent',
     'min_order_value',
     'is_verified',
+    'district',
+    'town',
+    'latitude',
+    'longitude',
+    'phone',
+    'email',
+    'status',
+    'status_reason',
 ])]
+#[UseEloquentBuilder(ProtectedBuilder::class)]
 class SellerProfile extends Model
 {
+    use ProtectsHistory;
+
     /** @var array<string, mixed> New profiles use markup terms. */
     protected $attributes = [
         'broker_pricing_model' => 'markup',
@@ -57,6 +79,26 @@ class SellerProfile extends Model
             'min_order_value' => 'decimal:2',
             'is_verified' => 'boolean',
         ];
+    }
+
+    /**
+     * Shops whose owner may sell now: not suspended, selling not turned off.
+     *
+     * @param  Builder<SellerProfile>  $query
+     */
+    public function scopeOpen(Builder $query): void
+    {
+        $query->whereHas('user', fn (Builder $owner) => $owner
+            ->whereNull('suspended_at')
+            ->where(fn (Builder $access) => $access
+                ->where('role', UserRole::Seller)
+                ->orWhere('can_sell', true)))
+            ->where('seller_profiles.status', '!=', 'paused');
+    }
+
+    public function isPaused(): bool
+    {
+        return $this->status === 'paused';
     }
 
     /** @return BelongsTo<User, $this> */

@@ -15,7 +15,7 @@ class ShopFollowController extends Controller
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
-        abort_unless(SellerProfile::query()->where('user_id', $sellerId)->exists(), 404);
+        abort_unless(SellerProfile::query()->open()->where('user_id', $sellerId)->exists(), 404);
         abort_if($user->id === $sellerId, 422, 'You cannot follow your own shop.');
 
         $follow = ShopFollow::query()->where('user_id', $user->id)->where('seller_id', $sellerId);

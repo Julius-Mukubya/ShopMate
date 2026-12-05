@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\SupportCase;
 use App\Models\User;
+use App\Services\SupportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -20,10 +21,7 @@ class SupportCaseController extends Controller
             'status' => ['required', Rule::in(['open', 'investigating', 'resolved'])],
         ]);
 
-        $supportCase->update([
-            'status' => $validated['status'],
-            'assigned_to' => $admin->id,
-        ]);
+        app(SupportService::class)->update($supportCase, $admin, $validated['status'], $admin->id, null);
 
         return back()->with('success', 'Support case updated.');
     }

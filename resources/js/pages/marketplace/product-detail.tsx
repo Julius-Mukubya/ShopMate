@@ -5,7 +5,6 @@ import {
     CheckCheck,
     ChevronRight,
     Heart,
-    MapPin,
     MessageCircle,
     Minus,
     Package,
@@ -41,19 +40,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-import {
-    fragrancePreview,
-    productPreviewGalleries,
-    previewDelivery,
-} from '@/data/product-detail-preview';
-import type { DeliveryTown } from '@/data/product-detail-preview';
+import ReportButton from '@/components/report-button';
 import { Errors, money } from '@/lib/shop';
 import type { ProductCardData } from '@/lib/shop';
 import { cn } from '@/lib/utils';
@@ -98,12 +85,11 @@ export default function ProductDetailPage(props: Props) {
 function ProductDetailView({ product, isWishlisted, related }: Props) {
     // For "Recently viewed" on the homepage; stays on this device.
     useEffect(() => rememberViewed(product.id), [product.id]);
-    const fragrance = product.id === 3;
-    const { cartCount } = useAccount();
+    const { cartCount, user } = useAccount();
     const sizes = product.options.map((option) => ({
         variantId: option.variantId,
         brokerListingId: option.offers[0]?.brokerListingId ?? null,
-        label: option.label ?? (fragrance ? '100 ml' : 'Standard'),
+        label: option.label ?? 'Standard',
         price: option.offers[0]?.price ?? product.price,
         available: option.available,
     }));
@@ -126,9 +112,6 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
     );
     const [quantity, setQuantity] = useState(product.minOrder);
     const [saved, setSaved] = useState(isWishlisted);
-    const [town, setTown] = useState<DeliveryTown>('Kampala');
-    const [draftTown, setDraftTown] = useState<DeliveryTown>('Kampala');
-    const [townDialog, setTownDialog] = useState(false);
     const [activeTab, setActiveTab] = useState('details');
     const cartForm = useForm({
         product_id: product.id,
@@ -142,12 +125,9 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
     const selected = choices[sizeIndex];
     const soldOut = !product.inStock || selected.available === 0;
     const limit = selected.available ?? 99;
-    const delivery = previewDelivery[town];
-    const rating = fragrance ? fragrancePreview.rating : product.rating;
-    const reviewCount = fragrance
-        ? fragrancePreview.reviewCount
-        : product.reviewCount;
-    const images = productPreviewGalleries[product.id] ?? product.images;
+    const rating = product.rating;
+    const reviewCount = product.reviewCount;
+    const images = product.images;
     const categoryHref = `/category/${product.categoryId}`;
 
     function addToCart(buyNow = false) {
@@ -234,20 +214,6 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                     </Link>
                                 </BreadcrumbLink>
                             </BreadcrumbItem>
-                            {fragrance && (
-                                <>
-                                    <BreadcrumbSeparator />
-                                    <BreadcrumbItem>
-                                        <BreadcrumbLink asChild>
-                                            <Link
-                                                href={`${categoryHref}?subcategory=Perfumes`}
-                                            >
-                                                Fragrances
-                                            </Link>
-                                        </BreadcrumbLink>
-                                    </BreadcrumbItem>
-                                </>
-                            )}
                             <BreadcrumbSeparator />
                             <BreadcrumbItem className="min-w-0">
                                 <BreadcrumbPage className="max-w-[230px] truncate font-medium text-gray-700">
@@ -256,9 +222,6 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                             </BreadcrumbItem>
                         </BreadcrumbList>
                     </Breadcrumb>
-                    <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-500">
-                        Product preview
-                    </span>
                 </div>
 
                 <div className="grid items-start gap-8 lg:grid-cols-[1.06fr_1fr] lg:gap-12">
@@ -276,10 +239,8 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                 href={categoryHref}
                                 className="text-xs font-semibold tracking-[0.14em] text-gray-500 uppercase"
                             >
-                                {fragrance
-                                    ? 'The fragrance edit'
-                                    : (product.categoryName ??
-                                      'Discover something good')}
+                                {product.categoryName ??
+                                    'Discover something good'}
                             </Link>
                             <div className="flex gap-1">
                                 <Button
@@ -324,9 +285,7 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                             {product.name}
                         </h1>
                         <p className="mt-2 text-sm text-gray-500">
-                            {fragrance
-                                ? 'Eau de parfum · A little luxury, every day'
-                                : product.description?.split('\n')[0]}
+                            {product.description?.split('\n')[0]}
                         </p>
                         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
                             {rating !== null ? (
@@ -395,21 +354,18 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                     )}
                             </p>
                             <p className="mt-1.5 text-xs text-gray-500">
-                                Price includes taxes. Delivery calculated below.
+                                Delivery is arranged by the seller.
                             </p>
                         </div>
 
-                        {(fragrance || choices.length > 1) && (
+                        {choices.length > 1 && (
                             // Cards link here when a size or colour is needed.
                             <fieldset
                                 id="options"
                                 className="mt-5 scroll-mt-40"
                             >
                                 <legend className="text-sm text-gray-600">
-                                    {fragrance
-                                        ? 'Bottle size'
-                                        : 'Choose an option'}
-                                    :{' '}
+                                    Choose an option :{' '}
                                     <span className="font-semibold text-gray-950">
                                         {selected.label}
                                     </span>
@@ -473,6 +429,13 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                             verified={product.isVerified}
                             className="mt-4 grid lg:hidden"
                         />
+                        <div className="mt-2">
+                            <ReportButton
+                                type="product"
+                                id={product.id}
+                                label="Report this product"
+                            />
+                        </div>
                         {cartCount > 0 && (
                             <Button
                                 asChild
@@ -488,52 +451,34 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
 
                         <section
                             id="delivery"
-                            className="mt-6 scroll-mt-36 overflow-hidden rounded-xl border border-gray-200"
+                            className="mt-6 scroll-mt-36 space-y-4 rounded-xl border border-gray-200 px-4 py-4"
                         >
-                            <div className="flex items-center justify-between gap-2 bg-gray-50/80 px-4 py-3">
-                                <p className="flex items-center gap-2 text-sm font-medium">
-                                    <MapPin className="size-4 text-gray-500" />
-                                    Deliver to{' '}
-                                    <span className="font-semibold">
-                                        {town}
-                                    </span>
-                                </p>
-                                <Button
-                                    variant="link"
-                                    className="h-11 px-1 text-xs"
-                                    onClick={() => {
-                                        setDraftTown(town);
-                                        setTownDialog(true);
-                                    }}
-                                >
-                                    Change
-                                </Button>
-                            </div>
-                            <div className="space-y-4 px-4 py-4">
-                                <div className="flex gap-3">
-                                    <Truck className="mt-0.5 size-5 shrink-0 text-gray-500" />
-                                    <div className="flex-1">
-                                        <p className="flex flex-wrap justify-between gap-2 text-sm font-medium">
-                                            Standard delivery{' '}
-                                            <span>{money(delivery.fee)}</span>
-                                        </p>
-                                        <p className="mt-1 text-xs text-gray-500">
-                                            Estimated arrival in{' '}
-                                            {delivery.estimate}
-                                        </p>
-                                    </div>
+                            <div className="flex gap-3">
+                                <Truck className="mt-0.5 size-5 shrink-0 text-gray-500" />
+                                <div>
+                                    <p className="text-sm font-medium">
+                                        Sent by the seller from{' '}
+                                        {product.location ?? 'Uganda'}
+                                    </p>
+                                    <p className="mt-1 text-xs text-gray-500">
+                                        The seller packs and delivers your
+                                        order. Ask them about delivery cost and
+                                        timing before you buy.
+                                    </p>
                                 </div>
-                                <div className="flex gap-3">
-                                    <RotateCcw className="mt-0.5 size-5 shrink-0 text-gray-500" />
-                                    <div>
-                                        <p className="text-sm font-medium">
-                                            7-day returns on unopened items
-                                        </p>
-                                        <p className="mt-1 text-xs text-gray-500">
-                                            Keep the original packaging and seal
-                                            intact.
-                                        </p>
-                                    </div>
+                            </div>
+                            <div className="flex gap-3">
+                                <RotateCcw className="mt-0.5 size-5 shrink-0 text-gray-500" />
+                                <div>
+                                    <p className="text-sm font-medium">
+                                        Returns
+                                    </p>
+                                    <p className="mt-1 text-xs text-gray-500">
+                                        Each seller sets their own returns. Ask
+                                        the seller before you buy, or contact
+                                        ShopMate support if something goes
+                                        wrong.
+                                    </p>
                                 </div>
                             </div>
                         </section>
@@ -561,8 +506,6 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                     </Link>
                                     <p className="mt-1 text-xs text-gray-500">
                                         {product.location ?? 'Uganda'}
-                                        {fragrance &&
-                                            ' · Usually replies within a day'}
                                     </p>
                                 </div>
                             </div>
@@ -672,38 +615,12 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                         A closer look
                                     </p>
                                     <h2 className="text-xl font-semibold tracking-tight">
-                                        {fragrance
-                                            ? 'Find your signature scent.'
-                                            : 'About this product'}
+                                        About this product
                                     </h2>
                                     <p className="mt-4 text-sm leading-7 whitespace-pre-line text-gray-600">
                                         {product.description ||
                                             'Explore the photos and contact the seller for more information about this product.'}
-                                        {fragrance &&
-                                            ' Bright notes give way to a soft floral heart and a warm, lingering finish. Made for slow mornings, special evenings, and all the moments in between.'}
                                     </p>
-                                    {fragrance && (
-                                        <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-4">
-                                            {fragrancePreview.notes.map(
-                                                (note) => (
-                                                    <div
-                                                        key={note.label}
-                                                        className="border-l-2 border-gray-200 pl-3"
-                                                    >
-                                                        <p className="text-xs text-gray-500">
-                                                            {note.label}
-                                                        </p>
-                                                        <p className="mt-2 text-sm font-semibold">
-                                                            {note.name}
-                                                        </p>
-                                                        <p className="mt-1 text-xs leading-5 text-gray-500">
-                                                            {note.detail}
-                                                        </p>
-                                                    </div>
-                                                ),
-                                            )}
-                                        </div>
-                                    )}
                                 </div>
                                 <div>
                                     <h3 className="mb-4 text-sm font-semibold">
@@ -713,16 +630,10 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                         {[
                                             [
                                                 'Product type',
-                                                fragrance
-                                                    ? 'Eau de parfum'
-                                                    : (product.categoryName ??
-                                                      'General'),
+                                                product.categoryName ??
+                                                    'General',
                                             ],
                                             ['Size / option', selected.label],
-                                            [
-                                                'Condition',
-                                                'New, in original packaging',
-                                            ],
                                             [
                                                 'Ships from',
                                                 product.location ?? 'Uganda',
@@ -754,11 +665,6 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                     <h2 className="text-xl font-semibold tracking-tight">
                                         What our customers say
                                     </h2>
-                                    {fragrance && (
-                                        <span className="text-xs text-gray-500">
-                                            Sample reviews for this preview
-                                        </span>
-                                    )}
                                 </div>
                                 <div className="grid gap-8 md:grid-cols-[280px_1fr] md:gap-12">
                                     <div className="self-start rounded-xl bg-gray-50 p-5">
@@ -776,89 +682,13 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                         />
                                         <p className="mt-2 text-xs text-gray-500">
                                             Based on {reviewCount}{' '}
-                                            {fragrance ? 'sample ' : ''}reviews
+                                            {reviewCount === 1
+                                                ? 'review'
+                                                : 'reviews'}
                                         </p>
-                                        {fragrance && (
-                                            <div className="mt-5 space-y-3">
-                                                {fragrancePreview.ratingBreakdown.map(
-                                                    (count, index) => (
-                                                        <div
-                                                            key={index}
-                                                            className="flex items-center gap-3 text-xs text-gray-500"
-                                                        >
-                                                            <span className="flex w-6 items-center gap-1">
-                                                                {5 - index}
-                                                                <Star className="size-3" />
-                                                            </span>
-                                                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200">
-                                                                <div
-                                                                    className="h-full rounded-full bg-amber-400"
-                                                                    style={{
-                                                                        width: `${(count / fragrancePreview.reviewCount) * 100}%`,
-                                                                    }}
-                                                                />
-                                                            </div>
-                                                            <span className="w-5 text-right">
-                                                                {count}
-                                                            </span>
-                                                        </div>
-                                                    ),
-                                                )}
-                                            </div>
-                                        )}
                                     </div>
                                     <div className="space-y-6">
-                                        {fragrance ? (
-                                            fragrancePreview.reviews.map(
-                                                (review) => (
-                                                    <article
-                                                        key={review.id}
-                                                        className="border-b border-gray-100 pb-6 last:border-0"
-                                                    >
-                                                        <div className="flex items-center gap-3">
-                                                            <div className="flex size-10 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-600">
-                                                                {
-                                                                    review.initials
-                                                                }
-                                                            </div>
-                                                            <div className="flex-1">
-                                                                <p className="text-sm font-semibold">
-                                                                    {
-                                                                        review.author
-                                                                    }
-                                                                </p>
-                                                                <p className="mt-0.5 text-xs text-gray-500">
-                                                                    {
-                                                                        review.size
-                                                                    }{' '}
-                                                                    ·{' '}
-                                                                    {
-                                                                        review.date
-                                                                    }
-                                                                </p>
-                                                            </div>
-                                                            <Stars
-                                                                rating={
-                                                                    review.rating
-                                                                }
-                                                            />
-                                                        </div>
-                                                        <h3 className="mt-4 text-sm font-semibold">
-                                                            {review.title}
-                                                        </h3>
-                                                        <p className="mt-2 text-sm leading-6 text-gray-600">
-                                                            {review.comment}
-                                                        </p>
-                                                        <img
-                                                            src={review.photo}
-                                                            alt={`Product photo accompanying ${review.author}'s sample review`}
-                                                            loading="lazy"
-                                                            className="mt-3 size-18 rounded-lg border border-gray-100 object-cover"
-                                                        />
-                                                    </article>
-                                                ),
-                                            )
-                                        ) : product.reviews.length ? (
+                                        {product.reviews.length ? (
                                             product.reviews.map((review) => (
                                                 <article
                                                     key={review.id}
@@ -894,24 +724,14 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                 <div>
                                     <h2 className="flex items-center gap-2 text-lg font-semibold">
                                         <Truck className="size-5" />
-                                        Delivery to {town}
+                                        Delivery
                                     </h2>
                                     <p className="mt-3 text-sm leading-6 text-gray-600">
-                                        Standard delivery is estimated at{' '}
-                                        {delivery.estimate}, with a delivery fee
-                                        of {money(delivery.fee)}. Items ship
-                                        from {product.location ?? 'Uganda'}.
+                                        The seller packs and sends this item
+                                        from {product.location ?? 'Uganda'}. Ask
+                                        the seller about delivery cost and
+                                        timing to your area before you buy.
                                     </p>
-                                    <Button
-                                        variant="outline"
-                                        className="mt-4 min-h-11"
-                                        onClick={() => {
-                                            setDraftTown(town);
-                                            setTownDialog(true);
-                                        }}
-                                    >
-                                        Change delivery location
-                                    </Button>
                                 </div>
                                 <div>
                                     <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -919,10 +739,9 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                         Returns & packaging
                                     </h2>
                                     <p className="mt-3 text-sm leading-6 text-gray-600">
-                                        Return unopened items within 7 days.
-                                        Keep the original packaging and seal
-                                        intact, and contact the seller for help
-                                        with your return.
+                                        Each seller sets their own returns. Ask
+                                        the seller before you buy, and contact
+                                        ShopMate support if an order goes wrong.
                                     </p>
                                 </div>
                             </section>
@@ -959,12 +778,7 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                     <div className="aspect-square overflow-hidden bg-gray-50">
                                         {item.image && (
                                             <img
-                                                src={
-                                                    productPreviewGalleries[
-                                                        item.id
-                                                    ]?.[0]?.thumbnail ??
-                                                    item.image
-                                                }
+                                                src={item.image}
                                                 alt={item.name}
                                                 loading="lazy"
                                                 className="h-full w-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-105"
@@ -1020,69 +834,41 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                 </Button>
             </div>
 
-            <Dialog open={townDialog} onOpenChange={setTownDialog}>
-                <DialogContent className="rounded-2xl bg-white">
-                    <DialogHeader>
-                        <DialogTitle>Where are we delivering?</DialogTitle>
-                        <DialogDescription>
-                            Choose a town to see an estimated delivery time and
-                            fee.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <Select
-                        value={draftTown}
-                        onValueChange={(value) =>
-                            setDraftTown(value as DeliveryTown)
-                        }
-                    >
-                        <SelectTrigger
-                            className="h-12 w-full"
-                            aria-label="Delivery town"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {Object.keys(previewDelivery).map((place) => (
-                                <SelectItem key={place} value={place}>
-                                    {place}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    <p className="text-sm text-gray-600">
-                        {money(previewDelivery[draftTown].fee)} ·{' '}
-                        {previewDelivery[draftTown].estimate}
-                    </p>
-                    <Button
-                        className="h-12 rounded-xl"
-                        onClick={() => {
-                            setTown(draftTown);
-                            setTownDialog(false);
-                        }}
-                    >
-                        Confirm location
-                    </Button>
-                </DialogContent>
-            </Dialog>
-
             <Dialog open={messageOpen} onOpenChange={setMessageOpen}>
                 <DialogContent className="rounded-2xl bg-white">
                     <DialogHeader>
                         <DialogTitle>Ask the seller</DialogTitle>
                         <DialogDescription>
-                            Write a question about {product.name}. Messages are
-                            a preview and won’t be sent yet.
+                            Write a question about {product.name}. The seller
+                            replies in their ShopMate inbox.
                         </DialogDescription>
                     </DialogHeader>
                     <form
                         className="space-y-4"
                         onSubmit={(event) => {
                             event.preventDefault();
-                            toast.success(
-                                'Your preview message is ready. Nothing has been sent.',
+                            if (!user) {
+                                router.visit('/login');
+
+                                return;
+                            }
+                            router.post(
+                                '/messages',
+                                {
+                                    recipient_id: product.sellerId,
+                                    body: `About ${product.name}: ${message.trim()}`,
+                                },
+                                {
+                                    preserveScroll: true,
+                                    onSuccess: () => {
+                                        toast.success(
+                                            'Message sent to the seller.',
+                                        );
+                                        setMessage('');
+                                        setMessageOpen(false);
+                                    },
+                                },
                             );
-                            setMessage('');
-                            setMessageOpen(false);
                         }}
                     >
                         <label
@@ -1104,7 +890,7 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                             className="h-12 w-full rounded-xl"
                             disabled={!message.trim()}
                         >
-                            Preview message
+                            {user ? 'Send message' : 'Sign in to send'}
                         </Button>
                     </form>
                 </DialogContent>
@@ -1153,7 +939,7 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
     );
 }
 
-/** Three promises shown with the photos on desktop, under Add to cart on phones. */
+/** Three facts shown with the photos on desktop, under Add to cart on phones. */
 function TrustStrip({
     verified,
     className,
@@ -1167,7 +953,7 @@ function TrustStrip({
         >
             <div className="flex flex-col items-center gap-2">
                 <ShieldCheck className="size-5 text-gray-500" />
-                <span>Buyer protection</span>
+                <span>Secure payment</span>
             </div>
             <div className="flex flex-col items-center gap-2 border-x border-gray-100">
                 <BadgeCheck className="size-5 text-gray-500" />
@@ -1177,7 +963,7 @@ function TrustStrip({
             </div>
             <div className="flex flex-col items-center gap-2">
                 <Package className="size-5 text-gray-500" />
-                <span>Carefully packed</span>
+                <span>Packed by the seller</span>
             </div>
         </div>
     );

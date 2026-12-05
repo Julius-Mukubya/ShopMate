@@ -119,7 +119,7 @@ class ProductFilters
             ->when($this->verified, fn ($q) => $q->whereHas('seller.sellerProfile', fn ($p) => $p->where('is_verified', true)))
             ->when($this->deals, fn ($q) => $q->whereColumn('products.compare_at_price', '>', 'products.price'))
             ->when($this->rating > 0, fn ($q) => $q->whereRaw(
-                '(select avg(rating) from product_reviews where product_reviews.product_id = products.id) >= ?',
+                "(select avg(rating) from product_reviews where product_reviews.product_id = products.id and product_reviews.status = 'published') >= ?",
                 [$this->rating],
             ));
 

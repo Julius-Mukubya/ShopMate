@@ -3,7 +3,10 @@
 namespace App\Models;
 
 use App\Enums\SupplierApplicationStatus;
+use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\ProtectsHistory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -51,19 +54,35 @@ use Illuminate\Support\Str;
  * @property Carbon|null $submitted_at
  * @property string|null $review_note
  * @property int|null $decided_by
+ * @property string $kind
  * @property Carbon|null $decided_at
  * @property Carbon|null $created_at
  */
 #[Fillable([
-    'reference', 'user_id', 'status', 'current_step',
+    'reference', 'user_id', 'kind', 'status', 'current_step',
     'shop_name', 'business_phone', 'category', 'operation_type', 'logo_path', 'description', 'business_email', 'social_links',
     'district', 'town', 'street', 'address', 'latitude', 'longitude',
     'legal_name', 'date_of_birth', 'nationality', 'relationship', 'phone_verified', 'id_type', 'id_number',
     'is_registered', 'registered_name', 'registration_number', 'tin', 'licences',
     'terms_accepted_at', 'terms_version', 'submitted_at', 'review_note', 'decided_by', 'decided_at',
 ])]
+#[UseEloquentBuilder(ProtectedBuilder::class)]
 class SupplierApplication extends Model
 {
+    public const KIND_SUPPLIER = 'supplier';
+
+    public const KIND_BROKER = 'broker';
+
+    protected $attributes = ['kind' => self::KIND_SUPPLIER];
+
+    /** "supplier application" or "broker application", for messages. */
+    public function kindLabel(): string
+    {
+        return $this->kind === self::KIND_BROKER ? 'broker application' : 'supplier application';
+    }
+
+    use ProtectsHistory;
+
     /** The version of the supplier terms shown when an application is sent. */
     public const TERMS_VERSION = '2026-12';
 
