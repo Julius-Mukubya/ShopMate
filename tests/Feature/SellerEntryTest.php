@@ -13,29 +13,26 @@ class SellerEntryTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_guests_can_learn_about_selling_without_a_forbidden_page(): void
+    public function test_guests_sign_in_first_without_a_forbidden_page(): void
     {
-        $this->get(route('sell'))->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->component('marketplace/sell')
-            ->where('signedIn', false)
-            ->where('accessRequest', null));
-
+        $this->get(route('sell'))->assertRedirect(route('login'));
         $this->get(route('sell.start'))->assertRedirect(route('login'));
         $this->assertGuest();
     }
 
-    public function test_login_returns_to_the_selling_flow(): void
+    public function test_login_returns_to_the_application(): void
     {
         $user = User::factory()->create();
-        $this->get(route('sell.start'))->assertRedirect(route('login'));
+        $this->get(route('sell'))->assertRedirect(route('login'));
 
         $this->post(route('login.store'), [
             'email' => $user->email,
             'password' => 'password',
-        ])->assertRedirect(route('sell.start'));
+        ])->assertRedirect(route('sell'));
 
-        $this->get(route('sell.start'))->assertRedirect(route('sell'));
-        $this->get(route('sell'))->assertOk();
+        $this->get(route('sell'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('supplier/onboarding')
+            ->where('application', null));
         $this->assertFalse($user->fresh()->canSell());
     }
 
@@ -82,8 +79,7 @@ class SellerEntryTest extends TestCase
         }
 
         $this->get(route('sell'))->assertInertia(fn (Assert $page) => $page
-            ->component('marketplace/sell')
-            ->where('signedIn', true)
+            ->component('supplier/onboarding')
             ->where('accessRequired', true));
 
         $this->post(route('seller.products.store'), ['name' => 'Unauthorized product'])->assertForbidden();
@@ -94,42 +90,45 @@ class SellerEntryTest extends TestCase
         $this->assertDatabaseCount('products', 0);
     }
 
-    public function test_shop_details_use_existing_support_cases_and_pending_status_is_scoped_to_the_account(): void
+    public function test_new_seller_access_requests_by_support_case_are_refused(): void
+    {
+        $customer = User::factory()->create();
+
+        $this->actingAs($customer)->from(route('sell'))->post(route('support-cases.store'), [
+            'subject' => 'Seller access request',
+            'message' => 'Shop name: Kampala Crafts',
+            'priority' => 'normal',
+        ])->assertSessionHasErrors('subject');
+
+        $this->assertDatabaseCount('support_cases', 0);
+    }
+
+    public function test_an_older_request_is_shown_only_to_its_own_account(): void
     {
         $customer = User::factory()->create();
         $other = User::factory()->create();
-        $otherCase = SupportCase::create([
+        SupportCase::create([
             'user_id' => $other->id,
             'subject' => 'Seller access request',
             'message' => 'Private shop details',
             'priority' => 'normal',
             'status' => 'investigating',
         ]);
-        $this->actingAs($customer)->get(route('sell'))->assertInertia(fn (Assert $page) => $page->where('accessRequest', null));
-
-        $this->from(route('sell'))->post(route('support-cases.store'), [
+        $case = SupportCase::create([
+            'user_id' => $customer->id,
             'subject' => 'Seller access request',
-            'message' => "Shop name: Kampala Crafts\nProducts: Handmade baskets\nLocation: Kampala\nContact phone: +256700000000",
+            'message' => 'Mine',
             'priority' => 'normal',
-        ])->assertRedirect(route('sell'))->assertSessionHasNoErrors();
+            'status' => 'open',
+        ]);
 
-        $case = SupportCase::query()->where('user_id', $customer->id)->sole();
-        $this->assertSame('open', $case->status);
-        $this->assertNotSame($otherCase->id, $case->id);
-        $this->get(route('sell'))->assertInertia(fn (Assert $page) => $page
-            ->where('accessRequest.id', $case->id)
-            ->where('accessRequest.status', 'open')
-            ->missing('accessRequest.message')
-            ->missing('accessRequest.user_id'));
+        $this->actingAs($customer)->get(route('sell'))->assertInertia(fn (Assert $page) => $page
+            ->where('legacyRequest.id', $case->id)
+            ->missing('legacyRequest.message'));
 
-        $case->update(['status' => 'investigating']);
-        $this->get(route('sell'))->assertInertia(fn (Assert $page) => $page->where('accessRequest.status', 'investigating'));
         $case->update(['status' => 'resolved']);
-        $this->get(route('sell'))->assertInertia(fn (Assert $page) => $page->where('accessRequest.status', 'resolved'));
+        $this->get(route('sell'))->assertInertia(fn (Assert $page) => $page->where('legacyRequest', null));
         $this->assertFalse($customer->fresh()->canSell());
-
-        $customer->forceFill(['can_sell' => true])->save();
-        $this->actingAs($customer->fresh())->get(route('sell'))->assertRedirect(route('seller.dashboard'));
     }
 
     public function test_only_support_workspaces_receive_request_details_and_resolving_does_not_enable_selling(): void

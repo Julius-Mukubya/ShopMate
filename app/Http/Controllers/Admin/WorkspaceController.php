@@ -4,15 +4,18 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\PaymentStatus;
 use App\Enums\ProductStatus;
+use App\Enums\SupplierApplicationStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Payout;
 use App\Models\PlatformSetting;
 use App\Models\Product;
+use App\Models\SupplierApplication;
 use App\Models\SupportCase;
 use App\Models\User;
 use App\Support\SalesTrend;
+use App\Support\SupplierDocuments;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -161,6 +164,29 @@ class WorkspaceController extends Controller
             'supportEmail' => (string) PlatformSetting::getValue('support_email', 'support@shopmate.ug'),
         ];
 
+        $reviewsApplications = in_array($workspace, ['Superadmin', 'Operations'], true);
+        $supplierApplications = $reviewsApplications
+            ? SupplierApplication::query()
+                ->with('user:id,name,email')
+                ->where('status', '!=', SupplierApplicationStatus::Draft)
+                ->orderByRaw("case status when 'submitted' then 0 when 'changes_requested' then 1 else 2 end")
+                ->latest('submitted_at')
+                ->limit(100)
+                ->get()
+                ->map(fn (SupplierApplication $application): array => [
+                    'id' => $application->id,
+                    'reference' => $application->reference,
+                    'shop' => $application->shop_name,
+                    'applicant' => $application->user->name,
+                    'email' => $application->user->email,
+                    'status' => $application->status->value,
+                    'statusLabel' => $application->status->label(),
+                    'submittedAt' => $application->submitted_at?->toDateString(),
+                ])
+                ->values()
+                ->all()
+            : [];
+
         $salesTrend = SalesTrend::lastTwoWeeks(Order::query());
 
         $orderStatusCounts = Order::query()
@@ -179,6 +205,7 @@ class WorkspaceController extends Controller
                 'users' => 'Users',
                 'payouts' => 'Payouts',
                 'support' => 'Support',
+                'suppliers' => 'Supplier applications',
                 'settings' => 'Settings',
                 default => 'Overview',
             },
@@ -189,6 +216,14 @@ class WorkspaceController extends Controller
             'dbPayouts' => $dbPayouts,
             'dbSupportCases' => $dbSupportCases,
             'dbPlatformSettings' => $dbPlatformSettings,
+            'supplierApplications' => $supplierApplications,
+            'verificationDocuments' => $workspace === 'Superadmin'
+                ? collect(SupplierDocuments::TYPES)->map(fn (array $definition, string $type): array => [
+                    'type' => $type,
+                    'label' => $definition['label'],
+                    'mode' => SupplierDocuments::modes()[$type],
+                ])->values()->all()
+                : [],
             'salesTrend' => $salesTrend,
             'orderStatusCounts' => $orderStatusCounts,
         ]);

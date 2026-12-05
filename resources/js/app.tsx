@@ -21,6 +21,8 @@ void createInertiaApp({
                 name === 'broker/dashboard' ||
                 name.startsWith('seller/') ||
                 name === 'admin/dashboard' ||
+                name === 'admin/supplier-application' ||
+                name.startsWith('supplier/') ||
                 name.startsWith('settings/') ||
                 name.startsWith('marketplace/'):
                 return null;

@@ -50,6 +50,8 @@ class HandleInertiaRequests extends Middleware
             'cartCount' => $user !== null
                 ? (int) CartItem::query()->where('user_id', $user->id)->sum('quantity')
                 : array_sum(array_column(app(CartService::class)->guestLines($request->session()), 'quantity')),
+            // The bell's unread marker; the messages themselves load when it opens.
+            'unreadNotifications' => $user !== null ? $user->unreadNotifications()->count() : 0,
             'wishlistCount' => $user !== null
                 ? WishlistItem::query()->where('user_id', $user->id)->count()
                 : 0,

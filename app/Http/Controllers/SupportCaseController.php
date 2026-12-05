@@ -27,7 +27,8 @@ class SupportCaseController extends Controller
         // Asking to be a supplier or a broker is a request for an administrator
         // to decide. An account may ask for one of them, never both.
         $reason = match ($validated['subject']) {
-            BusinessAccess::SUPPLIER_REQUEST => BusinessAccess::supplierBlock($user),
+            // Supplier applications have their own screens now (Sell on Aire).
+            BusinessAccess::SUPPLIER_REQUEST => 'Apply to sell from Sell on Aire. It keeps your answers and tells you how your application is going.',
             BusinessAccess::BROKER_REQUEST => BusinessAccess::brokerBlock($user),
             default => null,
         };
