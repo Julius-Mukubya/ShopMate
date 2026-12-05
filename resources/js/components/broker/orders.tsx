@@ -312,6 +312,8 @@ export function OrderDetails({
 
 type SampleOrderStatus = SampleBrokerOrder['status'];
 type SampleSort = 'date' | 'amount';
+const sampleOrderColumns =
+    'grid grid-cols-[minmax(9rem,auto)_minmax(9rem,auto)_minmax(15rem,1fr)_8.5rem_9rem_7rem_9rem]';
 
 const sampleStatuses: {
     status: SampleOrderStatus;
@@ -373,6 +375,39 @@ function SampleStatusBadge({ status }: { status: SampleOrderStatus }) {
     );
 }
 
+function SampleProductImage({
+    image,
+    product,
+    className,
+}: {
+    image?: string;
+    product: string;
+    className: string;
+}) {
+    const [failed, setFailed] = useState(false);
+
+    if (!image || failed) {
+        return (
+            <span
+                aria-hidden="true"
+                className={`grid shrink-0 place-items-center rounded-[10px] border border-slate-200 bg-slate-100 text-slate-400 ${className}`}
+            >
+                <Package className="size-5" />
+            </span>
+        );
+    }
+
+    return (
+        <img
+            src={image}
+            alt={product}
+            loading="lazy"
+            onError={() => setFailed(true)}
+            className={`shrink-0 rounded-[10px] border border-slate-200 bg-slate-100 object-cover ${className}`}
+        />
+    );
+}
+
 function SampleOrderDetails({
     order,
     onClose,
@@ -399,6 +434,11 @@ function SampleOrderDetails({
                                 Sample order details for design review.
                             </DialogDescription>
                         </DialogHeader>
+                        <SampleProductImage
+                            image={order.image}
+                            product={order.product}
+                            className="size-24"
+                        />
                         <dl className="divide-y divide-line rounded-xl border border-line px-3">
                             {[
                                 ['Customer', order.customer],
@@ -506,7 +546,11 @@ export function OrdersView() {
         }
     }
 
-    function sortButton(label: string, key: SampleSort) {
+    function sortButton(
+        label: string,
+        key: SampleSort,
+        align: 'left' | 'right' = 'left',
+    ) {
         const Icon =
             sort === key
                 ? sortDirection === 'asc'
@@ -517,7 +561,7 @@ export function OrdersView() {
             <button
                 type="button"
                 onClick={() => changeSort(key)}
-                className="inline-flex items-center gap-1 rounded-sm font-semibold hover:text-sky-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+                className={`flex w-full items-center gap-1 rounded-sm font-semibold hover:text-sky-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${align === 'right' ? 'justify-end' : 'justify-start'}`}
             >
                 {label}
                 <Icon aria-hidden="true" className="size-3.5" />
@@ -583,7 +627,7 @@ export function OrdersView() {
                                         setStatus(selected ? null : itemStatus);
                                         setPage(1);
                                     }}
-                                    className={`min-h-20 w-[132px] snap-start rounded-xl border bg-white p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 md:w-auto ${selected ? 'border-sky-400 bg-sky-50 ring-1 ring-sky-100' : 'border-line hover:border-sky-200 hover:bg-slate-50'}`}
+                                    className={`flex w-[132px] snap-start flex-col rounded-xl border bg-white p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 md:w-auto ${selected ? 'border-sky-400 bg-sky-50 ring-1 ring-sky-100' : 'border-line hover:border-sky-200 hover:bg-slate-50'}`}
                                 >
                                     <span className="flex min-w-0 items-center gap-2">
                                         <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-sky-50 text-sky-800">
@@ -592,11 +636,11 @@ export function OrdersView() {
                                                 className="size-3.5"
                                             />
                                         </span>
-                                        <span className="truncate text-[11px] leading-tight font-medium text-slate-600">
+                                        <span className="truncate text-xs leading-tight font-medium text-slate-600">
                                             {cardLabel}
                                         </span>
                                     </span>
-                                    <span className="mt-2 block text-xl leading-none font-semibold text-slate-950 tabular-nums">
+                                    <span className="mt-1 block text-2xl leading-none font-semibold text-slate-950 tabular-nums">
                                         {count}
                                     </span>
                                 </button>
@@ -683,23 +727,39 @@ export function OrdersView() {
                 <>
                     <div className="hidden overflow-hidden rounded-2xl border border-line bg-white md:block">
                         <div className="overflow-x-auto">
-                            <table className="w-full min-w-[1050px] text-left text-xs">
-                                <thead className="sticky top-0 z-10 border-b border-line bg-slate-50 text-slate-600">
-                                    <tr className="h-11">
-                                        <th scope="col" className="px-3 py-2">
+                            <div
+                                role="table"
+                                aria-label="Broker orders"
+                                className="w-full min-w-[1064px] text-left text-xs"
+                            >
+                                <div
+                                    role="rowgroup"
+                                    className="sticky top-0 z-10 border-b border-line bg-slate-50 text-slate-600"
+                                >
+                                    <div
+                                        role="row"
+                                        className={`${sampleOrderColumns} h-11 items-center`}
+                                    >
+                                        <div
+                                            role="columnheader"
+                                            className="px-3 py-2"
+                                        >
                                             Order
-                                        </th>
-                                        <th scope="col" className="px-3 py-2">
+                                        </div>
+                                        <div
+                                            role="columnheader"
+                                            className="px-3 py-2"
+                                        >
                                             Customer
-                                        </th>
-                                        <th scope="col" className="px-3 py-2">
+                                        </div>
+                                        <div
+                                            role="columnheader"
+                                            className="px-3 py-2"
+                                        >
                                             Product
-                                        </th>
-                                        <th scope="col" className="px-3 py-2">
-                                            Supplier
-                                        </th>
-                                        <th
-                                            scope="col"
+                                        </div>
+                                        <div
+                                            role="columnheader"
                                             aria-sort={
                                                 sort === 'amount'
                                                     ? sortDirection === 'asc'
@@ -709,16 +769,20 @@ export function OrdersView() {
                                             }
                                             className="px-3 py-2 text-right"
                                         >
-                                            {sortButton('Amount', 'amount')}
-                                        </th>
-                                        <th
-                                            scope="col"
+                                            {sortButton(
+                                                'Amount',
+                                                'amount',
+                                                'right',
+                                            )}
+                                        </div>
+                                        <div
+                                            role="columnheader"
                                             className="px-3 py-2 text-right"
                                         >
                                             My commission
-                                        </th>
-                                        <th
-                                            scope="col"
+                                        </div>
+                                        <div
+                                            role="columnheader"
                                             aria-sort={
                                                 sort === 'date'
                                                     ? sortDirection === 'asc'
@@ -729,16 +793,23 @@ export function OrdersView() {
                                             className="px-3 py-2"
                                         >
                                             {sortButton('Date', 'date')}
-                                        </th>
-                                        <th scope="col" className="px-3 py-2">
+                                        </div>
+                                        <div
+                                            role="columnheader"
+                                            className="px-3 py-2"
+                                        >
                                             Status
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-line">
+                                        </div>
+                                    </div>
+                                </div>
+                                <div
+                                    role="rowgroup"
+                                    className="divide-y divide-line"
+                                >
                                     {visible.map((order) => (
-                                        <tr
+                                        <div
                                             key={order.id}
+                                            role="row"
                                             tabIndex={0}
                                             aria-label={`Open order ${order.id}`}
                                             onClick={() =>
@@ -753,48 +824,86 @@ export function OrdersView() {
                                                     setSelectedOrder(order);
                                                 }
                                             }}
-                                            className="focus-visible:outline-inset h-12 cursor-pointer hover:bg-sky-50/60 focus-visible:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-600"
+                                            className={`${sampleOrderColumns} focus-visible:outline-inset h-16 cursor-pointer items-center hover:bg-sky-50/60 focus-visible:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-600`}
                                         >
-                                            <td className="px-3 py-2 font-mono text-[11px] whitespace-nowrap">
+                                            <div
+                                                role="cell"
+                                                className="px-3 py-2 font-mono text-[11px] whitespace-nowrap"
+                                            >
                                                 {order.id}
-                                            </td>
-                                            <td className="px-3 py-2 whitespace-nowrap">
+                                            </div>
+                                            <div
+                                                role="cell"
+                                                className="px-3 py-2 whitespace-nowrap"
+                                            >
                                                 {order.customer}
-                                            </td>
-                                            <td className="max-w-52 px-3 py-2">
-                                                <span
-                                                    className="block truncate"
-                                                    title={order.product}
-                                                >
-                                                    {order.product}
-                                                </span>
-                                            </td>
-                                            <td className="px-3 py-2 whitespace-nowrap">
-                                                {order.supplier}
-                                            </td>
-                                            <td className="px-3 py-2 text-right font-medium whitespace-nowrap tabular-nums">
+                                            </div>
+                                            <div
+                                                role="cell"
+                                                className="min-w-0 px-3 py-2"
+                                            >
+                                                <div className="flex min-w-0 items-center gap-2.5">
+                                                    <SampleProductImage
+                                                        image={order.image}
+                                                        product={order.product}
+                                                        className="size-11"
+                                                    />
+                                                    <span className="min-w-0 flex-1">
+                                                        <span
+                                                            className="block truncate text-sm font-medium text-slate-900"
+                                                            title={
+                                                                order.product
+                                                            }
+                                                        >
+                                                            {order.product}
+                                                        </span>
+                                                        <span className="block truncate text-xs text-slate-500">
+                                                            {order.supplier} ·
+                                                            Qty 1
+                                                        </span>
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div
+                                                role="cell"
+                                                className="px-3 py-2 text-right font-medium whitespace-nowrap tabular-nums"
+                                            >
                                                 {sampleMoney(order.amount)}
-                                            </td>
-                                            <td className="px-3 py-2 text-right font-semibold whitespace-nowrap text-emerald-700 tabular-nums">
+                                            </div>
+                                            <div
+                                                role="cell"
+                                                className="px-3 py-2 text-right font-semibold whitespace-nowrap text-emerald-700 tabular-nums"
+                                            >
                                                 {sampleMoney(order.commission)}
-                                            </td>
-                                            <td className="px-3 py-2 whitespace-nowrap text-slate-500">
+                                            </div>
+                                            <div
+                                                role="cell"
+                                                className="px-3 py-2 whitespace-nowrap text-slate-500"
+                                            >
                                                 {order.date}
-                                            </td>
-                                            <td className="px-3 py-1.5">
+                                            </div>
+                                            <div
+                                                role="cell"
+                                                className="px-3 py-1"
+                                            >
                                                 <SampleStatusBadge
                                                     status={order.status}
                                                 />
                                                 {order.attentionReason && (
-                                                    <p className="mt-1 max-w-40 text-xs leading-tight text-slate-500">
+                                                    <p
+                                                        className="mt-0.5 max-w-48 truncate text-[11px] leading-tight text-slate-500"
+                                                        title={
+                                                            order.attentionReason
+                                                        }
+                                                    >
                                                         {order.attentionReason}
                                                     </p>
                                                 )}
-                                            </td>
-                                        </tr>
+                                            </div>
+                                        </div>
                                     ))}
-                                </tbody>
-                            </table>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -815,28 +924,49 @@ export function OrdersView() {
                                             status={order.status}
                                         />
                                     </span>
-                                    <span className="mt-1.5 block truncate text-sm font-semibold">
-                                        {order.product}
-                                    </span>
-                                    <span className="block truncate text-xs text-slate-500">
-                                        {order.customer} · {order.supplier}
+                                    <span className="mt-1.5 flex min-w-0 items-center gap-2.5">
+                                        <SampleProductImage
+                                            image={order.image}
+                                            product={order.product}
+                                            className="size-14"
+                                        />
+                                        <span className="flex min-h-14 min-w-0 flex-1 flex-col justify-between">
+                                            <span
+                                                className="block truncate text-sm font-semibold"
+                                                title={order.product}
+                                            >
+                                                {order.product}
+                                            </span>
+                                            <span className="block truncate text-xs text-slate-500">
+                                                {order.customer} ·{' '}
+                                                {order.supplier}
+                                            </span>
+                                            <span className="flex min-w-0 items-center justify-between gap-2 text-xs">
+                                                <span className="shrink-0 font-semibold tabular-nums">
+                                                    {sampleMoney(order.amount)}
+                                                </span>
+                                                <span className="min-w-0 text-right">
+                                                    <span className="block truncate font-medium text-emerald-700 tabular-nums">
+                                                        +{' '}
+                                                        {sampleMoney(
+                                                            order.commission,
+                                                        )}
+                                                    </span>
+                                                    <span className="block truncate text-[10px] leading-tight text-slate-500">
+                                                        {order.date}
+                                                    </span>
+                                                </span>
+                                            </span>
+                                        </span>
                                     </span>
                                     {order.attentionReason && (
-                                        <span className="mt-1 block text-[11px] leading-tight text-red-800">
+                                        <span
+                                            className="mt-1 block truncate text-[11px] leading-tight text-red-800"
+                                            title={order.attentionReason}
+                                        >
                                             {order.attentionReason}
                                         </span>
                                     )}
-                                    <span className="mt-1.5 flex min-w-0 items-center justify-between gap-2 text-xs">
-                                        <span className="shrink-0 font-semibold tabular-nums">
-                                            {sampleMoney(order.amount)}
-                                        </span>
-                                        <span className="shrink-0 font-medium text-emerald-700 tabular-nums">
-                                            + {sampleMoney(order.commission)}
-                                        </span>
-                                        <span className="truncate text-right text-slate-500">
-                                            {order.date}
-                                        </span>
-                                    </span>
                                 </button>
                             </li>
                         ))}

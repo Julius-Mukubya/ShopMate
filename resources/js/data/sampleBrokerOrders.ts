@@ -5,6 +5,7 @@ export type SampleBrokerOrder = Readonly<{
     customer: string;
     product: string;
     supplier: string;
+    image?: string;
     amount: number;
     commission: number;
     date: string;
@@ -24,6 +25,7 @@ export const sampleBrokerOrders: SampleBrokerOrder[] = [
         customer: 'Daniel Nalubega',
         product: 'Smartwatch with fitness tracker',
         supplier: 'Faiza Electronics',
+        image: '/images/illustrations/products/smartwatch.svg',
         amount: 187000,
         commission: 18700,
         date: 'Today, 18:39',
@@ -35,6 +37,7 @@ export const sampleBrokerOrders: SampleBrokerOrder[] = [
         customer: 'Collins Nansubuga',
         product: 'Wireless earbuds with case',
         supplier: 'Faiza Electronics',
+        image: '/images/illustrations/products/earbuds.svg',
         amount: 81000,
         commission: 8100,
         date: 'Today, 18:36',
@@ -46,6 +49,7 @@ export const sampleBrokerOrders: SampleBrokerOrder[] = [
         customer: 'Samuel Nantongo',
         product: 'Smartphone 6.5" display, 128GB',
         supplier: 'Faiza Electronics',
+        image: '/images/illustrations/products/phone-blue.svg',
         amount: 688000,
         commission: 55040,
         date: 'Today, 15:37',
@@ -57,6 +61,7 @@ export const sampleBrokerOrders: SampleBrokerOrder[] = [
         customer: 'Moses Nabirye',
         product: 'Wireless earbuds with case',
         supplier: 'Faiza Electronics',
+        image: '/images/illustrations/products/earbuds.svg',
         amount: 83500,
         commission: 8350,
         date: 'Yesterday',
@@ -68,6 +73,7 @@ export const sampleBrokerOrders: SampleBrokerOrder[] = [
         customer: 'Irene Atim',
         product: 'Bedside table lamp',
         supplier: 'Kampala Home Living',
+        image: '/images/illustrations/products/lamp.svg',
         amount: 58500,
         commission: 5850,
         date: 'Yesterday',
@@ -79,6 +85,7 @@ export const sampleBrokerOrders: SampleBrokerOrder[] = [
         customer: 'Ruth Ssentamu',
         product: 'Electric kettle, 1.8 litre',
         supplier: 'Kampala Home Living',
+        image: '/images/illustrations/products/kettle.svg',
         amount: 60000,
         commission: 6000,
         date: 'Yesterday',
@@ -90,6 +97,7 @@ export const sampleBrokerOrders: SampleBrokerOrder[] = [
         customer: 'Winnie Wasswa',
         product: 'Air fryer, 4 litre basket',
         supplier: 'Kampala Home Living',
+        image: '/images/illustrations/products/air-fryer.svg',
         amount: 243000,
         commission: 24300,
         date: '2 days ago',
@@ -101,6 +109,7 @@ export const sampleBrokerOrders: SampleBrokerOrder[] = [
         customer: 'Brian Kato',
         product: '14" laptop, 8GB RAM',
         supplier: 'Faiza Electronics',
+        image: '/images/illustrations/products/laptop.svg',
         amount: 1750000,
         commission: 122500,
         date: '3 days ago',
@@ -112,6 +121,7 @@ export const sampleBrokerOrders: SampleBrokerOrder[] = [
         customer: 'Patricia Namatovu',
         product: '43" Full HD television',
         supplier: 'Faiza Electronics',
+        image: '/images/illustrations/products/television.svg',
         amount: 900000,
         commission: 63000,
         date: '4 days ago',
@@ -123,6 +133,7 @@ export const sampleBrokerOrders: SampleBrokerOrder[] = [
         customer: 'Joseph Okello',
         product: 'Wireless over-ear headphones',
         supplier: 'Faiza Electronics',
+        image: '/images/illustrations/products/headphones.svg',
         amount: 135000,
         commission: 13500,
         date: '29 Nov',
@@ -134,6 +145,7 @@ export const sampleBrokerOrders: SampleBrokerOrder[] = [
         customer: 'Sarah Namuli',
         product: 'Smartphone 6.5" display, 128GB',
         supplier: 'Faiza Electronics',
+        image: '/images/illustrations/products/phone-blue.svg',
         amount: 688000,
         commission: 55040,
         date: '27 Nov',
@@ -145,6 +157,7 @@ export const sampleBrokerOrders: SampleBrokerOrder[] = [
         customer: 'Allan Mugisha',
         product: 'Air fryer, 4 litre basket',
         supplier: 'Kampala Home Living',
+        image: '/images/illustrations/products/air-fryer.svg',
         amount: 243000,
         commission: 24300,
         date: '26 Nov',
