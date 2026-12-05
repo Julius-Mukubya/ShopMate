@@ -6,7 +6,65 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /*
+     * MariaDB and MySQL refuse an identifier longer than 64 characters, which
+     * SQLite (used by the tests) does not. Every index below has a short,
+     * explicit name for that reason. Deployment 33 failed on the long default
+     * name of the documents index, leaving the first two tables behind, so
+     * each step here can also be run over what that attempt left: tables that
+     * already exist are kept, and only what is missing is added.
+     */
     public function up(): void
+    {
+        if (! Schema::hasTable('supplier_applications')) {
+            $this->createApplications();
+        }
+
+        // Identity and business papers. Stored on a private disk and only
+        // ever sent out by a controller that checks who is asking.
+        if (! Schema::hasTable('supplier_application_documents')) {
+            Schema::create('supplier_application_documents', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('supplier_application_id')->constrained()->cascadeOnDelete();
+                $table->string('type', 30);
+                $table->string('disk', 30);
+                $table->string('path');
+                $table->string('original_name', 150);
+                $table->string('mime', 60);
+                $table->unsignedInteger('size');
+                $table->timestamps();
+            });
+        }
+
+        if (! Schema::hasIndex('supplier_application_documents', 'sa_documents_application_type_index')) {
+            Schema::table('supplier_application_documents', function (Blueprint $table) {
+                $table->index(['supplier_application_id', 'type'], 'sa_documents_application_type_index');
+            });
+        }
+
+        // Everything that happened to an application: who, what and why.
+        if (! Schema::hasTable('supplier_application_events')) {
+            Schema::create('supplier_application_events', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('supplier_application_id')->constrained()->cascadeOnDelete();
+                $table->foreignId('actor_id')->nullable()->constrained('users')->nullOnDelete();
+                $table->string('type', 30);
+                $table->string('from_status', 24)->nullable();
+                $table->string('to_status', 24)->nullable();
+                $table->string('note', 1000)->nullable();
+                $table->json('meta')->nullable();
+                $table->timestamp('created_at')->useCurrent();
+            });
+        }
+
+        if (! Schema::hasIndex('supplier_application_events', 'sa_events_application_created_index')) {
+            Schema::table('supplier_application_events', function (Blueprint $table) {
+                $table->index(['supplier_application_id', 'created_at'], 'sa_events_application_created_index');
+            });
+        }
+    }
+
+    private function createApplications(): void
     {
         Schema::create('supplier_applications', function (Blueprint $table) {
             $table->id();
@@ -57,37 +115,6 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['user_id', 'status']);
-        });
-
-        // Identity and business papers. Stored on a private disk and only
-        // ever sent out by a controller that checks who is asking.
-        Schema::create('supplier_application_documents', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('supplier_application_id')->constrained()->cascadeOnDelete();
-            $table->string('type', 30);
-            $table->string('disk', 30);
-            $table->string('path');
-            $table->string('original_name', 150);
-            $table->string('mime', 60);
-            $table->unsignedInteger('size');
-            $table->timestamps();
-
-            $table->index(['supplier_application_id', 'type']);
-        });
-
-        // Everything that happened to an application: who, what and why.
-        Schema::create('supplier_application_events', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('supplier_application_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('actor_id')->nullable()->constrained('users')->nullOnDelete();
-            $table->string('type', 30);
-            $table->string('from_status', 24)->nullable();
-            $table->string('to_status', 24)->nullable();
-            $table->string('note', 1000)->nullable();
-            $table->json('meta')->nullable();
-            $table->timestamp('created_at')->useCurrent();
-
-            $table->index(['supplier_application_id', 'created_at']);
         });
     }
 

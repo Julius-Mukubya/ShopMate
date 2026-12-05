@@ -20,6 +20,9 @@ PHP_BIN="${PHP_BIN:-/usr/bin/php8.4}"
 RELEASE_SHA="${RELEASE_SHA:-unknown}"
 RUN_NUMBER="${RUN_NUMBER:-0}"
 FORCE="${FORCE:-0}"
+# Only lets a deployment start while the site is already in maintenance mode
+# (for recovery). Unlike FORCE it relaxes nothing else.
+ALLOW_MAINTENANCE="${ALLOW_MAINTENANCE:-0}"
 MIN_FREE_MB="${MIN_FREE_MB:-300}"
 TMP_MB="${TMP_MB:-100}"
 KEEP_BACKUPS="${KEEP_BACKUPS:-3}"
@@ -561,7 +564,8 @@ deploy() {
 
     if [ -f "$APP_DIR/storage/framework/down" ]; then
         WAS_DOWN=1
-        [ "$FORCE" = "1" ] || fail "The site is already in maintenance mode. Resolve that first, or set FORCE=1."
+        [ "$FORCE" = "1" ] || [ "$ALLOW_MAINTENANCE" = "1" ] ||
+            fail "The site is already in maintenance mode. Resolve that first, or deploy with the force option (ALLOW_MAINTENANCE=1)."
     fi
 
     [ "$(stat -c %d "$APP_DIR")" = "$(stat -c %d "$DEPLOY_DIR")" ] ||

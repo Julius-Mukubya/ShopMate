@@ -5,6 +5,15 @@ name: deploy
 # set to "true". See docs/DEPLOYMENT.md.
 on:
   workflow_dispatch:
+    inputs:
+      force:
+        description: >-
+          Recovery only: deploy although the site is already in maintenance
+          mode (for example after a failed migration). Backup, migrations,
+          health checks and the newest-tested-commit check all still run.
+        type: boolean
+        required: false
+        default: false
   workflow_run:
     workflows: [tests]
     types: [completed]
@@ -110,6 +119,9 @@ jobs:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           RUN_NUMBER: ${{ steps.latest.outputs.run_number }}
+          # Only a person starting the workflow by hand can set this. An
+          # automatic run (workflow_run) has no input, so it is always 0.
+          ALLOW_MAINTENANCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force && '1' || '0' }}
           RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           install -d -m 700 "$RUNNER_TEMP/ssh"
