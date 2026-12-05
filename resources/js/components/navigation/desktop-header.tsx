@@ -1,6 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
 import Logo from '@/components/brand/logo';
-import { ChevronDown, Download, LogOut, ShoppingCart } from 'lucide-react';
+import {
+    ChevronDown,
+    Download,
+    LogOut,
+    ShoppingCart,
+    User,
+} from 'lucide-react';
 import {
     useAccount,
     useAccountLinks,
@@ -44,7 +50,11 @@ function AccountMenu() {
                 >
                     <Avatar className="h-8 w-8">
                         <AvatarFallback className="bg-brand-soft text-xs font-semibold text-brand-hover">
-                            {user ? initials(user.name) : '?'}
+                            {user ? (
+                                initials(user.name)
+                            ) : (
+                                <User aria-hidden="true" className="h-4 w-4" />
+                            )}
                         </AvatarFallback>
                     </Avatar>
                     <span className="hidden lg:block">

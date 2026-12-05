@@ -1,9 +1,12 @@
 import { Form, Head } from '@inertiajs/react';
-import InputError from '@/components/input-error';
-import PasswordInput from '@/components/password-input';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Mail } from 'lucide-react';
+import {
+    PillField,
+    PillPassword,
+    pillInput,
+    primaryButton,
+} from '@/components/auth/aire-form';
+import { Spinner } from '@/components/ui/spinner';
 import { update } from '@/routes/password';
 
 type Props = {
@@ -21,67 +24,59 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                 {...update.form()}
                 transform={(data) => ({ ...data, token, email })}
                 resetOnSuccess={['password', 'password_confirmation']}
+                className="space-y-4"
             >
                 {({ processing, errors }) => (
-                    <div className="grid gap-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="email">Email</Label>
-                            <Input
+                    <>
+                        <PillField
+                            id="email"
+                            label="Email"
+                            icon={Mail}
+                            error={errors.email}
+                        >
+                            <input
                                 id="email"
                                 type="email"
                                 name="email"
                                 autoComplete="email"
                                 value={email}
-                                className="mt-1 block w-full"
                                 readOnly
+                                className={pillInput(Boolean(errors.email))}
                             />
-                            <InputError
-                                message={errors.email}
-                                className="mt-2"
-                            />
-                        </div>
+                        </PillField>
 
-                        <div className="grid gap-2">
-                            <Label htmlFor="password">Password</Label>
-                            <PasswordInput
-                                id="password"
-                                name="password"
-                                autoComplete="new-password"
-                                className="mt-1 block w-full"
-                                autoFocus
-                                placeholder="Password"
-                                passwordrules={passwordRules}
-                            />
-                            <InputError message={errors.password} />
-                        </div>
+                        <PillPassword
+                            id="password"
+                            label="New password"
+                            name="password"
+                            autoComplete="new-password"
+                            autoFocus
+                            placeholder="New password"
+                            error={errors.password}
+                            {...{ passwordrules: passwordRules }}
+                        />
 
-                        <div className="grid gap-2">
-                            <Label htmlFor="password_confirmation">
-                                Confirm password
-                            </Label>
-                            <PasswordInput
-                                id="password_confirmation"
-                                name="password_confirmation"
-                                autoComplete="new-password"
-                                className="mt-1 block w-full"
-                                placeholder="Confirm password"
-                                passwordrules={passwordRules}
-                            />
-                            <InputError
-                                message={errors.password_confirmation}
-                                className="mt-2"
-                            />
-                        </div>
+                        <PillPassword
+                            id="password_confirmation"
+                            label="Confirm password"
+                            name="password_confirmation"
+                            autoComplete="new-password"
+                            placeholder="Confirm password"
+                            error={errors.password_confirmation}
+                            {...{ passwordrules: passwordRules }}
+                        />
 
-                        <Button
+                        <button
                             type="submit"
-                            className="mt-4 w-full"
-                            loading={processing}
+                            disabled={processing}
+                            aria-busy={processing}
+                            className={primaryButton}
                             data-test="reset-password-button"
                         >
+                            {processing && <Spinner />}
                             Reset password
-                        </Button>
-                    </div>
+                        </button>
+                    </>
                 )}
             </Form>
         </>
@@ -89,6 +84,6 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
 }
 
 ResetPassword.layout = {
-    title: 'Reset password',
+    title: 'Reset Password',
     description: 'Please enter your new password below',
 };

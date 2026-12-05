@@ -1,9 +1,10 @@
-import AuthShell from '@/components/auth/auth-shell';
+import { AuthHeading } from '@/components/auth/aire-form';
+import AireAuthShell from '@/components/auth/aire-auth-shell';
 import type { AuthLayoutProps } from '@/types';
 
 /**
  * Forgot password, reset password, two-step codes and the like: the same
- * blue side panel and warm background as sign in, with the page's own form.
+ * white page, logo and blue wave as sign in, with the page's own form.
  */
 export default function AuthSimpleLayout({
     children,
@@ -11,14 +12,9 @@ export default function AuthSimpleLayout({
     description,
 }: AuthLayoutProps) {
     return (
-        <AuthShell>
-            <h1 className="text-[26px] leading-tight font-bold tracking-tight">
-                {title}
-            </h1>
-            {description && (
-                <p className="mt-1 text-[15px] text-muted-ink">{description}</p>
-            )}
+        <AireAuthShell>
+            {title && <AuthHeading title={title} description={description} />}
             <div className="mt-6">{children}</div>
-        </AuthShell>
+        </AireAuthShell>
     );
 }
