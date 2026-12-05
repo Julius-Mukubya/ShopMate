@@ -15,11 +15,11 @@ const faqs: [string, string][] = [
     ],
     [
         'When do I get paid?',
-        'Your earnings are released two days after a customer receives an order. Payouts then go out every Friday to the account you set up.',
+        'Your earnings from each paid order are recorded under Finances. Aire releases them after its own checks, and payouts are paused for now. Nothing needs to be requested.',
     ],
     [
         'What is the platform charge?',
-        'A small percentage of your price for the goods. You always see it on each order, next to what you receive.',
+        'Aire keeps a percentage of each paid order. You see it on every order, next to what you receive.',
     ],
     [
         'How do brokers work?',
@@ -30,8 +30,8 @@ const faqs: [string, string][] = [
         'Mark the order as needing attention, restock, then continue. If you cannot supply it, cancel and the customer is refunded.',
     ],
     [
-        'Why can I not see some figures?',
-        'Some pages show sample data while we connect them. Sample data is always labelled.',
+        'Who decides if my product is shown?',
+        'Our team checks every new product and every change to its name, description, category or photos. You get a notification with the decision, and a reason if it is not approved.',
     ],
 ];
 

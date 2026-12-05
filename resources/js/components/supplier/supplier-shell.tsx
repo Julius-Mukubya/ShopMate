@@ -18,11 +18,6 @@ import type { ReactNode } from 'react';
 import SupplierSearch from '@/components/supplier/supplier-search';
 import type { SearchEntry } from '@/components/supplier/supplier-search';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import {
     Sheet,
     SheetContent,
     SheetDescription,
@@ -34,7 +29,6 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import WorkspaceProfileMenu from '@/components/workspace-profile-menu';
-import { demoNotifications } from '@/data/supplier/demo-overview';
 
 export type SupplierNavItem<T extends string> = {
     id: T;
@@ -83,8 +77,10 @@ export default function SupplierShell<T extends string>({
     notificationsId?: T;
     children: ReactNode;
 }) {
-    const { auth } = usePage<{ auth?: { user?: { id: number } | null } }>()
-        .props;
+    const { auth, unreadNotifications = 0 } = usePage<{
+        auth?: { user?: { id: number } | null };
+        unreadNotifications?: number;
+    }>().props;
     const shopHref = auth?.user ? `/suppliers/${auth.user.id}` : '/suppliers';
     const [collapsed, setCollapsed] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
@@ -469,57 +465,30 @@ export default function SupplierShell<T extends string>({
                                     )}
                                 </button>
                             )}
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <button
-                                        type="button"
-                                        aria-label="Notifications"
-                                        className={iconButton}
-                                    >
-                                        <Bell
-                                            aria-hidden="true"
-                                            className="h-5 w-5"
-                                        />
-                                        <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-sky-brand ring-2 ring-white" />
-                                    </button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent
-                                    align="end"
-                                    className="w-80 max-w-[calc(100vw-1.5rem)] bg-white p-0"
+                            {notifications && (
+                                <button
+                                    type="button"
+                                    onClick={() => go(notifications)}
+                                    aria-label={
+                                        unreadNotifications > 0
+                                            ? `Notifications, ${unreadNotifications} new`
+                                            : 'Notifications'
+                                    }
+                                    className={iconButton}
                                 >
-                                    <div className="border-b border-line px-4 py-3">
-                                        <p className="text-sm font-semibold">
-                                            Notifications
-                                        </p>
-                                        <p className="text-xs text-muted-ink">
-                                            Sample notifications for design
-                                            review
-                                        </p>
-                                    </div>
-                                    <ul className="max-h-72 divide-y divide-line overflow-y-auto">
-                                        {demoNotifications.map((note) => (
-                                            <li
-                                                key={note.id}
-                                                className="px-4 py-3 text-sm"
-                                            >
-                                                <p>{note.text}</p>
-                                                <p className="mt-0.5 text-xs text-muted-ink">
-                                                    {note.when}
-                                                </p>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                    {notifications && (
-                                        <button
-                                            type="button"
-                                            onClick={() => go(notifications)}
-                                            className="min-h-11 w-full border-t border-line text-sm font-semibold text-brand hover:bg-page"
-                                        >
-                                            See all notifications
-                                        </button>
+                                    <Bell
+                                        aria-hidden="true"
+                                        className="h-5 w-5"
+                                    />
+                                    {unreadNotifications > 0 && (
+                                        <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
+                                            {unreadNotifications > 9
+                                                ? '9+'
+                                                : unreadNotifications}
+                                        </span>
                                     )}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
+                                </button>
+                            )}
                             <div className="ml-1 flex items-center gap-2 border-l border-line pl-2">
                                 <WorkspaceProfileMenu />
                                 <span className="hidden max-w-36 truncate text-sm font-semibold xl:block">

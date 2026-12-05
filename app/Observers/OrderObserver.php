@@ -63,6 +63,7 @@ class OrderObserver
 
         if ($payment && $toPayment === PaymentStatus::Successful) {
             app(LedgerService::class)->recordSale($order);
+            $this->notifySupplier($order);
         }
 
         if ($status) {
@@ -106,6 +107,22 @@ class OrderObserver
             $user->isStaff() => 'staff',
             default => 'system',
         }];
+    }
+
+    /** The shop is told the moment a customer has paid, so the order can be packed. */
+    private function notifySupplier(Order $order): void
+    {
+        $sellerId = $order->seller_id;
+        $number = $order->order_number;
+
+        DB::afterCommit(function () use ($sellerId, $number): void {
+            User::query()->find($sellerId)?->notify(new AppNotice(
+                'orders',
+                "New paid order {$number}",
+                'The customer has paid. Pack the order and mark it as shipped.',
+                '/seller/dashboard?view=orders',
+            ));
+        });
     }
 
     private function notify(Order $order, OrderStatus $status): void

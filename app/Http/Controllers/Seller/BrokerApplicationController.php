@@ -10,6 +10,7 @@ use App\Http\Requests\ReviewBrokerApplicationRequest;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
 use App\Models\User;
+use App\Notifications\AppNotice;
 use App\Services\BrokerPricingService;
 use App\Support\BusinessAccess;
 use Illuminate\Http\RedirectResponse;
@@ -67,6 +68,8 @@ class BrokerApplicationController extends Controller
 
         });
 
+        $this->tell($application, $seller, 'approved', 'You can now list this shop’s products and set your own markup.');
+
         return to_route('seller.dashboard', ['view' => 'brokers'])
             ->with('success', 'Broker application approved.');
     }
@@ -78,18 +81,24 @@ class BrokerApplicationController extends Controller
 
         $validated = $request->validated();
 
-        if ($application->status !== BrokerApplicationStatus::Pending) {
-            throw ValidationException::withMessages([
-                'application' => 'Only pending applications can be rejected.',
-            ]);
-        }
+        DB::transaction(function () use ($application, $seller, $validated): void {
+            $locked = BrokerApplication::query()->whereKey($application->getKey())->lockForUpdate()->firstOrFail();
 
-        $application->update([
-            'status' => BrokerApplicationStatus::Rejected,
-            'review_note' => $validated['review_note'] ?? null,
-            'reviewed_by' => $seller->id,
-            'reviewed_at' => now(),
-        ]);
+            if ($locked->status !== BrokerApplicationStatus::Pending) {
+                throw ValidationException::withMessages([
+                    'application' => 'Only pending applications can be rejected.',
+                ]);
+            }
+
+            $locked->update([
+                'status' => BrokerApplicationStatus::Rejected,
+                'review_note' => $validated['review_note'] ?? null,
+                'reviewed_by' => $seller->id,
+                'reviewed_at' => now(),
+            ]);
+        });
+
+        $this->tell($application, $seller, 'not approved', $validated['review_note'] ?? 'The shop did not give a reason.');
 
         return to_route('seller.dashboard', ['view' => 'brokers'])
             ->with('success', 'Broker application rejected.');
@@ -125,7 +134,22 @@ class BrokerApplicationController extends Controller
                 ->update(['status' => BrokerListingStatus::Suspended]);
         });
 
+        $this->tell($application, $seller, 'ended', 'Your listings from this shop were paused.');
+
         return to_route('seller.dashboard', ['view' => 'brokers'])
             ->with('success', 'Broker partnership revoked and active listings suspended.');
+    }
+
+    /** The broker is told the decision in their notifications. */
+    private function tell(BrokerApplication $application, User $seller, string $decision, string $message): void
+    {
+        $shop = $seller->sellerProfile->business_name ?? $seller->name;
+
+        $application->broker->notify(new AppNotice(
+            'applications',
+            "Your partnership with {$shop} was {$decision}",
+            mb_substr($message, 0, 300),
+            '/broker/dashboard',
+        ));
     }
 }

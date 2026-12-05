@@ -33,6 +33,18 @@ use Illuminate\Support\Str;
  * @property int|null $stock_quantity
  * @property int $min_order_quantity
  * @property bool $is_resellable
+ * @property string|null $short_description
+ * @property string|null $sku
+ * @property string|null $weight_kg
+ * @property string|null $length_cm
+ * @property string|null $width_cm
+ * @property string|null $height_cm
+ * @property string|null $package_weight_kg
+ * @property string|null $package_length_cm
+ * @property string|null $package_width_cm
+ * @property string|null $package_height_cm
+ * @property string|null $delivery_note
+ * @property int|null $low_stock_threshold
  * @property ProductStatus $status
  * @property string|null $moderation_note
  * @property int|null $reviewed_by
@@ -43,6 +55,9 @@ use Illuminate\Support\Str;
 #[Fillable([
     'name', 'category', 'subcategory', 'slug', 'description', 'price', 'compare_at_price', 'stock_quantity', 'min_order_quantity',
     'is_resellable', 'status', 'moderation_note', 'reviewed_by', 'reviewed_at', 'archived_at',
+    'short_description', 'sku', 'weight_kg', 'length_cm', 'width_cm', 'height_cm',
+    'package_weight_kg', 'package_length_cm', 'package_width_cm', 'package_height_cm',
+    'delivery_note', 'low_stock_threshold',
 ])]
 #[UseEloquentBuilder(ProtectedBuilder::class)]
 #[ObservedBy([ModerationObserver::class, StockObserver::class])]
@@ -76,6 +91,15 @@ class Product extends Model
             'stock_quantity' => 'integer',
             'min_order_quantity' => 'integer',
             'is_resellable' => 'boolean',
+            'low_stock_threshold' => 'integer',
+            'weight_kg' => 'decimal:3',
+            'length_cm' => 'decimal:2',
+            'width_cm' => 'decimal:2',
+            'height_cm' => 'decimal:2',
+            'package_weight_kg' => 'decimal:3',
+            'package_length_cm' => 'decimal:2',
+            'package_width_cm' => 'decimal:2',
+            'package_height_cm' => 'decimal:2',
             'status' => ProductStatus::class,
             'reviewed_at' => 'datetime',
             'archived_at' => 'datetime',

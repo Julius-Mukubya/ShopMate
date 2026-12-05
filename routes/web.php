@@ -35,6 +35,7 @@ use App\Http\Controllers\SearchSuggestionsController;
 use App\Http\Controllers\Seller\BrokerApplicationController as SellerBrokerApplicationController;
 use App\Http\Controllers\Seller\BrokerSettingsController as SellerBrokerSettingsController;
 use App\Http\Controllers\Seller\CampaignController as SellerCampaignController;
+use App\Http\Controllers\Seller\CentreController as SellerCentreController;
 use App\Http\Controllers\Seller\OrderController as SellerOrderController;
 use App\Http\Controllers\Seller\ProductController;
 use App\Http\Controllers\Seller\StoreSettingsController as SellerStoreSettingsController;
@@ -126,6 +127,17 @@ Route::middleware(['auth'])->group(function () {
         Route::post('brokers/{application}/revoke', [SellerBrokerApplicationController::class, 'revoke'])->name('brokers.revoke');
         Route::patch('orders/{order}', [SellerOrderController::class, 'update'])->name('orders.update');
         Route::post('returns/{return}/decide', [SellerOrderController::class, 'decideReturn'])->whereNumber('return')->name('returns.decide');
+        Route::prefix('centre')->name('centre.')->group(function () {
+            Route::get('orders', [SellerCentreController::class, 'orders'])->name('orders');
+            Route::get('inventory', [SellerCentreController::class, 'inventory'])->name('inventory');
+            Route::post('inventory/{product}/adjust', [SellerCentreController::class, 'adjust'])->middleware('throttle:60,1')->name('inventory.adjust');
+            Route::get('finances', [SellerCentreController::class, 'finances'])->name('finances');
+            Route::get('analytics', [SellerCentreController::class, 'analytics'])->name('analytics');
+            Route::get('requests', [SellerCentreController::class, 'requests'])->name('requests');
+            Route::get('notifications', [SellerCentreController::class, 'notifications'])->name('notifications');
+            Route::get('conversations', [SellerCentreController::class, 'conversations'])->name('conversations');
+            Route::get('reviews', [SellerCentreController::class, 'reviews'])->name('reviews');
+        });
         Route::patch('store-settings', [SellerStoreSettingsController::class, 'update'])->name('store-settings.update');
         Route::post('store-logo', [SellerStoreSettingsController::class, 'logo'])->name('store-logo.update');
     });

@@ -45,12 +45,33 @@ class StoreProductRequest extends FormRequest
             ],
             'min_order_quantity' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'is_resellable' => ['nullable', 'boolean'],
+            'short_description' => ['nullable', 'string', 'max:160'],
+            // Your own code; one product code is used once per shop.
+            'sku' => [
+                'nullable', 'string', 'max:60',
+                Rule::unique('products', 'sku')
+                    ->where('seller_id', $this->user()?->id)
+                    ->ignore($product instanceof Product ? $product->id : null),
+            ],
+            'weight_kg' => ['nullable', 'numeric', 'min:0', 'max:99999'],
+            'length_cm' => ['nullable', 'numeric', 'min:0', 'max:99999'],
+            'width_cm' => ['nullable', 'numeric', 'min:0', 'max:99999'],
+            'height_cm' => ['nullable', 'numeric', 'min:0', 'max:99999'],
+            'package_weight_kg' => ['nullable', 'numeric', 'min:0', 'max:99999'],
+            'package_length_cm' => ['nullable', 'numeric', 'min:0', 'max:99999'],
+            'package_width_cm' => ['nullable', 'numeric', 'min:0', 'max:99999'],
+            'package_height_cm' => ['nullable', 'numeric', 'min:0', 'max:99999'],
+            'delivery_note' => ['nullable', 'string', 'max:500'],
+            'low_stock_threshold' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            // The count the form was opened with, so a sale made meanwhile is kept.
+            'stock_loaded' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'variants' => ['nullable', 'array', 'max:50'],
             'variants.*.id' => ['nullable', 'integer'],
             'variants.*.size' => ['nullable', 'string', 'max:50'],
             'variants.*.color' => ['nullable', 'string', 'max:50'],
             'variants.*.price' => ['nullable', 'numeric', 'min:1', 'max:9999999999'],
             'variants.*.stock_quantity' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'variants.*.stock_loaded' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'images' => ['nullable', 'array', "max:{$maxImages}"],
             'images.*' => [
                 'file', 'image', 'mimes:jpg,jpeg,png,webp',
@@ -113,6 +134,7 @@ class StoreProductRequest extends FormRequest
     {
         return [
             'category.required' => 'Choose a category.',
+            'sku.unique' => 'You already use this code on another product.',
             'compare_at_price.gt' => 'The original price must be higher than the selling price.',
             'stock_quantity.required' => 'Enter how many you have in stock.',
             'variants.*.stock_quantity.required' => 'Enter the stock for each option.',

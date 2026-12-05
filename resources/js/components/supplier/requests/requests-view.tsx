@@ -1,191 +1,136 @@
 import { Link } from '@inertiajs/react';
-import { Calendar, ClipboardList, MapPin, Tag } from 'lucide-react';
+import { AlertTriangle, ClipboardList } from 'lucide-react';
 import { useState } from 'react';
-import {
-    ConfirmDialog,
-    DemoNotice,
-    EmptyPanel,
-    fieldClass,
-    outlineButton,
-    Pill,
-    previewToast,
-    primaryButton,
-    Tabs,
-} from '@/components/supplier/kit';
-import { sampleRequests } from '@/data/supplier/business';
-import type { SampleRequest } from '@/data/supplier/business';
+import { useCentre } from '@/components/supplier/centre-api';
+import { EmptyPanel, Panel, Pill, Tabs } from '@/components/supplier/kit';
 import { money } from '@/lib/shop';
 
-type Tab = 'open' | 'offered' | 'accepted' | 'closed';
-
-const tabText: Record<Tab, string> = {
-    open: 'Available',
-    offered: 'Submitted',
-    accepted: 'Accepted',
-    closed: 'Closed',
+type Data = {
+    open: {
+        id: number;
+        title: string;
+        category: string;
+        quantity: number;
+        budgetMin: number;
+        budgetMax: number;
+        at: string | null;
+    }[];
+    offers: {
+        id: number;
+        requestId: number;
+        title: string;
+        unitPrice: number;
+        status: string;
+        at: string | null;
+    }[];
 };
 
+/** Buyer requests you can answer, and the offers you have made. Offers are sent on the request page. */
 export default function RequestsView() {
-    const [tab, setTab] = useState<Tab>('open');
-    const [offer, setOffer] = useState<SampleRequest | null>(null);
-    const [price, setPrice] = useState('');
-    const list = sampleRequests.filter((entry) => entry.status === tab);
+    const { data, error } = useCentre<Data>('/seller/centre/requests');
+    const [tab, setTab] = useState<'open' | 'offers'>('open');
+
+    if (error) {
+        return (
+            <EmptyPanel
+                icon={AlertTriangle}
+                title="Requests could not be loaded"
+            >
+                {error}
+            </EmptyPanel>
+        );
+    }
+
+    if (data === null) {
+        return <p className="p-4 text-sm text-muted-ink">Loading requests…</p>;
+    }
 
     return (
         <div className="space-y-4">
-            <DemoNotice>
-                These requests are examples. The real board, where you can send
-                real offers, is{' '}
-                <Link href="/requests" className="font-semibold underline">
-                    the Buyer Requests page
-                </Link>
-                .
-            </DemoNotice>
             <Tabs
                 label="Buyer requests"
                 value={tab}
                 onChange={setTab}
-                tabs={(Object.keys(tabText) as Tab[]).map((id) => ({
-                    id,
-                    label: tabText[id],
-                    count: sampleRequests.filter((entry) => entry.status === id)
-                        .length,
-                }))}
+                tabs={[
+                    {
+                        id: 'open',
+                        label: 'Open requests',
+                        count: data.open.length,
+                    },
+                    {
+                        id: 'offers',
+                        label: 'My offers',
+                        count: data.offers.length,
+                    },
+                ]}
             />
-            {list.length === 0 ? (
-                <EmptyPanel icon={ClipboardList} title="Nothing here yet" />
-            ) : (
-                <ul className="grid gap-3 lg:grid-cols-2">
-                    {list.map((request) => (
-                        <li
-                            key={request.id}
-                            className="flex flex-col rounded-2xl border border-line bg-white p-3 sm:p-5"
-                        >
-                            <div className="flex items-start justify-between gap-2">
-                                <h3 className="font-bold">{request.title}</h3>
-                                {request.status === 'open' &&
-                                    request.expiresInDays <= 3 && (
-                                        <Pill tone="amber">Ends soon</Pill>
-                                    )}
-                            </div>
-                            <p className="mt-1 text-sm text-muted-ink">
-                                {request.requirements}
-                            </p>
-                            <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-                                <div className="flex items-center gap-1.5">
-                                    <Tag
-                                        aria-hidden="true"
-                                        className="h-4 w-4 text-muted-ink"
-                                    />
-                                    <dd>Quantity {request.quantity}</dd>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                    <MapPin
-                                        aria-hidden="true"
-                                        className="h-4 w-4 text-muted-ink"
-                                    />
-                                    <dd>{request.area}</dd>
-                                </div>
-                                <div className="col-span-2">
-                                    <dt className="text-xs text-muted-ink">
-                                        Budget
-                                    </dt>
-                                    <dd className="font-medium">
-                                        {request.budget ?? 'Not stated'}
-                                    </dd>
-                                </div>
-                                <div className="flex items-center gap-1.5 text-muted-ink">
-                                    <Calendar
-                                        aria-hidden="true"
-                                        className="h-4 w-4"
-                                    />
-                                    <dd>
-                                        Posted {request.postedDaysAgo}{' '}
-                                        {request.postedDaysAgo === 1
-                                            ? 'day'
-                                            : 'days'}{' '}
-                                        ago
-                                    </dd>
-                                </div>
-                                <div className="text-muted-ink">
-                                    {request.status === 'open' ||
-                                    request.status === 'offered'
-                                        ? `Closes in ${request.expiresInDays} days`
-                                        : 'Closed'}
-                                </div>
-                            </dl>
-                            <p className="mt-3 text-xs text-muted-ink">
-                                {request.offers}{' '}
-                                {request.offers === 1 ? 'offer' : 'offers'} so
-                                far
-                            </p>
-                            {request.myOffer && (
-                                <p className="mt-2 rounded-lg bg-brand-light px-3 py-2 text-sm">
-                                    Your offer:{' '}
-                                    <strong>
-                                        {money(request.myOffer.price)}
-                                    </strong>{' '}
-                                    each · {request.myOffer.delivery}
-                                    {request.status === 'accepted' &&
-                                        ' · Accepted'}
+            {tab === 'open' &&
+                (data.open.length === 0 ? (
+                    <EmptyPanel icon={ClipboardList} title="No open requests">
+                        New requests from shoppers appear here.
+                    </EmptyPanel>
+                ) : (
+                    <ul className="grid gap-3 md:grid-cols-2">
+                        {data.open.map((request) => (
+                            <li
+                                key={request.id}
+                                className="flex flex-col rounded-2xl border border-line bg-white p-4"
+                            >
+                                <p className="font-semibold">{request.title}</p>
+                                <p className="text-sm text-muted-ink">
+                                    {request.quantity} wanted · budget{' '}
+                                    {money(request.budgetMin)} to{' '}
+                                    {money(request.budgetMax)}
                                 </p>
-                            )}
-                            <div className="mt-auto pt-4">
-                                {request.status === 'open' && (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setOffer(request);
-                                            setPrice('');
-                                        }}
-                                        className={primaryButton}
+                                <Link
+                                    href={`/requests/${request.id}`}
+                                    className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand"
+                                >
+                                    View and make an offer
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                ))}
+            {tab === 'offers' && (
+                <Panel flush>
+                    {data.offers.length === 0 ? (
+                        <div className="p-3">
+                            <EmptyPanel
+                                icon={ClipboardList}
+                                title="You have not made an offer yet"
+                            />
+                        </div>
+                    ) : (
+                        <ul className="divide-y divide-line">
+                            {data.offers.map((offer) => (
+                                <li
+                                    key={offer.id}
+                                    className="flex items-center gap-3 px-3 py-3 text-sm sm:px-5"
+                                >
+                                    <Link
+                                        href={`/requests/${offer.requestId}`}
+                                        className="min-w-0 flex-1 truncate font-semibold hover:underline"
                                     >
-                                        Make an offer
-                                    </button>
-                                )}
-                                {request.status === 'offered' && (
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            previewToast('Editing an offer')
+                                        {offer.title}
+                                    </Link>
+                                    <Pill
+                                        tone={
+                                            offer.status === 'accepted'
+                                                ? 'green'
+                                                : 'grey'
                                         }
-                                        className={outlineButton}
                                     >
-                                        Change my offer
-                                    </button>
-                                )}
-                            </div>
-                        </li>
-                    ))}
-                </ul>
-            )}
-            {offer && (
-                <ConfirmDialog
-                    open
-                    onClose={() => setOffer(null)}
-                    title="Make an offer"
-                    description={`${offer.title}. This is a preview, so nothing will be sent.`}
-                    confirm="Send offer"
-                    onConfirm={() => previewToast('Sending offers')}
-                >
-                    <label className="block text-sm font-medium">
-                        Price for each (UGX)
-                        <input
-                            type="number"
-                            inputMode="numeric"
-                            value={price}
-                            onChange={(event) => setPrice(event.target.value)}
-                            className={`${fieldClass} mt-1`}
-                        />
-                    </label>
-                    <label className="block text-sm font-medium">
-                        Delivery time
-                        <input
-                            placeholder="For example: within 3 days"
-                            className={`${fieldClass} mt-1`}
-                        />
-                    </label>
-                </ConfirmDialog>
+                                        {offer.status}
+                                    </Pill>
+                                    <span className="font-bold">
+                                        {money(offer.unitPrice)}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </Panel>
             )}
         </div>
     );

@@ -5,7 +5,10 @@ namespace App\Observers;
 use App\Models\InventoryMovement;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\User;
+use App\Notifications\AppNotice;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Every change to a product's or option's stock count is written as a
@@ -13,7 +16,7 @@ use Illuminate\Support\Facades\Auth;
  */
 class StockObserver
 {
-    /** @var array{type: string, order_id: int|null}|null */
+    /** @var array{type: string, order_id: int|null, note: string|null}|null */
     private static ?array $context = null;
 
     /**
@@ -24,10 +27,10 @@ class StockObserver
      * @param  callable(): T  $change
      * @return T
      */
-    public static function during(string $type, ?int $orderId, callable $change): mixed
+    public static function during(string $type, ?int $orderId, callable $change, ?string $note = null): mixed
     {
         $previous = self::$context;
-        self::$context = ['type' => $type, 'order_id' => $orderId];
+        self::$context = ['type' => $type, 'order_id' => $orderId, 'note' => $note];
 
         try {
             return $change();
@@ -57,6 +60,32 @@ class StockObserver
         }
 
         $this->write($record, self::$context['type'] ?? 'adjustment', (int) $after - (int) ($before ?? 0));
+        $this->warnWhenLow($record, $before === null ? null : (int) $before, (int) $after);
+    }
+
+    /** Tells the shop once, when the count falls to the level it asked to be warned at. */
+    private function warnWhenLow(Product|ProductVariant $record, ?int $before, int $after): void
+    {
+        $product = $record instanceof Product ? $record : $record->product;
+        $threshold = $product?->low_stock_threshold;
+
+        if ($product === null || $threshold === null || $before === null || $before <= $threshold || $after > $threshold) {
+            return;
+        }
+
+        $sellerId = $product->seller_id;
+        $name = $product->name.($record instanceof ProductVariant
+            ? ' ('.implode(', ', array_filter([$record->size, $record->color])).')'
+            : '');
+
+        DB::afterCommit(function () use ($sellerId, $name, $after): void {
+            User::query()->find($sellerId)?->notify(new AppNotice(
+                'orders',
+                "Low stock: {$name}",
+                $after === 0 ? 'It is out of stock.' : "Only {$after} left.",
+                '/seller/dashboard?view=inventory',
+            ));
+        });
     }
 
     private function write(Product|ProductVariant $record, string $type, int $quantity): void
@@ -71,6 +100,7 @@ class StockObserver
             'type' => $type,
             'quantity' => $quantity,
             'balance_after' => $record->stock_quantity,
+            'note' => self::$context['note'] ?? null,
         ]);
     }
 }

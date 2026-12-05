@@ -2,18 +2,23 @@
 
 namespace App\Http\Controllers\Seller;
 
+use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\ProductStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreProductRequest;
 use App\Models\BrokerApplication;
+use App\Models\NotificationPreference;
 use App\Models\Order;
 use App\Models\Payout;
 use App\Models\Product;
 use App\Models\ProductReview;
+use App\Models\ReturnRequest;
 use App\Models\StoreMessage;
 use App\Models\User;
+use App\Notifications\AppNotice;
 use App\Services\BrokerPricingService;
+use App\Services\LedgerService;
 use App\Services\ProductImageService;
 use App\Support\Catalog;
 use App\Support\SalesTrend;
@@ -25,6 +30,13 @@ use Inertia\Response;
 
 class ProductController extends Controller
 {
+    /** Optional product details, saved as typed or cleared when left empty. */
+    private const OPTIONAL_FIELDS = [
+        'short_description', 'sku', 'weight_kg', 'length_cm', 'width_cm', 'height_cm',
+        'package_weight_kg', 'package_length_cm', 'package_width_cm', 'package_height_cm',
+        'delivery_note', 'low_stock_threshold',
+    ];
+
     public function __construct(
         private readonly ProductImageService $images,
         private readonly BrokerPricingService $pricing,
@@ -38,7 +50,7 @@ class ProductController extends Controller
             ->with(['product:id,name', 'buyer:id,name', 'broker:id,name,role,can_broker,suspended_at'])
             ->where('seller_id', $seller->id)
             ->latest()
-            ->limit(100)
+            ->limit(5)
             ->get();
         $paid = Order::query()->where('seller_id', $seller->id)->where('payment_status', PaymentStatus::Successful);
 
@@ -61,10 +73,42 @@ class ProductController extends Controller
                 'pendingProducts' => $seller->products()->whereNull('archived_at')->where('status', ProductStatus::PendingReview)->count(),
                 'paidOrders' => (clone $paid)->count(),
                 'grossSales' => (float) (clone $paid)->sum('gross_amount'),
-                'earnings' => (float) (clone $paid)->sum('seller_net_amount'),
+                // The same figure Finances shows: what the earnings ledger holds for this shop.
+                'earnings' => (float) app(LedgerService::class)->balance($seller)['earned'],
+            ],
+            'attention' => [
+                'rejectedProducts' => $seller->products()->whereNull('archived_at')->where('status', ProductStatus::Rejected)->count(),
+                'lowStock' => $seller->products()->whereNull('archived_at')->whereNotNull('low_stock_threshold')
+                    ->with(['variants' => fn ($query) => $query->whereNull('archived_at'), 'activeReservations'])->get()
+                    ->filter(fn (Product $product): bool => ($free = $product->totalFreeStock()) !== null && $free <= $product->low_stock_threshold)
+                    ->count(),
+                'returnsToDecide' => ReturnRequest::query()->where('status', 'requested')
+                    ->whereHas('order', fn ($query) => $query->where('seller_id', $seller->id))->count(),
             ],
             'platformMarkupCap' => $this->pricing->platformMarkupCap(),
+            // Counted over every order, not only the latest shown below.
+            'orderTotals' => [
+                'all' => Order::query()->where('seller_id', $seller->id)->count(),
+                'toSend' => Order::query()->where('seller_id', $seller->id)
+                    ->where('payment_status', PaymentStatus::Successful)
+                    ->where('status', OrderStatus::Processing)->count(),
+            ],
+            'shopStatus' => [
+                'status' => $profile->status ?? 'open',
+                'reason' => $profile?->status_reason,
+            ],
+            'notificationTopics' => collect(AppNotice::TOPICS)->map(fn (string $label, string $topic): array => [
+                'topic' => $topic,
+                'label' => $label,
+                'inApp' => (bool) (NotificationPreference::query()->where('user_id', $seller->id)->where('topic', $topic)->value('in_app') ?? true),
+            ])->values(),
             'settings' => [
+                'phone' => $profile->phone ?? '',
+                'email' => $profile->email ?? '',
+                'district' => $profile->district ?? '',
+                'town' => $profile->town ?? '',
+                'deliveryPolicy' => $profile->delivery_policy ?? '',
+                'returnsPolicy' => $profile->returns_policy ?? '',
                 'businessName' => $profile->business_name ?? $seller->name,
                 'logo' => $profile?->logoUrl(),
                 'category' => $profile->category ?? '',
@@ -75,24 +119,8 @@ class ProductController extends Controller
                 'minOrderValue' => $profile->min_order_value ?? '0.00',
             ],
             'categories' => Catalog::categories(),
-            'orders' => $orders->map(fn (Order $order): array => [
-                'id' => $order->id,
-                'orderNumber' => $order->order_number,
-                'productName' => $order->product_name ?? $order->product->name,
-                'variantLabel' => $order->variant_label,
-                'buyerName' => $order->buyer->name,
-                'brokerName' => $order->broker?->name,
-                'quantity' => $order->quantity,
-                'sellerNetAmount' => (float) $order->seller_net_amount,
-                'delivery' => implode(', ', array_filter([
-                    $order->getAttribute('shipping_address'),
-                    $order->getAttribute('shipping_city'),
-                    $order->getAttribute('shipping_phone'),
-                ])),
-                'status' => $order->status->value,
-                'paymentStatus' => $order->payment_status->value,
-                'createdAt' => $order->created_at?->toDateString(),
-            ])->values(),
+            // The latest few, for the overview; the Orders page pages through the rest.
+            'orders' => $orders->map(fn (Order $order): array => CentreController::orderRow($order))->values(),
             'brokerApplications' => BrokerApplication::query()
                 ->with('broker:id,name,email')
                 ->where('seller_id', $seller->id)
@@ -115,7 +143,17 @@ class ProductController extends Controller
                     'status' => $payout->status,
                     'createdAt' => $payout->created_at?->toDateString(),
                 ])->values(),
+            // Only published reviews: ones a moderator hid stay hidden here too.
+            'reviewSummary' => [
+                'count' => ProductReview::query()->where('status', 'published')
+                    ->whereHas('product', fn ($query) => $query->where('seller_id', $seller->id))->count(),
+                'average' => ($average = ProductReview::query()->where('status', 'published')
+                    ->whereHas('product', fn ($query) => $query->where('seller_id', $seller->id))->avg('rating')) === null
+                    ? null
+                    : (float) $average,
+            ],
             'reviews' => ProductReview::query()
+                ->where('status', 'published')
                 ->with(['product:id,name', 'user:id,name'])
                 ->whereHas('product', fn ($query) => $query->where('seller_id', $seller->id))
                 ->latest()
@@ -165,7 +203,9 @@ class ProductController extends Controller
                 'image' => $product->primaryImage?->thumbnailUrl(),
                 'status' => $product->status->value,
                 'moderationNote' => $product->moderation_note,
+                'sku' => $product->sku,
                 'stock' => $product->totalFreeStock(),
+                'lowStockThreshold' => $product->low_stock_threshold,
                 'options' => $product->variants->count(),
             ])->values(),
         ]);
@@ -203,7 +243,18 @@ class ProductController extends Controller
     public function update(StoreProductRequest $request, Product $product): RedirectResponse
     {
         DB::transaction(function () use ($request, $product): void {
-            $product->fill($this->attributes($request));
+            // Lock the row and read it fresh: a sale may have changed the stock
+            // since this form was opened, and that sale must not be undone.
+            Product::query()->whereKey($product->id)->lockForUpdate()->first();
+            $product->refresh();
+
+            $attributes = $this->attributes($request);
+            $attributes['stock_quantity'] = $this->reconcileStock(
+                $request->validated('stock_quantity'),
+                $request->validated('stock_loaded'),
+                $product->stock_quantity,
+            );
+            $product->fill($attributes);
             $oldBrand = $product->detailValues()['brand'] ?? [];
 
             // What buyers read or see is reviewed again; price and stock are not.
@@ -292,6 +343,18 @@ class ProductController extends Controller
                 'details' => (object) $product->detailValues(),
                 'stockQuantity' => $product->stock_quantity,
                 'minOrderQuantity' => $product->min_order_quantity,
+                'shortDescription' => $product->short_description,
+                'sku' => $product->sku,
+                'weightKg' => $product->weight_kg,
+                'lengthCm' => $product->length_cm,
+                'widthCm' => $product->width_cm,
+                'heightCm' => $product->height_cm,
+                'packageWeightKg' => $product->package_weight_kg,
+                'packageLengthCm' => $product->package_length_cm,
+                'packageWidthCm' => $product->package_width_cm,
+                'packageHeightCm' => $product->package_height_cm,
+                'deliveryNote' => $product->delivery_note,
+                'lowStockThreshold' => $product->low_stock_threshold,
                 'isResellable' => $product->is_resellable,
                 'variants' => $product->variants->map(fn ($variant): array => [
                     'id' => $variant->id,
@@ -317,6 +380,10 @@ class ProductController extends Controller
         $data['compare_at_price'] = $request->validated('compare_at_price');
         $data['min_order_quantity'] = (int) ($request->validated('min_order_quantity') ?? 1);
         $data['is_resellable'] = $request->boolean('is_resellable', true);
+
+        foreach (self::OPTIONAL_FIELDS as $field) {
+            $data[$field] = $request->validated($field);
+        }
 
         return $data;
     }
@@ -351,12 +418,14 @@ class ProductController extends Controller
         $kept = [];
 
         foreach ($request->validated('variants') ?? [] as $row) {
-            $variant = isset($row['id']) ? $product->variants()->whereKey($row['id'])->first() : null;
+            $variant = isset($row['id']) ? $product->variants()->whereKey($row['id'])->lockForUpdate()->first() : null;
             $values = [
                 'size' => $row['size'] ?? null,
                 'color' => $row['color'] ?? null,
                 'price' => $row['price'] ?? null,
-                'stock_quantity' => $row['stock_quantity'],
+                'stock_quantity' => $variant === null
+                    ? $row['stock_quantity']
+                    : $this->reconcileStock($row['stock_quantity'], $row['stock_loaded'] ?? null, $variant->stock_quantity),
             ];
 
             if ($variant === null) {
@@ -369,6 +438,26 @@ class ProductController extends Controller
         }
 
         $product->variants()->whereNotIn('id', $kept)->update(['archived_at' => now()]);
+    }
+
+    /**
+     * The count to store. When the stock changed since the form was opened
+     * (for example a sale), the supplier's own change is applied on top of the
+     * current count instead of replacing it.
+     */
+    private function reconcileStock(mixed $submitted, mixed $loaded, ?int $current): ?int
+    {
+        if ($submitted === null || $submitted === '') {
+            return $current;
+        }
+
+        $submitted = (int) $submitted;
+
+        if ($loaded === null || $loaded === '' || $current === null || (int) $loaded === $current) {
+            return $submitted;
+        }
+
+        return max(0, $current + ($submitted - (int) $loaded));
     }
 
     private function saveImages(Product $product, StoreProductRequest $request): void

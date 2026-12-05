@@ -101,12 +101,16 @@ class InventorySection extends Section
         return [
             'title' => $record->name,
             'subtitle' => 'Supplier: '.$record->seller->name,
-            'facts' => [['In stock', $record->stock_quantity ?? 'Not tracked', 'text']],
+            'facts' => [
+                ['In stock', $record->stock_quantity ?? 'Not tracked', 'text'],
+                ['SKU', $record->sku ?? '—', 'text'],
+                ['Warning level set by the supplier', $record->low_stock_threshold ?? '—', 'text'],
+            ],
             'tables' => [[
                 'title' => 'Movements',
-                'columns' => [self::col('at', 'When', 'datetime'), self::col('type', 'Why'), self::col('quantity', 'Change', 'count'), self::col('balance', 'Balance after', 'count')],
-                'rows' => InventoryMovement::query()->where('product_id', $record->id)->latest('id')->limit(50)->get()
-                    ->map(fn (InventoryMovement $m): array => ['id' => (string) $m->id, 'at' => self::isoDate($m->created_at), 'type' => str_replace('_', ' ', $m->type), 'quantity' => $m->quantity, 'balance' => $m->balance_after])->all(),
+                'columns' => [self::col('at', 'When', 'datetime'), self::col('type', 'Why'), self::col('quantity', 'Change', 'count'), self::col('balance', 'Balance after', 'count'), self::col('by', 'By'), self::col('note', 'Reason')],
+                'rows' => InventoryMovement::query()->with('actor:id,name')->where('product_id', $record->id)->latest('id')->limit(50)->get()
+                    ->map(fn (InventoryMovement $m): array => ['id' => (string) $m->id, 'at' => self::isoDate($m->created_at), 'type' => str_replace('_', ' ', $m->type), 'quantity' => $m->quantity, 'balance' => $m->balance_after, 'by' => $m->actor_id === null ? '—' : $m->actor->name, 'note' => $m->note ?? '—'])->all(),
             ]],
         ];
     }

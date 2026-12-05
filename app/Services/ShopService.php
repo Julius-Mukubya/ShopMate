@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AdminAction;
 use App\Models\SellerProfile;
 use App\Models\User;
+use App\Notifications\AppNotice;
 use Illuminate\Validation\ValidationException;
 
 /** Pausing and reopening shops. A paused shop shows and sells nothing; its history stays. */
@@ -18,6 +19,7 @@ class ShopService
 
         $shop->update(['status' => 'paused', 'status_reason' => mb_substr($reason, 0, 500)]);
         AdminAction::record($actor, 'shop_paused', $shop->user, ['shop' => $shop->business_name], $shop, $reason);
+        $shop->user->notify(new AppNotice('moderation', 'Your shop was paused', mb_substr($reason, 0, 300), '/seller/dashboard?view=settings'));
     }
 
     public function reopen(SellerProfile $shop, User $actor, string $reason): void
@@ -32,5 +34,6 @@ class ShopService
 
         $shop->update(['status' => 'open', 'status_reason' => null]);
         AdminAction::record($actor, 'shop_reopened', $shop->user, ['shop' => $shop->business_name], $shop, $reason);
+        $shop->user->notify(new AppNotice('moderation', 'Your shop is open again', 'Your products can be bought again.', '/seller/dashboard?view=settings'));
     }
 }

@@ -3,7 +3,6 @@ import {
     ArrowUpRight,
     Check,
     Copy,
-    FlaskConical,
     Search,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -21,8 +20,6 @@ import {
 } from '@/components/ui/dialog';
 import { card, tones } from '@/components/workspace/ui';
 import type { Tone } from '@/components/workspace/ui';
-import { isoDay, rangeOptions } from '@/data/supplier/business-stats';
-import type { RangeKey } from '@/data/supplier/business-stats';
 import { buttonClass, secondaryButtonClass } from '@/lib/shop';
 
 /* Pieces every Supplier Centre page shares. */
@@ -39,44 +36,16 @@ export const primaryButton = buttonClass
 
 export const outlineButton = secondaryButtonClass;
 
-/** Marks a section as example data. */
-export function SampleTag({ children = 'Sample' }: { children?: string }) {
-    return (
-        <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-sky-800 uppercase">
-            {children}
-        </span>
-    );
-}
-
-/** Explains, once per page, that what follows is example data. */
-export function DemoNotice({ children }: { children?: ReactNode }) {
-    return (
-        <p className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
-            <FlaskConical
-                aria-hidden="true"
-                className="mt-0.5 h-4 w-4 shrink-0 text-sky-600"
-            />
-            <span>
-                <strong className="font-semibold">Sample data.</strong>{' '}
-                {children ??
-                    'The figures on this page are examples so you can see how it will work. They are not your shop’s numbers.'}
-            </span>
-        </p>
-    );
-}
-
 export function Panel({
     title,
     action,
     className = '',
-    sample = false,
     flush = false,
     children,
 }: {
     title?: string;
     action?: ReactNode;
     className?: string;
-    sample?: boolean;
     flush?: boolean;
     children: ReactNode;
 }) {
@@ -86,7 +55,6 @@ export function Panel({
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 pt-3 pb-2 sm:px-5 sm:pt-5 sm:pb-3">
                     <h2 className="flex items-center gap-2 font-bold">
                         {title}
-                        {sample && <SampleTag />}
                     </h2>
                     {action}
                 </div>
@@ -245,85 +213,6 @@ export function Tabs<T extends string>({
                     )}
                 </button>
             ))}
-        </div>
-    );
-}
-
-/** The date-range control every page uses: presets plus custom dates. */
-export function RangeBar({
-    value,
-    onChange,
-    custom,
-    onCustom,
-    presets = ['today', '7d', '30d', '90d', '12m', 'custom'],
-}: {
-    value: RangeKey;
-    onChange: (value: RangeKey) => void;
-    custom: { from: string; to: string };
-    onCustom: (value: { from: string; to: string }) => void;
-    presets?: RangeKey[];
-}) {
-    const today = isoDay(new Date());
-
-    return (
-        <div className="flex flex-wrap items-center gap-2">
-            <div
-                role="radiogroup"
-                aria-label="Date range"
-                className="inline-flex max-w-full overflow-x-auto rounded-xl bg-white p-1 ring-1 ring-line"
-            >
-                {rangeOptions
-                    .filter((option) => presets.includes(option.id))
-                    .map((option) => (
-                        <button
-                            key={option.id}
-                            type="button"
-                            role="radio"
-                            aria-checked={option.id === value}
-                            aria-label={option.long}
-                            onClick={() => onChange(option.id)}
-                            className={`min-h-9 shrink-0 rounded-lg px-2.5 text-sm font-semibold transition-colors sm:px-3 ${
-                                option.id === value
-                                    ? 'bg-brand text-white shadow-sm'
-                                    : 'text-slate-600 hover:bg-page'
-                            }`}
-                        >
-                            {option.label}
-                        </button>
-                    ))}
-            </div>
-            {value === 'custom' && (
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <label className="flex items-center gap-1.5">
-                        <span className="text-muted-ink">From</span>
-                        <input
-                            type="date"
-                            max={custom.to || today}
-                            value={custom.from}
-                            onChange={(event) =>
-                                onCustom({
-                                    ...custom,
-                                    from: event.target.value,
-                                })
-                            }
-                            className={`${fieldClass} !w-auto`}
-                        />
-                    </label>
-                    <label className="flex items-center gap-1.5">
-                        <span className="text-muted-ink">To</span>
-                        <input
-                            type="date"
-                            min={custom.from}
-                            max={today}
-                            value={custom.to}
-                            onChange={(event) =>
-                                onCustom({ ...custom, to: event.target.value })
-                            }
-                            className={`${fieldClass} !w-auto`}
-                        />
-                    </label>
-                </div>
-            )}
         </div>
     );
 }
@@ -490,10 +379,6 @@ export function ConfirmDialog({
     );
 }
 
-/** Says an action is a preview that does not save anything yet. */
-export const previewToast = (what: string) =>
-    toast.info(`${what} is a preview. Nothing was saved or sent.`);
-
 export function EmptyPanel({
     icon: Icon,
     title,
@@ -575,80 +460,6 @@ export const dateOnly = new Intl.DateTimeFormat('en-UG', {
     month: 'short',
     year: 'numeric',
 });
-
-/* ------------------------------------------------------- live or sample */
-
-export type DataSource = 'live' | 'sample';
-const SOURCE_KEY = 'shopmate.supplier.source';
-const listeners = new Set<() => void>();
-
-const readSource = (): DataSource =>
-    typeof window !== 'undefined' &&
-    window.localStorage.getItem(SOURCE_KEY) === 'sample'
-        ? 'sample'
-        : 'live';
-
-/** Whether pages with real data show it, or the sample. Remembered in this browser. */
-export function useDataSource() {
-    const value = useSyncExternalStore(
-        (notify) => {
-            listeners.add(notify);
-
-            return () => listeners.delete(notify);
-        },
-        readSource,
-        () => 'live' as DataSource,
-    );
-
-    return [
-        value,
-        (next: DataSource) => {
-            window.localStorage.setItem(SOURCE_KEY, next);
-            listeners.forEach((notify) => notify());
-        },
-    ] as const;
-}
-
-/** The switch between a page's real data and its sample. */
-export function SourceSwitch({
-    value,
-    onChange,
-    liveLabel = 'My shop',
-}: {
-    value: DataSource;
-    onChange: (value: DataSource) => void;
-    liveLabel?: string;
-}) {
-    return (
-        <div
-            role="radiogroup"
-            aria-label="Which data to show"
-            className="inline-flex rounded-xl bg-white p-1 ring-1 ring-line"
-        >
-            {(
-                [
-                    ['live', liveLabel],
-                    ['sample', 'Sample data'],
-                ] as const
-            ).map(([id, text]) => (
-                <button
-                    key={id}
-                    type="button"
-                    role="radio"
-                    aria-checked={value === id}
-                    onClick={() => onChange(id)}
-                    className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-                        value === id
-                            ? 'bg-brand text-white shadow-sm'
-                            : 'text-slate-600 hover:bg-page'
-                    }`}
-                >
-                    {text}
-                </button>
-            ))}
-        </div>
-    );
-}
 
 const noop = () => () => undefined;
 

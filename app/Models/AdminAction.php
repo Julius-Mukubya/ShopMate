@@ -74,6 +74,7 @@ class AdminAction extends Model
         'featured_changed' => 'Changed featured placement',
         'announcement_published' => 'Published announcement',
         'legacy_role_migrated' => 'Migrated legacy role',
+        'ledger_reconciled' => 'Recorded missing earnings for an order',
         'account_deleted' => 'Deleted account',
         'shop_verified' => 'Gave verified badge',
         'shop_unverified' => 'Removed verified badge',

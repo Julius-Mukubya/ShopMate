@@ -8,7 +8,6 @@ import {
     fieldClass,
     outlineButton,
     Pill,
-    previewToast,
     primaryButton,
 } from '@/components/supplier/kit';
 import PhotoSlots, {
@@ -24,6 +23,7 @@ type Variant = {
     color: string;
     price: string;
     stock_quantity: string;
+    stock_loaded?: number;
 };
 
 type DetailDefinition = {
@@ -51,6 +51,18 @@ type Props = {
         stockQuantity: number | null;
         minOrderQuantity: number;
         isResellable: boolean;
+        shortDescription: string | null;
+        sku: string | null;
+        weightKg: string | null;
+        lengthCm: string | null;
+        widthCm: string | null;
+        heightCm: string | null;
+        packageWeightKg: string | null;
+        packageLengthCm: string | null;
+        packageWidthCm: string | null;
+        packageHeightCm: string | null;
+        deliveryNote: string | null;
+        lowStockThreshold: number | null;
         variants: {
             id: number;
             size: string | null;
@@ -71,27 +83,16 @@ const sections = [
     ['brokers', 'Brokers and visibility'],
 ] as const;
 
-/** Marks fields that show where a feature is going but are not saved yet. */
-function NotSaved() {
-    return (
-        <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-sky-800 uppercase">
-            Not saved yet
-        </span>
-    );
-}
-
 function Section({
     id,
     title,
     hint,
     children,
-    preview = false,
 }: {
     id: string;
     title: string;
     hint?: string;
     children: ReactNode;
-    preview?: boolean;
 }) {
     return (
         <section
@@ -100,7 +101,6 @@ function Section({
         >
             <div className="mb-4 flex flex-wrap items-center gap-2">
                 <h2 className="text-lg font-bold">{title}</h2>
-                {preview && <NotSaved />}
             </div>
             {hint && (
                 <p className="-mt-2 mb-4 text-sm text-muted-ink">{hint}</p>
@@ -147,12 +147,27 @@ export default function ProductForm({
         stock_quantity: String(product?.stockQuantity ?? ''),
         min_order_quantity: String(product?.minOrderQuantity ?? 1),
         is_resellable: product?.isResellable ?? true,
+        short_description: product?.shortDescription ?? '',
+        sku: product?.sku ?? '',
+        weight_kg: String(product?.weightKg ?? ''),
+        length_cm: String(product?.lengthCm ?? ''),
+        width_cm: String(product?.widthCm ?? ''),
+        height_cm: String(product?.heightCm ?? ''),
+        package_weight_kg: String(product?.packageWeightKg ?? ''),
+        package_length_cm: String(product?.packageLengthCm ?? ''),
+        package_width_cm: String(product?.packageWidthCm ?? ''),
+        package_height_cm: String(product?.packageHeightCm ?? ''),
+        delivery_note: product?.deliveryNote ?? '',
+        low_stock_threshold: String(product?.lowStockThreshold ?? ''),
+        // The counts this form was opened with, so a sale made meanwhile is kept.
+        stock_loaded: product?.stockQuantity ?? undefined,
         variants: (product?.variants ?? []).map((variant): Variant => ({
             id: variant.id,
             size: variant.size ?? '',
             color: variant.color ?? '',
             price: String(variant.price ?? ''),
             stock_quantity: String(variant.stockQuantity ?? ''),
+            stock_loaded: variant.stockQuantity ?? undefined,
         })),
         images: [] as File[],
         remove_image_ids: [] as number[],
@@ -165,33 +180,6 @@ export default function ProductForm({
     const [preview, setPreview] = useState<{ cover: string | null } | null>(
         null,
     );
-    // Fields that are shown but not sent to the server yet.
-    const [extra, setExtra] = useState({
-        brand: '',
-        condition: 'New',
-        short: '',
-        unit: 'cm',
-        length: '',
-        width: '',
-        height: '',
-        depth: '',
-        weight: '',
-        packLength: '',
-        packWidth: '',
-        packHeight: '',
-        packWeight: '',
-        wholesale: '',
-        sku: '',
-        threshold: '5',
-        delivery: '',
-        requireApproval: true,
-        markup: '10',
-        brokerStock: '',
-        visibility: 'public',
-    });
-    const set = (key: keyof typeof extra, value: string | boolean) =>
-        setExtra((current) => ({ ...current, [key]: value }));
-
     const keptExisting = (product?.images ?? []).filter(
         (image) => !form.data.remove_image_ids.includes(image.id),
     ).length;
@@ -402,43 +390,19 @@ export default function ProductForm({
                                         ))}
                                     </select>
                                 </Field>
-                                <Field label="Brand (optional)">
-                                    <input
-                                        value={extra.brand}
-                                        onChange={(event) =>
-                                            set('brand', event.target.value)
-                                        }
-                                        className={fieldClass}
-                                    />
-                                </Field>
-                                <Field label="Condition">
-                                    <select
-                                        value={extra.condition}
-                                        onChange={(event) =>
-                                            set('condition', event.target.value)
-                                        }
-                                        className={fieldClass}
-                                    >
-                                        {[
-                                            'New',
-                                            'Used, like new',
-                                            'Used, good',
-                                            'Refurbished',
-                                        ].map((value) => (
-                                            <option key={value}>{value}</option>
-                                        ))}
-                                    </select>
-                                </Field>
                                 <div className="sm:col-span-2">
                                     <Field
                                         label="Short description"
-                                        hint="One or two lines that appear in search results. Not saved yet."
+                                        hint="One or two lines that summarise the product."
                                     >
                                         <input
                                             maxLength={140}
-                                            value={extra.short}
+                                            value={form.data.short_description}
                                             onChange={(event) =>
-                                                set('short', event.target.value)
+                                                form.setData(
+                                                    'short_description',
+                                                    event.target.value,
+                                                )
                                             }
                                             className={fieldClass}
                                         />
@@ -670,47 +634,27 @@ export default function ProductForm({
                                     <h3 className="font-semibold">
                                         Size and weight
                                     </h3>
-                                    <NotSaved />
                                 </div>
                                 <div className="flex flex-col gap-4 md:flex-row">
                                     {dimensionBox}
                                     <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-3">
-                                        <Field label="Units">
-                                            <select
-                                                value={extra.unit}
-                                                onChange={(event) =>
-                                                    set(
-                                                        'unit',
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                className={fieldClass}
-                                            >
-                                                <option>cm</option>
-                                                <option>mm</option>
-                                                <option>m</option>
-                                                <option>inches</option>
-                                            </select>
-                                        </Field>
                                         {(
                                             [
-                                                ['length', 'Length'],
-                                                ['width', 'Width'],
-                                                ['height', 'Height'],
-                                                ['depth', 'Depth'],
+                                                ['length_cm', 'Length (cm)'],
+                                                ['width_cm', 'Width (cm)'],
+                                                ['height_cm', 'Height (cm)'],
+                                                ['weight_kg', 'Weight (kg)'],
                                             ] as const
                                         ).map(([key, text]) => (
-                                            <Field
-                                                key={key}
-                                                label={`${text} (${extra.unit})`}
-                                            >
+                                            <Field key={key} label={text}>
                                                 <input
                                                     type="number"
                                                     inputMode="decimal"
                                                     min={0}
-                                                    value={extra[key]}
+                                                    step="any"
+                                                    value={form.data[key]}
                                                     onChange={(event) =>
-                                                        set(
+                                                        form.setData(
                                                             key,
                                                             event.target.value,
                                                         )
@@ -719,21 +663,6 @@ export default function ProductForm({
                                                 />
                                             </Field>
                                         ))}
-                                        <Field label="Weight (kg)">
-                                            <input
-                                                type="number"
-                                                inputMode="decimal"
-                                                min={0}
-                                                value={extra.weight}
-                                                onChange={(event) =>
-                                                    set(
-                                                        'weight',
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                className={fieldClass}
-                                            />
-                                        </Field>
                                     </div>
                                 </div>
                                 <p className="mt-4 text-sm font-medium">
@@ -742,10 +671,19 @@ export default function ProductForm({
                                 <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
                                     {(
                                         [
-                                            ['packLength', 'Length'],
-                                            ['packWidth', 'Width'],
-                                            ['packHeight', 'Height'],
-                                            ['packWeight', 'Weight (kg)'],
+                                            [
+                                                'package_length_cm',
+                                                'Length (cm)',
+                                            ],
+                                            ['package_width_cm', 'Width (cm)'],
+                                            [
+                                                'package_height_cm',
+                                                'Height (cm)',
+                                            ],
+                                            [
+                                                'package_weight_kg',
+                                                'Weight (kg)',
+                                            ],
                                         ] as const
                                     ).map(([key, text]) => (
                                         <Field key={key} label={text}>
@@ -753,9 +691,13 @@ export default function ProductForm({
                                                 type="number"
                                                 inputMode="decimal"
                                                 min={0}
-                                                value={extra[key]}
+                                                step="any"
+                                                value={form.data[key]}
                                                 onChange={(event) =>
-                                                    set(key, event.target.value)
+                                                    form.setData(
+                                                        key,
+                                                        event.target.value,
+                                                    )
                                                 }
                                                 className={fieldClass}
                                             />
@@ -814,20 +756,6 @@ export default function ProductForm({
                                                 'min_order_quantity',
                                                 event.target.value,
                                             )
-                                        }
-                                        className={fieldClass}
-                                    />
-                                </Field>
-                                <Field
-                                    label="Wholesale price (UGX, optional)"
-                                    hint="For big orders. Not saved yet."
-                                >
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        value={extra.wholesale}
-                                        onChange={(event) =>
-                                            set('wholesale', event.target.value)
                                         }
                                         className={fieldClass}
                                     />
@@ -955,26 +883,33 @@ export default function ProductForm({
                                 )}
                                 <Field
                                     label="SKU (optional)"
-                                    hint="Your own code for this product. Not saved yet."
+                                    hint="Your own code for this product."
                                 >
                                     <input
-                                        value={extra.sku}
+                                        maxLength={60}
+                                        value={form.data.sku}
                                         onChange={(event) =>
-                                            set('sku', event.target.value)
+                                            form.setData(
+                                                'sku',
+                                                event.target.value,
+                                            )
                                         }
                                         className={fieldClass}
                                     />
                                 </Field>
                                 <Field
                                     label="Warn me when stock reaches"
-                                    hint="Not saved yet."
+                                    hint="You get a notice when the stock falls to this number. Leave empty for none."
                                 >
                                     <input
                                         type="number"
                                         min={0}
-                                        value={extra.threshold}
+                                        value={form.data.low_stock_threshold}
                                         onChange={(event) =>
-                                            set('threshold', event.target.value)
+                                            form.setData(
+                                                'low_stock_threshold',
+                                                event.target.value,
+                                            )
                                         }
                                         className={fieldClass}
                                     />
@@ -982,14 +917,15 @@ export default function ProductForm({
                                 <div className="sm:col-span-2">
                                     <Field
                                         label="Delivery information"
-                                        hint="For example: ready to dispatch within a day. Not saved yet."
+                                        hint="For example: ready to dispatch within a day."
                                     >
                                         <textarea
                                             rows={2}
-                                            value={extra.delivery}
+                                            maxLength={500}
+                                            value={form.data.delivery_note}
                                             onChange={(event) =>
-                                                set(
-                                                    'delivery',
+                                                form.setData(
+                                                    'delivery_note',
                                                     event.target.value,
                                                 )
                                             }
@@ -1015,95 +951,14 @@ export default function ProductForm({
                                 />
                                 Allow my approved brokers to resell this product
                             </label>
-                            {form.data.is_resellable && (
-                                <div className="mt-4 grid gap-4 rounded-xl bg-page p-4 sm:grid-cols-2">
-                                    <div className="flex items-center gap-2 sm:col-span-2">
-                                        <h3 className="font-semibold">
-                                            Broker terms
-                                        </h3>
-                                        <NotSaved />
-                                    </div>
-                                    <Field label="Base price brokers pay you (UGX)">
-                                        <input
-                                            readOnly
-                                            value={form.data.price}
-                                            className={`${fieldClass} bg-white/60`}
-                                        />
-                                    </Field>
-                                    <Field label="Highest markup brokers may add (%)">
-                                        <input
-                                            type="number"
-                                            min={0}
-                                            value={extra.markup}
-                                            onChange={(event) =>
-                                                set(
-                                                    'markup',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            className={fieldClass}
-                                        />
-                                    </Field>
-                                    <Field
-                                        label="Stock set aside for brokers"
-                                        hint="Leave empty to share all your stock."
-                                    >
-                                        <input
-                                            type="number"
-                                            min={0}
-                                            value={extra.brokerStock}
-                                            onChange={(event) =>
-                                                set(
-                                                    'brokerStock',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            className={fieldClass}
-                                        />
-                                    </Field>
-                                    <label className="flex min-h-11 items-center gap-3 text-sm">
-                                        <input
-                                            type="checkbox"
-                                            checked={extra.requireApproval}
-                                            onChange={(event) =>
-                                                set(
-                                                    'requireApproval',
-                                                    event.target.checked,
-                                                )
-                                            }
-                                            className="h-5 w-5"
-                                        />
-                                        Brokers need my approval for this
-                                        product
-                                    </label>
-                                    <p className="text-xs text-muted-ink sm:col-span-2">
-                                        You are always paid your own price. A
-                                        broker’s markup belongs to the broker.
-                                    </p>
-                                </div>
-                            )}
-                            <div className="mt-4 max-w-xs">
-                                <Field
-                                    label="Visibility"
-                                    hint="Not saved yet. New products are reviewed before shoppers see them."
-                                >
-                                    <select
-                                        value={extra.visibility}
-                                        onChange={(event) =>
-                                            set(
-                                                'visibility',
-                                                event.target.value,
-                                            )
-                                        }
-                                        className={fieldClass}
-                                    >
-                                        <option value="public">
-                                            Visible to shoppers
-                                        </option>
-                                        <option value="hidden">Hidden</option>
-                                    </select>
-                                </Field>
-                            </div>
+                            <p className="mt-3 rounded-xl bg-page p-4 text-sm text-muted-ink">
+                                Brokers share your stock, and you are always
+                                paid your own price. How much a broker may add
+                                is set for each partnership under Brokers, and a
+                                broker needs your approval there before they can
+                                list anything. To stop selling a product,
+                                archive it from your product list.
+                            </p>
                         </Section>
 
                         <p className="text-xs text-muted-ink">
@@ -1136,13 +991,6 @@ export default function ProductForm({
                             >
                                 <Eye aria-hidden="true" className="h-4 w-4" />
                                 Preview
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => previewToast('Saving a draft')}
-                                className={outlineButton}
-                            >
-                                Save draft
                             </button>
                             <Link
                                 href="/seller/products"
@@ -1192,16 +1040,20 @@ export default function ProductForm({
                                     ? money(form.data.price)
                                     : 'UGX 0'}
                             </p>
-                            {extra.short && (
+                            {form.data.short_description && (
                                 <p className="text-sm text-muted-ink">
-                                    {extra.short}
+                                    {form.data.short_description}
                                 </p>
                             )}
                             <div className="flex flex-wrap gap-1.5 pt-1">
                                 {category && (
                                     <Pill tone="blue">{category.name}</Pill>
                                 )}
-                                <Pill tone="grey">{extra.condition}</Pill>
+                                {form.data.details.condition?.[0] && (
+                                    <Pill tone="grey">
+                                        {form.data.details.condition[0]}
+                                    </Pill>
+                                )}
                                 {form.data.is_resellable && (
                                     <Pill tone="green">Brokers can resell</Pill>
                                 )}

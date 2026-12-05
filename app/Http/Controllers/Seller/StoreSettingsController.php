@@ -12,29 +12,25 @@ use Illuminate\Support\Facades\Storage;
 
 class StoreSettingsController extends Controller
 {
+    /** Contact details and the delivery and returns wording. Only what is sent is changed. */
     public function update(Request $request): RedirectResponse
     {
         $seller = $request->user();
         abort_unless($seller instanceof User, 403);
 
         $validated = $request->validate([
-            'business_name' => ['required', 'string', 'max:255'],
-            'category' => ['nullable', 'string', 'max:100'],
-            'location' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:2000'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s()]{7,20}$/'],
+            'email' => ['sometimes', 'nullable', 'email', 'max:255'],
+            'district' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'town' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'delivery_policy' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'returns_policy' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ]);
 
-        SellerProfile::query()->updateOrCreate(
-            ['user_id' => $seller->id],
-            [
-                'business_name' => $validated['business_name'],
-                'category' => $validated['category'] ?? null,
-                'location' => $validated['location'] ?? null,
-                'description' => $validated['description'] ?? null,
-            ],
-        );
+        $profile = SellerProfile::query()->firstOrCreate(['user_id' => $seller->id], ['business_name' => $seller->name]);
+        $profile->update($validated);
 
-        return back()->with('success', 'Store settings updated.');
+        return back()->with('success', 'Shop details saved.');
     }
 
     /** Upload or replace the shop's logo, shown on shop cards and pages. */

@@ -44,7 +44,7 @@ class ReconciliationSection extends Section
                 'label' => 'Paid orders with no ledger entries',
                 'count' => DB::table('orders')->where('payment_status', $paid)
                     ->whereNotExists(fn ($q) => $q->from('ledger_entries')->whereColumn('ledger_entries.order_id', 'orders.id'))->count(),
-                'note' => 'Run “php artisan shopmate:backfill ledger” to record them.',
+                'note' => 'Report with “php artisan shopmate:reconcile-ledger”. Recording needs --apply and a reason, and each order is logged.',
             ],
             [
                 'label' => 'Paid orders with no settlement',

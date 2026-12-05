@@ -35,6 +35,8 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $email
  * @property string $status
  * @property string|null $status_reason
+ * @property string|null $delivery_policy
+ * @property string|null $returns_policy
  * @property Carbon|CarbonImmutable|null $created_at
  */
 #[Fillable([
@@ -58,6 +60,8 @@ use Illuminate\Support\Facades\Storage;
     'email',
     'status',
     'status_reason',
+    'delivery_policy',
+    'returns_policy',
 ])]
 #[UseEloquentBuilder(ProtectedBuilder::class)]
 class SellerProfile extends Model

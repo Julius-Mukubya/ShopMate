@@ -1,24 +1,32 @@
 import { router, useForm, usePage } from '@inertiajs/react';
-import { ArrowRight, Star, Truck } from 'lucide-react';
-import { useState } from 'react';
-import { sampleConversations } from '@/data/supplier/business';
+import { ArrowRight, Truck } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import SellerShell, { sellerSectionOf } from '@/components/seller/seller-shell';
 import type { SellerView } from '@/components/seller/seller-shell';
+import { centreRequest } from '@/components/supplier/centre-api';
 import AnalyticsView from '@/components/supplier/analytics/analytics-view';
 import BrokersView from '@/components/supplier/brokers/brokers-view';
 import FinancesView from '@/components/supplier/finances/finances-view';
 import HelpView from '@/components/supplier/help/help-view';
 import InventoryView from '@/components/supplier/inventory/inventory-view';
-import { SourceSwitch, useDataSource } from '@/components/supplier/kit';
+import { fieldClass } from '@/components/supplier/kit';
 import MessagesView from '@/components/supplier/messages/messages-view';
 import NotificationsView from '@/components/supplier/notifications/notifications-view';
-import SampleOrders from '@/components/supplier/orders/orders-view';
 import RequestsView from '@/components/supplier/requests/requests-view';
 import ReviewsView from '@/components/supplier/reviews/reviews-view';
 import PreferencesView from '@/components/supplier/settings/preferences-view';
+import type { NotificationTopic } from '@/components/supplier/settings/preferences-view';
 import SettingsTabs from '@/components/supplier/settings/settings-tabs';
 import ShopView from '@/components/supplier/shop/shop-view';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import SupplierOverview from '@/components/supplier/overview';
 import {
     Badge,
@@ -64,15 +72,6 @@ type Application = {
     pitchNote: string | null;
 };
 
-type Message = {
-    id: number;
-    fromMe: boolean;
-    otherId: number;
-    otherName: string;
-    body: string;
-    createdAt: string | null;
-};
-
 type Props = {
     sellerName: string;
     initialView: View;
@@ -84,8 +83,23 @@ type Props = {
         earnings: number;
     };
     earningsTrend: Trend;
+    attention: {
+        rejectedProducts: number;
+        lowStock: number;
+        returnsToDecide: number;
+    };
+    orderTotals: { all: number; toSend: number };
+    shopStatus: { status: string; reason: string | null };
+    notificationTopics: NotificationTopic[];
+    reviewSummary: { count: number; average: number | null };
     platformMarkupCap: number;
     settings: {
+        phone: string;
+        email: string;
+        district: string;
+        town: string;
+        deliveryPolicy: string;
+        returnsPolicy: string;
         businessName: string;
         logo: string | null;
         category: string;
@@ -106,7 +120,6 @@ type Props = {
         rating: number;
         comment: string | null;
     }[];
-    messages: Message[];
 };
 
 const card = `${panel} p-4 sm:p-5`;
@@ -157,19 +170,6 @@ const orderFilters = [
     { value: 'delivered', label: 'Delivered' },
 ] as const;
 type OrderFilter = (typeof orderFilters)[number]['value'];
-const inFilter = (order: Order, filter: OrderFilter) =>
-    filter === 'all' ||
-    (filter === 'todo' &&
-        nextStep(order) !== null &&
-        order.status !== 'shipped') ||
-    (filter === 'unpaid' &&
-        order.paymentStatus !== 'successful' &&
-        order.status !== 'cancelled') ||
-    (filter === 'shipped' &&
-        order.paymentStatus === 'successful' &&
-        order.status === 'shipped') ||
-    (filter === 'delivered' && order.status === 'delivered');
-
 const viewKey = (view: View) =>
     view === 'Overview' ? null : view.toLowerCase();
 
@@ -195,19 +195,55 @@ export default function SellerDashboard(props: Props) {
     const [view, setView] = useState<View>(
         () => browserViews[query.get('view') ?? ''] ?? props.initialView,
     );
-    const [orderNumber, setOrderNumber] = useState<string | null>(() =>
-        query.get('order'),
-    );
-    const [source, setSource] = useDataSource();
+    const [shipping, setShipping] = useState<Order | null>(null);
     const { auth } = usePage<{ auth?: { user?: { id: number } | null } }>()
         .props;
     const [filter, setFilter] = useState<OrderFilter>('all');
+    const [list, setList] = useState<Order[]>([]);
+    const [listPage, setListPage] = useState({ page: 0, lastPage: 1 });
+    const [counts, setCounts] = useState<Record<string, number>>({});
+    const [listError, setListError] = useState<string | null>(null);
+    const [listLoading, setListLoading] = useState(false);
     const { summary, orders } = props;
     const action = useForm({ status: '' });
 
+    // The Orders page reads twenty at a time from the server; this appends one page.
+    const loadOrders = useCallback(async (next: OrderFilter, page: number) => {
+        setListLoading(true);
+        try {
+            const data = await centreRequest<{
+                orders: Order[];
+                counts: Record<string, number>;
+                page: number;
+                lastPage: number;
+            }>(`/seller/centre/orders?filter=${next}&page=${page}`);
+            setList((current) =>
+                page === 1 ? data.orders : [...current, ...data.orders],
+            );
+            setCounts(data.counts);
+            setListPage({ page: data.page, lastPage: data.lastPage });
+            setListError(null);
+        } catch (caught) {
+            setListError(
+                caught instanceof Error
+                    ? caught.message
+                    : 'Orders could not be loaded.',
+            );
+        } finally {
+            setListLoading(false);
+        }
+    }, []);
+
+    // Reload from the first page when the filter changes or an order moves on.
+    useEffect(() => {
+        if (view === 'Orders') {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            void loadOrders(filter, 1);
+        }
+    }, [view, filter, orders, loadOrders]);
+
     const open = (next: View, order: string | null = null) => {
         setView(next);
-        setOrderNumber(order);
         const url = new URL(window.location.href);
         const key = viewKey(next);
         if (key) {
@@ -224,9 +260,17 @@ export default function SellerDashboard(props: Props) {
         window.scrollTo({ top: 0 });
     };
 
-    const advance = (order: Order, status: string) => {
-        action.transform(() => ({ status }));
-        action.patch(`/seller/orders/${order.id}`, { preserveScroll: true });
+    const advance = (
+        order: Order,
+        status: string,
+        extra: Record<string, string> = {},
+        onDone?: () => void,
+    ) => {
+        action.transform(() => ({ status, ...extra }));
+        action.patch(`/seller/orders/${order.id}`, {
+            preserveScroll: true,
+            onSuccess: onDone,
+        });
     };
 
     const decide = (id: number, decision: 'approve' | 'reject' | 'revoke') =>
@@ -236,15 +280,12 @@ export default function SellerDashboard(props: Props) {
             { preserveScroll: true },
         );
 
-    const todo = orders.filter((order) => inFilter(order, 'todo')).length;
+    // Counted by the server over every order, not only the latest ones listed.
+    const todo = props.orderTotals.toSend;
     const pendingBrokers = props.brokerApplications.filter(
         (application) => application.status === 'pending',
     ).length;
-    const rating =
-        props.reviews.length > 0
-            ? props.reviews.reduce((sum, review) => sum + review.rating, 0) /
-              props.reviews.length
-            : null;
+    const rating = props.reviewSummary.average;
 
     const titles: Record<View, string> = {
         Overview: props.settings.businessName,
@@ -307,7 +348,11 @@ export default function SellerDashboard(props: Props) {
                         <button
                             type="button"
                             disabled={action.processing}
-                            onClick={() => advance(order, step[0])}
+                            onClick={() =>
+                                step[0] === 'shipped'
+                                    ? setShipping(order)
+                                    : advance(order, step[0])
+                            }
                             className={`${buttonClass} min-h-10 py-2`}
                         >
                             {step[1]}
@@ -332,14 +377,6 @@ export default function SellerDashboard(props: Props) {
                 name: props.settings.businessName,
                 logo: props.settings.logo,
             }}
-            unreadMessages={
-                source === 'sample'
-                    ? sampleConversations.reduce(
-                          (sum, entry) => sum + entry.unread,
-                          0,
-                      )
-                    : undefined
-            }
             onSelect={open}
         >
             <Errors errors={action.errors} />
@@ -385,8 +422,15 @@ export default function SellerDashboard(props: Props) {
                             products: summary.products,
                             pendingProducts: summary.pendingProducts,
                             rating,
-                            reviews: props.reviews.length,
+                            reviews: props.reviewSummary.count,
                         }}
+                        attention={{
+                            ...props.attention,
+                            ordersToSend: todo,
+                            brokersWaiting: pendingBrokers,
+                        }}
+                        trend={props.earningsTrend}
+                        recent={orders.slice(0, 5)}
                         open={open}
                     />
                 </div>
@@ -396,93 +440,69 @@ export default function SellerDashboard(props: Props) {
 
             {view === 'Analytics' && <AnalyticsView />}
 
-            {view === 'Finances' && (
-                <FinancesView
-                    livePayouts={props.payouts}
-                    liveEarnings={{
-                        earnings: summary.earnings,
-                        paidOrders: summary.paidOrders,
-                    }}
-                    openOrder={(number) => {
-                        setSource('sample');
-                        open('Orders', number);
-                    }}
-                />
-            )}
+            {view === 'Finances' && <FinancesView />}
 
             {view === 'Requests' && <RequestsView />}
 
-            {view === 'Notifications' && (
-                <NotificationsView
-                    go={(target) => {
-                        const next = browserViews[target];
-
-                        if (next) {
-                            open(next);
-                        }
-                    }}
-                />
-            )}
+            {view === 'Notifications' && <NotificationsView />}
 
             {view === 'Help' && <HelpView />}
 
             {view === 'Preferences' && (
                 <>
                     <SettingsTabs active="preferences" />
-                    <PreferencesView />
+                    <PreferencesView topics={props.notificationTopics} />
                 </>
             )}
 
             {view === 'Orders' && (
                 <div className="space-y-4">
-                    <SourceSwitch
-                        value={source}
-                        onChange={setSource}
-                        liveLabel="My orders"
-                    />
-                    {source === 'sample' ? (
-                        <SampleOrders
-                            selected={orderNumber}
-                            onSelect={(number) => open('Orders', number)}
-                            openView={(next) => open(next)}
+                    <div className="overflow-x-clip">
+                        <Chips
+                            value={filter}
+                            onChange={setFilter}
+                            options={orderFilters.map((option) => ({
+                                ...option,
+                                count: counts[option.value] ?? 0,
+                            }))}
                         />
+                    </div>
+                    {listError ? (
+                        <EmptyState title="Orders could not be loaded">
+                            {listError}
+                        </EmptyState>
+                    ) : list.length === 0 ? (
+                        <EmptyState
+                            title={
+                                listLoading
+                                    ? 'Loading orders'
+                                    : filter === 'all'
+                                      ? 'No orders yet'
+                                      : 'Nothing here'
+                            }
+                        >
+                            {listLoading
+                                ? 'One moment.'
+                                : filter === 'all'
+                                  ? 'Orders appear here as soon as shoppers buy from you.'
+                                  : 'No orders match this filter.'}
+                        </EmptyState>
                     ) : (
-                        <>
-                            <div className="overflow-x-clip">
-                                <Chips
-                                    value={filter}
-                                    onChange={setFilter}
-                                    options={orderFilters.map((option) => ({
-                                        ...option,
-                                        count: orders.filter((order) =>
-                                            inFilter(order, option.value),
-                                        ).length,
-                                    }))}
-                                />
-                            </div>
-                            {orders.filter((order) => inFilter(order, filter))
-                                .length === 0 ? (
-                                <EmptyState
-                                    title={
-                                        orders.length === 0
-                                            ? 'No orders yet'
-                                            : 'Nothing here'
-                                    }
-                                >
-                                    {orders.length === 0
-                                        ? 'Orders appear here as soon as shoppers buy from you.'
-                                        : 'No orders match this filter.'}
-                                </EmptyState>
-                            ) : (
-                                <ul className="space-y-3">
-                                    {orders
-                                        .filter((order) =>
-                                            inFilter(order, filter),
-                                        )
-                                        .map(orderCard)}
-                                </ul>
-                            )}
-                        </>
+                        <ul className="space-y-3">{list.map(orderCard)}</ul>
+                    )}
+                    {listPage.page < listPage.lastPage && (
+                        <div className="text-center">
+                            <button
+                                type="button"
+                                disabled={listLoading}
+                                onClick={() =>
+                                    void loadOrders(filter, listPage.page + 1)
+                                }
+                                className="inline-flex min-h-11 items-center rounded-lg border border-line bg-white px-4 text-sm font-semibold hover:bg-page"
+                            >
+                                {listLoading ? 'Loading…' : 'Show more orders'}
+                            </button>
+                        </div>
                     )}
                 </div>
             )}
@@ -494,156 +514,40 @@ export default function SellerDashboard(props: Props) {
                 />
             )}
 
-            {view === 'Messages' && (
-                <MessagesView
-                    live={<Messages messages={props.messages} />}
-                    openOrder={(number) => open('Orders', number)}
-                />
-            )}
+            {view === 'Messages' && <MessagesView />}
 
-            {view === 'Reviews' && (
-                <ReviewsView
-                    live={
-                        <div className="space-y-4">
-                            {rating !== null && (
-                                <div
-                                    className={`${card} flex items-center gap-4`}
-                                >
-                                    <p className="text-4xl font-bold">
-                                        {rating.toFixed(1)}
-                                    </p>
-                                    <div>
-                                        <Stars rating={rating} />
-                                        <p className="mt-1 text-sm text-muted-ink">
-                                            From {props.reviews.length}{' '}
-                                            {props.reviews.length === 1
-                                                ? 'review'
-                                                : 'reviews'}
-                                        </p>
-                                    </div>
-                                </div>
-                            )}
-                            {props.reviews.length === 0 && (
-                                <EmptyState title="No reviews yet">
-                                    Shoppers can review a product after it is
-                                    delivered.
-                                </EmptyState>
-                            )}
-                            <ul className="space-y-3">
-                                {props.reviews.map((review) => (
-                                    <li key={review.id} className={card}>
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <Stars rating={review.rating} />
-                                            <span className="text-xs text-muted-ink">
-                                                {review.productName}
-                                            </span>
-                                        </div>
-                                        {review.comment && (
-                                            <p className="mt-2 text-sm">
-                                                {review.comment}
-                                            </p>
-                                        )}
-                                        <p className="mt-1 text-xs font-medium text-muted-ink">
-                                            {review.author}
-                                        </p>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                    }
-                />
-            )}
+            {view === 'Reviews' && <ReviewsView />}
 
             {view === 'Settings' && (
                 <ShopView
                     live={<Settings {...props} />}
                     shopId={auth?.user?.id ?? null}
                     shopName={props.settings.businessName}
+                    details={{
+                        phone: props.settings.phone,
+                        email: props.settings.email,
+                        district: props.settings.district,
+                        town: props.settings.town,
+                        deliveryPolicy: props.settings.deliveryPolicy,
+                        returnsPolicy: props.settings.returnsPolicy,
+                    }}
+                    status={props.shopStatus}
+                />
+            )}
+
+            {shipping && (
+                <ShipDialog
+                    order={shipping}
+                    busy={action.processing}
+                    onClose={() => setShipping(null)}
+                    onSend={(extra) =>
+                        advance(shipping, 'shipped', extra, () =>
+                            setShipping(null),
+                        )
+                    }
                 />
             )}
         </SellerShell>
-    );
-}
-
-function Stars({ rating }: { rating: number }) {
-    return (
-        <span
-            className="flex items-center gap-0.5"
-            aria-label={`${rating.toFixed(1)} out of 5 stars`}
-            role="img"
-        >
-            {[1, 2, 3, 4, 5].map((star) => (
-                <Star
-                    key={star}
-                    aria-hidden="true"
-                    className={`h-4 w-4 ${rating >= star - 0.25 ? 'fill-amber-400 text-amber-400' : 'text-line'}`}
-                />
-            ))}
-        </span>
-    );
-}
-
-function Messages({ messages }: { messages: Message[] }) {
-    const form = useForm({ recipient_id: 0, body: '' });
-    const [replyTo, setReplyTo] = useState<number | null>(null);
-
-    const send = (event: FormEvent) => {
-        event.preventDefault();
-        form.post('/messages', {
-            preserveScroll: true,
-            onSuccess: () => {
-                form.reset();
-                setReplyTo(null);
-            },
-        });
-    };
-
-    if (messages.length === 0) {
-        return <EmptyState title="No messages yet" />;
-    }
-
-    return (
-        <div className="space-y-3">
-            {messages.map((message) => (
-                <div key={message.id} className={card}>
-                    <p className="text-xs text-gray-600">
-                        {message.fromMe ? 'To' : 'From'} {message.otherName} ·{' '}
-                        {message.createdAt}
-                    </p>
-                    <p className="text-sm">{message.body}</p>
-                    {!message.fromMe && replyTo !== message.id && (
-                        <button
-                            type="button"
-                            className="mt-1 min-h-11 text-sm font-semibold text-primary underline"
-                            onClick={() => {
-                                setReplyTo(message.id);
-                                form.setData({
-                                    recipient_id: message.otherId,
-                                    body: '',
-                                });
-                            }}
-                        >
-                            Reply
-                        </button>
-                    )}
-                    {replyTo === message.id && (
-                        <form onSubmit={send} className="mt-2 space-y-2">
-                            <textarea
-                                required
-                                aria-label="Your reply"
-                                value={form.data.body}
-                                onChange={(event) =>
-                                    form.setData('body', event.target.value)
-                                }
-                                className={inputClass}
-                            />
-                            <Errors errors={form.errors} />
-                            <button className={buttonClass}>Send</button>
-                        </form>
-                    )}
-                </div>
-            ))}
-        </div>
     );
 }
 
@@ -810,5 +714,93 @@ function LogoForm({ name, logo }: { name: string; logo: string | null }) {
             </button>
             <Errors errors={form.errors} />
         </form>
+    );
+}
+
+/** Asks how the order is being sent, so the customer and Aire can follow it. */
+function ShipDialog({
+    order,
+    busy,
+    onClose,
+    onSend,
+}: {
+    order: Order;
+    busy: boolean;
+    onClose: () => void;
+    onSend: (extra: Record<string, string>) => void;
+}) {
+    const [carrier, setCarrier] = useState('');
+    const [tracking, setTracking] = useState('');
+    const [note, setNote] = useState('');
+
+    return (
+        <Dialog open onOpenChange={(next) => !next && onClose()}>
+            <DialogContent>
+                <form
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        onSend({
+                            carrier,
+                            tracking_reference: tracking,
+                            note,
+                        });
+                    }}
+                    className="space-y-4"
+                >
+                    <DialogHeader>
+                        <DialogTitle>Mark as shipped</DialogTitle>
+                        <DialogDescription>
+                            {order.orderNumber} · {order.productName}. How is it
+                            being delivered? You can leave these empty.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <label className="block text-sm font-medium">
+                        Rider or courier
+                        <input
+                            maxLength={80}
+                            value={carrier}
+                            onChange={(event) => setCarrier(event.target.value)}
+                            className={`${fieldClass} mt-1`}
+                        />
+                    </label>
+                    <label className="block text-sm font-medium">
+                        Tracking or reference
+                        <input
+                            maxLength={120}
+                            value={tracking}
+                            onChange={(event) =>
+                                setTracking(event.target.value)
+                            }
+                            className={`${fieldClass} mt-1`}
+                        />
+                    </label>
+                    <label className="block text-sm font-medium">
+                        Note for the customer
+                        <textarea
+                            rows={2}
+                            maxLength={1000}
+                            value={note}
+                            onChange={(event) => setNote(event.target.value)}
+                            className={`${fieldClass} mt-1 py-2`}
+                        />
+                    </label>
+                    <DialogFooter>
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="min-h-11 rounded-lg border border-line px-4 text-sm font-semibold"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            disabled={busy}
+                            className={`${buttonClass} disabled:opacity-50`}
+                        >
+                            {busy ? 'Saving…' : 'Mark as shipped'}
+                        </button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }
