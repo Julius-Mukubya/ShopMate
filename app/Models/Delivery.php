@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\HasReference;
 use App\Models\Concerns\ProtectsHistory;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -35,7 +36,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[UseEloquentBuilder(ProtectedBuilder::class)]
 class Delivery extends Model
 {
-    use ProtectsHistory;
+    use HasReference, ProtectsHistory;
+
+    public function referenceType(): string
+    {
+        return 'delivery';
+    }
 
     protected function casts(): array
     {

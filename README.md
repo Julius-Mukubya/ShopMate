@@ -49,6 +49,10 @@ Then open a pull request that targets `staging`.
 - Do not create additional permanent branches without authorization. Working branches are temporary: delete them after they are merged.
 - Before committing or pushing, check which branch you are on and where the work is meant to go. AI coding agents must state both.
 
+### Reference numbers
+
+Every reference that the system generates for a record (such as `ORD-7K9M-4X2P`) must come from `App\Services\ReferenceService` through the `HasReference` trait, never from `Str::random()`, `uniqid()`, a counter or a database id. See [docs/architecture/references.md](docs/architecture/references.md).
+
 ### CI and deployment
 
 - CI must pass before a contribution counts as complete. Never merge a pull request with a failed required check.

@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\PaymentAttempt;
 use App\Services\FlutterwaveService;
 use App\Services\InventoryService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -87,6 +88,29 @@ class FlutterwaveController extends Controller
         return response()->json(['status' => 'ok']);
     }
 
+    /**
+     * The callback and the webhook usually arrive together. Whichever inserts
+     * first wins; the other finds the row and updates it, so neither fails.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    private function recordAttempt(Order $order, string $transactionId, array $values): void
+    {
+        $existing = PaymentAttempt::query()->where('provider_transaction_id', $transactionId)->first();
+
+        if ($existing === null) {
+            try {
+                PaymentAttempt::query()->create(['provider_transaction_id' => $transactionId, ...$values]);
+
+                return;
+            } catch (UniqueConstraintViolationException) {
+                $existing = PaymentAttempt::query()->where('provider_transaction_id', $transactionId)->first();
+            }
+        }
+
+        $existing?->update($values);
+    }
+
     private function verifyAndSettleOrder(Order $order, string $transactionId): bool
     {
         $data = $this->flutterwaveService->verifyTransaction($transactionId);
@@ -96,18 +120,15 @@ class FlutterwaveController extends Controller
         $flwCurrency = $data['currency'] ?? null;
         $flwAmount = isset($data['amount']) ? (float) $data['amount'] : 0.0;
 
-        // One row per provider transaction, however often it is verified.
-        PaymentAttempt::query()->updateOrCreate(
-            ['provider_transaction_id' => $transactionId],
-            [
-                'order_id' => $order->id,
-                'tx_ref' => is_string($flwTxRef) ? mb_substr($flwTxRef, 0, 100) : $order->tx_ref,
-                'status' => is_string($flwStatus) ? mb_substr($flwStatus, 0, 20) : 'unknown',
-                'amount' => number_format($flwAmount, 2, '.', ''),
-                'currency' => is_string($flwCurrency) ? mb_substr($flwCurrency, 0, 3) : null,
-                'note' => $flwTxRef !== $order->tx_ref ? 'Reference does not match the order.' : null,
-            ],
-        );
+        // One row per provider transaction, however often or however many times at once it is verified.
+        $this->recordAttempt($order, $transactionId, [
+            'order_id' => $order->id,
+            'tx_ref' => is_string($flwTxRef) ? mb_substr($flwTxRef, 0, 100) : $order->tx_ref,
+            'status' => is_string($flwStatus) ? mb_substr($flwStatus, 0, 20) : 'unknown',
+            'amount' => number_format($flwAmount, 2, '.', ''),
+            'currency' => is_string($flwCurrency) ? mb_substr($flwCurrency, 0, 3) : null,
+            'note' => $flwTxRef !== $order->tx_ref ? 'Reference does not match the order.' : null,
+        ]);
 
         // Mobile money can still be in progress. Leave the order open.
         if ($flwStatus === 'pending') {

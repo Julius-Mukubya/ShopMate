@@ -48,7 +48,6 @@ class SupplierApplicationService
         $phone = UgandanPhone::normalize($user->mobile_number ?? $user->getAttribute('phone'));
 
         $application = SupplierApplication::query()->create([
-            'reference' => SupplierApplication::newReference(),
             'user_id' => $user->id,
             'status' => SupplierApplicationStatus::Draft,
             'business_phone' => $phone,

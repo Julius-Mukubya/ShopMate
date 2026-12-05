@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\HasReference;
 use App\Models\Concerns\ProtectsHistory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -25,7 +26,17 @@ use Illuminate\Support\Carbon;
 #[UseEloquentBuilder(ProtectedBuilder::class)]
 class Payout extends Model
 {
-    use ProtectsHistory;
+    use HasReference, ProtectsHistory;
+
+    public function referenceType(): string
+    {
+        return 'payout';
+    }
+
+    public function referenceColumn(): string
+    {
+        return 'payout_number';
+    }
 
     protected function casts(): array
     {

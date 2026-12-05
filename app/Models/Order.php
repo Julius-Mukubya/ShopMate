@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Exceptions\ProtectedRecordException;
 use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\HasReference;
 use App\Models\Concerns\ProtectsHistory;
 use App\Observers\OrderObserver;
 use Carbon\CarbonImmutable;
@@ -22,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $order_number
  * @property string $tx_ref
+ * @property string|null $idempotency_key
  * @property int $buyer_id
  * @property int $seller_id
  * @property int|null $broker_id
@@ -59,6 +61,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'order_number',
+    'idempotency_key',
     'tx_ref',
     'buyer_id',
     'seller_id',
@@ -97,7 +100,17 @@ use Illuminate\Support\Carbon;
 #[ObservedBy([OrderObserver::class])]
 class Order extends Model
 {
-    use ProtectsHistory;
+    use HasReference, ProtectsHistory;
+
+    public function referenceType(): string
+    {
+        return 'order';
+    }
+
+    public function referenceColumn(): string
+    {
+        return 'order_number';
+    }
 
     /**
      * What was sold, to whom, by whom and for how much. Fixed once the order

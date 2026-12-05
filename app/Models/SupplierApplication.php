@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\SupplierApplicationStatus;
 use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\HasReference;
 use App\Models\Concerns\ProtectsHistory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
@@ -12,7 +13,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 /**
  * One person's application to sell on Aire. It is edited as a draft, sent,
@@ -81,7 +81,12 @@ class SupplierApplication extends Model
         return $this->kind === self::KIND_BROKER ? 'broker application' : 'supplier application';
     }
 
-    use ProtectsHistory;
+    use HasReference, ProtectsHistory;
+
+    public function referenceType(): string
+    {
+        return $this->kind === self::KIND_BROKER ? 'broker_application' : 'supplier_application';
+    }
 
     /** The version of the supplier terms shown when an application is sent. */
     public const TERMS_VERSION = '2026-12';
@@ -98,17 +103,6 @@ class SupplierApplication extends Model
             'submitted_at' => 'datetime',
             'decided_at' => 'datetime',
         ];
-    }
-
-    /** A short code to quote to support, e.g. "SUP-7K3QX9". */
-    public static function newReference(): string
-    {
-        do {
-            // No 0, 1, I, L or O: easy to read out over the phone.
-            $reference = 'SUP-'.Str::upper(Str::of(Str::random(12))->replaceMatches('/[^A-HJKMNP-Z2-9]/i', '')->substr(0, 6)->toString());
-        } while (strlen($reference) < 10 || static::query()->where('reference', $reference)->exists());
-
-        return $reference;
     }
 
     /** @return BelongsTo<User, $this> */

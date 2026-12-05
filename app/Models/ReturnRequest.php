@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Builders\ProtectedBuilder;
+use App\Models\Concerns\HasReference;
 use App\Models\Concerns\ProtectsHistory;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -29,7 +30,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[UseEloquentBuilder(ProtectedBuilder::class)]
 class ReturnRequest extends Model
 {
-    use ProtectsHistory;
+    use HasReference, ProtectsHistory;
+
+    public function referenceType(): string
+    {
+        return 'return';
+    }
 
     protected function casts(): array
     {

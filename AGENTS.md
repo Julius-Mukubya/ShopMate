@@ -80,6 +80,10 @@ composer ci:check
 - Review the complete diff (`git diff` and `git diff --cached`) before you commit. Check that every changed file belongs to the task.
 - Write a clear commit message that says what changed and why.
 
+### Reference numbers
+
+Every reference that the system generates for a record (orders, applications, payments, refunds, payouts, disputes, tickets and so on) must come from `App\Services\ReferenceService` through the `HasReference` trait. Never build one with `Str::random()`, `uniqid()`, a counter or an id. See [docs/architecture/references.md](docs/architecture/references.md).
+
 ## 6. Photographs, illustrations and credits
 
 Every folder of photographs has a `CREDITS.md` file that records each image's source, creator and licence.

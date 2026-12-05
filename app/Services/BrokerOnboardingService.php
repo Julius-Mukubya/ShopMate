@@ -81,7 +81,6 @@ class BrokerOnboardingService
 
             if (! $resubmit) {
                 $application = new SupplierApplication([
-                    'reference' => SupplierApplication::newReference(),
                     'user_id' => $user->id,
                     'kind' => SupplierApplication::KIND_BROKER,
                 ]);

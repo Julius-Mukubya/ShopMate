@@ -15,6 +15,7 @@ use App\Services\BrokerPricingService;
 use App\Services\FlutterwaveService;
 use App\Services\InventoryService;
 use App\Support\OrderSnapshot;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -101,6 +102,13 @@ class CheckoutController extends Controller
             'phone' => $delivery['shipping_phone'],
         ]);
 
+        // The same checkout sent twice (double tap, retry, two tabs) is one order.
+        $repeat = $this->orderForKey($buyer, $validated, $product->id, $listing?->id, $variant?->id, $quantity);
+
+        if ($repeat !== null) {
+            return $repeat;
+        }
+
         $cartItemId = $this->matchingCartItemId($buyer, $product, $listing, $variant, $validated['cart_item_id'] ?? null);
 
         $pending = Order::query()
@@ -134,9 +142,59 @@ class CheckoutController extends Controller
         }
 
         // The order and its stock hold are saved together or not at all.
-        $order = DB::transaction(function () use ($buyer, $product, $variant, $listing, $cartItemId, $quantity, $split, $delivery): Order {
+        try {
+            $order = $this->createOrder($buyer, $product, $variant, $listing, $cartItemId, $quantity, $split, $delivery, $validated);
+        } catch (UniqueConstraintViolationException $exception) {
+            // A simultaneous request with the same key won; answer with its order.
+            $repeat = $this->orderForKey($buyer, $validated, $product->id, $listing?->id, $variant?->id, $quantity);
+
+            if ($repeat === null) {
+                throw $exception;
+            }
+
+            return $repeat;
+        }
+
+        try {
+            $paymentLink = $this->flutterwaveService->initializePayment(
+                $order,
+                $buyer,
+                route('payments.flutterwave.callback'),
+            );
+        } catch (Throwable $exception) {
+            report($exception);
+
+            $this->inventory->release($order);
+
+            // Keep the record for support, but never show it as awaiting payment.
+            $order->update([
+                'status' => OrderStatus::Cancelled,
+                'payment_status' => PaymentStatus::Failed,
+                'idempotency_key' => null,
+            ]);
+
+            throw ValidationException::withMessages([
+                'payment' => 'We could not start the payment. You have not been charged. Please try again.',
+            ]);
+        }
+
+        $order->update(['payment_link' => $paymentLink]);
+
+        return Inertia::location($paymentLink);
+    }
+
+    /**
+     * The order and its stock hold are saved together or not at all.
+     *
+     * @param  array{unit_price: string, gross_amount: string, platform_fee_amount: string, broker_earning_amount: string, seller_net_amount: string, base_unit_price: string, platform_fee_percent: string, broker_markup_percent: string|null}  $split
+     * @param  array<string, string>  $delivery
+     * @param  array<string, mixed>  $validated
+     */
+    private function createOrder(User $buyer, Product $product, ?ProductVariant $variant, ?BrokerListing $listing, ?int $cartItemId, int $quantity, array $split, array $delivery, array $validated): Order
+    {
+        return DB::transaction(function () use ($buyer, $product, $variant, $listing, $cartItemId, $quantity, $split, $delivery, $validated): Order {
             $order = Order::query()->create([
-                'order_number' => 'SM-'.strtoupper(Str::random(8)),
+                'idempotency_key' => $validated['idempotency_key'] ?? null,
                 'tx_ref' => 'flw-'.Str::uuid()->toString(),
                 'buyer_id' => $buyer->id,
                 'seller_id' => $product->seller_id,
@@ -164,32 +222,58 @@ class CheckoutController extends Controller
 
             return $order;
         });
+    }
 
-        try {
-            $paymentLink = $this->flutterwaveService->initializePayment(
-                $order,
-                $buyer,
-                route('payments.flutterwave.callback'),
-            );
-        } catch (Throwable $exception) {
-            report($exception);
+    /**
+     * The order a repeated checkout belongs to, as the answer to send again.
+     * Null when the key is new, or when the earlier order can no longer be used.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function orderForKey(User $buyer, array $validated, int $productId, ?int $listingId, ?int $variantId, int $quantity): Response|RedirectResponse|null
+    {
+        $key = $validated['idempotency_key'] ?? null;
 
-            $this->inventory->release($order);
+        if (! is_string($key) || $key === '') {
+            return null;
+        }
 
-            // Keep the record for support, but never show it as awaiting payment.
-            $order->update([
-                'status' => OrderStatus::Cancelled,
-                'payment_status' => PaymentStatus::Failed,
-            ]);
+        $order = Order::query()->where('buyer_id', $buyer->id)->where('idempotency_key', $key)->first();
 
+        if ($order === null) {
+            return null;
+        }
+
+        if ($order->product_id !== $productId || $order->broker_listing_id !== $listingId
+            || $order->product_variant_id !== $variantId || $order->quantity !== $quantity) {
             throw ValidationException::withMessages([
-                'payment' => 'We could not start the payment. You have not been charged. Please try again.',
+                'payment' => 'This checkout has changed. Please review it and try again.',
             ]);
         }
 
-        $order->update(['payment_link' => $paymentLink]);
+        if ($order->payment_status === PaymentStatus::Successful) {
+            return to_route('dashboard')->with('success', "Order {$order->order_number} is already paid.");
+        }
 
-        return Inertia::location($paymentLink);
+        $usable = $order->status === OrderStatus::PendingPayment
+            && $order->payment_status === PaymentStatus::Pending
+            && $order->created_at !== null
+            && $order->created_at->greaterThanOrEqualTo(now()->subMinutes(self::REUSE_MINUTES));
+
+        if ($usable) {
+            if ($order->payment_link === null) {
+                throw ValidationException::withMessages([
+                    'payment' => 'Your payment is already being prepared. Please wait a moment.',
+                ]);
+            }
+
+            return Inertia::location((string) $order->payment_link);
+        }
+
+        // An old, unpaid or failed attempt: free the key so this checkout starts afresh.
+        $order->forceFill(['idempotency_key' => null])->save();
+
+        return null;
     }
 
     /**

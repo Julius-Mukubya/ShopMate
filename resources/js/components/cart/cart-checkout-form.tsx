@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import { LockKeyhole } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
@@ -39,6 +39,19 @@ export default function CartCheckoutForm({
         shipping_city: shippingDefaults?.city || savedCity,
         shipping_phone: shippingDefaults?.phone ?? '',
     });
+    // One key per checkout. Sending it twice (double tap, retry) gives the same order.
+    const checkoutKey = useRef({ fingerprint: '', key: '' });
+    const keyFor = (fingerprint: string) => {
+        if (checkoutKey.current.fingerprint !== fingerprint) {
+            checkoutKey.current = {
+                fingerprint,
+                key: crypto.randomUUID().replaceAll('-', ''),
+            };
+        }
+
+        return checkoutKey.current.key;
+    };
+
     return (
         <section
             id="checkout-details"
@@ -67,6 +80,17 @@ export default function CartCheckoutForm({
                         product_variant_id: selected.variantId,
                         quantity: selected.quantity,
                         cart_item_id: selected.id,
+                        idempotency_key: keyFor(
+                            JSON.stringify([
+                                selected.id,
+                                selected.productId,
+                                selected.variantId,
+                                selected.quantity,
+                                data.shipping_address,
+                                data.shipping_city,
+                                data.shipping_phone,
+                            ]),
+                        ),
                     }));
                     form.post('/orders/checkout');
                 }}

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasReference;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -34,6 +35,13 @@ use Illuminate\Support\Carbon;
 ])]
 class SourcingRequest extends Model
 {
+    use HasReference;
+
+    public function referenceType(): string
+    {
+        return 'sourcing_request';
+    }
+
     protected function casts(): array
     {
         return [

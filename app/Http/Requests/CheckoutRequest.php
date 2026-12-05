@@ -39,6 +39,8 @@ class CheckoutRequest extends FormRequest
             'broker_listing_id' => ['nullable', 'integer', 'exists:broker_listings,id'],
             'quantity' => ['required', 'integer', 'min:1', 'max:1000'],
             'cart_item_id' => ['nullable', 'integer'],
+            // Chosen by the checkout page; the same key always returns the same order.
+            'idempotency_key' => ['nullable', 'string', 'min:16', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],
             'product_variant_id' => ['nullable', 'integer'],
             'shipping_address' => ['required', 'string', 'max:255'],
             'shipping_city' => ['required', 'string', 'max:100'],

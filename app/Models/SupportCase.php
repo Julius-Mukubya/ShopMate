@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasReference;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +24,13 @@ use Illuminate\Support\Carbon;
 #[Fillable(['user_id', 'order_id', 'subject', 'message', 'priority', 'status', 'assigned_to'])]
 class SupportCase extends Model
 {
+    use HasReference;
+
+    public function referenceType(): string
+    {
+        return 'support_case';
+    }
+
     /** @return HasMany<SupportCaseReply, $this> */
     public function replies(): HasMany
     {

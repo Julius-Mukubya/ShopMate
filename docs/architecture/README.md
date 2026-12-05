@@ -18,6 +18,7 @@ This folder is the shared technical reference for every developer working on Air
 | [implementation-plan.md](implementation-plan.md)                 | The phased plan after approval, with the proposed migrations in order                                           |
 | [integration-guide.md](integration-guide.md)                     | How every interface consumes the shared backend                                                                 |
 | [supplier-centre.md](supplier-centre.md)                         | The Supplier Centre: data sources, supplier and admin links, integrity rules, reconciliation, deferred items    |
+| [references.md](references.md)                                   | The mandatory reference-number standard: ReferenceService, prefixes, idempotency                                |
 | [decisions.md](decisions.md)                                     | Decisions taken, vulnerabilities resolved, open findings and approvals still required                           |
 | [data-protection.md](data-protection.md)                         | Why deleting users or products deleted paid orders, stage 1 (built) and the staged fix                          |
 | [migration-batches.md](migration-batches.md)                     | The 22 proposed migrations in 11 batches, with risks, rollback and tests                                        |

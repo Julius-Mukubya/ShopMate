@@ -115,7 +115,7 @@ class SupplierOnboardingTest extends TestCase
 
         $application = SupplierApplication::query()->firstOrFail();
         $this->assertSame(SupplierApplicationStatus::Draft, $application->status);
-        $this->assertMatchesRegularExpression('/^SUP-[A-Z2-9]{6}$/', $application->reference);
+        $this->assertMatchesRegularExpression('/^SUP-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/', $application->reference);
         $this->assertSame('+256772123456', $application->business_phone);
         $this->assertSame(2, $application->current_step);
 
