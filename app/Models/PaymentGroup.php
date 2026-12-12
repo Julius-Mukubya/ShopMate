@@ -19,13 +19,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $fingerprint
  * @property string $amount
  * @property string $currency
+ * @property string $method
  * @property string $status
  * @property string|null $payment_link
  * @property string|null $flw_transaction_id
  * @property CarbonInterface|null $paid_at
  * @property CarbonInterface|null $created_at
  */
-#[Fillable(['buyer_id', 'tx_ref', 'idempotency_key', 'fingerprint', 'amount', 'currency', 'status', 'payment_link', 'flw_transaction_id', 'paid_at'])]
+#[Fillable(['buyer_id', 'tx_ref', 'idempotency_key', 'fingerprint', 'amount', 'currency', 'method', 'status', 'payment_link', 'flw_transaction_id', 'paid_at'])]
 class PaymentGroup extends Model
 {
     public const PENDING = 'pending';
@@ -33,6 +34,9 @@ class PaymentGroup extends Model
     public const SUCCESSFUL = 'successful';
 
     public const FAILED = 'failed';
+
+    /** Placed with cash on delivery: confirmed, nothing to pay online. */
+    public const CASH_ON_DELIVERY = 'cod';
 
     protected function casts(): array
     {

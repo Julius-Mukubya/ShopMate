@@ -22,6 +22,7 @@ type Props = {
         status: string;
         statusLabel: string;
         paymentStatus: string;
+        paymentMethod: string;
         placedAt: string | null;
         shipping: {
             name: string | null;
@@ -166,8 +167,11 @@ export default function OrderShow({
                             <div>
                                 <dt className="text-gray-500">Status</dt>
                                 <dd>
-                                    {order.statusLabel} · Payment{' '}
-                                    {words(order.paymentStatus).toLowerCase()}
+                                    {order.statusLabel} ·{' '}
+                                    {order.paymentMethod === 'cod' &&
+                                    order.paymentStatus !== 'successful'
+                                        ? `Pay ${ugx(order.total)} on delivery`
+                                        : `Payment ${words(order.paymentStatus).toLowerCase()}`}
                                 </dd>
                             </div>
                             <div>

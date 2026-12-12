@@ -32,6 +32,12 @@ class SettlementService
             return 'The order has not been delivered yet.';
         }
 
+        // The cash was collected by the shop, not by Aire. How it reaches Aire and when its settlement is
+        // released has not been approved, so a cash on delivery settlement stays held until it is.
+        if ($order->isCashOnDelivery() && ! (bool) config('marketplace.cod_settlements_approved', false)) {
+            return 'Settlements for cash on delivery orders stay held until the cash handling rules are approved.';
+        }
+
         if ($order->disputes()->whereNotIn('status', ['resolved', 'closed'])->exists()
             || $order->refunds()->whereIn('status', ['requested', 'approved'])->exists()
             || $order->returnRequests()->whereIn('status', ['requested', 'approved'])->exists()) {

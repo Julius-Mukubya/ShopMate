@@ -51,6 +51,7 @@ class OrderDetailController extends Controller
                 'status' => $order->status->value,
                 'statusLabel' => $order->status->label(),
                 'paymentStatus' => $order->payment_status->value,
+                'paymentMethod' => $order->payment_method,
                 'placedAt' => $order->created_at?->toIso8601String(),
                 // Only the customer and the supplier see the address.
                 'shipping' => $isBuyer || $isSeller ? [

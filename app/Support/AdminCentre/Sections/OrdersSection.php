@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\Refund;
 use App\Models\User;
+use App\Services\CashCollectionService;
 use App\Services\RefundService;
 use App\Support\AdminCentre\Section;
 use Illuminate\Database\Eloquent\Builder;
@@ -169,16 +170,32 @@ class OrdersSection extends Section
 
     public function actions(Model $record, User $viewer): array
     {
-        if (! self::isRole($viewer, 'support', 'finance') || $record->payment_status !== PaymentStatus::Successful) {
-            return [];
+        $actions = [];
+
+        if (self::isRole($viewer, 'finance') && app(CashCollectionService::class)->block($record) === null) {
+            $actions[] = self::action('record_cash', 'Record cash collected', true, [], false,
+                'Records that the full amount was collected in cash on delivery. It does not move any money.');
         }
 
-        return [self::action('request_refund', 'Request a refund', true, [self::field('amount', 'Amount', 'number')], false,
-            'Finance decides the refund and returns the money with the provider. Nothing is sent from here.')];
+        if (! self::isRole($viewer, 'support', 'finance') || $record->payment_status !== PaymentStatus::Successful) {
+            return $actions;
+        }
+
+        $actions[] = self::action('request_refund', 'Request a refund', true, [self::field('amount', 'Amount', 'number')], false,
+            'Finance decides the refund and returns the money with the provider. Nothing is sent from here.');
+
+        return $actions;
     }
 
     public function act(Model $record, string $action, array $input, User $actor): string
     {
+        if ($action === 'record_cash') {
+            abort_unless(self::isRole($actor, 'finance'), 403);
+            app(CashCollectionService::class)->record($record, $actor, self::reason($input));
+
+            return 'Cash recorded as collected.';
+        }
+
         abort_unless(self::isRole($actor, 'support', 'finance'), 403);
 
         if ($action === 'request_refund') {

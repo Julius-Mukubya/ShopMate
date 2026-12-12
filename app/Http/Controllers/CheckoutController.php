@@ -42,6 +42,11 @@ class CheckoutController extends Controller
 
         $validated = $request->validated();
 
+        // This path pays online. While online payments are off, orders are placed from the cart with cash on delivery.
+        if (! $this->flutterwaveService->isEnabled()) {
+            throw ValidationException::withMessages(['payment' => 'Online payment is not available. Add it to your cart and choose cash on delivery.']);
+        }
+
         // One checkout at a time per buyer, so a double tap cannot make two orders.
         $lock = Cache::lock("checkout:{$buyer->id}", 60);
 

@@ -11,6 +11,9 @@ return [
     // the proposed starting points and are used until a value is saved there.
     'broker_default_per_product' => (int) env('MARKETPLACE_BROKER_DEFAULT_PER_PRODUCT', 5),
     'broker_platform_max_per_product' => (int) env('MARKETPLACE_BROKER_PLATFORM_MAX_PER_PRODUCT', 20),
+    // Cash on delivery settlements stay held until the cash handling rules are approved and this is switched on.
+    'cod_settlements_approved' => (bool) env('COD_SETTLEMENTS_APPROVED', false),
+
     'platform_fee_percent' => (float) env('MARKETPLACE_PLATFORM_FEE_PERCENT', 5),
 
     /*

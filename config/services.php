@@ -36,6 +36,8 @@ return [
     ],
 
     'flutterwave' => [
+        // Online payments stay off until a gateway is approved and switched on. The integration below is kept ready.
+        'enabled' => (bool) env('FLUTTERWAVE_ENABLED', false),
         'public_key' => env('FLW_PUBLIC_KEY'),
         'secret_key' => env('FLW_SECRET_KEY'),
         'webhook_secret_hash' => env('FLW_WEBHOOK_SECRET_HASH'),

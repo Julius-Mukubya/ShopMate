@@ -22,10 +22,12 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Choice({
     selected,
     onSelect,
+    disabled = false,
     children,
 }: {
     selected: boolean;
     onSelect: () => void;
+    disabled?: boolean;
     children: ReactNode;
 }) {
     return (
@@ -33,9 +35,13 @@ function Choice({
             type="button"
             role="radio"
             aria-checked={selected}
+            aria-disabled={disabled}
+            disabled={disabled}
             onClick={onSelect}
             className={cn(
                 'w-full rounded-lg border p-3 text-left text-sm transition-colors',
+                disabled &&
+                    'cursor-not-allowed bg-slate-50 text-muted-ink opacity-70',
                 selected
                     ? 'border-primary bg-blue-50/60 ring-1 ring-primary'
                     : 'border-line bg-white hover:border-slate-300',
@@ -60,7 +66,8 @@ export default function CheckoutPage({
     const first = addresses.find((a) => a.isDefault) ?? addresses[0];
     const form = useForm({
         delivery_option: deliveryOptions[0]?.key ?? '',
-        payment_method: paymentMethods[0]?.key ?? '',
+        // Cash on delivery is first and chosen for you; the others are shown but off.
+        payment_method: paymentMethods.find((m) => m.enabled)?.key ?? '',
         address_choice: first ? String(first.id) : NEW_ADDRESS,
         shipping_address: first ? first.address : defaults.address,
         shipping_city: first ? first.city : defaults.city,
@@ -79,6 +86,7 @@ export default function CheckoutPage({
     const method = paymentMethods.find(
         (m) => m.key === form.data.payment_method,
     );
+    const cash = method?.key === 'cod';
 
     // One key per checkout: sending it twice (double tap, retry) gives the same payment.
     const key = useRef({ fingerprint: '', value: '' });
@@ -125,7 +133,7 @@ export default function CheckoutPage({
 
     const canPay =
         !blocked &&
-        paymentMethods.length > 0 &&
+        method?.enabled === true &&
         deliveryOptions.length > 0 &&
         !form.processing;
 
@@ -182,7 +190,11 @@ export default function CheckoutPage({
             <form onSubmit={pay} className="min-h-[60vh] bg-slate-50/70 pb-32">
                 <div className="mx-auto max-w-2xl space-y-3 px-3 py-3">
                     <div className="rounded-xl bg-primary p-4 text-white">
-                        <p className="text-xs text-blue-100">Amount payable</p>
+                        <p className="text-xs text-blue-100">
+                            {cash
+                                ? 'Amount payable on delivery'
+                                : 'Amount payable'}
+                        </p>
                         <p
                             className="text-3xl font-bold tracking-tight tabular-nums"
                             data-testid="amount-payable"
@@ -348,6 +360,7 @@ export default function CheckoutPage({
                                 {paymentMethods.map((m) => (
                                     <Choice
                                         key={m.key}
+                                        disabled={!m.enabled}
                                         selected={
                                             form.data.payment_method === m.key
                                         }
@@ -358,12 +371,21 @@ export default function CheckoutPage({
                                             )
                                         }
                                     >
-                                        <span className="font-medium">
-                                            {m.label}
+                                        <span className="flex justify-between gap-3">
+                                            <span className="font-medium">
+                                                {m.label}
+                                            </span>
+                                            {m.note && (
+                                                <span className="shrink-0 text-xs">
+                                                    {m.note}
+                                                </span>
+                                            )}
                                         </span>
-                                        <span className="block text-xs text-muted-ink">
-                                            {m.detail}
-                                        </span>
+                                        {m.detail && (
+                                            <span className="block text-xs text-muted-ink">
+                                                {m.detail}
+                                            </span>
+                                        )}
                                     </Choice>
                                 ))}
                             </div>
@@ -407,11 +429,22 @@ export default function CheckoutPage({
                                 </dd>
                             </div>
                             <div className="flex justify-between border-t border-line pt-2 text-base font-semibold">
-                                <dt>Amount payable</dt>
+                                <dt>
+                                    {cash
+                                        ? 'Pay on delivery'
+                                        : 'Amount payable'}
+                                </dt>
                                 <dd className="tabular-nums">{money(total)}</dd>
                             </div>
                         </dl>
                     </Section>
+
+                    {cash && (
+                        <p className="rounded-xl bg-blue-50 p-3 text-sm text-ink">
+                            You pay <strong>{money(total)}</strong> in cash when
+                            your order is delivered. Nothing is charged now.
+                        </p>
+                    )}
 
                     <Errors errors={form.errors} />
                 </div>
@@ -424,12 +457,22 @@ export default function CheckoutPage({
                             disabled={!canPay}
                         >
                             {form.processing
-                                ? 'Preparing your payment…'
-                                : `Pay ${money(total)}${method ? ` · ${method.label}` : ''}`}
+                                ? cash
+                                    ? 'Placing your order…'
+                                    : 'Preparing your payment…'
+                                : cash
+                                  ? `Place order (${money(total)})`
+                                  : `Pay ${money(total)}`}
                         </Button>
                         <p className="mt-1.5 flex items-center justify-center gap-1 text-[11px] text-muted-ink">
-                            <LockKeyhole className="size-3" /> Secure payment
-                            with Flutterwave
+                            {cash ? (
+                                'No online payment needed. Pay when it arrives.'
+                            ) : (
+                                <>
+                                    <LockKeyhole className="size-3" /> Secure
+                                    payment with Flutterwave
+                                </>
+                            )}
                         </p>
                     </div>
                 </div>

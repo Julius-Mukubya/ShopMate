@@ -62,6 +62,7 @@ class AdminAction extends Model
         'refund_rejected' => 'Rejected refund',
         'refund_completed' => 'Recorded refund as completed',
         'settlement_released' => 'Released settlement',
+        'cash_collected_recorded' => 'Recorded cash collected on delivery',
         'settlement_held' => 'Held settlement',
         'dispute_resolved' => 'Resolved dispute',
         'dispute_assigned' => 'Took dispute',

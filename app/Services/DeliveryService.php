@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
 use App\Models\Delivery;
 use App\Models\DeliveryEvent;
 use App\Models\Order;
@@ -36,7 +35,7 @@ class DeliveryService
      */
     public function update(Order $order, User $actor, array $data): Delivery
     {
-        if ($order->payment_status !== PaymentStatus::Successful) {
+        if (! $order->canBeFulfilled()) {
             throw ValidationException::withMessages(['delivery' => 'This order has not been paid.']);
         }
 

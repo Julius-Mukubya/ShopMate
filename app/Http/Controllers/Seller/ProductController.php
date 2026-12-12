@@ -93,7 +93,7 @@ class ProductController extends Controller
             'orderTotals' => [
                 'all' => Order::query()->where('seller_id', $seller->id)->count(),
                 'toSend' => Order::query()->where('seller_id', $seller->id)
-                    ->where('payment_status', PaymentStatus::Successful)
+                    ->where(fn ($q) => $q->where('payment_status', PaymentStatus::Successful)->orWhere('payment_method', Order::PAY_ON_DELIVERY))
                     ->where('status', OrderStatus::Processing)->count(),
             ],
             'shopStatus' => [

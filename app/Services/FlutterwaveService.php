@@ -78,10 +78,16 @@ class FlutterwaveService
         return $link;
     }
 
-    /** Whether payments can be started at all: the provider key is set. */
+    /** Whether the provider has a key to call it with. */
     public function isConfigured(): bool
     {
         return (string) config('services.flutterwave.secret_key') !== '';
+    }
+
+    /** Whether customers may pay online: switched on, and able to call the provider. */
+    public function isEnabled(): bool
+    {
+        return (bool) config('services.flutterwave.enabled') && $this->isConfigured();
     }
 
     /**

@@ -119,7 +119,9 @@ class CartCheckoutTest extends TestCase
             ->has('lines', 2)
             ->where('deliveryOptions.0.key', 'supplier')
             ->where('deliveryOptions.0.cost', '0.00')
-            ->where('paymentMethods.0.key', 'flutterwave')
+            ->where('paymentMethods.0.key', 'cod')
+            ->where('paymentMethods.0.enabled', true)
+            ->where('paymentMethods.1.key', 'flutterwave')
             ->missing('lines.0.brokerEarning')
             ->missing('lines.1.commission'));
 
@@ -135,13 +137,17 @@ class CartCheckoutTest extends TestCase
         $this->get('/checkout')->assertRedirect(route('login'));
     }
 
-    public function test_payment_methods_are_listed_only_when_they_can_take_a_payment(): void
+    public function test_online_methods_are_offered_only_when_the_gateway_is_on(): void
     {
         $this->fillCart();
-        config(['services.flutterwave.secret_key' => '']);
+        config(['services.flutterwave.enabled' => false]);
 
-        $this->actingAs($this->buyer)->get('/checkout')->assertInertia(fn (Assert $page) => $page->where('paymentMethods', []));
-        $this->actingAs($this->buyer)->post('/checkout', $this->form())->assertSessionHasErrors('payment');
+        $this->actingAs($this->buyer)->get('/checkout')->assertInertia(fn (Assert $page) => $page
+            ->where('paymentMethods.0.key', 'cod')
+            ->where('paymentMethods.1.enabled', false)
+            ->where('paymentMethods.1.note', 'Service not available')
+            ->where('paymentMethods.2.enabled', false));
+        $this->actingAs($this->buyer)->post('/checkout', $this->form())->assertSessionHasErrors('payment_method');
         $this->assertSame(0, Order::query()->count());
     }
 

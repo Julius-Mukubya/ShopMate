@@ -59,6 +59,10 @@ type Order = {
     delivery: string;
     status: string;
     paymentStatus: string;
+    paymentMethod: string;
+    /** Cash to collect from the customer on delivery, until it is recorded. */
+    cashDue: number | null;
+    canRecordCash: boolean;
     createdAt: string | null;
 };
 
@@ -126,7 +130,8 @@ const card = `${panel} p-4 sm:p-5`;
 
 /** The one step a seller may take next, if any. */
 const nextStep = (order: Order): [string, string] | null => {
-    if (order.paymentStatus !== 'successful') {
+    // Cash on delivery is confirmed when placed, so the shop can act before the cash is recorded.
+    if (order.paymentStatus !== 'successful' && order.paymentMethod !== 'cod') {
         return null;
     }
 
@@ -146,7 +151,7 @@ const orderState = (order: Order): [string, Tone] => {
     if (order.status === 'cancelled') {
         return ['Cancelled', 'grey'];
     }
-    if (order.paymentStatus !== 'successful') {
+    if (order.paymentStatus !== 'successful' && order.paymentMethod !== 'cod') {
         return ['Waiting for payment', 'amber'];
     }
     return (
@@ -166,6 +171,7 @@ const orderFilters = [
     { value: 'all', label: 'All' },
     { value: 'todo', label: 'To do' },
     { value: 'unpaid', label: 'Waiting for payment' },
+    { value: 'cash', label: 'Cash to collect' },
     { value: 'shipped', label: 'On the way' },
     { value: 'delivered', label: 'Delivered' },
 ] as const;
@@ -329,6 +335,12 @@ export default function SellerDashboard(props: Props) {
                         {order.brokerName && ` via ${order.brokerName}`} ·{' '}
                         {order.orderNumber} · {formatDate(order.createdAt)}
                     </p>
+                    {order.cashDue !== null && (
+                        <p className="mt-1 text-sm font-medium text-amber-700">
+                            Pay on delivery: collect {money(order.cashDue)} in
+                            cash
+                        </p>
+                    )}
                     <p className="mt-1 flex items-start gap-1.5 text-sm text-ink/80">
                         <Truck
                             aria-hidden="true"
@@ -344,6 +356,22 @@ export default function SellerDashboard(props: Props) {
                             {money(order.sellerNetAmount)}
                         </span>
                     </p>
+                    {order.canRecordCash && (
+                        <button
+                            type="button"
+                            disabled={action.processing}
+                            onClick={() =>
+                                router.post(
+                                    `/seller/orders/${order.id}/cash-collected`,
+                                    {},
+                                    { preserveScroll: true },
+                                )
+                            }
+                            className={`${buttonClass} min-h-10 py-2`}
+                        >
+                            Record cash collected
+                        </button>
+                    )}
                     {step && (
                         <button
                             type="button"

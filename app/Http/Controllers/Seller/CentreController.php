@@ -21,6 +21,7 @@ use App\Models\SourcingRequest;
 use App\Models\User;
 use App\Observers\StockObserver;
 use App\Services\BrokerListingService;
+use App\Services\CashCollectionService;
 use App\Services\LedgerService;
 use App\Support\MoneyPolicy;
 use Illuminate\Database\Eloquent\Builder;
@@ -61,6 +62,10 @@ class CentreController extends Controller
             ])),
             'status' => $order->status->value,
             'paymentStatus' => $order->payment_status->value,
+            'paymentMethod' => $order->payment_method,
+            // Cash the shop is due to collect from the customer, and whether it may be recorded yet.
+            'cashDue' => $order->isCashOnDelivery() && $order->payment_status !== PaymentStatus::Successful ? (float) $order->gross_amount : null,
+            'canRecordCash' => app(CashCollectionService::class)->block($order) === null,
             'createdAt' => $order->created_at?->toDateString(),
         ];
     }
@@ -73,11 +78,15 @@ class CentreController extends Controller
     private function orderFilter(Builder $query, string $filter): void
     {
         match ($filter) {
-            'todo' => $query->where('payment_status', PaymentStatus::Successful)
+            // Paid, or cash on delivery (confirmed when placed), and ready for the shop to act on.
+            'todo' => $query->where(fn (Builder $q) => $q->where('payment_status', PaymentStatus::Successful)->orWhere('payment_method', Order::PAY_ON_DELIVERY))
                 ->whereIn('status', [OrderStatus::Processing, OrderStatus::NeedsAttention]),
             'unpaid' => $query->where('payment_status', '!=', PaymentStatus::Successful)
+                ->where('payment_method', '!=', Order::PAY_ON_DELIVERY)
                 ->where('status', '!=', OrderStatus::Cancelled),
-            'shipped' => $query->where('payment_status', PaymentStatus::Successful)->where('status', OrderStatus::Shipped),
+            'cash' => $query->where('payment_method', Order::PAY_ON_DELIVERY)->where('payment_status', '!=', PaymentStatus::Successful)
+                ->whereIn('status', [OrderStatus::Shipped, OrderStatus::Delivered]),
+            'shipped' => $query->where(fn (Builder $q) => $q->where('payment_status', PaymentStatus::Successful)->orWhere('payment_method', Order::PAY_ON_DELIVERY))->where('status', OrderStatus::Shipped),
             'delivered' => $query->where('status', OrderStatus::Delivered),
             default => null,
         };
@@ -87,7 +96,7 @@ class CentreController extends Controller
     public function orders(Request $request): JsonResponse
     {
         $seller = $this->seller($request);
-        $filters = ['all', 'todo', 'unpaid', 'shipped', 'delivered'];
+        $filters = ['all', 'todo', 'unpaid', 'cash', 'shipped', 'delivered'];
         $filter = in_array($request->query('filter'), $filters, true) ? (string) $request->query('filter') : 'all';
 
         $base = fn (): Builder => Order::query()->where('seller_id', $seller->id);

@@ -141,6 +141,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('broker-listings/{listing}/decline', [SellerBrokerListingController::class, 'decline'])->name('broker-listings.decline');
         Route::post('broker-listings/{listing}/end', [SellerBrokerListingController::class, 'end'])->name('broker-listings.end');
         Route::patch('orders/{order}', [SellerOrderController::class, 'update'])->name('orders.update');
+        Route::post('orders/{order}/cash-collected', [SellerOrderController::class, 'cashCollected'])->whereNumber('order')->middleware('throttle:30,1')->name('orders.cash-collected');
         Route::post('returns/{return}/decide', [SellerOrderController::class, 'decideReturn'])->whereNumber('return')->name('returns.decide');
         Route::prefix('centre')->name('centre.')->group(function () {
             Route::get('orders', [SellerCentreController::class, 'orders'])->name('orders');
@@ -171,6 +172,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::get('checkout', [CartCheckoutController::class, 'show'])->name('checkout.show');
+    Route::get('checkout/confirmation/{group}', [CartCheckoutController::class, 'confirmation'])->whereNumber('group')->name('checkout.confirmation');
     Route::post('checkout', [CartCheckoutController::class, 'store'])->middleware('throttle:20,1')->name('checkout.store');
     Route::post('orders/checkout', [CheckoutController::class, 'store'])->name('orders.checkout');
     Route::get('payments/flutterwave/callback', [FlutterwaveController::class, 'callback'])->name('payments.flutterwave.callback');

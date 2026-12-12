@@ -22,6 +22,14 @@ class OrderObserver
     /** A note for the next event, set by the service making the change. */
     private static ?string $note = null;
 
+    /** Who made the next change, when a service knows better than the session (it is used once). */
+    private static ?User $by = null;
+
+    public static function by(User $actor): void
+    {
+        self::$by = $actor;
+    }
+
     public static function note(?string $note): void
     {
         self::$note = $note;
@@ -63,8 +71,12 @@ class OrderObserver
 
         if ($payment && $toPayment === PaymentStatus::Successful) {
             app(LedgerService::class)->recordSale($order);
-            $this->notifySupplier($order);
-            $this->notifyConfirmed($order);
+
+            // Cash on delivery was announced when it was placed; only online payments say "paid" now.
+            if (! $order->isCashOnDelivery()) {
+                $this->notifySupplier($order);
+                $this->notifyConfirmed($order);
+            }
         }
 
         if ($status) {
@@ -74,7 +86,8 @@ class OrderObserver
 
     private function record(Order $order, string $type, ?string $from, ?string $to, ?string $fromPayment, ?string $toPayment): void
     {
-        $paymentEvent = in_array($type, ['payment_confirmed', 'payment_failed'], true);
+        // A card or mobile money payment is confirmed by the provider; cash on delivery by the person who collected it.
+        $paymentEvent = in_array($type, ['payment_confirmed', 'payment_failed'], true) && ! $order->isCashOnDelivery();
         [$actorId, $actorType] = $paymentEvent ? [null, 'payment_provider'] : $this->actor($order);
 
         OrderEvent::query()->create([
@@ -95,7 +108,8 @@ class OrderObserver
     /** @return array{0: int|null, 1: string} */
     private function actor(Order $order): array
     {
-        $user = Auth::user();
+        $user = self::$by ?? Auth::user();
+        self::$by = null;
 
         if (! $user instanceof User) {
             return [null, 'system'];

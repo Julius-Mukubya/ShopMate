@@ -44,7 +44,32 @@ export type DeliveryOption = {
     notes: string[];
 };
 
-export type PaymentMethod = { key: string; label: string; detail: string };
+export type PaymentMethod = {
+    key: string;
+    label: string;
+    detail: string;
+    enabled: boolean;
+    /** Shown on a method that can't be used yet, e.g. "Service not available". */
+    note: string | null;
+};
+
+export type ConfirmationPageData = {
+    cashOnDelivery: boolean;
+    paid: boolean;
+    total: string;
+    currency: string;
+    deliveryTo: string;
+    phone: string;
+    orders: {
+        id: number;
+        number: string;
+        product: string;
+        variant: string | null;
+        quantity: number;
+        amount: string;
+        deliveredBy: string;
+    }[];
+};
 
 export type SavedAddress = {
     id: number;

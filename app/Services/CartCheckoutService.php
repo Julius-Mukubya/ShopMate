@@ -11,7 +11,9 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\StockReservation;
 use App\Models\User;
+use App\Notifications\AppNotice;
 use App\Support\CheckoutLine;
+use App\Support\PaymentMethods;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -101,14 +103,25 @@ class CartCheckoutService
     }
 
     /**
-     * Places the orders for the cart and starts one payment for them.
+     * Places the orders for the cart. Cash on delivery confirms them at once; an online payment
+     * leaves them waiting and starts one payment for all of them.
      *
      * @param  array{shipping_address: string, shipping_city: string, shipping_phone: string}  $delivery
      */
-    public function place(User $buyer, array $delivery, string $optionKey, ?string $idempotencyKey, string $redirectUrl): PaymentGroup
+    public function place(User $buyer, array $delivery, string $optionKey, ?string $idempotencyKey, string $redirectUrl, string $method = Order::PAY_ONLINE): PaymentGroup
     {
-        if (! $this->flutterwave->isConfigured()) {
-            throw ValidationException::withMessages(['payment' => 'Payments are not available right now. Please try again later.']);
+        if (! PaymentMethods::accepts($method === Order::PAY_ONLINE ? PaymentMethods::ONLINE : $method, $this->flutterwave)) {
+            throw ValidationException::withMessages(['payment_method' => 'This payment method is not available.']);
+        }
+
+        // The same checkout sent again (double tap, retry) is the same order, never a second one.
+        if ($idempotencyKey !== null) {
+            $done = PaymentGroup::query()->where('buyer_id', $buyer->id)->where('idempotency_key', $idempotencyKey)
+                ->whereIn('status', [PaymentGroup::CASH_ON_DELIVERY, PaymentGroup::SUCCESSFUL])->first();
+
+            if ($done !== null) {
+                return $done;
+            }
         }
 
         $quote = $this->quote($buyer);
@@ -127,11 +140,18 @@ class CartCheckoutService
         $total = number_format((float) $quote['subtotal'] + (float) $option['cost'], 2, '.', '');
         $fingerprint = $this->fingerprint($quote['lines'], $delivery, $optionKey, $total);
 
+        if ($method === Order::PAY_ON_DELIVERY) {
+            $group = $this->createGroup($buyer, $delivery, $idempotencyKey, $fingerprint, $total, $quote['currency'], $method);
+            $this->notifyPlaced($group);
+
+            return $group;
+        }
+
         if (($existing = $this->reusable($buyer, $idempotencyKey, $fingerprint)) !== null) {
             return $existing;
         }
 
-        $group = $this->createGroup($buyer, $delivery, $idempotencyKey, $fingerprint, $total, $quote['currency']);
+        $group = $this->createGroup($buyer, $delivery, $idempotencyKey, $fingerprint, $total, $quote['currency'], $method);
 
         try {
             $link = $this->flutterwave->initializeGroupPayment($group, $buyer, $redirectUrl);
@@ -179,11 +199,11 @@ class CartCheckoutService
     }
 
     /** @param  array{shipping_address: string, shipping_city: string, shipping_phone: string}  $delivery */
-    private function createGroup(User $buyer, array $delivery, ?string $key, string $fingerprint, string $total, string $currency): PaymentGroup
+    private function createGroup(User $buyer, array $delivery, ?string $key, string $fingerprint, string $total, string $currency, string $method): PaymentGroup
     {
         try {
             // A deadlock (two carts after the same stock) is retried: the buyer who loses then gets a clear answer.
-            return DB::transaction(function () use ($buyer, $delivery, $key, $fingerprint, $total, $currency): PaymentGroup {
+            return DB::transaction(function () use ($buyer, $delivery, $key, $fingerprint, $total, $currency, $method): PaymentGroup {
                 // Locking reads only, and the first thing done: a plain read here would fix this transaction's
                 // view of the stock before the locks are held, and two carts would both see the last unit free.
                 $cart = CartItem::query()->where('user_id', $buyer->id)->orderBy('id')->lockForUpdate()->get(['id', 'product_id', 'product_variant_id']);
@@ -199,7 +219,8 @@ class CartCheckoutService
                     'fingerprint' => $fingerprint,
                     'amount' => $total,
                     'currency' => $currency,
-                    'status' => PaymentGroup::PENDING,
+                    'method' => $method === Order::PAY_ON_DELIVERY ? Order::PAY_ON_DELIVERY : Order::PAY_ONLINE,
+                    'status' => $method === Order::PAY_ON_DELIVERY ? PaymentGroup::CASH_ON_DELIVERY : PaymentGroup::PENDING,
                 ]);
 
                 $paid = 0.0;
@@ -211,7 +232,7 @@ class CartCheckoutService
                     }
 
                     $item = $line->item;
-                    $this->placement->create($buyer, $item->product, $item->variant, $item->brokerListing, $item->id, $item->quantity, $line->mustSplit(), $delivery, null, $group->id);
+                    $this->placement->create($buyer, $item->product, $item->variant, $item->brokerListing, $item->id, $item->quantity, $line->mustSplit(), $delivery, null, $group->id, $method);
                     $paid += $line->gross();
                 }
 
@@ -220,12 +241,48 @@ class CartCheckoutService
                     throw ValidationException::withMessages(['payment' => 'The prices changed while you were checking out. Please review your cart.']);
                 }
 
+                // Nothing is left to pay online, so the bought lines leave the cart now.
+                if ($method === Order::PAY_ON_DELIVERY) {
+                    CartItem::query()->whereIn('id', $cart->pluck('id')->all())->delete();
+                }
+
                 return $group;
             }, 3);
         } catch (UniqueConstraintViolationException) {
             // A simultaneous request with the same key won; answer with its payment.
             return PaymentGroup::query()->where('buyer_id', $buyer->id)->where('idempotency_key', $key)->firstOrFail();
         }
+    }
+
+    /** The shops, any broker and the customer are told the moment a cash on delivery order is placed. */
+    private function notifyPlaced(PaymentGroup $group): void
+    {
+        $orders = $group->orders()->get();
+
+        DB::afterCommit(function () use ($orders): void {
+            foreach ($orders as $order) {
+                $amount = number_format((float) $order->gross_amount, 0);
+                $number = $order->order_number;
+
+                User::query()->find($order->seller_id)?->notify(new AppNotice(
+                    'orders',
+                    "New order {$number}",
+                    "Pay on delivery: collect {$order->currency} {$amount} in cash from the customer when you deliver, then record it. Pack the order and mark it as shipped.",
+                    '/seller/dashboard?view=orders',
+                ));
+
+                if ($order->broker_id !== null) {
+                    User::query()->find($order->broker_id)?->notify(new AppNotice('orders', "New order {$number}", 'A customer ordered through your listing. The supplier will deliver it.', '/broker/dashboard'));
+                }
+
+                User::query()->find($order->buyer_id)?->notify(new AppNotice(
+                    'orders',
+                    "Order {$number} placed",
+                    "Pay {$order->currency} {$amount} in cash when it is delivered. ".($order->confirmationMessage() ?? ''),
+                    '/orders',
+                ));
+            }
+        });
     }
 
     /** Free the stock and keep the records, as the single-order checkout does when payment cannot start. */

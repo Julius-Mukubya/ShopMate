@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CartCheckoutRequest;
+use App\Models\Order;
 use App\Models\PaymentGroup;
 use App\Models\User;
 use App\Models\UserAddress;
 use App\Services\AddressService;
 use App\Services\CartCheckoutService;
 use App\Services\FlutterwaveService;
+use App\Support\PaymentMethods;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -37,12 +39,8 @@ class CartCheckoutController extends Controller
             'currency' => $quote['currency'],
             'blocked' => $quote['blocked'],
             'deliveryOptions' => $quote['deliveryOptions'],
-            // Only methods that can really take a payment are listed.
-            'paymentMethods' => $flutterwave->isConfigured() ? [[
-                'key' => 'flutterwave',
-                'label' => 'Mobile money or card',
-                'detail' => 'You choose on the secure Flutterwave page.',
-            ]] : [],
+            // Cash on delivery works today; the online methods are listed but disabled until a gateway is on.
+            'paymentMethods' => PaymentMethods::forCheckout($flutterwave),
             'addresses' => $buyer->addresses()->orderByDesc('is_default')->orderBy('id')->get()
                 ->map(fn (UserAddress $a): array => [
                     'id' => $a->id,
@@ -58,6 +56,38 @@ class CartCheckoutController extends Controller
                 'city' => $buyer->shipping_city ?? '',
                 'phone' => $buyer->phone ?? '',
             ],
+        ]);
+    }
+
+    /** The page shown after an order is placed: what was ordered, who delivers it and what to pay. */
+    public function confirmation(Request $request, PaymentGroup $group): Response
+    {
+        $buyer = $request->user();
+        abort_unless($buyer instanceof User && $group->buyer_id === $buyer->id, 404);
+
+        $orders = $group->orders()->with('seller')->orderBy('id')->get();
+        $first = $orders->first();
+        abort_if($first === null, 404);
+
+        $cash = $group->method === Order::PAY_ON_DELIVERY;
+
+        return Inertia::render('cart/confirmation', [
+            'cashOnDelivery' => $cash,
+            'paid' => $group->status === PaymentGroup::SUCCESSFUL,
+            'total' => number_format((float) $group->amount, 2, '.', ''),
+            'currency' => $group->currency,
+            'deliveryTo' => implode(', ', array_filter([$first->shipping_address, $first->shipping_city])),
+            'phone' => $first->shipping_phone,
+            'orders' => $orders->map(fn (Order $order): array => [
+                'id' => $order->id,
+                'number' => $order->order_number,
+                'product' => $order->product_name,
+                'variant' => $order->variant_label,
+                'quantity' => $order->quantity,
+                'amount' => number_format((float) $order->gross_amount, 2, '.', ''),
+                // Who delivers it: the customer sees the business, never the earnings.
+                'deliveredBy' => $order->fulfilmentName(),
+            ])->values()->all(),
         ]);
     }
 
@@ -82,7 +112,8 @@ class CartCheckoutController extends Controller
                 'shipping_phone' => $validated['shipping_phone'],
             ];
 
-            $group = $checkout->place($buyer, $delivery, $validated['delivery_option'], $validated['idempotency_key'] ?? null, route('payments.flutterwave.callback'));
+            $method = $validated['payment_method'] === Order::PAY_ON_DELIVERY ? Order::PAY_ON_DELIVERY : Order::PAY_ONLINE;
+            $group = $checkout->place($buyer, $delivery, $validated['delivery_option'], $validated['idempotency_key'] ?? null, route('payments.flutterwave.callback'), $method);
 
             // The address book changes only when the customer asks for it.
             if (! empty($validated['save_address'])) {
@@ -92,8 +123,9 @@ class CartCheckoutController extends Controller
             $lock->release();
         }
 
-        if ($group->status === PaymentGroup::SUCCESSFUL) {
-            return to_route('orders.index')->with('success', 'This checkout is already paid.');
+        // A placed order (cash on delivery, or one already paid) goes to its confirmation page.
+        if (in_array($group->status, [PaymentGroup::CASH_ON_DELIVERY, PaymentGroup::SUCCESSFUL], true)) {
+            return to_route('checkout.confirmation', $group);
         }
 
         return Inertia::location((string) $group->payment_link);

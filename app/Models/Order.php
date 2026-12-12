@@ -13,6 +13,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -42,6 +43,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $payment_link
  * @property int|null $cart_item_id
  * @property int|null $payment_group_id
+ * @property string $payment_method
+ * @property Carbon|CarbonImmutable|null $cash_collected_at
+ * @property int|null $cash_collected_by
  * @property int|null $product_variant_id
  * @property string|null $product_name
  * @property string|null $variant_label
@@ -88,6 +92,9 @@ use Illuminate\Support\Carbon;
     'payment_link',
     'cart_item_id',
     'payment_group_id',
+    'payment_method',
+    'cash_collected_at',
+    'cash_collected_by',
     'product_variant_id',
     'product_name',
     'variant_label',
@@ -141,13 +148,50 @@ class Order extends Model
         return (string) ($this->shop_name ?? $this->seller->name);
     }
 
+    public const PAY_ONLINE = 'online';
+
+    public const PAY_ON_DELIVERY = 'cod';
+
+    public function isCashOnDelivery(): bool
+    {
+        return $this->payment_method === self::PAY_ON_DELIVERY;
+    }
+
     /**
-     * The sentence telling a customer whose order it is. Only a paid, live order
-     * is described as confirmed; anything else gets none.
+     * Whether the shop may pack and deliver it: a customer has paid, or the order is
+     * cash on delivery and still live. Cash on delivery is confirmed when it is placed;
+     * it is not marked paid until the cash has been collected and recorded.
+     */
+    public function canBeFulfilled(): bool
+    {
+        if ($this->payment_status === PaymentStatus::Successful) {
+            return true;
+        }
+
+        return $this->isCashOnDelivery()
+            && ! in_array($this->status, [OrderStatus::PendingPayment, OrderStatus::Cancelled], true);
+    }
+
+    /**
+     * Online orders still waiting for a payment: the only orders an unpaid-payment
+     * expiry may ever cancel. Cash on delivery orders are confirmed and never in it.
+     *
+     * @param  Builder<Order>  $query
+     */
+    public function scopeAwaitingOnlinePayment(Builder $query): void
+    {
+        $query->where('payment_method', self::PAY_ONLINE)
+            ->where('status', OrderStatus::PendingPayment)
+            ->where('payment_status', PaymentStatus::Pending);
+    }
+
+    /**
+     * The sentence telling a customer whose order it is. Only a live order that is paid
+     * (or cash on delivery) is described as confirmed; anything else gets none.
      */
     public function confirmationMessage(): ?string
     {
-        if ($this->payment_status !== PaymentStatus::Successful
+        if (! $this->canBeFulfilled()
             || in_array($this->status, [OrderStatus::PendingPayment, OrderStatus::Cancelled, OrderStatus::NeedsAttention], true)) {
             return null;
         }
@@ -178,6 +222,7 @@ class Order extends Model
             'status' => OrderStatus::class,
             'payment_status' => PaymentStatus::class,
             'paid_at' => 'datetime',
+            'cash_collected_at' => 'datetime',
             'snapshot_version' => 'integer',
             'base_unit_price' => 'decimal:2',
             'broker_markup_percent' => 'decimal:2',

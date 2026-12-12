@@ -3,14 +3,15 @@
 namespace App\Http\Controllers\Seller;
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\ReturnRequest;
 use App\Models\User;
+use App\Services\CashCollectionService;
 use App\Services\DeliveryService;
 use App\Services\DisputeService;
 use App\Services\InventoryService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,20 @@ class OrderController extends Controller
      * Moves a paid order on. Dispatch and delivery are recorded on the
      * order's delivery, which keeps its own history.
      */
+    /** The shop records the cash it collected when it delivered a cash on delivery order. */
+    public function cashCollected(Request $request, Order $order, CashCollectionService $cash): RedirectResponse|JsonResponse
+    {
+        $seller = $request->user();
+        abort_unless($seller instanceof User && $order->seller_id === $seller->id, 403);
+
+        $validated = $request->validate(['note' => ['nullable', 'string', 'max:500']]);
+        $cash->record($order, $seller, $validated['note'] ?? null);
+
+        return $request->expectsJson()
+            ? response()->json(['ok' => true])
+            : back()->with('success', 'Cash recorded. Thank you.');
+    }
+
     public function update(Request $request, Order $order, DeliveryService $deliveries): RedirectResponse
     {
         $seller = $request->user();
@@ -41,7 +56,7 @@ class OrderController extends Controller
 
         $next = OrderStatus::from($validated['status']);
 
-        if ($order->payment_status !== PaymentStatus::Successful) {
+        if (! $order->canBeFulfilled()) {
             throw ValidationException::withMessages([
                 'status' => 'This order has not been paid, so it cannot be updated.',
             ]);

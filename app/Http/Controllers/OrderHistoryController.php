@@ -35,6 +35,7 @@ class OrderHistoryController extends Controller
                 'currency' => $order->currency,
                 'status' => $order->status->value,
                 'paymentStatus' => $order->payment_status->value,
+                'paymentMethod' => $order->payment_method,
                 'createdAt' => $order->created_at?->toDateString(),
             ])
             ->values()
