@@ -6,6 +6,7 @@ import SellerShell, { sellerSectionOf } from '@/components/seller/seller-shell';
 import type { SellerView } from '@/components/seller/seller-shell';
 import { centreRequest } from '@/components/supplier/centre-api';
 import AnalyticsView from '@/components/supplier/analytics/analytics-view';
+import type { BrokerProduct } from '@/components/supplier/brokers/product-brokers';
 import BrokersView from '@/components/supplier/brokers/brokers-view';
 import FinancesView from '@/components/supplier/finances/finances-view';
 import HelpView from '@/components/supplier/help/help-view';
@@ -112,6 +113,7 @@ type Props = {
     categories: Category[];
     orders: Order[];
     brokerApplications: Application[];
+    brokerProducts: BrokerProduct[];
     payouts: { id: number; amount: number; method: string; status: string }[];
     reviews: {
         id: number;
@@ -510,6 +512,7 @@ export default function SellerDashboard(props: Props) {
             {view === 'Brokers' && (
                 <BrokersView
                     applications={props.brokerApplications}
+                    products={props.brokerProducts}
                     decide={decide}
                 />
             )}

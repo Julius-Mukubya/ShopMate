@@ -44,6 +44,10 @@ class OrderDetailController extends Controller
                 'unitPrice' => (float) $order->unit_price,
                 'total' => (float) $order->gross_amount,
                 'shop' => $order->shop_name,
+                'trader' => $order->traderName(),
+                'fulfilledBy' => $order->fulfilmentName(),
+                // Only a paid, live order is described as confirmed.
+                'confirmation' => $isBuyer ? $order->confirmationMessage() : null,
                 'status' => $order->status->value,
                 'statusLabel' => $order->status->label(),
                 'paymentStatus' => $order->payment_status->value,

@@ -42,18 +42,63 @@ compares the two. `BrokerListing::buyable()` adds stock in SQL (`Product::inStoc
 variants are ignored). The directory, storefronts and their counts use `buyable()`, so a
 page, its total and the number of pages always agree.
 
-## Visibility in lists (needs approval)
+## Listings in lists (needs approval)
 
-Every list shows one card per product, so page sizes do not change. Which offer stands for
-the product (the supplier's or a broker's) is decided by `App\Support\Marketplace\OfferRanking`,
-chosen in `catalog.offers.ranking`. Nothing favours the supplier.
+Suppliers and brokers are independent traders. Every list (home rows, search, category
+pages, recommendations) is a list of **trader listings**: a supplier's own offer of a product
+and each buyable broker listing of it are separate cards, so one stored product can appear
+under several shop names and prices. `App\Support\Marketplace\Offers` builds one query over
+both (a `UNION` of the products in scope and the buyable broker listings), orders it, counts
+it and pages it in the database, then reads the product records once. A page and its total
+always agree. A broker cannot multiply a product: the database holds one listing for each
+broker and product.
 
-The default, `RotatingOfferRanking`, is provisional: it uses no signal and no weight, and
-every offer takes the first place in turn, moving on each day. It is a placeholder. To
-reward activity, genuine traffic, completed sales or customer satisfaction later, write a
-new strategy that reads those figures and set it in config; no page changes. The product
-page lists every offer under **Buy from**. `catalog.offers.per_product` (default 1) sets
-how many offers of one product a list may show.
+The order is decided by `OfferRanking::apply()`, chosen in `catalog.offers.ranking`. It
+receives the listing rows (`product_id`, `listing_id`, `trader_id`, `price`, `seed`,
+`recency`) and may join whatever a future policy needs (genuine traffic, impressions and
+clicks, completed sales, ratings, reliability, a chance for new traders, a spread of
+different products). A shopper's own sort (price, newest, biggest discount) replaces the
+ranking.
+
+The default `RotatingOfferRanking` is provisional: no signal, no weight, no standing for
+supplier or broker. Listings are shuffled by a number that changes each day, which also
+puts listings of one product in different places. It does not guarantee that two listings
+of one product are never next to each other; a diversity rule is for the final policy.
+
+The product page belongs to one trader. `/product/{id}` is the supplier's; the link
+`/product/{id}?brokerListingId={id}` is that broker's. The page shows only that trader's
+price, and the trader goes with the item to the cart and on to the order. If the listing in
+a link can no longer be bought the page says so and offers no purchase: nobody is swapped in.
+
+## Earning terms and broker limits
+
+The supplier sets, on each product: the earning model (`markup` or `commission`), the
+percentage (the most a broker may add, or the commission), the most brokers, and whether
+each broker needs approval (`products.broker_earning_model`, `broker_earning_percent`,
+`max_brokers`, `broker_requires_approval`). A listing records the terms it was accepted
+under (`earning_model`, `commission_percent`, `markup_percent`) and sells only while they
+still match the product's.
+
+- **Markup:** the broker sets a price from the supplier's price up to the lowest of the
+  platform cap, the partnership's limit and the product's limit. Earning = markup.
+- **Commission:** the customer pays the supplier's price. Earning = gross × commission.
+  Supplier net = gross − platform charge − commission. Never both models on one sale.
+- **Orders** keep `broker_earning_model`, `broker_commission_percent` and
+  `broker_markup_percent` as sold; ledgers and settlements use the stored amounts.
+- **Limit:** `BrokerListingService` locks the product row, counts places (active, paused,
+  waiting for approval), and creates or restarts a listing only if a place is free. Ending
+  frees a place; a pause does not. A lowered limit removes nobody. The platform's usual
+  number (5) and highest (20) are settings changed by the superadmin.
+- **Changed terms:** `termsChanged()` audits the change and notifies each broker whose
+  listing no longer matches. The listing stops selling until the broker accepts.
+
+## Screens
+
+Supplier Centre → Brokers: each product with its places, brokers, and Approve, Decline and
+Remove. Product form: earning terms under Delivery and broker settings. Broker Centre: the
+earning model, potential earning, places left and approval need before choosing; Accept
+new terms; Stop selling. Admin Centre → Broker Listings: terms, places and products over
+their limit; Settings holds the two limits (audited).
 
 ## Links
 

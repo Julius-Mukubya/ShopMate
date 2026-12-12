@@ -64,6 +64,7 @@ class OrderObserver
         if ($payment && $toPayment === PaymentStatus::Successful) {
             app(LedgerService::class)->recordSale($order);
             $this->notifySupplier($order);
+            $this->notifyConfirmed($order);
         }
 
         if ($status) {
@@ -125,6 +126,22 @@ class OrderObserver
         });
     }
 
+    /** The customer is told their payment went through, and who sold and who delivers. */
+    private function notifyConfirmed(Order $order): void
+    {
+        $buyerId = $order->buyer_id;
+        $number = $order->order_number;
+        $message = $order->confirmationMessage();
+
+        if ($message === null) {
+            return;
+        }
+
+        DB::afterCommit(function () use ($buyerId, $number, $message): void {
+            User::query()->find($buyerId)?->notify(new AppNotice('orders', "Order {$number} confirmed", $message, '/orders'));
+        });
+    }
+
     private function notify(Order $order, OrderStatus $status): void
     {
         $words = [
@@ -140,12 +157,13 @@ class OrderObserver
 
         $buyerId = $order->buyer_id;
         $number = $order->order_number;
+        $fulfilment = $order->fulfilmentName();
 
-        DB::afterCommit(function () use ($buyerId, $number, $words, $status): void {
+        DB::afterCommit(function () use ($buyerId, $number, $words, $status, $fulfilment): void {
             User::query()->find($buyerId)?->notify(new AppNotice(
                 'orders',
                 "Order {$number} {$words[$status->value]}",
-                'Open your orders to see the details.',
+                "Delivery is fulfilled by {$fulfilment}. Open your orders to see the details.",
                 '/orders',
             ));
         });

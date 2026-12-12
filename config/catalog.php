@@ -101,11 +101,8 @@ return [
     'per_page' => (int) env('CATALOG_PER_PAGE', 24),
 
     'offers' => [
-        // How many offers (the supplier's, or a broker's) one product may take
-        // in a list. The rest are on the product page.
-        'per_product' => (int) env('MARKETPLACE_OFFERS_PER_PRODUCT', 1),
-        // Which offer represents a product when it cannot show all of them.
-        // The default is provisional; see the OfferRanking interface in app/Support/Marketplace.
+        // Orders the marketplace's trader listings. The default is provisional;
+        // see the OfferRanking interface in app/Support/Marketplace.
         'ranking' => RotatingOfferRanking::class,
     ],
 

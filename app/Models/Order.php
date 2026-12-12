@@ -127,6 +127,32 @@ class Order extends Model
         'shop_name', 'broker_name', 'snapshot', 'snapshot_version', 'order_number', 'tx_ref',
     ];
 
+    /** The shop the customer bought from, as they saw it. */
+    public function traderName(): string
+    {
+        return (string) ($this->broker_name ?? $this->shop_name ?? $this->seller->name);
+    }
+
+    /** The business that packs and delivers the order: always the supplier. */
+    public function fulfilmentName(): string
+    {
+        return (string) ($this->shop_name ?? $this->seller->name);
+    }
+
+    /**
+     * The sentence telling a customer whose order it is. Only a paid, live order
+     * is described as confirmed; anything else gets none.
+     */
+    public function confirmationMessage(): ?string
+    {
+        if ($this->payment_status !== PaymentStatus::Successful
+            || in_array($this->status, [OrderStatus::PendingPayment, OrderStatus::Cancelled, OrderStatus::NeedsAttention], true)) {
+            return null;
+        }
+
+        return "Your order has been confirmed. Thank you for shopping with {$this->traderName()}. Your delivery will be fulfilled by {$this->fulfilmentName()}.";
+    }
+
     protected static function booted(): void
     {
         static::updating(function (Order $order): void {

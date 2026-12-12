@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\BrokerListingStatus;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
 use App\Models\Product;
@@ -16,12 +15,11 @@ use App\Services\BrokerPricingService;
 use App\Support\BrokerOffers;
 use App\Support\BusinessAccess;
 use App\Support\Catalog;
+use App\Support\Marketplace\Offers;
 use App\Support\ProductFilters;
 use App\Support\ShopDirectory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -74,10 +72,9 @@ class MarketplacePagesController extends Controller
             'categories' => Catalog::categories(),
             'filters' => $filters->toArray(),
             'facets' => $filters->facets(),
-            'products' => $this->withBrokerOffers($filters->apply(Catalog::products())
-                ->orderByDesc('products.id')
-                ->paginate((int) config('catalog.per_page', 24))
-                ->withQueryString()),
+            // Every trader's listing is its own result; paging counts listings.
+            'products' => Offers::page($filters->scope(Product::query()->published()), $filters->sort, (int) config('catalog.per_page', 24))
+                ->withQueryString(),
         ]);
     }
 
@@ -205,62 +202,61 @@ class MarketplacePagesController extends Controller
 
     public function productDetail(Request $request, int $productId, BrokerPricingService $pricing): Response
     {
+        $requested = $request->integer('brokerListingId');
         $product = Catalog::products()
-            ->with([
-                'images',
-                'details',
-                'reviews.user:id,name',
-                'brokerListings' => fn ($query) => $query
-                    ->where('status', BrokerListingStatus::Active)
-                    ->with(['broker:id,name,role,can_broker,suspended_at', 'broker.brokerProfile', 'application']),
-            ])
+            ->with(['images', 'details', 'reviews.user:id,name'])
             ->findOrFail($productId);
 
-        $card = Catalog::card($product);
-        $listings = $product->brokerListings
-            ->filter(fn (BrokerListing $listing): bool => $pricing->isListingSellable($listing, $product));
+        // A trader's listing is the trader's own page: it is bought from that
+        // trader or not at all. If the link's listing can no longer be bought,
+        // say so; never move the customer to another trader.
+        $listing = null;
+        $unavailable = false;
+
+        if ($requested > 0) {
+            $listing = BrokerListing::query()
+                ->where('product_id', $product->id)
+                ->with(['broker:id,name,role,can_broker,suspended_at', 'broker.brokerProfile', 'application'])
+                ->find($requested);
+            $unavailable = ! $listing instanceof BrokerListing
+                || ! $pricing->isListingSellable($listing, $product);
+            $listing = $unavailable ? null : $listing;
+        }
+
+        $card = $listing instanceof BrokerListing ? BrokerOffers::card($product, $listing) : Catalog::card($product);
 
         // The buyable choices: each variant, or the product itself.
         $choices = $product->variants->isEmpty()
             ? collect([null])
             : $product->variants;
 
-        $options = $choices->map(function (?ProductVariant $variant) use ($product, $listings, $pricing, $card): array {
+        $options = $choices->map(function (?ProductVariant $variant) use ($product, $listing, $pricing, $card): array {
             $free = $product->freeStock($variant);
-            $offers = collect([[
-                'brokerListingId' => null,
-                'sellerId' => $product->seller_id,
-                'shopHref' => "/suppliers/{$product->seller_id}",
-                'seller' => $card['seller'],
-                'sellerType' => 'supplier',
-                'price' => (float) $pricing->unitPrice($product, null, $variant),
-            ]])->concat($listings->map(fn (BrokerListing $listing): array => [
-                'brokerListingId' => $listing->id,
-                'sellerId' => $listing->broker_id,
-                'seller' => BrokerOffers::shopName($listing),
-                'shopHref' => BrokerOffers::shopHref($listing),
-                'sellerType' => 'broker',
-                'price' => (float) $pricing->unitPrice($product, $listing, $variant),
-            ]));
 
             return [
                 'variantId' => $variant?->id,
                 'label' => $variant?->label(),
                 'available' => $free,
                 'stock' => Catalog::stockLabel($free),
-                'offers' => $offers->values()->all(),
+                // Only the trader whose page this is. No other trader's price is shown here.
+                'offers' => [[
+                    'brokerListingId' => $listing?->id,
+                    'sellerId' => $listing instanceof BrokerListing ? $listing->broker_id : $product->seller_id,
+                    'shopHref' => $listing instanceof BrokerListing ? BrokerOffers::shopHref($listing) : "/suppliers/{$product->seller_id}",
+                    'seller' => $card['seller'],
+                    'sellerType' => $listing === null ? 'supplier' : 'broker',
+                    'price' => (float) $pricing->unitPrice($product, $listing, $variant),
+                ]],
             ];
         });
 
         $user = $request->user();
 
-        // A shared link names the broker's offer; it is honoured only while that
-        // listing is still sellable, otherwise the supplier's own offer is shown.
-        $requested = $request->integer('brokerListingId');
-
         return Inertia::render('marketplace/product-detail', [
             'productId' => $productId,
-            'selectedListingId' => $requested > 0 && $listings->contains('id', $requested) ? $requested : null,
+            'selectedListingId' => $listing?->id,
+            // The trader in the customer's link can no longer sell it; nothing is bought from anyone else here.
+            'listingUnavailable' => $unavailable,
             'isWishlisted' => $user !== null && WishlistItem::query()
                 ->where('user_id', $user->id)
                 ->where('product_id', $product->id)
@@ -287,27 +283,11 @@ class MarketplacePagesController extends Controller
                     'createdAt' => $review->created_at?->toDateString(),
                 ])->values()->all(),
             ],
-            'related' => BrokerOffers::cards(Catalog::products()
-                ->where('category', $product->category)
-                ->whereKeyNot($product->id)
-                ->latest()
-                ->limit(6)
-                ->get()),
+            'related' => Offers::take(
+                Product::query()->published()->whereHas('primaryImage')->where('category', $product->category)->whereKeyNot($product->id),
+                'recommended',
+                6,
+            ),
         ]);
-    }
-
-    /**
-     * A page of products as cards, each supplier product followed by the broker
-     * offers chosen for it.
-     *
-     * @param  LengthAwarePaginator<int, Product>  $page
-     * @return LengthAwarePaginator<int, array<string, mixed>>
-     */
-    private function withBrokerOffers(LengthAwarePaginator $page): LengthAwarePaginator
-    {
-        /** @var Collection<int, Product> $products */
-        $products = $page->getCollection();
-
-        return $page->setCollection(collect(BrokerOffers::cards($products)));
     }
 }

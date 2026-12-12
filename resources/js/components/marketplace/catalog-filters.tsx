@@ -52,7 +52,7 @@ export function toQuery(filters: CatalogFilters): Record<string, string> {
     set('verified', filters.verified);
     set('deals', filters.deals);
     set('rating', filters.rating);
-    if (filters.sort !== 'newest') set('sort', filters.sort);
+    if (filters.sort !== 'recommended') set('sort', filters.sort);
 
     for (const [key, values] of Object.entries(filters.details)) {
         set(key, values.join(','));

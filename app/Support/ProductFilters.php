@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\DB;
 class ProductFilters
 {
     /** @var list<string> */
-    public const SORTS = ['newest', 'price-asc', 'price-desc', 'discount'];
+    /** 'recommended' is the marketplace ranking; the others are the shopper's own choice. */
+    public const SORTS = ['recommended', 'newest', 'price-asc', 'price-desc', 'discount'];
 
     /**
      * @param  array<string, list<string>>  $details  Detail name => chosen values.
@@ -79,7 +80,7 @@ class ProductFilters
             verified: $request->boolean('verified'),
             deals: $request->boolean('deals'),
             rating: in_array($rating, [3, 4], true) ? $rating : 0,
-            sort: in_array($text('sort'), self::SORTS, true) ? $text('sort') : 'newest',
+            sort: in_array($text('sort'), self::SORTS, true) ? $text('sort') : 'recommended',
             details: $details,
             colors: $category === '' ? [] : $list('color'),
             sizes: $category === '' ? [] : $list('size'),
@@ -94,12 +95,12 @@ class ProductFilters
     }
 
     /**
-     * Narrows a product query to these filters.
+     * Narrows a product query to these filters, without ordering it.
      *
      * @param  Builder<Product>  $query
      * @return Builder<Product>
      */
-    public function apply(Builder $query): Builder
+    public function scope(Builder $query): Builder
     {
         $this->applyScope($query);
 
@@ -122,6 +123,20 @@ class ProductFilters
                 "(select avg(rating) from product_reviews where product_reviews.product_id = products.id and product_reviews.status = 'published') >= ?",
                 [$this->rating],
             ));
+
+        return $query;
+    }
+
+    /**
+     * Narrows a product query to these filters and orders it. For lists of
+     * products themselves; the marketplace lists use scope() with Offers.
+     *
+     * @param  Builder<Product>  $query
+     * @return Builder<Product>
+     */
+    public function apply(Builder $query): Builder
+    {
+        $this->scope($query);
 
         match ($this->sort) {
             'price-asc' => $query->orderBy('products.price'),

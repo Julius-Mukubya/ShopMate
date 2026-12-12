@@ -60,6 +60,16 @@ export function listingRestriction(
     if (!product || product.is_resellable === false) {
         return 'This product is no longer available to list.';
     }
+    if (listing?.status === 'awaiting_approval') {
+        return 'Waiting for the supplier to approve you for this product.';
+    }
+    const holds =
+        listing !== undefined &&
+        ['active', 'paused', 'awaiting_approval'].includes(listing.status);
+    if (!holds && product.positionsOpen === 0) {
+        return 'This product has reached its maximum number of brokers.';
+    }
+    if (product.earningModel === 'commission') return null;
     if (product.pricingModel === 'commission') {
         return 'Legacy commission terms. The supplier must approve markup terms.';
     }
@@ -111,7 +121,8 @@ export function listingStatusAction(
         listing.status === 'paused' &&
         product &&
         !listingRestriction(product, listing) &&
-        calculateBrokerPrice(product, listing.markupPercent)
+        (product.earningModel === 'commission' ||
+            calculateBrokerPrice(product, listing.markupPercent))
     )
         return 'active';
     return null;

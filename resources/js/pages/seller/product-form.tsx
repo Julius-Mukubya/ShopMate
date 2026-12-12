@@ -39,6 +39,7 @@ type Props = {
     details: Record<string, DetailDefinition>;
     limits: { maxImages: number; maxMegabytes: number };
     shopDeliveryPolicy: string | null;
+    brokerLimits: { default: number; maximum: number; markupCap: number };
     measuredCategories: string[];
     product: null | {
         id: number;
@@ -52,6 +53,10 @@ type Props = {
         stockQuantity: number | null;
         minOrderQuantity: number;
         isResellable: boolean;
+        brokerEarningModel: 'markup' | 'commission';
+        brokerEarningPercent: number | null;
+        maxBrokers: number | null;
+        brokerRequiresApproval: boolean;
         sku: string | null;
         weightKg: string | null;
         lengthCm: string | null;
@@ -194,6 +199,7 @@ export default function ProductForm({
     details,
     limits,
     shopDeliveryPolicy,
+    brokerLimits,
     measuredCategories,
     product,
 }: Props) {
@@ -208,6 +214,10 @@ export default function ProductForm({
         stock_quantity: String(product?.stockQuantity ?? ''),
         min_order_quantity: String(product?.minOrderQuantity ?? 1),
         is_resellable: product?.isResellable ?? true,
+        broker_earning_model: product?.brokerEarningModel ?? 'markup',
+        broker_earning_percent: String(product?.brokerEarningPercent ?? ''),
+        max_brokers: String(product?.maxBrokers ?? ''),
+        broker_requires_approval: product?.brokerRequiresApproval ?? false,
         sku: product?.sku ?? '',
         weight_kg: String(product?.weightKg ?? ''),
         length_cm: String(product?.lengthCm ?? ''),
@@ -372,6 +382,7 @@ export default function ProductForm({
                 }),
             ),
             is_resellable: data.is_resellable ? 1 : 0,
+            broker_requires_approval: data.broker_requires_approval ? 1 : 0,
             ...(addAnother ? { add_another: 1 } : {}),
             ...(product ? { _method: 'patch' } : {}),
         }));
@@ -973,11 +984,111 @@ export default function ProductForm({
                             Allow my approved brokers to resell this product
                         </label>
                         <p className="text-xs text-muted-ink">
-                            Brokers share your stock and you are always paid
-                            your own price. A broker needs your approval, and
-                            how much they may add is set for each partnership,
-                            under Brokers.
+                            Brokers share your stock. They never get a copy of
+                            the product, and you can only be paid after the Aire
+                            fee and the broker's earning below.
                         </p>
+                        {form.data.is_resellable && (
+                            <div className="border-border-soft grid gap-3 rounded-xl border p-3 sm:grid-cols-2">
+                                <Field
+                                    label="How brokers earn"
+                                    error={form.errors.broker_earning_model}
+                                    hint={
+                                        form.data.broker_earning_model ===
+                                        'commission'
+                                            ? 'Brokers sell at your price. Their commission comes out of your amount.'
+                                            : 'Brokers add a markup to your price. You keep your price.'
+                                    }
+                                >
+                                    <select
+                                        value={form.data.broker_earning_model}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'broker_earning_model',
+                                                event.target.value as
+                                                    | 'markup'
+                                                    | 'commission',
+                                            )
+                                        }
+                                        className="border-border-soft h-11 w-full rounded-lg border bg-white px-3 text-sm"
+                                    >
+                                        <option value="markup">
+                                            Markup on my price
+                                        </option>
+                                        <option value="commission">
+                                            Commission from my price
+                                        </option>
+                                    </select>
+                                </Field>
+                                <Field
+                                    label={
+                                        form.data.broker_earning_model ===
+                                        'commission'
+                                            ? 'Commission (%)'
+                                            : 'Most a broker may add (%)'
+                                    }
+                                    error={form.errors.broker_earning_percent}
+                                    hint={
+                                        form.data.broker_earning_model ===
+                                        'commission'
+                                            ? 'Required. Paid to the broker for each sale.'
+                                            : `Optional. Never above ${brokerLimits.markupCap}%, the platform limit.`
+                                    }
+                                >
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        max={100}
+                                        step="0.01"
+                                        inputMode="decimal"
+                                        value={form.data.broker_earning_percent}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'broker_earning_percent',
+                                                event.target.value,
+                                            )
+                                        }
+                                        className="border-border-soft h-11 w-full rounded-lg border bg-white px-3 text-sm"
+                                    />
+                                </Field>
+                                <Field
+                                    label="Most brokers for this product"
+                                    error={form.errors.max_brokers}
+                                    hint={`Leave empty for the usual ${brokerLimits.default}. Up to ${brokerLimits.maximum}.`}
+                                >
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={brokerLimits.maximum}
+                                        inputMode="numeric"
+                                        value={form.data.max_brokers}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'max_brokers',
+                                                event.target.value,
+                                            )
+                                        }
+                                        className="border-border-soft h-11 w-full rounded-lg border bg-white px-3 text-sm"
+                                    />
+                                </Field>
+                                <label className="flex min-h-11 items-center gap-3 self-end text-sm">
+                                    <input
+                                        type="checkbox"
+                                        checked={
+                                            form.data.broker_requires_approval
+                                        }
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'broker_requires_approval',
+                                                event.target.checked,
+                                            )
+                                        }
+                                        className="h-5 w-5"
+                                    />
+                                    I approve each broker for this product
+                                </label>
+                            </div>
+                        )}
                     </div>
                 </Section>
 
@@ -1000,6 +1111,9 @@ export default function ProductForm({
                                     'min_order_quantity',
                                     'sku',
                                     'delivery_note',
+                                    'broker_earning_model',
+                                    'broker_earning_percent',
+                                    'max_brokers',
                                     'images',
                                     'weight_kg',
                                     'length_cm',

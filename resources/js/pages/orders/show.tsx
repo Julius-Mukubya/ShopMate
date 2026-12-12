@@ -16,6 +16,9 @@ type Props = {
         unitPrice: number;
         total: number;
         shop: string | null;
+        trader: string;
+        fulfilledBy: string;
+        confirmation: string | null;
         status: string;
         statusLabel: string;
         paymentStatus: string;
@@ -118,6 +121,11 @@ export default function OrderShow({
                     </Link>
 
                     <Box title={`Order ${order.number}`}>
+                        {order.confirmation && (
+                            <p className="mb-4 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-900">
+                                {order.confirmation}
+                            </p>
+                        )}
                         <dl className="grid gap-3 text-sm sm:grid-cols-2">
                             <div>
                                 <dt className="text-gray-500">Product</dt>
@@ -130,8 +138,12 @@ export default function OrderShow({
                                 </dd>
                             </div>
                             <div>
-                                <dt className="text-gray-500">Shop</dt>
-                                <dd>{order.shop ?? '—'}</dd>
+                                <dt className="text-gray-500">Bought from</dt>
+                                <dd>{order.trader}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-gray-500">Delivered by</dt>
+                                <dd>{order.fulfilledBy}</dd>
                             </div>
                             <div>
                                 <dt className="text-gray-500">Price each</dt>

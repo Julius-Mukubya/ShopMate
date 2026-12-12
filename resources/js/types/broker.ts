@@ -51,6 +51,15 @@ export type AvailableProduct = Readonly<{
     pricingModel: BrokerPricingModel | null;
     commissionRate: Decimal;
     maxMarkupPercent: Decimal | null;
+    earningModel: 'markup' | 'commission';
+    /** The commission, or the most a broker may add. */
+    earningPercent: number | null;
+    earningPerUnit: number | null;
+    maxEarningPerUnit: number | null;
+    positionsLimit: number;
+    positionsOpen: number;
+    requiresApproval: boolean;
+    myListingStatus: string | null;
 }>;
 
 export type BrokerListingItem = Readonly<{
@@ -62,7 +71,10 @@ export type BrokerListingItem = Readonly<{
     markupPercent: Decimal;
     listingPrice: Decimal;
     image?: string | null;
-    status: 'active' | 'paused' | 'suspended';
+    earningModel: 'markup' | 'commission';
+    commissionPercent: Decimal | null;
+    needsAcceptance: boolean;
+    status: 'active' | 'paused' | 'suspended' | 'awaiting_approval' | 'ended';
 }>;
 
 export type BrokerOrderItem = Readonly<{

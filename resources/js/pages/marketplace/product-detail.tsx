@@ -52,6 +52,8 @@ type Props = {
     isWishlisted: boolean;
     /** The broker offer a shared link asked for, if it can still be bought. */
     selectedListingId: number | null;
+    /** The shop in the link can no longer sell it. Nothing is bought from another shop here. */
+    listingUnavailable: boolean;
     product: ProductDetail;
     related: ProductCardData[];
 };
@@ -88,14 +90,15 @@ function ProductDetailView({
     product,
     isWishlisted,
     selectedListingId,
+    listingUnavailable,
     related,
 }: Props) {
     // For "Recently viewed" on the homepage; stays on this device.
     useEffect(() => rememberViewed(product.id), [product.id]);
     const { cartCount, user } = useAccount();
-    // Who to buy from: the supplier, or a broker's offer. A shared link opens
-    // on the broker it came from; the choice goes with the item to the cart.
-    const [offerId, setOfferId] = useState<number | null>(selectedListingId);
+    // The page belongs to one trader: the shop in the link, or the supplier.
+    // That choice goes with the item to the cart and on to the order.
+    const offerId = selectedListingId;
     const offers = product.options[0]?.offers ?? [];
     const sizes = product.options.map((option) => {
         const offer =
@@ -146,7 +149,8 @@ function ProductDetailView({
         ) ?? offers[0];
     const byBroker = trader?.sellerType === 'broker';
     const traderHref = trader?.shopHref ?? `/suppliers/${product.sellerId}`;
-    const soldOut = !product.inStock || selected.available === 0;
+    const soldOut =
+        listingUnavailable || !product.inStock || selected.available === 0;
     const limit = selected.available ?? 99;
     const rating = product.rating;
     const reviewCount = product.reviewCount;
@@ -349,7 +353,11 @@ function ProductDetailView({
                                 )}
                             >
                                 <Check className="size-3.5" />
-                                {soldOut ? 'Out of stock' : 'In stock'}
+                                {listingUnavailable
+                                    ? 'Not available'
+                                    : soldOut
+                                      ? 'Out of stock'
+                                      : 'In stock'}
                             </span>
                         </div>
 
@@ -381,64 +389,21 @@ function ProductDetailView({
                             </p>
                         </div>
 
-                        {offers.length > 1 && (
-                            <fieldset className="mt-5">
-                                <legend className="text-sm text-gray-600">
-                                    Buy from
-                                </legend>
-                                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                                    {offers.map((offer) => {
-                                        const price =
-                                            product.options[
-                                                sizeIndex
-                                            ]?.offers.find(
-                                                (item) =>
-                                                    item.brokerListingId ===
-                                                    offer.brokerListingId,
-                                            )?.price ?? offer.price;
-                                        const chosen =
-                                            offer.brokerListingId ===
-                                            selected.brokerListingId;
-
-                                        return (
-                                            <Button
-                                                key={
-                                                    offer.brokerListingId ??
-                                                    'supplier'
-                                                }
-                                                type="button"
-                                                variant="outline"
-                                                aria-pressed={chosen}
-                                                onClick={() =>
-                                                    setOfferId(
-                                                        offer.brokerListingId,
-                                                    )
-                                                }
-                                                className={cn(
-                                                    'h-auto min-h-12 justify-between gap-3 rounded-xl border-gray-200 bg-white px-4 py-2 text-left shadow-none',
-                                                    chosen &&
-                                                        'border-primary bg-blue-50 text-primary ring-1 ring-primary hover:bg-blue-50 hover:text-primary',
-                                                )}
-                                            >
-                                                <span className="min-w-0">
-                                                    <span className="block truncate font-semibold">
-                                                        {offer.seller}
-                                                    </span>
-                                                    <span className="block text-xs font-normal text-gray-500">
-                                                        {offer.sellerType ===
-                                                        'broker'
-                                                            ? 'Broker'
-                                                            : 'Supplier'}
-                                                    </span>
-                                                </span>
-                                                <span className="font-bold">
-                                                    {money(price)}
-                                                </span>
-                                            </Button>
-                                        );
-                                    })}
-                                </div>
-                            </fieldset>
+                        {listingUnavailable && (
+                            <p
+                                role="alert"
+                                className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+                            >
+                                This shop is no longer selling this product. You
+                                can look for it from other shops in the
+                                marketplace.{' '}
+                                <Link
+                                    href={`/products?search=${encodeURIComponent(product.name)}`}
+                                    className="font-semibold underline"
+                                >
+                                    Find this product
+                                </Link>
+                            </p>
                         )}
 
                         {choices.length > 1 && (
@@ -928,7 +893,11 @@ function ProductDetailView({
                     onClick={() => addToCart()}
                 >
                     <ShoppingCart className="size-4" />
-                    {soldOut ? 'Out of stock' : 'Add to cart'}
+                    {listingUnavailable
+                        ? 'Not available'
+                        : soldOut
+                          ? 'Out of stock'
+                          : 'Add to cart'}
                 </Button>
             </div>
 

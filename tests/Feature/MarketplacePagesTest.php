@@ -109,15 +109,16 @@ class MarketplacePagesTest extends TestCase
         $this->get(route('catalog.index'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('marketplace/products')
-                // One card for the product: the supplier's or the broker's offer.
-                ->has('products.data', 1)
-                ->where('products.data.0.name', 'Live Shea Butter'));
+                // One product, two traders: each has its own card.
+                ->has('products.data', 2)
+                ->where('products.data.0.name', 'Live Shea Butter')
+                ->where('products.total', 2));
 
         $this->get(route('catalog.product.show', $product->id))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('marketplace/product-detail')
                 ->where('product.name', 'Live Shea Butter')
-                ->has('product.options.0.offers', 2));
+                ->has('product.options.0.offers', 1));
 
         $this->get(route('suppliers.index'))
             ->assertInertia(fn (Assert $page) => $page

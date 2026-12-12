@@ -2,27 +2,21 @@
 
 namespace App\Support\Marketplace;
 
-use Illuminate\Support\Collection;
+use Illuminate\Database\Query\Builder;
 
 /**
- * PROVISIONAL, awaiting a decision on marketplace policy. It uses no signal
- * and no weight: every offer of a product, the supplier's included, takes the
- * first place in turn, moving on each day. It only exists so that no trader
- * has a permanent advantage until a real ranking is approved.
+ * PROVISIONAL, awaiting a decision on marketplace policy. It uses no signal and
+ * no weight: every listing, a supplier's or a broker's, is placed by a shuffle
+ * that changes each day. No trader has a standing advantage, and listings of
+ * one product land in different places instead of in a row. It is only here so
+ * the marketplace works until a real ranking is approved.
  */
 class RotatingOfferRanking implements OfferRanking
 {
-    public function order(Collection $offers, int $productId): Collection
+    public function apply(Builder $listings): void
     {
-        $offers = $offers->values();
-        $count = $offers->count();
+        $day = intdiv(now()->getTimestamp(), 86400);
 
-        if ($count < 2) {
-            return $offers;
-        }
-
-        $start = (intdiv(now()->getTimestamp(), 86400) + $productId) % $count;
-
-        return $offers->slice($start)->concat($offers->slice(0, $start))->values();
+        $listings->orderByRaw('((seed + ?) * 2654435761) % 1000003', [$day * 7919])->orderBy('seed');
     }
 }

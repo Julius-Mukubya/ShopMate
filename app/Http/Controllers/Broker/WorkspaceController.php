@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Broker;
 
 use App\Enums\BrokerApplicationStatus;
+use App\Enums\BrokerListingStatus;
 use App\Http\Controllers\Controller;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
@@ -12,6 +13,7 @@ use App\Models\Product;
 use App\Models\SellerProfile;
 use App\Models\SourcingRequest;
 use App\Models\User;
+use App\Services\BrokerListingService;
 use App\Services\BrokerPricingService;
 use App\Support\Catalog;
 use App\Support\SalesTrend;
@@ -22,7 +24,10 @@ use Inertia\Response;
 
 class WorkspaceController extends Controller
 {
-    public function __construct(private readonly BrokerPricingService $pricingService) {}
+    public function __construct(
+        private readonly BrokerPricingService $pricingService,
+        private readonly BrokerListingService $listingService,
+    ) {}
 
     public function dashboard(Request $request): Response
     {
@@ -69,6 +74,15 @@ class WorkspaceController extends Controller
             ->values()
             ->all();
 
+        // One grouped count for every product's broker positions, and this broker's own listings.
+        $positions = $approvedSellerIds === [] ? collect() : BrokerListing::query()
+            ->whereIn('seller_id', $approvedSellerIds)
+            ->whereIn('status', BrokerListingStatus::holdingPosition())
+            ->selectRaw('product_id, COUNT(*) as used')
+            ->groupBy('product_id')
+            ->pluck('used', 'product_id');
+        $mine = BrokerListing::query()->where('broker_id', $broker->id)->pluck('status', 'product_id');
+
         $availableProducts = $approvedSellerIds === []
             ? []
             : Product::query()
@@ -78,11 +92,23 @@ class WorkspaceController extends Controller
                 ->where('is_resellable', true)
                 ->latest()
                 ->get()
-                ->map(function (Product $product) use ($applicationBySellerId): array {
+                ->map(function (Product $product) use ($applicationBySellerId, $positions, $mine): array {
                     /** @var BrokerApplication|null $app */
                     $app = $applicationBySellerId->get($product->seller_id);
 
+                    $terms = $this->listingService->preview($product, $app);
+                    $limit = $this->listingService->limitFor($product);
+                    $used = (int) ($positions[$product->id] ?? 0);
+
                     return [
+                        'earningModel' => $terms['model'],
+                        'earningPercent' => $terms['percent'],
+                        'earningPerUnit' => $terms['earningPerUnit'],
+                        'maxEarningPerUnit' => $terms['maxEarningPerUnit'],
+                        'positionsLimit' => $limit,
+                        'positionsOpen' => max(0, $limit - $used),
+                        'requiresApproval' => $product->broker_requires_approval,
+                        'myListingStatus' => ($mine[$product->id] ?? null) instanceof BrokerListingStatus ? $mine[$product->id]->value : ($mine[$product->id] ?? null),
                         'id' => $product->id,
                         'sellerId' => $product->seller_id,
                         'sellerName' => $product->seller->name,
@@ -92,7 +118,7 @@ class WorkspaceController extends Controller
                         'pricingModel' => $app?->pricing_model->value ?? 'commission',
                         'commissionRate' => $app->commission_rate ?? '0.00',
                         'maxMarkupPercent' => $app !== null
-                            ? number_format($this->pricingService->effectiveMaxMarkup($app), 2, '.', '')
+                            ? number_format($this->pricingService->effectiveMaxMarkup($app, $product), 2, '.', '')
                             : '0.00',
                     ];
                 })
@@ -100,7 +126,7 @@ class WorkspaceController extends Controller
                 ->all();
 
         $listings = BrokerListing::query()
-            ->with(['product:id,name,price,status', 'seller:id,name,role,can_sell,suspended_at'])
+            ->with(['product:id,name,price,status,broker_earning_model,broker_earning_percent', 'application', 'seller:id,name,role,can_sell,suspended_at'])
             ->where('broker_id', $broker->id)
             ->latest()
             ->get()
@@ -112,6 +138,11 @@ class WorkspaceController extends Controller
                 'basePrice' => $listing->product->price,
                 'markupPercent' => $listing->markup_percent,
                 'listingPrice' => $listing->listing_price,
+                'earningModel' => $listing->earning_model,
+                'commissionPercent' => $listing->commission_percent,
+                // The supplier changed the earning terms: accept them to keep selling.
+                'needsAcceptance' => in_array($listing->status, BrokerListingStatus::holdingPosition(), true)
+                    && $this->pricingService->termsNeedAcceptance($listing, $listing->product),
                 'status' => $listing->status->value,
             ])
             ->values()

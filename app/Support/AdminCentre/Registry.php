@@ -10,6 +10,7 @@ use App\Support\AdminCentre\Sections\AnnouncementsSection;
 use App\Support\AdminCentre\Sections\ApprovalsSection;
 use App\Support\AdminCentre\Sections\AuditSection;
 use App\Support\AdminCentre\Sections\BannersSection;
+use App\Support\AdminCentre\Sections\BrokerListingsSection;
 use App\Support\AdminCentre\Sections\BrokersSection;
 use App\Support\AdminCentre\Sections\CampaignsSection;
 use App\Support\AdminCentre\Sections\CategoriesSection;
@@ -60,6 +61,7 @@ final class Registry
             'users' => fn () => new UsersSection,
             'suppliers' => fn () => new SuppliersSection,
             'brokers' => fn () => new BrokersSection,
+            'broker-listings' => fn () => new BrokerListingsSection,
             'shops' => fn () => new ShopsSection,
             'verification' => fn () => new VerificationSection,
             'products' => fn () => new ProductsSection,

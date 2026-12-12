@@ -36,6 +36,7 @@ use App\Http\Controllers\ProductReviewController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SearchSuggestionsController;
 use App\Http\Controllers\Seller\BrokerApplicationController as SellerBrokerApplicationController;
+use App\Http\Controllers\Seller\BrokerListingController as SellerBrokerListingController;
 use App\Http\Controllers\Seller\BrokerSettingsController as SellerBrokerSettingsController;
 use App\Http\Controllers\Seller\CampaignController as SellerCampaignController;
 use App\Http\Controllers\Seller\CentreController as SellerCentreController;
@@ -134,6 +135,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('brokers/{application}/approve', [SellerBrokerApplicationController::class, 'approve'])->name('brokers.approve');
         Route::post('brokers/{application}/reject', [SellerBrokerApplicationController::class, 'reject'])->name('brokers.reject');
         Route::post('brokers/{application}/revoke', [SellerBrokerApplicationController::class, 'revoke'])->name('brokers.revoke');
+        Route::post('broker-listings/{listing}/approve', [SellerBrokerListingController::class, 'approve'])->name('broker-listings.approve');
+        Route::post('broker-listings/{listing}/decline', [SellerBrokerListingController::class, 'decline'])->name('broker-listings.decline');
+        Route::post('broker-listings/{listing}/end', [SellerBrokerListingController::class, 'end'])->name('broker-listings.end');
         Route::patch('orders/{order}', [SellerOrderController::class, 'update'])->name('orders.update');
         Route::post('returns/{return}/decide', [SellerOrderController::class, 'decideReturn'])->whereNumber('return')->name('returns.decide');
         Route::prefix('centre')->name('centre.')->group(function () {

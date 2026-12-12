@@ -48,6 +48,7 @@ export type SectionId =
     | 'users'
     | 'suppliers'
     | 'brokers'
+    | 'broker-listings'
     | 'shops'
     | 'verification'
     | 'products'
@@ -173,6 +174,13 @@ export const navGroups: NavGroup[] = [
                 icon: Handshake,
                 description:
                     'Brokers, their supplier partnerships and delegated access.',
+            },
+            {
+                id: 'broker-listings',
+                label: 'Broker Listings',
+                icon: Handshake,
+                description:
+                    'Which brokers sell which product, on what terms, and which products are full.',
             },
             {
                 id: 'shops',

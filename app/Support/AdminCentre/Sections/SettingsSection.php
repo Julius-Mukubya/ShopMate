@@ -35,6 +35,10 @@ class SettingsSection extends Section
                 'help' => 'Charged on each sale. Applies to new orders only; recorded orders keep the rate they were sold at.', 'default' => config('marketplace.platform_fee_percent')],
             'broker_markup_cap' => ['label' => 'Highest broker markup (%)', 'group' => 'fees', 'type' => 'number', 'rules' => ['required', 'numeric', 'min:0', 'max:100'],
                 'help' => 'Brokers cannot add more than this to a supplier’s price.', 'default' => config('marketplace.broker_markup_cap')],
+            'broker_default_per_product' => ['label' => 'Brokers per product: usual number', 'group' => 'general', 'type' => 'number', 'rules' => ['required', 'integer', 'min:1', 'max:100'],
+                'help' => 'How many brokers may sell one product unless its supplier chose fewer. Existing brokers are never removed when this changes; a product above the number only stops taking new brokers.', 'default' => config('marketplace.broker_default_per_product')],
+            'broker_platform_max_per_product' => ['label' => 'Brokers per product: highest a supplier may allow', 'group' => 'general', 'type' => 'number', 'rules' => ['required', 'integer', 'min:1', 'max:100'],
+                'help' => 'No supplier may allow more brokers than this on one product.', 'default' => config('marketplace.broker_platform_max_per_product')],
             'settlement_release_days' => ['label' => 'Days after delivery before a settlement may be released', 'group' => 'money', 'type' => 'number', 'rules' => ['nullable', 'integer', 'min:0', 'max:365'],
                 'help' => 'Leave empty until agreed. While empty, finance cannot release settlements.', 'default' => config('marketplace.settlement_release_days')],
             'payouts_enabled' => ['label' => 'Allow payout requests', 'group' => 'money', 'type' => 'yesno', 'rules' => ['required', 'in:yes,no'],
@@ -184,6 +188,14 @@ class SettingsSection extends Section
 
         if ($definition['type'] === 'yesno') {
             $value = $value === 'yes' ? '1' : '0';
+        }
+
+        if ($record->key === 'broker_default_per_product' && (int) $value > (int) self::current('broker_platform_max_per_product')) {
+            throw ValidationException::withMessages(['value' => 'The usual number cannot be above the highest a supplier may allow.']);
+        }
+
+        if ($record->key === 'broker_platform_max_per_product' && (int) $value < (int) self::current('broker_default_per_product')) {
+            throw ValidationException::withMessages(['value' => 'The highest allowed cannot be below the usual number.']);
         }
 
         $reason = self::reason($input);

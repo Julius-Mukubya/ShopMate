@@ -18,6 +18,8 @@ type CustomerOrder = {
     image: string | null;
     sellerName: string;
     brokerName: string | null;
+    traderName: string;
+    confirmation: string | null;
     quantity: number;
     grossAmount: string;
     currency: string;
@@ -289,9 +291,8 @@ export default function OrdersIndexPage({ orders }: Props) {
                                         </p>
                                     </div>
                                     <p className="text-xs text-gray-600">
-                                        {order.brokerName
-                                            ? `Sold via ${order.brokerName} (by ${order.sellerName})`
-                                            : `Sold by ${order.sellerName}`}
+                                        {order.confirmation ??
+                                            `Bought from ${order.traderName}. Delivery by ${order.sellerName}.`}
                                     </p>
                                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2.5 text-xs">
                                         <div className="flex items-center gap-2">
@@ -352,9 +353,10 @@ export default function OrdersIndexPage({ orders }: Props) {
                                                 </div>
                                             </td>
                                             <td className="px-4 py-3 text-xs text-gray-600">
-                                                {order.brokerName
-                                                    ? `${order.brokerName} (via ${order.sellerName})`
-                                                    : order.sellerName}
+                                                {order.traderName ===
+                                                order.sellerName
+                                                    ? order.sellerName
+                                                    : `${order.traderName} · delivered by ${order.sellerName}`}
                                             </td>
                                             <td className="px-4 py-3 font-semibold">
                                                 {order.currency}{' '}

@@ -36,6 +36,7 @@ export type CatalogProps = {
 };
 
 const sorts = [
+    { value: 'recommended', label: 'Recommended' },
     { value: 'newest', label: 'Newest first' },
     { value: 'price-asc', label: 'Price: low to high' },
     { value: 'price-desc', label: 'Price: high to low' },

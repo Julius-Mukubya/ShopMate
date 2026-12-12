@@ -235,12 +235,42 @@ export default function FindProducts({
                                             </div>
                                             <div>
                                                 <dt className="text-slate-600">
-                                                    Highest markup
+                                                    {product.earningModel ===
+                                                    'commission'
+                                                        ? 'Commission'
+                                                        : 'Highest markup'}
                                                 </dt>
                                                 <dd className="font-semibold">
-                                                    {limit === null
-                                                        ? '—'
-                                                        : `${limit}%`}
+                                                    {product.earningModel ===
+                                                    'commission'
+                                                        ? `${product.earningPercent ?? '—'}%`
+                                                        : limit === null
+                                                          ? '—'
+                                                          : `${limit}%`}
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt className="text-slate-600">
+                                                    {product.earningModel ===
+                                                    'commission'
+                                                        ? 'You earn per unit'
+                                                        : 'Up to, per unit'}
+                                                </dt>
+                                                <dd className="font-semibold text-sky-900">
+                                                    {money(
+                                                        product.earningPerUnit ??
+                                                            product.maxEarningPerUnit,
+                                                    )}
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt className="text-slate-600">
+                                                    Broker places
+                                                </dt>
+                                                <dd className="font-semibold">
+                                                    {product.positionsOpen === 0
+                                                        ? 'Full'
+                                                        : `${product.positionsOpen} of ${product.positionsLimit} open`}
                                                 </dd>
                                             </div>
                                         </dl>
@@ -253,6 +283,11 @@ export default function FindProducts({
                                             {listing && (
                                                 <Badge tone="green">
                                                     In My Products
+                                                </Badge>
+                                            )}
+                                            {product.requiresApproval && (
+                                                <Badge tone="grey">
+                                                    Supplier approves
                                                 </Badge>
                                             )}
                                         </div>

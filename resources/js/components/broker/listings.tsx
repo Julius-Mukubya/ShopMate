@@ -60,7 +60,7 @@ function markupFromPrice(
     return base > 0 ? Math.round((extra * 10_000) / base) / 100 : null;
 }
 
-export function SellingPriceDialog({
+function MarkupPriceDialog({
     product,
     listing,
     draft,
@@ -322,6 +322,113 @@ export function SellingPriceDialog({
     );
 }
 
+/** Commission products have no price to set: the supplier's price and the commission are fixed. */
+function CommissionDialog({
+    product,
+    listing,
+    onClose,
+    onSaved,
+}: {
+    product: AvailableProduct;
+    listing?: BrokerListingItem;
+    onClose: () => void;
+    onSaved: () => void;
+}) {
+    const form = useForm({ product_id: product.id });
+    const restriction = listingRestriction(product, listing);
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        if (restriction || form.processing) return;
+        form.post('/broker/listings', {
+            preserveScroll: true,
+            onSuccess: onSaved,
+        });
+    }
+
+    return (
+        <Dialog
+            open
+            onOpenChange={(open) => {
+                if (!open && !form.processing) onClose();
+            }}
+        >
+            <DialogContent className="max-h-[90dvh] overflow-y-auto">
+                <DialogHeader>
+                    <DialogTitle>Sell on commission</DialogTitle>
+                    <DialogDescription>
+                        {product.name} · Fulfilled by {product.sellerName}
+                    </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={submit} className="space-y-4">
+                    <dl className="space-y-2 rounded-xl bg-sky-50 p-3 text-sm text-sky-950">
+                        <div className="flex justify-between gap-2">
+                            <dt>Selling price (set by the supplier)</dt>
+                            <dd className="font-bold">
+                                {money(product.basePrice)}
+                            </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                            <dt>Your commission</dt>
+                            <dd className="font-bold">
+                                {product.earningPercent ?? 0}%
+                            </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                            <dt>Estimated earning per unit</dt>
+                            <dd className="font-bold">
+                                {money(product.earningPerUnit)}
+                            </dd>
+                        </div>
+                    </dl>
+                    <p className="text-xs text-slate-600">
+                        Customers pay the supplier's price. Your commission
+                        comes out of the supplier's amount, before applicable
+                        deductions.{' '}
+                        {product.requiresApproval
+                            ? 'The supplier approves each broker for this product.'
+                            : ''}{' '}
+                        {product.positionsOpen} of {product.positionsLimit}{' '}
+                        broker positions open.
+                    </p>
+                    {restriction && (
+                        <p className="text-sm text-red-700">{restriction}</p>
+                    )}
+                    <Errors errors={form.errors} />
+                    <DialogFooter>
+                        <Button
+                            type="submit"
+                            className="min-h-11"
+                            disabled={form.processing || Boolean(restriction)}
+                        >
+                            {form.processing
+                                ? 'Saving…'
+                                : product.requiresApproval
+                                  ? 'Ask to sell this product'
+                                  : 'Add to my shop'}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+export function SellingPriceDialog(
+    props: Parameters<typeof MarkupPriceDialog>[0],
+) {
+    return props.product.earningModel === 'commission' ? (
+        <CommissionDialog
+            product={props.product}
+            listing={props.listing}
+            onClose={props.onClose}
+            onSaved={props.onSaved}
+        />
+    ) : (
+        <MarkupPriceDialog {...props} />
+    );
+}
+
 const productFilters = [
     'All Products',
     'Products From Suppliers',
@@ -492,15 +599,23 @@ export function MyProducts({
                     </div>
                     <div className="col-span-2">
                         <dt className="text-slate-600">
-                            Estimated gross per unit
+                            {listing.earningModel === 'commission'
+                                ? `Commission (${listing.commissionPercent}%) per unit`
+                                : 'Estimated gross per unit'}
                         </dt>
                         <dd className="font-semibold text-sky-900">
-                            {money(
-                                priceDifference(
-                                    listing.listingPrice,
-                                    listing.basePrice,
-                                ),
-                            )}
+                            {listing.earningModel === 'commission'
+                                ? money(
+                                      (Number(listing.basePrice) *
+                                          Number(listing.commissionPercent)) /
+                                          100,
+                                  )
+                                : money(
+                                      priceDifference(
+                                          listing.listingPrice,
+                                          listing.basePrice,
+                                      ),
+                                  )}
                         </dd>
                     </div>
                 </dl>
@@ -521,14 +636,68 @@ export function MyProducts({
                 {restriction && (
                     <p className="text-sm text-slate-600">{restriction}</p>
                 )}
-                <div className="mt-auto">
-                    <Button
-                        className="min-h-11"
-                        disabled={Boolean(restriction)}
-                        onClick={() => product && onPrice(product, listing)}
+                {listing.needsAcceptance && (
+                    <div
+                        role="alert"
+                        className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
                     >
-                        Edit selling price
-                    </Button>
+                        The supplier changed how you earn on this product. It is
+                        not on sale until you accept the new terms.
+                        {product?.earningModel === 'commission' ? (
+                            <Button
+                                className="mt-2 min-h-11"
+                                disabled={form.processing}
+                                onClick={() =>
+                                    form.post(
+                                        `/broker/listings/${listing.id}/accept`,
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                Accept new terms
+                            </Button>
+                        ) : (
+                            ' Set a selling price within the new limit below.'
+                        )}
+                    </div>
+                )}
+                <div className="mt-auto">
+                    <div className="flex flex-wrap gap-2">
+                        {product?.earningModel !== 'commission' && (
+                            <Button
+                                className="min-h-11"
+                                disabled={Boolean(restriction)}
+                                onClick={() =>
+                                    product && onPrice(product, listing)
+                                }
+                            >
+                                Edit selling price
+                            </Button>
+                        )}
+                        {['active', 'paused', 'awaiting_approval'].includes(
+                            listing.status,
+                        ) && (
+                            <Button
+                                variant="outline"
+                                className="min-h-11"
+                                disabled={form.processing}
+                                onClick={() => {
+                                    if (
+                                        window.confirm(
+                                            'Stop selling this product for good? Another broker can take your place.',
+                                        )
+                                    ) {
+                                        form.post(
+                                            `/broker/listings/${listing.id}/end`,
+                                            { preserveScroll: true },
+                                        );
+                                    }
+                                }}
+                            >
+                                Stop selling
+                            </Button>
+                        )}
+                    </div>
                 </div>
             </li>
         );
