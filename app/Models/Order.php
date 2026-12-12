@@ -46,6 +46,11 @@ use Illuminate\Support\Carbon;
  * @property string $payment_method
  * @property Carbon|CarbonImmutable|null $cash_collected_at
  * @property int|null $cash_collected_by
+ * @property string|null $stock_return_status
+ * @property Carbon|CarbonImmutable|null $stock_restored_at
+ * @property int|null $stock_restored_by
+ * @property int $cash_reminder_count
+ * @property Carbon|CarbonImmutable|null $cash_reminded_at
  * @property int|null $product_variant_id
  * @property string|null $product_name
  * @property string|null $variant_label
@@ -95,6 +100,11 @@ use Illuminate\Support\Carbon;
     'payment_method',
     'cash_collected_at',
     'cash_collected_by',
+    'stock_return_status',
+    'stock_restored_at',
+    'stock_restored_by',
+    'cash_reminder_count',
+    'cash_reminded_at',
     'product_variant_id',
     'product_name',
     'variant_label',
@@ -223,6 +233,9 @@ class Order extends Model
             'payment_status' => PaymentStatus::class,
             'paid_at' => 'datetime',
             'cash_collected_at' => 'datetime',
+            'stock_restored_at' => 'datetime',
+            'cash_reminded_at' => 'datetime',
+            'cash_reminder_count' => 'integer',
             'snapshot_version' => 'integer',
             'base_unit_price' => 'decimal:2',
             'broker_markup_percent' => 'decimal:2',

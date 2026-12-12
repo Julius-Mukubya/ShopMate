@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\ReturnRequest;
 use App\Models\User;
 use App\Services\CashCollectionService;
+use App\Services\CodCancellationService;
 use App\Services\DeliveryService;
 use App\Services\DisputeService;
 use App\Services\InventoryService;
@@ -36,6 +37,34 @@ class OrderController extends Controller
         return $request->expectsJson()
             ? response()->json(['ok' => true])
             : back()->with('success', 'Cash recorded. Thank you.');
+    }
+
+    /** The shop cancels an unpaid cash on delivery order. Its stock goes back at once, or after the parcel is back if it was dispatched. */
+    public function cancel(Request $request, Order $order, CodCancellationService $cancellations): RedirectResponse|JsonResponse
+    {
+        $seller = $request->user();
+        abort_unless($seller instanceof User && $order->seller_id === $seller->id, 403);
+
+        $validated = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
+        $cancelled = $cancellations->cancel($order, $seller, $validated['reason'] ?? null);
+
+        $message = $cancelled->stock_return_status === CodCancellationService::AWAITING_RETURN
+            ? 'Order cancelled. Confirm the return when the parcel is back, and its stock will be put back.'
+            : 'Order cancelled and its stock put back.';
+
+        return $request->expectsJson() ? response()->json(['ok' => true, 'message' => $message]) : back()->with('success', $message);
+    }
+
+    /** The shop confirms a cancelled, dispatched parcel is physically back, and its stock is put back (once). */
+    public function returnConfirmed(Request $request, Order $order, CodCancellationService $cancellations): RedirectResponse|JsonResponse
+    {
+        $seller = $request->user();
+        abort_unless($seller instanceof User && $order->seller_id === $seller->id, 403);
+
+        $validated = $request->validate(['note' => ['nullable', 'string', 'max:500']]);
+        $cancellations->confirmReturn($order, $seller, $validated['note'] ?? null);
+
+        return $request->expectsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Return confirmed and stock put back.');
     }
 
     public function update(Request $request, Order $order, DeliveryService $deliveries): RedirectResponse

@@ -7,6 +7,7 @@ use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\Settlement;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,6 +23,32 @@ class LedgerService
     public const ACCOUNT_BROKER = 'broker';
 
     public const ACCOUNT_PLATFORM = 'platform';
+
+    /**
+     * Cash on delivery money is collected by the shop, not received by Aire. Until the commission collection
+     * and broker payment policies are approved, its entries are recorded but never count as money Aire holds,
+     * as available, or as payable.
+     */
+    public static function codSettlementsApproved(): bool
+    {
+        return (bool) config('marketplace.cod_settlements_approved', false);
+    }
+
+    /**
+     * Narrows ledger entries to the ones backed by money Aire has: everything except unapproved cash on delivery.
+     *
+     * @param  Builder<LedgerEntry>  $query
+     * @return Builder<LedgerEntry>
+     */
+    public static function heldByAire(Builder $query): Builder
+    {
+        if (self::codSettlementsApproved()) {
+            return $query;
+        }
+
+        return $query->where(fn (Builder $entry) => $entry->whereNull('order_id')
+            ->orWhereNotIn('order_id', Order::query()->select('id')->where('payment_method', Order::PAY_ON_DELIVERY)));
+    }
 
     /** Records a paid order's earnings and opens its settlement. Safe to call twice. */
     public function recordSale(Order $order): void
@@ -103,20 +130,31 @@ class LedgerService
     }
 
     /**
-     * Balances for one supplier or broker. "Available" counts only entries a
-     * released settlement has made available; "paid" is what payouts paid.
+     * Balances for one supplier or broker. "Earned" and "available" count only money Aire holds: online
+     * payments, and cash on delivery only once its policies are approved. "Paid" is what payouts paid.
+     * Cash on delivery is shown apart: "cash_collected" is cash this account's own orders took in
+     * (which the shop holds, not Aire) and "cod_on_hold" is what those orders will earn once the
+     * commission collection and broker payment policies are approved.
      *
-     * @return array{earned: string, available: string, paid: string, payable: string}
+     * @return array{earned: string, available: string, paid: string, payable: string, cash_collected: string, cod_on_hold: string}
      */
     public function balance(User $user): array
     {
         $entries = LedgerEntry::query()->where('user_id', $user->id)->whereIn('account_type', [self::ACCOUNT_SUPPLIER, self::ACCOUNT_BROKER]);
-        $earned = (float) (clone $entries)->sum('amount');
-        $available = (float) (clone $entries)->whereNotNull('available_at')->where('available_at', '<=', now())->sum('amount');
+        $counted = fn () => self::heldByAire(clone $entries);
+        $earned = (float) $counted()->sum('amount');
+        $available = (float) $counted()->whereNotNull('available_at')->where('available_at', '<=', now())->sum('amount');
         $paid = (float) DB::table('payout_items')
             ->join('ledger_entries', 'ledger_entries.id', '=', 'payout_items.ledger_entry_id')
             ->where('ledger_entries.user_id', $user->id)
             ->sum('payout_items.amount');
+
+        $onHold = self::codSettlementsApproved() ? 0.0 : (float) (clone $entries)
+            ->whereIn('order_id', Order::query()->select('id')->where('payment_method', Order::PAY_ON_DELIVERY))
+            ->sum('amount');
+        $cash = (float) Order::query()->where('seller_id', $user->id)
+            ->where('payment_method', Order::PAY_ON_DELIVERY)->where('payment_status', PaymentStatus::Successful)
+            ->sum('gross_amount');
 
         $format = fn (float $value): string => number_format($value, 2, '.', '');
 
@@ -125,6 +163,8 @@ class LedgerService
             'available' => $format($available),
             'paid' => $format($paid),
             'payable' => $format(max(0.0, $available - $paid)),
+            'cash_collected' => $format($cash),
+            'cod_on_hold' => $format($onHold),
         ];
     }
 }

@@ -63,6 +63,10 @@ type Order = {
     /** Cash to collect from the customer on delivery, until it is recorded. */
     cashDue: number | null;
     canRecordCash: boolean;
+    /** An unpaid cash order can be cancelled; after dispatch its stock waits for the parcel. */
+    canCancel: boolean;
+    stockReturn: string | null;
+    canConfirmReturn: boolean;
     createdAt: string | null;
 };
 
@@ -341,6 +345,19 @@ export default function SellerDashboard(props: Props) {
                             cash
                         </p>
                     )}
+                    {order.stockReturn === 'awaiting_return' && (
+                        <p className="mt-1 text-sm font-medium text-amber-700">
+                            Cancelled after dispatch. Its stock is put back once
+                            you confirm the parcel is back.
+                        </p>
+                    )}
+                    {order.paymentMethod === 'cod' &&
+                        order.status === 'shipped' &&
+                        order.cashDue !== null && (
+                            <p className="mt-1 text-sm text-muted-ink">
+                                Record the cash once the order is delivered.
+                            </p>
+                        )}
                     <p className="mt-1 flex items-start gap-1.5 text-sm text-ink/80">
                         <Truck
                             aria-hidden="true"
@@ -370,6 +387,52 @@ export default function SellerDashboard(props: Props) {
                             className={`${buttonClass} min-h-10 py-2`}
                         >
                             Record cash collected
+                        </button>
+                    )}
+                    {order.canConfirmReturn && (
+                        <button
+                            type="button"
+                            disabled={action.processing}
+                            onClick={() => {
+                                if (
+                                    window.confirm(
+                                        'Is the parcel physically back with you? Its stock will be put back.',
+                                    )
+                                ) {
+                                    router.post(
+                                        `/seller/orders/${order.id}/return-confirmed`,
+                                        {},
+                                        { preserveScroll: true },
+                                    );
+                                }
+                            }}
+                            className={`${buttonClass} min-h-10 py-2`}
+                        >
+                            Confirm parcel returned
+                        </button>
+                    )}
+                    {order.canCancel && (
+                        <button
+                            type="button"
+                            disabled={action.processing}
+                            onClick={() => {
+                                const reason = window.prompt(
+                                    order.status === 'shipped'
+                                        ? 'Why is this dispatched order being cancelled? (required)'
+                                        : 'Cancel this order? You can add a reason (optional).',
+                                );
+
+                                if (reason !== null) {
+                                    router.post(
+                                        `/seller/orders/${order.id}/cancel`,
+                                        { reason },
+                                        { preserveScroll: true },
+                                    );
+                                }
+                            }}
+                            className="min-h-10 rounded-xl border border-gray-300 px-3 py-2 text-sm font-semibold text-ink hover:bg-gray-50"
+                        >
+                            Cancel order
                         </button>
                     )}
                     {step && (

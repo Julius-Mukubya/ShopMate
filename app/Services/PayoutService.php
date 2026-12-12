@@ -66,7 +66,8 @@ class PayoutService
             }
 
             $left = (float) $locked->amount;
-            $entries = LedgerEntry::query()->where('user_id', $locked->user_id)
+            // Cash on delivery money is never paid out while Aire has not received it.
+            $entries = LedgerService::heldByAire(LedgerEntry::query())->where('user_id', $locked->user_id)
                 ->whereNotNull('available_at')->where('available_at', '<=', now())
                 ->where('amount', '>', 0)
                 ->whereNotExists(fn ($q) => $q->from('payout_items')->whereColumn('payout_items.ledger_entry_id', 'ledger_entries.id'))

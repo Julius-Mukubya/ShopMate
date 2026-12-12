@@ -156,9 +156,11 @@ class UsersSection extends Section
 
         if ($record->canSell() || $record->canBroker()) {
             $balance = app(LedgerService::class)->balance($record);
-            $facts[] = ['Earned (ledger)', (float) $balance['earned'], 'money'];
+            $facts[] = ['Earned (money Aire holds)', (float) $balance['earned'], 'money'];
             $facts[] = ['Released for payout', (float) $balance['available'], 'money'];
             $facts[] = ['Paid out', (float) $balance['paid'], 'money'];
+            $facts[] = ['Cash collected on delivery (held by the supplier, not Aire)', (float) $balance['cash_collected'], 'money'];
+            $facts[] = ['Cash order earnings on hold (policy pending)', (float) $balance['cod_on_hold'], 'money'];
         }
 
         return [

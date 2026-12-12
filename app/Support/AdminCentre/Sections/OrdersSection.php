@@ -10,6 +10,7 @@ use App\Models\OrderEvent;
 use App\Models\Refund;
 use App\Models\User;
 use App\Services\CashCollectionService;
+use App\Services\CodCancellationService;
 use App\Services\RefundService;
 use App\Support\AdminCentre\Section;
 use Illuminate\Database\Eloquent\Builder;
@@ -177,6 +178,18 @@ class OrdersSection extends Section
                 'Records that the full amount was collected in cash on delivery. It does not move any money.');
         }
 
+        $cancellations = app(CodCancellationService::class);
+
+        if ($cancellations->cancelBlock($record) === null) {
+            $actions[] = self::action('cancel_cod', 'Cancel cash on delivery order', true, [], true,
+                'Cancels an unpaid cash order. Its stock goes back now, or once the dispatched parcel is confirmed back.');
+        }
+
+        if ($cancellations->mayConfirmReturn($viewer, $record) && $cancellations->returnBlock($record) === null) {
+            $actions[] = self::action('confirm_return', 'Confirm returned parcel', true, [], false,
+                'Records that the cancelled parcel is physically back, and puts its stock back once.');
+        }
+
         if (! self::isRole($viewer, 'support', 'finance') || $record->payment_status !== PaymentStatus::Successful) {
             return $actions;
         }
@@ -194,6 +207,20 @@ class OrdersSection extends Section
             app(CashCollectionService::class)->record($record, $actor, self::reason($input));
 
             return 'Cash recorded as collected.';
+        }
+
+        if ($action === 'cancel_cod') {
+            abort_unless(self::isRole($actor, 'operations', 'support', 'finance'), 403);
+            app(CodCancellationService::class)->cancel($record, $actor, self::reason($input));
+
+            return 'Order cancelled.';
+        }
+
+        if ($action === 'confirm_return') {
+            abort_unless(self::isRole($actor, 'operations', 'finance'), 403);
+            app(CodCancellationService::class)->confirmReturn($record, $actor, self::reason($input));
+
+            return 'Returned parcel confirmed and stock put back.';
         }
 
         abort_unless(self::isRole($actor, 'support', 'finance'), 403);

@@ -104,6 +104,7 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('location', [LocationController::class, 'update'])->name('location.update');
     Route::get('orders', OrderHistoryController::class)->name('orders.index');
     Route::get('orders/{order}', [OrderDetailController::class, 'show'])->whereNumber('order')->name('orders.show');
+    Route::post('orders/{order}/cancel', [OrderDetailController::class, 'cancel'])->whereNumber('order')->middleware('throttle:10,1')->name('orders.cancel');
     Route::post('orders/{order}/returns', [OrderDetailController::class, 'requestReturn'])->whereNumber('order')->middleware('throttle:10,1')->name('orders.returns.store');
     Route::post('orders/{order}/disputes', [OrderDetailController::class, 'openDispute'])->whereNumber('order')->middleware('throttle:10,1')->name('orders.disputes.store');
     Route::post('disputes/{dispute}/evidence', [OrderDetailController::class, 'addEvidence'])->whereNumber('dispute')->middleware('throttle:30,1')->name('disputes.evidence.store');
@@ -141,6 +142,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('broker-listings/{listing}/decline', [SellerBrokerListingController::class, 'decline'])->name('broker-listings.decline');
         Route::post('broker-listings/{listing}/end', [SellerBrokerListingController::class, 'end'])->name('broker-listings.end');
         Route::patch('orders/{order}', [SellerOrderController::class, 'update'])->name('orders.update');
+        Route::post('orders/{order}/cancel', [SellerOrderController::class, 'cancel'])->whereNumber('order')->middleware('throttle:30,1')->name('orders.cancel');
+        Route::post('orders/{order}/return-confirmed', [SellerOrderController::class, 'returnConfirmed'])->whereNumber('order')->middleware('throttle:30,1')->name('orders.return-confirmed');
         Route::post('orders/{order}/cash-collected', [SellerOrderController::class, 'cashCollected'])->whereNumber('order')->middleware('throttle:30,1')->name('orders.cash-collected');
         Route::post('returns/{return}/decide', [SellerOrderController::class, 'decideReturn'])->whereNumber('return')->name('returns.decide');
         Route::prefix('centre')->name('centre.')->group(function () {

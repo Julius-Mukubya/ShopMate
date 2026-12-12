@@ -23,6 +23,7 @@ type Props = {
         statusLabel: string;
         paymentStatus: string;
         paymentMethod: string;
+        canCancel: boolean;
         placedAt: string | null;
         shipping: {
             name: string | null;
@@ -168,10 +169,13 @@ export default function OrderShow({
                                 <dt className="text-gray-500">Status</dt>
                                 <dd>
                                     {order.statusLabel} ·{' '}
-                                    {order.paymentMethod === 'cod' &&
+                                    {order.status === 'cancelled' &&
                                     order.paymentStatus !== 'successful'
-                                        ? `Pay ${ugx(order.total)} on delivery`
-                                        : `Payment ${words(order.paymentStatus).toLowerCase()}`}
+                                        ? 'Nothing to pay'
+                                        : order.paymentMethod === 'cod' &&
+                                            order.paymentStatus !== 'successful'
+                                          ? `Pay ${ugx(order.total)} on delivery`
+                                          : `Payment ${words(order.paymentStatus).toLowerCase()}`}
                                 </dd>
                             </div>
                             <div>
@@ -198,6 +202,25 @@ export default function OrderShow({
                                 </div>
                             )}
                         </dl>
+                        {order.canCancel && (
+                            <Form
+                                action={`/orders/${order.id}/cancel`}
+                                method="post"
+                                className="mt-4"
+                                onBefore={() =>
+                                    window.confirm(
+                                        'Cancel this order? You will not need to pay anything.',
+                                    )
+                                }
+                            >
+                                <button
+                                    type="submit"
+                                    className="min-h-10 rounded-xl border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-50"
+                                >
+                                    Cancel order
+                                </button>
+                            </Form>
+                        )}
                         <p className="text-xs text-gray-500">
                             Prices and charges are kept as they were when you
                             ordered, even if the shop changes them later.

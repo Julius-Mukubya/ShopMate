@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Notifications\AppNotice;
 use App\Support\CheckoutLine;
 use App\Support\PaymentMethods;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -47,11 +48,12 @@ class CartCheckoutService
     /**
      * What this customer would pay now, line by line. Nothing is created.
      *
+     * @param  Collection<int, CartItem>|null  $only  a single "buy now" offer in place of the saved cart
      * @return array{lines: list<array<string, mixed>>, subtotal: string, currency: string, deliveryOptions: list<array<string, mixed>>, blocked: bool}
      */
-    public function quote(User $buyer): array
+    public function quote(User $buyer, ?Collection $only = null): array
     {
-        $all = $this->lines($buyer);
+        $all = $this->lines($buyer, $only);
         $lines = array_values($all->map(fn (CheckoutLine $line): array => $line->view)->all());
         $subtotal = $all->sum(fn (CheckoutLine $line): float => $line->gross());
 
@@ -107,8 +109,9 @@ class CartCheckoutService
      * leaves them waiting and starts one payment for all of them.
      *
      * @param  array{shipping_address: string, shipping_city: string, shipping_phone: string}  $delivery
+     * @param  Collection<int, CartItem>|null  $only  a single "buy now" offer in place of the saved cart; the saved cart is left alone
      */
-    public function place(User $buyer, array $delivery, string $optionKey, ?string $idempotencyKey, string $redirectUrl, string $method = Order::PAY_ONLINE): PaymentGroup
+    public function place(User $buyer, array $delivery, string $optionKey, ?string $idempotencyKey, string $redirectUrl, string $method = Order::PAY_ONLINE, ?Collection $only = null): PaymentGroup
     {
         if (! PaymentMethods::accepts($method === Order::PAY_ONLINE ? PaymentMethods::ONLINE : $method, $this->flutterwave)) {
             throw ValidationException::withMessages(['payment_method' => 'This payment method is not available.']);
@@ -124,7 +127,7 @@ class CartCheckoutService
             }
         }
 
-        $quote = $this->quote($buyer);
+        $quote = $this->quote($buyer, $only);
         $option = $this->optionFor($optionKey, $quote['deliveryOptions']);
 
         if ($quote['lines'] === []) {
@@ -141,7 +144,7 @@ class CartCheckoutService
         $fingerprint = $this->fingerprint($quote['lines'], $delivery, $optionKey, $total);
 
         if ($method === Order::PAY_ON_DELIVERY) {
-            $group = $this->createGroup($buyer, $delivery, $idempotencyKey, $fingerprint, $total, $quote['currency'], $method);
+            $group = $this->createGroup($buyer, $delivery, $idempotencyKey, $fingerprint, $total, $quote['currency'], $method, $only);
             $this->notifyPlaced($group);
 
             return $group;
@@ -151,7 +154,7 @@ class CartCheckoutService
             return $existing;
         }
 
-        $group = $this->createGroup($buyer, $delivery, $idempotencyKey, $fingerprint, $total, $quote['currency'], $method);
+        $group = $this->createGroup($buyer, $delivery, $idempotencyKey, $fingerprint, $total, $quote['currency'], $method, $only);
 
         try {
             $link = $this->flutterwave->initializeGroupPayment($group, $buyer, $redirectUrl);
@@ -163,6 +166,35 @@ class CartCheckoutService
         }
 
         $group->update(['payment_link' => $link]);
+
+        return $group;
+    }
+
+    /**
+     * "Buy now": one offer, bought on its own through exactly the same checks, prices, stock locks,
+     * payment methods, orders and notices as the cart. The saved cart is not touched, except that
+     * the cart line the customer bought from (if they say which) leaves it once the order is placed.
+     *
+     * @param  array{product_id: int, product_variant_id: int|null, broker_listing_id: int|null, quantity: int, cart_item_id?: int|null}  $offer
+     * @param  array{shipping_address: string, shipping_city: string, shipping_phone: string}  $delivery
+     */
+    public function placeBuyNow(User $buyer, array $offer, array $delivery, string $optionKey, ?string $idempotencyKey, string $redirectUrl, string $method): PaymentGroup
+    {
+        $item = new CartItem([
+            'user_id' => $buyer->id,
+            'product_id' => $offer['product_id'],
+            'product_variant_id' => $offer['product_variant_id'],
+            'broker_listing_id' => $offer['broker_listing_id'],
+            'quantity' => $offer['quantity'],
+        ]);
+
+        $group = $this->place($buyer, $delivery, $optionKey, $idempotencyKey, $redirectUrl, $method, new Collection([$item]));
+
+        if ($group->method === Order::PAY_ON_DELIVERY && ! empty($offer['cart_item_id'])) {
+            CartItem::query()->whereKey((int) $offer['cart_item_id'])->where('user_id', $buyer->id)
+                ->where('product_id', $offer['product_id'])->where('broker_listing_id', $offer['broker_listing_id'])->where('product_variant_id', $offer['product_variant_id'])
+                ->delete();
+        }
 
         return $group;
     }
@@ -198,15 +230,19 @@ class CartCheckoutService
         return $held ? $group : null;
     }
 
-    /** @param  array{shipping_address: string, shipping_city: string, shipping_phone: string}  $delivery */
-    private function createGroup(User $buyer, array $delivery, ?string $key, string $fingerprint, string $total, string $currency, string $method): PaymentGroup
+    /**
+     * @param  array{shipping_address: string, shipping_city: string, shipping_phone: string}  $delivery
+     * @param  Collection<int, CartItem>|null  $only
+     */
+    private function createGroup(User $buyer, array $delivery, ?string $key, string $fingerprint, string $total, string $currency, string $method, ?Collection $only = null): PaymentGroup
     {
         try {
             // A deadlock (two carts after the same stock) is retried: the buyer who loses then gets a clear answer.
-            return DB::transaction(function () use ($buyer, $delivery, $key, $fingerprint, $total, $currency, $method): PaymentGroup {
+            return DB::transaction(function () use ($buyer, $delivery, $key, $fingerprint, $total, $currency, $method, $only): PaymentGroup {
                 // Locking reads only, and the first thing done: a plain read here would fix this transaction's
                 // view of the stock before the locks are held, and two carts would both see the last unit free.
-                $cart = CartItem::query()->where('user_id', $buyer->id)->orderBy('id')->lockForUpdate()->get(['id', 'product_id', 'product_variant_id']);
+                // A "buy now" offer is not in the cart, so only its own product and option are locked.
+                $cart = $only ?? CartItem::query()->where('user_id', $buyer->id)->orderBy('id')->lockForUpdate()->get(['id', 'product_id', 'product_variant_id']);
 
                 // Every product and variant of the cart is locked next, always in id order, so two carts cannot wait on each other.
                 Product::query()->whereIn('id', $cart->pluck('product_id')->unique()->sort()->values()->all())->orderBy('id')->lockForUpdate()->get(['id']);
@@ -226,7 +262,7 @@ class CartCheckoutService
                 $paid = 0.0;
 
                 // Lines are re-read under the lock, so the stock they are checked against is the stock they will hold.
-                foreach ($this->lines($buyer)->sortBy(fn (CheckoutLine $line): int => $line->item->product_id) as $line) {
+                foreach ($this->lines($buyer, $only)->sortBy(fn (CheckoutLine $line): int => $line->item->product_id) as $line) {
                     if ($line->problem !== null) {
                         throw ValidationException::withMessages(['cart' => "{$line->view['name']}: {$line->problem}"]);
                     }
@@ -242,7 +278,7 @@ class CartCheckoutService
                 }
 
                 // Nothing is left to pay online, so the bought lines leave the cart now.
-                if ($method === Order::PAY_ON_DELIVERY) {
+                if ($method === Order::PAY_ON_DELIVERY && $only === null) {
                     CartItem::query()->whereIn('id', $cart->pluck('id')->all())->delete();
                 }
 
@@ -311,15 +347,17 @@ class CartCheckoutService
     /**
      * Each cart line with its current price, split and any reason it can't be bought.
      *
+     * @param  Collection<int, CartItem>|null  $only
      * @return Collection<int, CheckoutLine>
      */
-    private function lines(User $buyer): Collection
+    private function lines(User $buyer, ?Collection $only = null): Collection
     {
-        return CartItem::query()
-            ->with(['product.primaryImage', 'product.seller.sellerProfile', 'variant', 'brokerListing.application'])
-            ->where('user_id', $buyer->id)
-            ->orderBy('id')
-            ->get()
+        $relations = ['product.primaryImage', 'product.seller.sellerProfile', 'variant', 'brokerListing.application'];
+        $items = $only !== null
+            ? (new EloquentCollection($only->all()))->load($relations)
+            : CartItem::query()->with($relations)->where('user_id', $buyer->id)->orderBy('id')->get();
+
+        return $items
             ->map(function (CartItem $item) use ($buyer): CheckoutLine {
                 $problem = $this->problem($buyer, $item);
                 $product = $item->product;

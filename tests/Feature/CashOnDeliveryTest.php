@@ -247,16 +247,19 @@ class CashOnDeliveryTest extends TestCase
         $this->assertSame([OrderStatus::Delivered, PaymentStatus::Pending], [$order->refresh()->status, $order->payment_status], 'Delivered is not paid.');
     }
 
-    public function test_only_the_delivering_shop_or_finance_can_record_the_cash_and_only_once_it_is_on_its_way(): void
+    public function test_only_the_delivering_shop_or_finance_can_record_the_cash_and_only_once_it_is_delivered(): void
     {
         $this->fillCart();
         $this->place();
         $order = $this->brokered();
         $cash = app(CashCollectionService::class);
 
-        // Not yet shipped.
+        // Not yet shipped, and shipped is still not delivered.
         $this->actingAs($this->shop)->post(route('seller.orders.cash-collected', $order))->assertSessionHasErrors('cash');
         $order->update(['status' => OrderStatus::Shipped]);
+        $this->actingAs($this->shop)->post(route('seller.orders.cash-collected', $order))->assertSessionHasErrors('cash');
+        $this->assertSame(PaymentStatus::Pending, $order->refresh()->payment_status);
+        $order->update(['status' => OrderStatus::Delivered]);
 
         // The customer, the broker, another shop and support cannot.
         foreach ([$this->buyer, $this->broker, $this->own->seller] as $outsider) {
@@ -313,20 +316,20 @@ class CashOnDeliveryTest extends TestCase
         app(CashCollectionService::class)->record($order, $this->shop);
         $settlement = Settlement::query()->where('order_id', $order->id)->firstOrFail();
 
-        $this->assertStringContainsString('cash handling rules', (string) app(SettlementService::class)->releaseBlock($settlement));
+        $this->assertStringContainsString('commission collection and broker payment policies', (string) app(SettlementService::class)->releaseBlock($settlement));
 
         // Online orders are not affected by this rule.
         $order->forceFill(['payment_method' => 'online'])->saveQuietly();
-        $this->assertStringNotContainsString('cash handling rules', (string) app(SettlementService::class)->releaseBlock($settlement->refresh()));
+        $this->assertStringNotContainsString('commission collection and broker payment policies', (string) app(SettlementService::class)->releaseBlock($settlement->refresh()));
     }
 
-    public function test_the_single_order_path_refuses_online_payment_while_it_is_off(): void
+    public function test_the_single_order_path_refuses_online_payment_while_it_is_off_when_it_is_asked_for(): void
     {
         Http::fake();
         $this->actingAs($this->buyer)->post(route('orders.checkout'), [
-            'product_id' => $this->own->id, 'quantity' => 1,
+            'product_id' => $this->own->id, 'quantity' => 1, 'payment_method' => 'online',
             'shipping_address' => 'Plot 14', 'shipping_city' => 'Kampala', 'shipping_phone' => '+256 700 000000',
-        ])->assertSessionHasErrors('payment');
+        ])->assertSessionHasErrors('payment_method');
 
         $this->assertSame(0, Order::query()->count());
         Http::assertNotSent(fn (Request $request): bool => true);
@@ -358,6 +361,10 @@ class CashOnDeliveryTest extends TestCase
         $this->assertSame(0, $json['counts']['unpaid'], 'Cash on delivery is not "waiting for payment".');
 
         $order->update(['status' => OrderStatus::Shipped]);
+        $json = $this->actingAs($this->shop)->getJson('/seller/centre/orders?filter=cash')->assertOk()->json();
+        $this->assertSame([false], array_column($json['orders'], 'canRecordCash'), 'Shipped is not delivered.');
+
+        $order->update(['status' => OrderStatus::Delivered]);
         $json = $this->actingAs($this->shop)->getJson('/seller/centre/orders?filter=cash')->assertOk()->json();
         $this->assertSame([true], array_column($json['orders'], 'canRecordCash'));
     }

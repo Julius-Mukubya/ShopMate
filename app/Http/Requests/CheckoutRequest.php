@@ -42,6 +42,8 @@ class CheckoutRequest extends FormRequest
             // Chosen by the checkout page; the same key always returns the same order.
             'idempotency_key' => ['nullable', 'string', 'min:16', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],
             'product_variant_id' => ['nullable', 'integer'],
+            // Omitted: cash on delivery while online payment is off.
+            'payment_method' => ['nullable', 'string', 'in:cod,online'],
             'shipping_address' => ['required', 'string', 'max:255'],
             'shipping_city' => ['required', 'string', 'max:100'],
             // 9 to 15 digits, optionally written with +, spaces, dashes or brackets.

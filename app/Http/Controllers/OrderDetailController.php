@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\ReturnRequest;
 use App\Models\User;
+use App\Services\CodCancellationService;
 use App\Services\DisputeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,6 +25,18 @@ use Inertia\Response;
  */
 class OrderDetailController extends Controller
 {
+    /** The customer cancels an unpaid cash on delivery order before it is dispatched. */
+    public function cancel(Request $request, Order $order, CodCancellationService $cancellations): RedirectResponse
+    {
+        $user = $this->user($request);
+        abort_unless($user->id === $order->buyer_id, 403);
+
+        $validated = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
+        $cancellations->cancel($order, $user, $validated['reason'] ?? null);
+
+        return back()->with('success', 'Order cancelled. You do not need to pay anything for it.');
+    }
+
     public function show(Request $request, Order $order): Response
     {
         $user = $this->user($request);
@@ -53,6 +66,8 @@ class OrderDetailController extends Controller
                 'paymentStatus' => $order->payment_status->value,
                 'paymentMethod' => $order->payment_method,
                 'placedAt' => $order->created_at?->toIso8601String(),
+                // A customer may cancel an unpaid cash order until it is dispatched.
+                'canCancel' => $isBuyer && app(CodCancellationService::class)->cancelBlock($order) === null && app(CodCancellationService::class)->mayCancelNow($user, $order),
                 // Only the customer and the supplier see the address.
                 'shipping' => $isBuyer || $isSeller ? [
                     'name' => $order->buyer_name,

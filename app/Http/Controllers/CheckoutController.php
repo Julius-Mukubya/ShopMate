@@ -12,6 +12,7 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
 use App\Services\BrokerPricingService;
+use App\Services\CartCheckoutService;
 use App\Services\FlutterwaveService;
 use App\Services\InventoryService;
 use App\Services\OrderPlacementService;
@@ -33,6 +34,7 @@ class CheckoutController extends Controller
         private readonly FlutterwaveService $flutterwaveService,
         private readonly InventoryService $inventory,
         private readonly OrderPlacementService $placement,
+        private readonly CartCheckoutService $checkout,
     ) {}
 
     public function store(CheckoutRequest $request): Response|RedirectResponse
@@ -42,9 +44,12 @@ class CheckoutController extends Controller
 
         $validated = $request->validated();
 
-        // This path pays online. While online payments are off, orders are placed from the cart with cash on delivery.
-        if (! $this->flutterwaveService->isEnabled()) {
-            throw ValidationException::withMessages(['payment' => 'Online payment is not available. Add it to your cart and choose cash on delivery.']);
+        // Cash on delivery is the method while online payments are off. Online payment stays here, ready for
+        // the day the gateway is switched on, and is used only when it is asked for (or is the only one on).
+        $method = $this->methodFor($validated['payment_method'] ?? null);
+
+        if ($method === Order::PAY_ONLINE && ! $this->flutterwaveService->isEnabled()) {
+            throw ValidationException::withMessages(['payment_method' => 'Online payment is not available. Choose cash on delivery.']);
         }
 
         // One checkout at a time per buyer, so a double tap cannot make two orders.
@@ -57,16 +62,63 @@ class CheckoutController extends Controller
         }
 
         try {
-            return $this->placeOrder($buyer, $validated);
+            return $method === Order::PAY_ON_DELIVERY
+                ? $this->placeCashOnDelivery($buyer, $validated)
+                : $this->placeOrder($buyer, $validated);
         } finally {
             $lock->release();
         }
     }
 
+    /** The method asked for, or the one that works today: cash on delivery unless the gateway is on. */
+    private function methodFor(mixed $requested): string
+    {
+        if ($requested === Order::PAY_ON_DELIVERY || $requested === Order::PAY_ONLINE) {
+            return $requested;
+        }
+
+        return $this->flutterwaveService->isEnabled() ? Order::PAY_ONLINE : Order::PAY_ON_DELIVERY;
+    }
+
     /**
+     * Buy now with cash on delivery: the same service, checks, stock locks and notices as the cart, for one offer.
+     *
      * @param  array<string, mixed>  $validated
      */
-    private function placeOrder(User $buyer, array $validated): Response|RedirectResponse
+    private function placeCashOnDelivery(User $buyer, array $validated): RedirectResponse
+    {
+        [$product, $listing, $variant] = $this->offer($validated);
+
+        $delivery = [
+            'shipping_address' => $validated['shipping_address'],
+            'shipping_city' => $validated['shipping_city'],
+            'shipping_phone' => $validated['shipping_phone'],
+        ];
+
+        $group = $this->checkout->placeBuyNow($buyer, [
+            'product_id' => $product->id,
+            'product_variant_id' => $variant?->id,
+            'broker_listing_id' => $listing?->id,
+            'quantity' => (int) $validated['quantity'],
+            'cart_item_id' => isset($validated['cart_item_id']) ? (int) $validated['cart_item_id'] : null,
+        ], $delivery, CartCheckoutService::DELIVERY_BY_SELLER, $validated['idempotency_key'] ?? null, route('payments.flutterwave.callback'), Order::PAY_ON_DELIVERY);
+
+        $buyer->update([
+            'shipping_address' => $delivery['shipping_address'],
+            'shipping_city' => $delivery['shipping_city'],
+            'phone' => $delivery['shipping_phone'],
+        ]);
+
+        return to_route('checkout.confirmation', $group);
+    }
+
+    /**
+     * The product, broker offer and option a checkout asks for, once each is known to be on sale.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array{0: Product, 1: BrokerListing|null, 2: ProductVariant|null}
+     */
+    private function offer(array $validated): array
     {
         $product = Product::query()->findOrFail((int) $validated['product_id']);
 
@@ -90,8 +142,17 @@ class CheckoutController extends Controller
             }
         }
 
+        return [$product, $listing, $this->inventory->variantFor($product, $validated['product_variant_id'] ?? null)];
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function placeOrder(User $buyer, array $validated): Response|RedirectResponse
+    {
+        [$product, $listing, $variant] = $this->offer($validated);
+
         $quantity = (int) $validated['quantity'];
-        $variant = $this->inventory->variantFor($product, $validated['product_variant_id'] ?? null);
         $split = $this->pricingService->calculateOrderSplit($product, $listing, $quantity, $variant);
 
         $delivery = [

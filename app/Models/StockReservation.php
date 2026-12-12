@@ -30,6 +30,9 @@ class StockReservation extends Model
 
     public const RELEASED = 'released';
 
+    /** The units of a cancelled order went back on the shelf. Happens once. */
+    public const RESTORED = 'restored';
+
     protected function casts(): array
     {
         return ['quantity' => 'integer', 'expires_at' => 'datetime'];

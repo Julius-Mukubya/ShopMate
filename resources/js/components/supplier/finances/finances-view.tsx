@@ -17,6 +17,10 @@ type Data = {
         available: string;
         paid: string;
         payable: string;
+        /** Cash your own cash on delivery orders took in. You hold it; Aire does not. */
+        cash_collected: string;
+        /** What cash on delivery orders will earn once the commission and broker payment policies are approved. */
+        cod_on_hold: string;
     };
     entries: {
         id: number;
@@ -26,8 +30,14 @@ type Data = {
         amount: number;
         availableAt: string | null;
         memo: string | null;
+        cash: boolean;
     }[];
-    settlements: { status: string; orders: number; amount: number }[];
+    settlements: {
+        status: string;
+        cash: boolean;
+        orders: number;
+        amount: number;
+    }[];
     payoutsEnabled: boolean;
     releaseDays: number | null;
     payouts: {
@@ -79,7 +89,7 @@ export default function FinancesView() {
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Metric
                     icon={Wallet}
-                    label="Earned in total"
+                    label="Earned (money Aire holds)"
                     value={money(data.balance.earned)}
                 />
                 <Metric
@@ -104,6 +114,26 @@ export default function FinancesView() {
                     value={money(data.balance.paid)}
                 />
             </div>
+
+            {(Number(data.balance.cash_collected) > 0 ||
+                Number(data.balance.cod_on_hold) > 0) && (
+                <div className="grid grid-cols-2 gap-3">
+                    <Metric
+                        icon={Banknote}
+                        tone="bg-gray-100 text-gray-700"
+                        label="Cash you collected on delivery"
+                        value={money(data.balance.cash_collected)}
+                        hint="You hold this cash. Aire does not, so it is not a balance."
+                    />
+                    <Metric
+                        icon={Clock}
+                        tone="bg-amber-50 text-amber-700"
+                        label="Cash order earnings on hold"
+                        value={money(data.balance.cod_on_hold)}
+                        hint="Not payable until Aire approves how cash orders are settled"
+                    />
+                </div>
+            )}
 
             {!data.payoutsEnabled && (
                 <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -168,14 +198,18 @@ export default function FinancesView() {
                                     </div>
                                     <Pill
                                         tone={
-                                            entry.availableAt
-                                                ? 'green'
-                                                : 'amber'
+                                            entry.cash
+                                                ? 'grey'
+                                                : entry.availableAt
+                                                  ? 'green'
+                                                  : 'amber'
                                         }
                                     >
-                                        {entry.availableAt
-                                            ? 'Available'
-                                            : 'Waiting'}
+                                        {entry.cash
+                                            ? 'Cash order · on hold'
+                                            : entry.availableAt
+                                              ? 'Available'
+                                              : 'Waiting'}
                                     </Pill>
                                     <p
                                         className={`w-28 text-right font-bold ${entry.amount < 0 ? 'text-red-700' : ''}`}
@@ -200,12 +234,14 @@ export default function FinancesView() {
                         <ul className="divide-y divide-line">
                             {data.settlements.map((row) => (
                                 <li
-                                    key={row.status}
+                                    key={`${row.status}-${row.cash}`}
                                     className="flex items-center justify-between gap-3 py-3 text-sm"
                                 >
                                     <span className="font-medium">
-                                        {settlementLabels[row.status] ??
-                                            row.status}
+                                        {row.cash && row.status === 'held'
+                                            ? 'Cash orders: on hold until Aire approves how they are settled'
+                                            : (settlementLabels[row.status] ??
+                                              row.status)}
                                     </span>
                                     <span className="text-muted-ink">
                                         {row.orders}{' '}

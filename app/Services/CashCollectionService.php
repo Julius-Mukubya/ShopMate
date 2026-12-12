@@ -42,8 +42,9 @@ class CashCollectionService
             return 'The cash for this order has already been recorded.';
         }
 
-        if (! in_array($order->status, [OrderStatus::Shipped, OrderStatus::Delivered], true)) {
-            return 'Cash can be recorded once the order is on its way or delivered.';
+        // Cash is handed over when the goods are. An order that has only been shipped has not been delivered.
+        if ($order->status !== OrderStatus::Delivered) {
+            return 'Cash can be recorded only once the order has been delivered.';
         }
 
         return null;

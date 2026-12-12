@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Observers\StockObserver;
 use App\Services\BrokerListingService;
 use App\Services\CashCollectionService;
+use App\Services\CodCancellationService;
 use App\Services\LedgerService;
 use App\Support\MoneyPolicy;
 use Illuminate\Database\Eloquent\Builder;
@@ -64,8 +65,12 @@ class CentreController extends Controller
             'paymentStatus' => $order->payment_status->value,
             'paymentMethod' => $order->payment_method,
             // Cash the shop is due to collect from the customer, and whether it may be recorded yet.
-            'cashDue' => $order->isCashOnDelivery() && $order->payment_status !== PaymentStatus::Successful ? (float) $order->gross_amount : null,
+            'cashDue' => $order->isCashOnDelivery() && $order->payment_status !== PaymentStatus::Successful && $order->status !== OrderStatus::Cancelled ? (float) $order->gross_amount : null,
             'canRecordCash' => app(CashCollectionService::class)->block($order) === null,
+            // A cash order can be cancelled until it is paid; after dispatch its stock waits for the parcel to come back.
+            'canCancel' => app(CodCancellationService::class)->cancelBlock($order) === null,
+            'stockReturn' => $order->stock_return_status,
+            'canConfirmReturn' => app(CodCancellationService::class)->returnBlock($order) === null,
             'createdAt' => $order->created_at?->toDateString(),
         ];
     }
@@ -343,7 +348,7 @@ class CentreController extends Controller
 
         $entries = LedgerEntry::query()
             ->where('user_id', $seller->id)->where('account_type', LedgerService::ACCOUNT_SUPPLIER)
-            ->with('order:id,order_number')
+            ->with('order:id,order_number,payment_method')
             ->latest('id')->limit(100)->get()
             ->map(fn (LedgerEntry $entry): array => [
                 'id' => $entry->id,
@@ -353,14 +358,17 @@ class CentreController extends Controller
                 'amount' => (float) $entry->amount,
                 'availableAt' => $entry->available_at?->toIso8601String(),
                 'memo' => $entry->memo,
+                'cash' => $entry->order?->payment_method === Order::PAY_ON_DELIVERY,
             ])->values();
 
         $settlements = Settlement::query()
-            ->whereHas('order', fn (Builder $order) => $order->where('seller_id', $seller->id))
-            ->select('status', DB::raw('count(*) as orders'), DB::raw('sum(seller_net_amount) as amount'))
-            ->groupBy('status')->get()
+            ->join('orders', 'orders.id', '=', 'settlements.order_id')
+            ->where('orders.seller_id', $seller->id)
+            ->select('settlements.status', 'orders.payment_method', DB::raw('count(*) as orders'), DB::raw('sum(settlements.seller_net_amount) as amount'))
+            ->groupBy('settlements.status', 'orders.payment_method')->get()
             ->map(fn (Settlement $row): array => [
                 'status' => $row->status,
+                'cash' => $row->getAttribute('payment_method') === Order::PAY_ON_DELIVERY,
                 'orders' => (int) $row->getAttribute('orders'),
                 'amount' => (float) $row->getAttribute('amount'),
             ])

@@ -160,6 +160,37 @@ class InventoryService
         });
     }
 
+    /**
+     * Put the units of a cancelled order back on the shelf, exactly once.
+     *
+     * Only a sale that was really taken (a committed reservation) can be put back. The reservation is
+     * marked restored in the same transaction as the count changes, so a second call, a double click
+     * or a retry finds nothing to restore and adds nothing. Returns whether units were put back.
+     */
+    public function restore(Order $order, string $note): bool
+    {
+        return DB::transaction(function () use ($order, $note): bool {
+            [$product, $variant] = $this->lockStockRow($order);
+            $row = $variant ?? $product;
+            $reservation = StockReservation::query()->where('order_id', $order->id)->lockForUpdate()->first();
+
+            if ($reservation === null || $reservation->status !== StockReservation::COMMITTED) {
+                return false;
+            }
+
+            $reservation->update(['status' => StockReservation::RESTORED]);
+
+            // Stock that was never counted has nothing to put back, but the sale is still closed.
+            if ($row->stock_quantity === null) {
+                return false;
+            }
+
+            StockObserver::during('cod_return', $order->id, fn () => $row->increment('stock_quantity', $order->quantity), $note);
+
+            return true;
+        });
+    }
+
     /** Free the units after a failed, cancelled or abandoned payment. */
     public function release(Order $order): void
     {
