@@ -22,6 +22,7 @@ export function ProductCardFrame({
     wasPrice = null,
     discountPercent = null,
     shop,
+    shopTag,
     location,
     verified = false,
     note,
@@ -38,6 +39,8 @@ export function ProductCardFrame({
     wasPrice?: number | null;
     discountPercent?: number | null;
     shop: string;
+    /** A small label after the shop name, such as "Broker". */
+    shopTag?: string;
     location?: string | null;
     verified?: boolean;
     note?: ReactNode;
@@ -86,6 +89,11 @@ export function ProductCardFrame({
                         </span>
                         <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-ink">
                             <span className="truncate">{shop}</span>
+                            {shopTag && (
+                                <span className="shrink-0 rounded bg-page px-1 text-[10px] font-semibold text-muted-ink">
+                                    {shopTag}
+                                </span>
+                            )}
                             {verified && (
                                 <BadgeCheck
                                     aria-label="Verified shop"
@@ -157,13 +165,15 @@ export default function ProductCard({
     // Every card offers "Add to cart". A size or colour has to be picked
     // first, so those open the product page at its options.
     const canQuickAdd = product.inStock && !product.hasOptions;
+    // A broker's offer keeps the broker's identity and price into the cart.
+    const productHref = product.offer?.href ?? `/product/${product.id}`;
 
     // Guests can fill a cart (it moves to their account at sign-in);
     // saving to the wishlist needs an account.
     const [busy, setBusy] = useState<'cart' | 'save' | null>(null);
     const send = (
         url: string,
-        data: Record<string, number>,
+        data: Record<string, number | null>,
         onSuccess?: () => void,
     ) =>
         signedIn || url === '/cart'
@@ -200,10 +210,11 @@ export default function ProductCard({
             wasPrice={product.compareAtPrice}
             discountPercent={product.discountPercent}
             shop={product.seller}
+            shopTag={product.offer ? 'Broker' : undefined}
             verified={product.isVerified}
             open={(content) => (
                 <Link
-                    href={`/product/${product.id}`}
+                    href={productHref}
                     prefetch="hover"
                     className="block flex-1 text-left active:opacity-80"
                 >
@@ -250,6 +261,8 @@ export default function ProductCard({
                                 '/cart',
                                 {
                                     product_id: product.id,
+                                    broker_listing_id:
+                                        product.offer?.listingId ?? null,
                                     // A minimum order goes in at that amount.
                                     quantity: Math.max(1, product.minOrder),
                                 },
@@ -277,7 +290,7 @@ export default function ProductCard({
                     </button>
                 ) : (
                     <Link
-                        href={`/product/${product.id}#options`}
+                        href={`${productHref}#options`}
                         aria-label={
                             product.inStock
                                 ? `Add ${product.name} to cart: choose a size or colour first`
@@ -358,7 +371,7 @@ export function ProductGrid({
     return (
         <div className={className}>
             {products.map((product) => (
-                <ProductCard key={product.id} product={product} />
+                <ProductCard key={product.key} product={product} />
             ))}
         </div>
     );

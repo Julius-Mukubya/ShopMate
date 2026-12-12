@@ -57,7 +57,7 @@ export default function Home({
     const realCards = (items: ProductCardData[]) =>
         slides(
             items.map((product) => (
-                <ProductCard key={product.id} product={product} />
+                <ProductCard key={product.key} product={product} />
             )),
         );
 

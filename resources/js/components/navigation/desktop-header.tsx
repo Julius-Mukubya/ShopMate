@@ -32,6 +32,7 @@ const secondary = [
     { label: 'All products', href: '/products' },
     { label: 'New arrivals', href: '/#new-arrivals' },
     { label: 'Discover shops', href: '/suppliers' },
+    { label: 'Brokers', href: '/brokers' },
     { label: 'Request a product', href: '/requests' },
 ];
 

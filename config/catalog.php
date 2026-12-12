@@ -98,6 +98,12 @@ return [
 
     'per_page' => (int) env('CATALOG_PER_PAGE', 24),
 
+    'broker_offers' => [
+        // How many broker offers may sit beside one product in a list. They
+        // rotate daily so every eligible broker takes a turn. Pending approval.
+        'per_product' => (int) env('BROKER_OFFERS_PER_PRODUCT', 1),
+    ],
+
     'images' => [
         // Any disk from config/filesystems.php. Each image remembers its disk,
         // so switching later (for example to s3) does not break older photos.

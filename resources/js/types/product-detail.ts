@@ -2,6 +2,8 @@ import type { ProductCardData } from '@/lib/shop';
 
 export type ProductOffer = {
     brokerListingId: number | null;
+    /** The supplier's or broker's account id, for their shop page. */
+    sellerId: number;
     seller: string;
     sellerType: 'supplier' | 'broker';
     price: number;

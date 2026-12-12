@@ -50,6 +50,8 @@ import { openMiniCart } from '@/hooks/use-mini-cart';
 type Props = {
     productId: number;
     isWishlisted: boolean;
+    /** The broker offer a shared link asked for, if it can still be bought. */
+    selectedListingId: number | null;
     product: ProductDetail;
     related: ProductCardData[];
 };
@@ -82,17 +84,32 @@ export default function ProductDetailPage(props: Props) {
     return <ProductDetailView key={props.product.id} {...props} />;
 }
 
-function ProductDetailView({ product, isWishlisted, related }: Props) {
+function ProductDetailView({
+    product,
+    isWishlisted,
+    selectedListingId,
+    related,
+}: Props) {
     // For "Recently viewed" on the homepage; stays on this device.
     useEffect(() => rememberViewed(product.id), [product.id]);
     const { cartCount, user } = useAccount();
-    const sizes = product.options.map((option) => ({
-        variantId: option.variantId,
-        brokerListingId: option.offers[0]?.brokerListingId ?? null,
-        label: option.label ?? 'Standard',
-        price: option.offers[0]?.price ?? product.price,
-        available: option.available,
-    }));
+    // Who to buy from: the supplier, or a broker's offer. A shared link opens
+    // on the broker it came from; the choice goes with the item to the cart.
+    const [offerId, setOfferId] = useState<number | null>(selectedListingId);
+    const offers = product.options[0]?.offers ?? [];
+    const sizes = product.options.map((option) => {
+        const offer =
+            option.offers.find((item) => item.brokerListingId === offerId) ??
+            option.offers[0];
+
+        return {
+            variantId: option.variantId,
+            brokerListingId: offer?.brokerListingId ?? null,
+            label: option.label ?? 'Standard',
+            price: offer?.price ?? product.price,
+            available: option.available,
+        };
+    });
     const choices = sizes.length
         ? sizes
         : [
@@ -123,6 +140,14 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
     const [message, setMessage] = useState('');
     const [shareOpen, setShareOpen] = useState(false);
     const selected = choices[sizeIndex];
+    const trader =
+        offers.find(
+            (item) => item.brokerListingId === selected.brokerListingId,
+        ) ?? offers[0];
+    const byBroker = trader?.sellerType === 'broker';
+    const traderHref = byBroker
+        ? `/brokers/${trader.sellerId}`
+        : `/suppliers/${product.sellerId}`;
     const soldOut = !product.inStock || selected.available === 0;
     const limit = selected.available ?? 99;
     const rating = product.rating;
@@ -358,6 +383,66 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                             </p>
                         </div>
 
+                        {offers.length > 1 && (
+                            <fieldset className="mt-5">
+                                <legend className="text-sm text-gray-600">
+                                    Buy from
+                                </legend>
+                                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                                    {offers.map((offer) => {
+                                        const price =
+                                            product.options[
+                                                sizeIndex
+                                            ]?.offers.find(
+                                                (item) =>
+                                                    item.brokerListingId ===
+                                                    offer.brokerListingId,
+                                            )?.price ?? offer.price;
+                                        const chosen =
+                                            offer.brokerListingId ===
+                                            selected.brokerListingId;
+
+                                        return (
+                                            <Button
+                                                key={
+                                                    offer.brokerListingId ??
+                                                    'supplier'
+                                                }
+                                                type="button"
+                                                variant="outline"
+                                                aria-pressed={chosen}
+                                                onClick={() =>
+                                                    setOfferId(
+                                                        offer.brokerListingId,
+                                                    )
+                                                }
+                                                className={cn(
+                                                    'h-auto min-h-12 justify-between gap-3 rounded-xl border-gray-200 bg-white px-4 py-2 text-left shadow-none',
+                                                    chosen &&
+                                                        'border-primary bg-blue-50 text-primary ring-1 ring-primary hover:bg-blue-50 hover:text-primary',
+                                                )}
+                                            >
+                                                <span className="min-w-0">
+                                                    <span className="block truncate font-semibold">
+                                                        {offer.seller}
+                                                    </span>
+                                                    <span className="block text-xs font-normal text-gray-500">
+                                                        {offer.sellerType ===
+                                                        'broker'
+                                                            ? 'Broker'
+                                                            : 'Supplier'}
+                                                    </span>
+                                                </span>
+                                                <span className="font-bold">
+                                                    {money(price)}
+                                                </span>
+                                            </Button>
+                                        );
+                                    })}
+                                </div>
+                            </fieldset>
+                        )}
+
                         {choices.length > 1 && (
                             // Cards link here when a size or colour is needed.
                             <fieldset
@@ -493,11 +578,11 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                         Sold by
                                     </p>
                                     <Link
-                                        href={`/suppliers/${product.sellerId}`}
+                                        href={traderHref}
                                         className="mt-0.5 inline-flex items-center gap-1.5 text-sm font-semibold"
                                     >
-                                        {product.seller}
-                                        {product.isVerified && (
+                                        {trader?.seller ?? product.seller}
+                                        {!byBroker && product.isVerified && (
                                             <BadgeCheck
                                                 className="size-4 shrink-0 text-primary"
                                                 aria-label="Verified seller"
@@ -505,7 +590,9 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                         )}
                                     </Link>
                                     <p className="mt-1 text-xs text-gray-500">
-                                        {product.location ?? 'Uganda'}
+                                        {byBroker
+                                            ? `Broker · fulfilled by ${product.seller}`
+                                            : (product.location ?? 'Uganda')}
                                     </p>
                                 </div>
                             </div>
@@ -515,9 +602,7 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                     variant="outline"
                                     className="h-11 rounded-lg border-gray-200 bg-white shadow-none"
                                 >
-                                    <Link
-                                        href={`/suppliers/${product.sellerId}`}
-                                    >
+                                    <Link href={traderHref}>
                                         Visit shop
                                         <ChevronRight className="size-4" />
                                     </Link>
@@ -638,7 +723,19 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                                                 'Ships from',
                                                 product.location ?? 'Uganda',
                                             ],
-                                            ['Seller', product.seller],
+                                            [
+                                                'Seller',
+                                                trader?.seller ??
+                                                    product.seller,
+                                            ],
+                                            ...(byBroker
+                                                ? [
+                                                      [
+                                                          'Fulfilled by',
+                                                          product.seller,
+                                                      ],
+                                                  ]
+                                                : []),
                                         ].map(([label, value]) => (
                                             <div
                                                 key={label}
@@ -771,8 +868,11 @@ function ProductDetailView({ product, isWishlisted, related }: Props) {
                         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                             {related.map((item) => (
                                 <Link
-                                    key={item.id}
-                                    href={`/product/${item.id}`}
+                                    key={item.key}
+                                    href={
+                                        item.offer?.href ??
+                                        `/product/${item.id}`
+                                    }
                                     className="group overflow-hidden rounded-xl border border-gray-200 transition-shadow hover:shadow-md"
                                 >
                                     <div className="aspect-square overflow-hidden bg-gray-50">

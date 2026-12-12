@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\SellerProfile;
+use App\Models\User;
+use App\Support\BrokerOffers;
 use App\Support\Catalog;
 use App\Support\ProductFilters;
 use App\Support\ShopDirectory;
@@ -24,10 +26,12 @@ class SearchSuggestionsController extends Controller
 
     private const SHOPS = 3;
 
+    private const BROKERS = 3;
+
     public function __invoke(Request $request): JsonResponse
     {
         $term = mb_substr(trim((string) $request->query('q', '')), 0, 100);
-        $empty = ['query' => $term, 'products' => [], 'productTotal' => 0, 'shops' => [], 'shopTotal' => 0, 'categories' => []];
+        $empty = ['query' => $term, 'products' => [], 'productTotal' => 0, 'shops' => [], 'shopTotal' => 0, 'brokers' => [], 'brokerTotal' => 0, 'categories' => []];
 
         if (mb_strlen($term) < self::MIN_LENGTH) {
             return response()->json($empty);
@@ -40,6 +44,8 @@ class SearchSuggestionsController extends Controller
 
         $productTotal = (clone $products)->toBase()->getCountForPagination();
         $shopTotal = (clone $shops)->toBase()->getCountForPagination();
+        $brokers = BrokerOffers::storefronts(BrokerOffers::storefrontCounts(), $term);
+        $brokerTotal = (clone $brokers)->toBase()->getCountForPagination();
 
         $lower = mb_strtolower($term);
 
@@ -74,6 +80,10 @@ class SearchSuggestionsController extends Controller
                     ];
                 })->all(),
             'shopTotal' => $shopTotal,
+            'brokers' => $brokers->limit(self::BROKERS)->get()
+                ->map(fn (User $broker): array => ['id' => $broker->id, 'name' => $broker->name])
+                ->all(),
+            'brokerTotal' => $brokerTotal,
             'categories' => collect(Catalog::categories())
                 ->filter(fn (array $category): bool => str_contains(mb_strtolower($category['name']), $lower))
                 ->take(3)

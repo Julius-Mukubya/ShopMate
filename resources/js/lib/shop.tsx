@@ -1,8 +1,21 @@
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
+/** A broker's own offer on a supplier's product; null on the supplier's card. */
+export type BrokerOfferData = {
+    listingId: number;
+    brokerId: number;
+    brokerName: string;
+    /** The supplier who owns the product, stock and delivery. */
+    supplier: string;
+    href: string;
+};
+
 export type ProductCardData = {
     id: number;
+    /** Unique among cards: the supplier and a broker can offer the same product. */
+    key: string;
+    offer: BrokerOfferData | null;
     name: string;
     price: number;
     priceVaries: boolean;

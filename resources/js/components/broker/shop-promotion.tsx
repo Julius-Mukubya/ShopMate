@@ -223,11 +223,14 @@ export function Promote({
     shopName,
     shared,
     onShare,
+    storefrontHref,
 }: {
     catalogue: BrokerCatalogue;
     shopName: string;
     shared: SharedLink[];
     onShare: (listing: BrokerListingItem) => void;
+    /** The public page where shoppers find and search this broker's products. */
+    storefrontHref: string;
 }) {
     const active = catalogue.listings.filter(
         (listing) => listing.status === 'active',
@@ -261,6 +264,18 @@ export function Promote({
 
     return (
         <div className="space-y-4">
+            <Panel title="Your public storefront">
+                <p className="mb-3 text-sm text-slate-600">
+                    Shoppers can find your products on Aire next to the
+                    suppliers&apos;, search for your shop, and visit this page.
+                    Only active products from approved suppliers are shown.
+                </p>
+                <Button asChild variant="outline" className="min-h-11">
+                    <a href={storefrontHref}>
+                        <ArrowUpRight className="size-4" /> View my storefront
+                    </a>
+                </Button>
+            </Panel>
             <div className="grid gap-4 xl:grid-cols-2">
                 <Panel title="Share a product">
                     {!product ? (

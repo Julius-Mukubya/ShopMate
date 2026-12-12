@@ -172,6 +172,7 @@ export default function BrokerDashboard({
                 shopName={brokerName}
                 shared={shared}
                 onShare={showShare}
+                storefrontHref={`/brokers/${user?.id ?? ''}`}
             />
         ),
         performance: (

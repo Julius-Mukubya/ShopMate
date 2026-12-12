@@ -16,6 +16,7 @@ use App\Http\Controllers\Broker\ApplicationController as BrokerApplicationContro
 use App\Http\Controllers\Broker\ListingController as BrokerListingController;
 use App\Http\Controllers\Broker\WorkspaceController as BrokerWorkspaceController;
 use App\Http\Controllers\BrokerEntryController;
+use App\Http\Controllers\BrokerStorefrontController;
 use App\Http\Controllers\CampaignController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
@@ -60,6 +61,8 @@ Route::get('help', [MarketplacePagesController::class, 'helpCenter'])->name('hel
 // Signing in first is part of applying; the sign-in page brings people back here.
 Route::get('sell', SellerEntryController::class)->middleware('auth')->name('sell');
 Route::get('sell/start', fn () => redirect()->route('sell'))->middleware('auth')->name('sell.start');
+Route::get('brokers', [BrokerStorefrontController::class, 'index'])->name('brokers.index');
+Route::get('brokers/{brokerId}', [BrokerStorefrontController::class, 'show'])->whereNumber('brokerId')->name('brokers.show');
 Route::get('become-broker', BrokerEntryController::class)->name('become-broker');
 Route::get('become-broker/start', fn () => redirect()->route('become-broker'))->middleware('auth')->name('become-broker.start');
 Route::post('become-broker', [BrokerEntryController::class, 'store'])->middleware(['auth', 'throttle:10,1'])->name('become-broker.apply');

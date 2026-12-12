@@ -121,6 +121,7 @@ export default function SearchResults({
     const nothing =
         data.products.length === 0 &&
         data.shops.length === 0 &&
+        data.brokers.length === 0 &&
         data.categories.length === 0;
 
     if (nothing) {
@@ -236,6 +237,38 @@ export default function SearchResults({
                         <Search aria-hidden="true" className="h-4 w-4" />
                         See all {data.productTotal} product
                         {data.productTotal === 1 ? '' : 's'}
+                    </Link>
+                </>
+            )}
+            {data.brokers.length > 0 && (
+                <>
+                    <h3 className={heading}>Brokers</h3>
+                    <ul>
+                        {data.brokers.map((broker) => (
+                            <li key={broker.id}>
+                                <Link
+                                    href={`/brokers/${broker.id}`}
+                                    onClick={picked}
+                                    className={row}
+                                >
+                                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-light font-bold text-brand">
+                                        {broker.name.charAt(0).toUpperCase()}
+                                    </span>
+                                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
+                                        {broker.name}
+                                    </span>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                    <Link
+                        href={`/brokers?search=${encodeURIComponent(term)}`}
+                        onClick={picked}
+                        className="flex min-h-11 items-center gap-2 px-3 text-sm font-semibold text-brand hover:bg-brand-light"
+                    >
+                        <Store aria-hidden="true" className="h-4 w-4" />
+                        See all {data.brokerTotal} broker
+                        {data.brokerTotal === 1 ? '' : 's'}
                     </Link>
                 </>
             )}

@@ -19,12 +19,16 @@ export type SuggestedShop = {
     isVerified: boolean;
 };
 
+export type SuggestedBroker = { id: number; name: string };
+
 export type Suggestions = {
     query: string;
     products: SuggestedProduct[];
     productTotal: number;
     shops: SuggestedShop[];
     shopTotal: number;
+    brokers: SuggestedBroker[];
+    brokerTotal: number;
     categories: { id: string; name: string }[];
 };
 

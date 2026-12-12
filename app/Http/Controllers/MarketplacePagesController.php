@@ -13,12 +13,15 @@ use App\Models\ShopFollow;
 use App\Models\SourcingRequest;
 use App\Models\WishlistItem;
 use App\Services\BrokerPricingService;
+use App\Support\BrokerOffers;
 use App\Support\BusinessAccess;
 use App\Support\Catalog;
 use App\Support\ProductFilters;
 use App\Support\ShopDirectory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -71,11 +74,10 @@ class MarketplacePagesController extends Controller
             'categories' => Catalog::categories(),
             'filters' => $filters->toArray(),
             'facets' => $filters->facets(),
-            'products' => $filters->apply(Catalog::products())
+            'products' => $this->withBrokerOffers($filters->apply(Catalog::products())
                 ->orderByDesc('products.id')
                 ->paginate((int) config('catalog.per_page', 24))
-                ->withQueryString()
-                ->through(fn (Product $product): array => Catalog::card($product)),
+                ->withQueryString()),
         ]);
     }
 
@@ -227,11 +229,13 @@ class MarketplacePagesController extends Controller
             $free = $product->freeStock($variant);
             $offers = collect([[
                 'brokerListingId' => null,
+                'sellerId' => $product->seller_id,
                 'seller' => $card['seller'],
                 'sellerType' => 'supplier',
                 'price' => (float) $pricing->unitPrice($product, null, $variant),
             ]])->concat($listings->map(fn (BrokerListing $listing): array => [
                 'brokerListingId' => $listing->id,
+                'sellerId' => $listing->broker_id,
                 'seller' => $listing->broker->name,
                 'sellerType' => 'broker',
                 'price' => (float) $pricing->unitPrice($product, $listing, $variant),
@@ -248,8 +252,13 @@ class MarketplacePagesController extends Controller
 
         $user = $request->user();
 
+        // A shared link names the broker's offer; it is honoured only while that
+        // listing is still sellable, otherwise the supplier's own offer is shown.
+        $requested = $request->integer('brokerListingId');
+
         return Inertia::render('marketplace/product-detail', [
             'productId' => $productId,
+            'selectedListingId' => $requested > 0 && $listings->contains('id', $requested) ? $requested : null,
             'isWishlisted' => $user !== null && WishlistItem::query()
                 ->where('user_id', $user->id)
                 ->where('product_id', $product->id)
@@ -276,13 +285,27 @@ class MarketplacePagesController extends Controller
                     'createdAt' => $review->created_at?->toDateString(),
                 ])->values()->all(),
             ],
-            'related' => Catalog::products()
+            'related' => BrokerOffers::cards(Catalog::products()
                 ->where('category', $product->category)
                 ->whereKeyNot($product->id)
                 ->latest()
                 ->limit(6)
-                ->get()
-                ->map(fn (Product $item): array => Catalog::card($item)),
+                ->get()),
         ]);
+    }
+
+    /**
+     * A page of products as cards, each supplier product followed by the broker
+     * offers chosen for it.
+     *
+     * @param  LengthAwarePaginator<int, Product>  $page
+     * @return LengthAwarePaginator<int, array<string, mixed>>
+     */
+    private function withBrokerOffers(LengthAwarePaginator $page): LengthAwarePaginator
+    {
+        /** @var Collection<int, Product> $products */
+        $products = $page->getCollection();
+
+        return $page->setCollection(collect(BrokerOffers::cards($products)));
     }
 }

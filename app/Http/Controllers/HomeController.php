@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Product;
 use App\Models\SourcingRequest;
 use App\Services\ContentService;
+use App\Support\BrokerOffers;
 use App\Support\Catalog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -29,14 +29,13 @@ class HomeController extends Controller
         // A product appears in one row only: each row skips the ones above it.
         $shown = [];
         $row = function (callable $scope) use (&$shown): array {
-            $cards = $scope(Catalog::products()
+            // Suppliers' products, each followed by the broker offers for it.
+            $cards = BrokerOffers::cards($scope(Catalog::products()
                 ->whereHas('primaryImage')
                 ->whereNotIn('products.id', $shown ?: [0]))
                 ->limit(self::ROW)
-                ->get()
-                ->map(fn (Product $product): array => Catalog::card($product))
-                ->all();
-            $shown = [...$shown, ...array_column($cards, 'id')];
+                ->get());
+            $shown = array_values(array_unique([...$shown, ...array_column($cards, 'id')]));
 
             return $cards;
         };

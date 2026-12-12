@@ -46,7 +46,7 @@ export default function RecentlyViewed({
         <HomeSection title="Recently viewed">
             <Carousel label="Recently viewed" size="products">
                 {products.map((product) => (
-                    <li key={product.id}>
+                    <li key={product.key}>
                         <ProductCard product={product} />
                     </li>
                 ))}
