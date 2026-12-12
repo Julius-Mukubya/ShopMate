@@ -89,7 +89,9 @@ class InventoryService
                 ->where('status', StockReservation::HELD)
                 ->where('product_id', $product->id)
                 ->where('product_variant_id', $variant?->id)
-                ->whereIn('order_id', Order::query()->select('id')->where('buyer_id', $order->buyer_id)->whereKeyNot($order->id))
+                ->whereIn('order_id', Order::query()->select('id')->where('buyer_id', $order->buyer_id)->whereKeyNot($order->id)
+                    // Orders paid together keep their own holds, even for the same product.
+                    ->when($order->payment_group_id !== null, fn ($others) => $others->where(fn ($other) => $other->whereNull('payment_group_id')->orWhere('payment_group_id', '!=', $order->payment_group_id))))
                 ->update(['status' => StockReservation::RELEASED]);
 
             if (($variant ?? $product)->stock_quantity === null) {

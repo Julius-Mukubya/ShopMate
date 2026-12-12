@@ -1,0 +1,332 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
+use App\Models\CartItem;
+use App\Models\Order;
+use App\Models\PaymentGroup;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\StockReservation;
+use App\Models\User;
+use App\Support\CheckoutLine;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+/**
+ * Checks out a whole cart with one payment. Each product line stays its own
+ * order (its seller or broker, price, earnings, refunds and settlement are
+ * unchanged); the payment group only ties their one payment together.
+ *
+ * Every amount the customer sees or pays is worked out here, on the server,
+ * from the same pricing service the single-order checkout uses.
+ */
+class CartCheckoutService
+{
+    /** How long an unpaid payment page is reused for the same checkout. */
+    public const REUSE_MINUTES = 30;
+
+    /** The only way an order reaches the customer today: the seller arranges it. */
+    public const DELIVERY_BY_SELLER = 'supplier';
+
+    public function __construct(
+        private readonly BrokerPricingService $pricing,
+        private readonly InventoryService $inventory,
+        private readonly OrderPlacementService $placement,
+        private readonly FlutterwaveService $flutterwave,
+    ) {}
+
+    /**
+     * What this customer would pay now, line by line. Nothing is created.
+     *
+     * @return array{lines: list<array<string, mixed>>, subtotal: string, currency: string, deliveryOptions: list<array<string, mixed>>, blocked: bool}
+     */
+    public function quote(User $buyer): array
+    {
+        $all = $this->lines($buyer);
+        $lines = array_values($all->map(fn (CheckoutLine $line): array => $line->view)->all());
+        $subtotal = $all->sum(fn (CheckoutLine $line): float => $line->gross());
+
+        return [
+            'lines' => $lines,
+            'subtotal' => number_format($subtotal, 2, '.', ''),
+            'currency' => (string) config('services.flutterwave.currency', 'UGX'),
+            'deliveryOptions' => $this->deliveryOptions($lines),
+            'blocked' => $lines === [] || collect($lines)->contains(fn (array $line): bool => $line['problem'] !== null),
+        ];
+    }
+
+    /**
+     * The delivery choices that are genuinely on offer for these lines. Sellers
+     * arrange delivery and Aire adds no delivery charge, so there is one choice.
+     * A new service (pickup, a courier) is added here with its own cost.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return list<array<string, mixed>>
+     */
+    public function deliveryOptions(array $lines): array
+    {
+        $shops = collect($lines)->pluck('fulfilledBy')->unique()->values()->all();
+        $notes = collect($lines)->pluck('deliveryNote')->filter()->unique()->values()->all();
+
+        return [[
+            'key' => self::DELIVERY_BY_SELLER,
+            'label' => 'Delivery by the seller',
+            'cost' => '0.00',
+            'detail' => 'No delivery charge is added here. '.(count($shops) > 1 ? 'Each seller delivers their own items.' : 'The seller delivers to your address.'),
+            'fulfilledBy' => $shops,
+            'notes' => $notes,
+        ]];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $options
+     * @return array<string, mixed>
+     */
+    private function optionFor(string $key, array $options): array
+    {
+        foreach ($options as $option) {
+            if ($option['key'] === $key) {
+                return $option;
+            }
+        }
+
+        throw ValidationException::withMessages(['delivery_option' => 'Choose how you want this delivered.']);
+    }
+
+    /**
+     * Places the orders for the cart and starts one payment for them.
+     *
+     * @param  array{shipping_address: string, shipping_city: string, shipping_phone: string}  $delivery
+     */
+    public function place(User $buyer, array $delivery, string $optionKey, ?string $idempotencyKey, string $redirectUrl): PaymentGroup
+    {
+        if (! $this->flutterwave->isConfigured()) {
+            throw ValidationException::withMessages(['payment' => 'Payments are not available right now. Please try again later.']);
+        }
+
+        $quote = $this->quote($buyer);
+        $option = $this->optionFor($optionKey, $quote['deliveryOptions']);
+
+        if ($quote['lines'] === []) {
+            throw ValidationException::withMessages(['cart' => 'Your cart is empty.']);
+        }
+
+        foreach ($quote['lines'] as $line) {
+            if ($line['problem'] !== null) {
+                throw ValidationException::withMessages(['cart' => "{$line['name']}: {$line['problem']}"]);
+            }
+        }
+
+        $total = number_format((float) $quote['subtotal'] + (float) $option['cost'], 2, '.', '');
+        $fingerprint = $this->fingerprint($quote['lines'], $delivery, $optionKey, $total);
+
+        if (($existing = $this->reusable($buyer, $idempotencyKey, $fingerprint)) !== null) {
+            return $existing;
+        }
+
+        $group = $this->createGroup($buyer, $delivery, $idempotencyKey, $fingerprint, $total, $quote['currency']);
+
+        try {
+            $link = $this->flutterwave->initializeGroupPayment($group, $buyer, $redirectUrl);
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->fail($group);
+
+            throw ValidationException::withMessages(['payment' => 'We could not start the payment. You have not been charged. Please try again.']);
+        }
+
+        $group->update(['payment_link' => $link]);
+
+        return $group;
+    }
+
+    /** The unpaid payment this same checkout already started, if its stock is still held. */
+    private function reusable(User $buyer, ?string $key, string $fingerprint): ?PaymentGroup
+    {
+        $fresh = PaymentGroup::query()
+            ->where('buyer_id', $buyer->id)
+            ->where('status', PaymentGroup::PENDING)
+            ->whereNotNull('payment_link')
+            ->where('created_at', '>=', now()->subMinutes(self::REUSE_MINUTES));
+
+        if ($key !== null && ($byKey = PaymentGroup::query()->where('buyer_id', $buyer->id)->where('idempotency_key', $key)->first()) !== null) {
+            if ($byKey->fingerprint !== $fingerprint) {
+                throw ValidationException::withMessages(['payment' => 'This checkout has changed. Please review it and try again.']);
+            }
+
+            if ($byKey->status === PaymentGroup::SUCCESSFUL) {
+                return $byKey;
+            }
+        }
+
+        $group = $fresh->where('fingerprint', $fingerprint)->latest('id')->first();
+
+        if ($group === null) {
+            return null;
+        }
+
+        $held = $group->orders()->with('product')->get()
+            ->every(fn (Order $order): bool => $this->inventory->isHeld($order, $order->product, $order->product_variant_id === null ? null : ProductVariant::query()->find($order->product_variant_id)));
+
+        return $held ? $group : null;
+    }
+
+    /** @param  array{shipping_address: string, shipping_city: string, shipping_phone: string}  $delivery */
+    private function createGroup(User $buyer, array $delivery, ?string $key, string $fingerprint, string $total, string $currency): PaymentGroup
+    {
+        try {
+            // A deadlock (two carts after the same stock) is retried: the buyer who loses then gets a clear answer.
+            return DB::transaction(function () use ($buyer, $delivery, $key, $fingerprint, $total, $currency): PaymentGroup {
+                // Locking reads only, and the first thing done: a plain read here would fix this transaction's
+                // view of the stock before the locks are held, and two carts would both see the last unit free.
+                $cart = CartItem::query()->where('user_id', $buyer->id)->orderBy('id')->lockForUpdate()->get(['id', 'product_id', 'product_variant_id']);
+
+                // Every product and variant of the cart is locked next, always in id order, so two carts cannot wait on each other.
+                Product::query()->whereIn('id', $cart->pluck('product_id')->unique()->sort()->values()->all())->orderBy('id')->lockForUpdate()->get(['id']);
+                ProductVariant::query()->whereIn('id', $cart->pluck('product_variant_id')->filter()->unique()->sort()->values()->all())->orderBy('id')->lockForUpdate()->get(['id']);
+
+                $group = PaymentGroup::query()->create([
+                    'buyer_id' => $buyer->id,
+                    'tx_ref' => 'flw-'.Str::uuid()->toString(),
+                    'idempotency_key' => $key,
+                    'fingerprint' => $fingerprint,
+                    'amount' => $total,
+                    'currency' => $currency,
+                    'status' => PaymentGroup::PENDING,
+                ]);
+
+                $paid = 0.0;
+
+                // Lines are re-read under the lock, so the stock they are checked against is the stock they will hold.
+                foreach ($this->lines($buyer)->sortBy(fn (CheckoutLine $line): int => $line->item->product_id) as $line) {
+                    if ($line->problem !== null) {
+                        throw ValidationException::withMessages(['cart' => "{$line->view['name']}: {$line->problem}"]);
+                    }
+
+                    $item = $line->item;
+                    $this->placement->create($buyer, $item->product, $item->variant, $item->brokerListing, $item->id, $item->quantity, $line->mustSplit(), $delivery, null, $group->id);
+                    $paid += $line->gross();
+                }
+
+                // The amount the customer is asked to pay is what the orders add up to, never a figure sent by the browser.
+                if (abs($paid - (float) $total) > 0.001) {
+                    throw ValidationException::withMessages(['payment' => 'The prices changed while you were checking out. Please review your cart.']);
+                }
+
+                return $group;
+            }, 3);
+        } catch (UniqueConstraintViolationException) {
+            // A simultaneous request with the same key won; answer with its payment.
+            return PaymentGroup::query()->where('buyer_id', $buyer->id)->where('idempotency_key', $key)->firstOrFail();
+        }
+    }
+
+    /** Free the stock and keep the records, as the single-order checkout does when payment cannot start. */
+    private function fail(PaymentGroup $group): void
+    {
+        foreach ($group->orders as $order) {
+            $this->inventory->release($order);
+            $order->update(['status' => OrderStatus::Cancelled, 'payment_status' => PaymentStatus::Failed]);
+        }
+
+        $group->update(['status' => PaymentGroup::FAILED, 'idempotency_key' => null]);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $lines
+     * @param  array<string, string>  $delivery
+     */
+    private function fingerprint(array $lines, array $delivery, string $optionKey, string $total): string
+    {
+        return hash('sha256', json_encode([
+            array_map(fn (array $line): array => [$line['id'], $line['productId'], $line['listingId'], $line['variantId'], $line['quantity'], $line['lineTotal']], $lines),
+            $delivery, $optionKey, $total,
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * Each cart line with its current price, split and any reason it can't be bought.
+     *
+     * @return Collection<int, CheckoutLine>
+     */
+    private function lines(User $buyer): Collection
+    {
+        return CartItem::query()
+            ->with(['product.primaryImage', 'product.seller.sellerProfile', 'variant', 'brokerListing.application'])
+            ->where('user_id', $buyer->id)
+            ->orderBy('id')
+            ->get()
+            ->map(function (CartItem $item) use ($buyer): CheckoutLine {
+                $problem = $this->problem($buyer, $item);
+                $product = $item->product;
+                $split = $problem === null
+                    ? $this->pricing->calculateOrderSplit($product, $item->brokerListing, $item->quantity, $item->variant)
+                    : null;
+                $unit = (float) $this->pricing->unitPrice($product, $item->brokerListing, $item->variant);
+
+                return new CheckoutLine($item, $split, $problem, [
+                    'id' => $item->id,
+                    'productId' => $item->product_id,
+                    'listingId' => $item->broker_listing_id,
+                    'variantId' => $item->product_variant_id,
+                    'name' => $product->name,
+                    'variantLabel' => $item->variant?->label(),
+                    'image' => $product->primaryImage?->thumbnailUrl(),
+                    'quantity' => $item->quantity,
+                    'unitPrice' => number_format($unit, 2, '.', ''),
+                    'lineTotal' => number_format($unit * $item->quantity, 2, '.', ''),
+                    // The delivering business, for the delivery step only; the cart never shows it.
+                    'fulfilledBy' => $product->seller->sellerProfile->business_name ?? $product->seller->name,
+                    'deliveryNote' => $product->delivery_note,
+                    'problem' => $problem,
+                ]);
+            })
+            ->values();
+    }
+
+    private function problem(User $buyer, CartItem $item): ?string
+    {
+        $product = $item->product;
+
+        if (! $product->isPublished() || $item->variant?->archived_at !== null) {
+            return 'This item is no longer available.';
+        }
+
+        if ($item->broker_listing_id !== null && ($item->brokerListing === null || ! $this->pricing->isListingSellable($item->brokerListing, $product))) {
+            return 'This offer is no longer available.';
+        }
+
+        if ($item->quantity < $product->min_order_quantity) {
+            return "The smallest order is {$product->min_order_quantity}.";
+        }
+
+        $available = $this->inventory->available($product, $item->variant);
+
+        if ($available !== null) {
+            // Units held by this customer's own unpaid orders are theirs to buy again.
+            $available += $this->ownHeld($buyer, $product, $item->product_variant_id);
+
+            if ($item->quantity > $available) {
+                return $available === 0 ? 'Out of stock.' : "Only {$available} left.";
+            }
+        }
+
+        return null;
+    }
+
+    private function ownHeld(User $buyer, Product $product, ?int $variantId): int
+    {
+        return (int) StockReservation::query()->active()
+            ->where('product_id', $product->id)
+            ->where('product_variant_id', $variantId)
+            ->whereIn('order_id', Order::query()->select('id')->where('buyer_id', $buyer->id)->where('payment_status', PaymentStatus::Pending))
+            ->sum('quantity');
+    }
+}

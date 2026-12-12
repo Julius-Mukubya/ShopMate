@@ -100,6 +100,12 @@ return [
 
     'per_page' => (int) env('CATALOG_PER_PAGE', 24),
 
+    // "Customers also viewed": shown only when this many different visitors really looked at both.
+    'also_viewed' => [
+        'min_viewers' => (int) env('ALSO_VIEWED_MIN_VIEWERS', 3),
+        'days' => (int) env('ALSO_VIEWED_DAYS', 90),
+    ],
+
     'offers' => [
         // Orders the marketplace's trader listings. The default is provisional;
         // see the OfferRanking interface in app/Support/Marketplace.

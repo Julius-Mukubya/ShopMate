@@ -19,6 +19,7 @@ use App\Http\Controllers\Broker\WorkspaceController as BrokerWorkspaceController
 use App\Http\Controllers\BrokerEntryController;
 use App\Http\Controllers\BrokerStorefrontController;
 use App\Http\Controllers\CampaignController;
+use App\Http\Controllers\CartCheckoutController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\DashboardController;
@@ -83,6 +84,7 @@ Route::get('requests/{requestId}', [MarketplacePagesController::class, 'requestD
     ->name('requests.show');
 Route::get('deals/{campaign}', [CampaignController::class, 'show'])->whereNumber('campaign')->name('campaigns.show');
 Route::get('recently-viewed', [MarketplacePagesController::class, 'viewed'])->name('catalog.viewed');
+Route::get('also-viewed', [MarketplacePagesController::class, 'alsoViewed'])->name('catalog.also-viewed');
 Route::get('products', [MarketplacePagesController::class, 'products'])->name('catalog.index');
 Route::get('search/suggestions', SearchSuggestionsController::class)->middleware('throttle:90,1')->name('search.suggestions');
 Route::get('product/{productId}', [MarketplacePagesController::class, 'productDetail'])
@@ -168,6 +170,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('listings/{listing}/end', [BrokerListingController::class, 'end'])->name('listings.end');
     });
 
+    Route::get('checkout', [CartCheckoutController::class, 'show'])->name('checkout.show');
+    Route::post('checkout', [CartCheckoutController::class, 'store'])->middleware('throttle:20,1')->name('checkout.store');
     Route::post('orders/checkout', [CheckoutController::class, 'store'])->name('orders.checkout');
     Route::get('payments/flutterwave/callback', [FlutterwaveController::class, 'callback'])->name('payments.flutterwave.callback');
     Route::get('requests/new', [SourcingRequestController::class, 'create'])->name('requests.create');

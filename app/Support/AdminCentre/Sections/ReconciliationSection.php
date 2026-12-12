@@ -73,9 +73,18 @@ class ReconciliationSection extends Section
             [
                 'label' => 'Successful payments whose amount differs from the order',
                 'count' => DB::table('payment_attempts')->join('orders', 'orders.id', '=', 'payment_attempts.order_id')
+                    ->whereNull('payment_attempts.payment_group_id')
                     ->where('payment_attempts.status', 'successful')->whereNotNull('payment_attempts.amount')
                     ->whereRaw('abs(payment_attempts.amount - orders.gross_amount) > 0.01')->count(),
                 'note' => 'The provider reported a different amount from the order total.',
+            ],
+            [
+                // A cart paid in one payment: the provider's amount must equal the orders it covers.
+                'label' => 'Successful cart payments whose amount differs from their orders',
+                'count' => DB::table('payment_attempts')->join('payment_groups', 'payment_groups.id', '=', 'payment_attempts.payment_group_id')
+                    ->where('payment_attempts.status', 'successful')->whereNotNull('payment_attempts.amount')
+                    ->whereRaw('abs(payment_attempts.amount - (select coalesce(sum(orders.gross_amount), 0) from orders where orders.payment_group_id = payment_groups.id)) > 0.01')->count(),
+                'note' => 'The provider reported a different amount from the orders it was meant to pay for.',
             ],
         ];
     }

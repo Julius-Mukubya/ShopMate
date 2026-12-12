@@ -1,0 +1,357 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\BrokerApplicationStatus;
+use App\Enums\BrokerPricingModel;
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
+use App\Enums\ProductStatus;
+use App\Enums\UserRole;
+use App\Models\BrokerApplication;
+use App\Models\BrokerListing;
+use App\Models\BrokerProfile;
+use App\Models\CartItem;
+use App\Models\LedgerEntry;
+use App\Models\Order;
+use App\Models\PaymentAttempt;
+use App\Models\PaymentGroup;
+use App\Models\Product;
+use App\Models\SellerProfile;
+use App\Models\User;
+use App\Services\BrokerListingService;
+use App\Services\RefundService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+class CartCheckoutTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $buyer;
+
+    private Product $own;
+
+    private Product $brokered;
+
+    private BrokerListing $listing;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'services.flutterwave.secret_key' => 'FLWSECK_TEST-dummy', 'services.flutterwave.webhook_secret_hash' => 'h',
+            'services.flutterwave.base_url' => 'https://api.flutterwave.com/v3', 'services.flutterwave.currency' => 'UGX',
+            'marketplace.platform_fee_percent' => 5,
+        ]);
+
+        $supplier = User::factory()->create(['role' => UserRole::Seller, 'name' => 'Owner']);
+        SellerProfile::query()->create(['user_id' => $supplier->id, 'business_name' => 'Kampala Electronics']);
+        $other = User::factory()->create(['role' => UserRole::Seller, 'name' => 'Other']);
+        SellerProfile::query()->create(['user_id' => $other->id, 'business_name' => 'Ntinda Homeware']);
+        $broker = User::factory()->create(['role' => UserRole::Broker]);
+        BrokerProfile::forBroker($broker)->update(['display_name' => 'Smart Gadgets']);
+        BrokerApplication::query()->create([
+            'broker_id' => $broker->id, 'seller_id' => $supplier->id, 'status' => BrokerApplicationStatus::Approved,
+            'pricing_model' => BrokerPricingModel::Markup, 'commission_rate' => '0.00', 'max_markup_percent' => '15.00',
+        ]);
+
+        $this->own = $this->product($other, 'Cooking pot', '30000.00', 10);
+        $this->brokered = $this->product($supplier, 'Laptop', '100000.00', 10, ['broker_earning_model' => 'commission', 'broker_earning_percent' => '10.00']);
+        $this->listing = app(BrokerListingService::class)->request($broker, $this->brokered, null);
+        $this->buyer = User::factory()->create(['role' => UserRole::Customer]);
+
+        Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/payments')) {
+                if (config('test.fail')) {
+                    return Http::response([], 500);
+                }
+
+                return Http::response(['status' => 'success', 'data' => ['link' => 'https://checkout.flutterwave.com/v3/hosted/pay/group']], 200);
+            }
+
+            $group = PaymentGroup::query()->firstOrFail();
+
+            return Http::response(['status' => 'success', 'data' => [
+                'id' => 888, 'status' => 'successful', 'currency' => 'UGX', 'amount' => (float) $group->amount - (float) config('test.short', 0), 'tx_ref' => $group->tx_ref,
+            ]], 200);
+        });
+    }
+
+    /** @param  array<string, mixed>  $extra */
+    private function product(User $seller, string $name, string $price, int $stock, array $extra = []): Product
+    {
+        $product = $seller->products()->create(['name' => $name, 'category' => 'electronics', 'price' => $price, 'status' => ProductStatus::Approved]);
+        $product->forceFill(['stock_quantity' => $stock, ...$extra])->save();
+
+        return $this->complete($product);
+    }
+
+    private function fillCart(): void
+    {
+        CartItem::query()->create(['user_id' => $this->buyer->id, 'product_id' => $this->own->id, 'broker_listing_id' => null, 'quantity' => 2]);
+        CartItem::query()->create(['user_id' => $this->buyer->id, 'product_id' => $this->brokered->id, 'broker_listing_id' => $this->listing->id, 'quantity' => 1]);
+    }
+
+    /** @return array<string, mixed> */
+    private function form(string $key = 'abcdefghijklmnop1234'): array
+    {
+        return [
+            'idempotency_key' => $key, 'delivery_option' => 'supplier', 'payment_method' => 'flutterwave',
+            'shipping_address' => 'Plot 14', 'shipping_city' => 'Kampala', 'shipping_phone' => '+256 700 000000',
+        ];
+    }
+
+    public function test_the_checkout_page_shows_the_amount_the_server_works_out_and_never_the_earnings(): void
+    {
+        $this->fillCart();
+
+        $this->actingAs($this->buyer)->get('/checkout')->assertInertia(fn (Assert $page) => $page
+            ->component('cart/checkout')
+            ->where('subtotal', '160000.00')
+            ->where('currency', 'UGX')
+            ->where('blocked', false)
+            ->has('lines', 2)
+            ->where('deliveryOptions.0.key', 'supplier')
+            ->where('deliveryOptions.0.cost', '0.00')
+            ->where('paymentMethods.0.key', 'flutterwave')
+            ->missing('lines.0.brokerEarning')
+            ->missing('lines.1.commission'));
+
+        $body = json_encode($this->actingAs($this->buyer)->get('/checkout', ['X-Inertia' => 'true', 'X-Inertia-Version' => ''])->getContent());
+        $this->assertStringNotContainsString('earning', (string) $body);
+        $this->assertStringNotContainsString('platform_fee', (string) $body);
+    }
+
+    public function test_an_empty_cart_goes_back_to_the_cart_and_guests_to_login(): void
+    {
+        $this->actingAs($this->buyer)->get('/checkout')->assertRedirect(route('cart.index'));
+        auth()->logout();
+        $this->get('/checkout')->assertRedirect(route('login'));
+    }
+
+    public function test_payment_methods_are_listed_only_when_they_can_take_a_payment(): void
+    {
+        $this->fillCart();
+        config(['services.flutterwave.secret_key' => '']);
+
+        $this->actingAs($this->buyer)->get('/checkout')->assertInertia(fn (Assert $page) => $page->where('paymentMethods', []));
+        $this->actingAs($this->buyer)->post('/checkout', $this->form())->assertSessionHasErrors('payment');
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    public function test_one_payment_covers_every_line_and_each_line_stays_its_own_order(): void
+    {
+        $this->fillCart();
+
+        $this->actingAs($this->buyer)->post('/checkout', $this->form())->assertRedirect('https://checkout.flutterwave.com/v3/hosted/pay/group');
+
+        $group = PaymentGroup::query()->firstOrFail();
+        $orders = Order::query()->where('payment_group_id', $group->id)->orderBy('id')->get();
+
+        $this->assertSame('160000.00', $group->amount);
+        $this->assertCount(2, $orders);
+        $this->assertEquals(160000, $orders->sum(fn (Order $o): float => (float) $o->gross_amount));
+        // The brokered line keeps the supplier's price and records the agreed commission.
+        $broker = $orders->firstWhere('broker_listing_id', $this->listing->id);
+        $this->assertSame(['100000.00', '10000.00', 'commission', 'Smart Gadgets', 'Kampala Electronics'], [$broker->gross_amount, $broker->broker_earning_amount, $broker->broker_earning_model, $broker->broker_name, $broker->shop_name]);
+        $this->assertSame([OrderStatus::PendingPayment], $orders->pluck('status')->unique()->all());
+        $this->assertSame(8, $this->own->refresh()->load(['variants', 'activeReservations'])->totalFreeStock());
+        // The account's saved address is untouched unless asked for.
+        $this->assertNull($this->buyer->refresh()->shipping_address);
+    }
+
+    public function test_the_same_checkout_sent_twice_makes_one_payment_and_a_changed_one_is_refused(): void
+    {
+        $this->fillCart();
+
+        $this->actingAs($this->buyer)->post('/checkout', $this->form())->assertRedirect();
+        $this->actingAs($this->buyer)->post('/checkout', $this->form())->assertRedirect('https://checkout.flutterwave.com/v3/hosted/pay/group');
+
+        $this->assertSame(1, PaymentGroup::query()->count());
+        $this->assertSame(2, Order::query()->count());
+
+        CartItem::query()->where('product_id', $this->own->id)->update(['quantity' => 3]);
+        $this->actingAs($this->buyer)->post('/checkout', $this->form())->assertSessionHasErrors('payment');
+        $this->assertSame(1, PaymentGroup::query()->count());
+    }
+
+    public function test_a_payment_that_cannot_start_leaves_nothing_held_or_charged(): void
+    {
+        $this->fillCart();
+        config(['test.fail' => true]);
+
+        $this->actingAs($this->buyer)->post('/checkout', $this->form())->assertSessionHasErrors('payment');
+
+        $this->assertSame(0, Order::query()->where('status', OrderStatus::PendingPayment)->count());
+        $this->assertSame(['failed'], PaymentGroup::query()->pluck('status')->all());
+        $this->assertSame(10, $this->own->refresh()->load(['variants', 'activeReservations'])->totalFreeStock());
+        $this->assertSame(2, CartItem::query()->count());
+    }
+
+    public function test_a_line_that_cannot_be_bought_stops_the_whole_checkout_without_creating_anything(): void
+    {
+        $this->fillCart();
+        $this->own->forceFill(['stock_quantity' => 1])->save();
+
+        $this->actingAs($this->buyer)->get('/checkout')->assertInertia(fn (Assert $page) => $page->where('blocked', true)->where('lines.0.problem', 'Only 1 left.'));
+        $this->actingAs($this->buyer)->post('/checkout', $this->form())->assertSessionHasErrors('cart');
+
+        $this->assertSame(0, Order::query()->count());
+        $this->assertSame(0, PaymentGroup::query()->count());
+
+        // A broker listing that stopped being sellable is reported, not swapped for another trader.
+        $this->own->forceFill(['stock_quantity' => 10])->save();
+        $this->brokered->forceFill(['broker_earning_percent' => '12.00'])->save();
+        $this->actingAs($this->buyer)->post('/checkout', $this->form('zyxwvutsrqponmlk9876'))->assertSessionHasErrors('cart');
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    public function test_the_payment_is_verified_once_and_settles_every_order_with_its_own_earnings(): void
+    {
+        $this->fillCart();
+        $this->actingAs($this->buyer)->post('/checkout', $this->form());
+        $group = PaymentGroup::query()->firstOrFail();
+
+        $this->actingAs($this->buyer)->get(route('payments.flutterwave.callback', ['status' => 'successful', 'tx_ref' => $group->tx_ref, 'transaction_id' => '888']))
+            ->assertRedirect(route('orders.index'));
+
+        $this->assertSame('successful', $group->refresh()->status);
+        $orders = Order::query()->where('payment_group_id', $group->id)->get();
+        $this->assertSame([PaymentStatus::Successful], $orders->pluck('payment_status')->unique()->all());
+        $this->assertSame([OrderStatus::Processing], $orders->pluck('status')->unique()->all());
+        $this->assertSame(0, CartItem::query()->count());
+        $this->assertSame(8, (int) $this->own->refresh()->stock_quantity);
+
+        $broker = $orders->firstWhere('broker_listing_id', $this->listing->id);
+        $this->assertEquals(10000, LedgerEntry::query()->where('order_id', $broker->id)->where('entry_type', 'broker_earning')->sum('amount'));
+        $this->assertEquals(85000, LedgerEntry::query()->where('order_id', $broker->id)->where('entry_type', 'sale_earning')->sum('amount'));
+        $this->assertEquals(57000, LedgerEntry::query()->where('order_id', $orders->firstWhere('broker_listing_id', null)->id)->where('entry_type', 'sale_earning')->sum('amount'));
+
+        // One attempt for the one provider transaction, for the whole amount.
+        $this->assertSame(1, PaymentAttempt::query()->count());
+        $this->assertSame([$group->id, '160000.00'], [PaymentAttempt::query()->first()->payment_group_id, PaymentAttempt::query()->first()->amount]);
+
+        // The same confirmation again (callback and webhook arrive together) changes nothing.
+        $before = LedgerEntry::query()->count();
+        $this->get(route('payments.flutterwave.callback', ['status' => 'successful', 'tx_ref' => $group->tx_ref, 'transaction_id' => '888']));
+        $this->postJson(route('webhooks.flutterwave'), ['data' => ['tx_ref' => $group->tx_ref, 'id' => 888]], ['verif-hash' => 'h'])->assertOk();
+        $this->assertSame($before, LedgerEntry::query()->count());
+        $this->assertSame(1, PaymentAttempt::query()->count());
+    }
+
+    public function test_a_payment_for_less_than_the_total_settles_nothing(): void
+    {
+        $this->fillCart();
+        $this->actingAs($this->buyer)->post('/checkout', $this->form());
+        $group = PaymentGroup::query()->firstOrFail();
+        config(['test.short' => 1]);
+
+        $this->actingAs($this->buyer)->get(route('payments.flutterwave.callback', ['status' => 'successful', 'tx_ref' => $group->tx_ref, 'transaction_id' => '888']))
+            ->assertRedirect(route('orders.index'));
+
+        $this->assertSame('failed', $group->refresh()->status);
+        $this->assertSame(0, LedgerEntry::query()->count());
+        $this->assertSame([PaymentStatus::Failed], Order::query()->pluck('payment_status')->unique()->all());
+    }
+
+    public function test_a_cancelled_payment_frees_the_stock_for_every_order(): void
+    {
+        $this->fillCart();
+        $this->actingAs($this->buyer)->post('/checkout', $this->form());
+        $group = PaymentGroup::query()->firstOrFail();
+
+        $this->actingAs($this->buyer)->get(route('payments.flutterwave.callback', ['status' => 'cancelled', 'tx_ref' => $group->tx_ref]))->assertRedirect(route('orders.index'));
+
+        $this->assertSame('failed', $group->refresh()->status);
+        $this->assertSame(10, $this->own->refresh()->load(['variants', 'activeReservations'])->totalFreeStock());
+        $this->assertSame(2, CartItem::query()->count());
+    }
+
+    public function test_a_refund_on_one_order_of_a_cart_payment_touches_only_that_order(): void
+    {
+        $this->fillCart();
+        $this->actingAs($this->buyer)->post('/checkout', $this->form());
+        $group = PaymentGroup::query()->firstOrFail();
+        $this->actingAs($this->buyer)->get(route('payments.flutterwave.callback', ['status' => 'successful', 'tx_ref' => $group->tx_ref, 'transaction_id' => '888']));
+
+        $broker = Order::query()->where('broker_listing_id', $this->listing->id)->firstOrFail();
+        $finance = User::factory()->create(['role' => UserRole::Finance]);
+        $service = app(RefundService::class);
+        $refund = $service->request($broker, $this->buyer, '40000.00', 'Damaged');
+        $service->approve($refund, $finance, 'supplier', 'Approved');
+        $service->complete($refund->refresh(), $finance, 'REF-1', 'Returned');
+
+        $this->assertEquals(-40000, LedgerEntry::query()->where('entry_type', 'refund')->sum('amount'));
+        $this->assertSame(1, LedgerEntry::query()->where('entry_type', 'refund')->where('order_id', $broker->id)->count());
+        $this->assertSame('40000.00', $broker->refresh()->settlement->refunded_amount);
+        $this->assertSame('0.00', Order::query()->where('broker_listing_id', null)->firstOrFail()->settlement->refunded_amount);
+
+        $this->expectException(ValidationException::class);
+        $service->request($broker, $this->buyer, '60000.01', 'More than is left');
+    }
+
+    public function test_the_address_book_changes_only_when_asked(): void
+    {
+        $this->fillCart();
+
+        $this->actingAs($this->buyer)->post('/checkout', [...$this->form(), 'save_address' => true]);
+
+        $this->assertSame(1, $this->buyer->addresses()->count());
+        $this->assertSame('Plot 14', $this->buyer->addresses()->first()->address);
+    }
+
+    public function test_a_choice_the_server_does_not_offer_is_refused(): void
+    {
+        $this->fillCart();
+
+        $this->actingAs($this->buyer)->post('/checkout', [...$this->form(), 'delivery_option' => 'pickup'])->assertSessionHasErrors('delivery_option');
+        $this->actingAs($this->buyer)->post('/checkout', [...$this->form(), 'payment_method' => 'paypal'])->assertSessionHasErrors('payment_method');
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    private function viewBy(string $viewer, Product ...$products): void
+    {
+        foreach ($products as $product) {
+            DB::table('product_views')->insertOrIgnore(['product_id' => $product->id, 'viewer_key' => hash('sha256', $viewer), 'viewed_on' => now()->toDateString()]);
+        }
+    }
+
+    public function test_customers_also_viewed_appears_only_from_real_shared_views_and_hides_otherwise(): void
+    {
+        $extra = [$this->product($this->own->seller, 'Kettle', '20000.00', 5), $this->product($this->own->seller, 'Toaster', '25000.00', 5)];
+
+        // Nobody has looked at anything: nothing is shown, nothing is invented.
+        $this->getJson("/also-viewed?ids={$this->brokered->id}")->assertOk()->assertExactJson([]);
+
+        // Two customers is below the threshold of three.
+        foreach (['a', 'b'] as $viewer) {
+            $this->viewBy($viewer, $this->brokered, ...$extra);
+        }
+        $this->getJson("/also-viewed?ids={$this->brokered->id}")->assertExactJson([]);
+
+        // A third makes it a pattern.
+        $this->viewBy('c', $this->brokered, ...$extra);
+        $cards = $this->getJson("/also-viewed?ids={$this->brokered->id}")->assertOk()->json();
+        $this->assertEqualsCanonicalizing(['Kettle', 'Toaster'], array_column($cards, 'name'));
+
+        // Products already in the cart are never offered back.
+        $this->assertEmpty(array_filter($cards, fn (array $card): bool => $card['id'] === $this->brokered->id));
+    }
+
+    public function test_product_pages_record_one_view_a_day_per_customer_and_ignore_crawlers(): void
+    {
+        $this->actingAs($this->buyer)->get("/product/{$this->own->id}");
+        $this->actingAs($this->buyer)->get("/product/{$this->own->id}");
+        $this->assertSame(1, DB::table('product_views')->count());
+
+        $this->withHeader('User-Agent', 'Googlebot/2.1')->get("/product/{$this->brokered->id}");
+        $this->assertSame(1, DB::table('product_views')->count());
+        $this->assertNotSame($this->buyer->id, DB::table('product_views')->value('viewer_key'), 'The account id is never stored.');
+    }
+}

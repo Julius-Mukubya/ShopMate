@@ -51,7 +51,7 @@ class GuestCartTest extends TestCase
         $this->get(route('cart.index'))->assertInertia(fn (Assert $page) => $page->has('items', 0)->where('cartCount', 0));
     }
 
-    public function test_guest_checkout_requires_login_and_returns_to_the_cart_with_items_merged_once(): void
+    public function test_guest_checkout_requires_login_and_returns_to_checkout_with_items_merged_once(): void
     {
         $product = $this->product();
         $buyer = User::factory()->create();
@@ -61,7 +61,7 @@ class GuestCartTest extends TestCase
         $this->post(route('login.store'), ['email' => $buyer->email, 'password' => 'password'])
             ->assertSessionHasNoErrors()->assertRedirect(route('cart.checkout'));
         $this->assertAuthenticatedAs($buyer);
-        $this->get(route('cart.checkout'))->assertRedirect(route('cart.index', ['checkout' => 1]));
+        $this->get(route('cart.checkout'))->assertRedirect(route('checkout.show'));
         $this->get(route('cart.index'))->assertInertia(fn (Assert $page) => $page
             ->has('items', 1)->where('items.0.quantity', 3)->where('cartCount', 3));
         $this->assertFalse(session()->has(CartService::GUEST_KEY));

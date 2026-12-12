@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class CartService
@@ -99,6 +100,7 @@ class CartService
                     || ($line['product_variant_id'] !== null && $variant === null)
                     || ($line['broker_listing_id'] !== null && ($listing === null || $listing->product_id !== $product->id || ! $pricing->isListingSellable($listing, $product))),
                 'productName' => $product->name,
+                'description' => Str::limit((string) $product->short_description, 70),
                 'sellerName' => $product->seller->name,
                 'brokerName' => $listing?->broker->name,
                 'quantity' => $line['quantity'],

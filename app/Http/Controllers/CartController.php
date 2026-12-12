@@ -11,6 +11,7 @@ use App\Services\CartService;
 use App\Services\InventoryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -44,6 +45,7 @@ class CartController extends Controller
                     'image' => $item->product->primaryImage?->thumbnailUrl(),
                     'unavailable' => ! $item->product->isPublished() || $item->variant?->archived_at !== null,
                     'productName' => $item->product->name,
+                    'description' => Str::limit((string) $item->product->short_description, 70),
                     'sellerName' => $item->product->seller->name,
                     'brokerName' => $item->brokerListing?->broker->name,
                     'quantity' => $item->quantity,
@@ -67,7 +69,7 @@ class CartController extends Controller
 
     public function checkout(): RedirectResponse
     {
-        return to_route('cart.index', ['checkout' => 1]);
+        return to_route('checkout.show');
     }
 
     public function store(Request $request, BrokerPricingService $pricingService, InventoryService $inventory, CartService $cart): RedirectResponse

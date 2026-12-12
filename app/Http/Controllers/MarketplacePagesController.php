@@ -12,6 +12,7 @@ use App\Models\ShopFollow;
 use App\Models\SourcingRequest;
 use App\Models\WishlistItem;
 use App\Services\BrokerPricingService;
+use App\Services\ProductViewService;
 use App\Support\BrokerOffers;
 use App\Support\BusinessAccess;
 use App\Support\Catalog;
@@ -151,6 +152,33 @@ class MarketplacePagesController extends Controller
         return response()->json($cards);
     }
 
+    /**
+     * Cards for products other customers viewed as well as the given ones.
+     * Empty (so the section hides) until enough different customers did.
+     */
+    public function alsoViewed(Request $request, ProductViewService $views): JsonResponse
+    {
+        $ids = array_slice(array_values(array_unique(array_filter(
+            array_map('intval', explode(',', is_string($request->query('ids')) ? $request->query('ids') : '')),
+            fn (int $id): bool => $id > 0,
+        ))), 0, 20);
+
+        $found = $views->alsoViewed($ids, $views->viewerKey($request));
+        $products = Catalog::products()->whereIn('products.id', $found)->get()->keyBy('id');
+        $cards = [];
+
+        foreach ($found as $id) {
+            $product = $products->get($id);
+
+            if ($product instanceof Product) {
+                $cards[] = Catalog::card($product);
+            }
+        }
+
+        // One or two products is not a pattern; the section shows only when there is something to browse.
+        return response()->json(count($cards) >= 2 ? array_slice($cards, 0, 6) : []);
+    }
+
     public function requests(Request $request): Response
     {
         $status = is_string($request->query('status')) ? $request->query('status') : '';
@@ -200,12 +228,14 @@ class MarketplacePagesController extends Controller
         ]);
     }
 
-    public function productDetail(Request $request, int $productId, BrokerPricingService $pricing): Response
+    public function productDetail(Request $request, int $productId, BrokerPricingService $pricing, ProductViewService $views): Response
     {
         $requested = $request->integer('brokerListingId');
         $product = Catalog::products()
             ->with(['images', 'details', 'reviews.user:id,name'])
             ->findOrFail($productId);
+
+        $views->record($request, $product);
 
         // A trader's listing is the trader's own page: it is bought from that
         // trader or not at all. If the link's listing can no longer be bought,

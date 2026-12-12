@@ -14,12 +14,10 @@ use App\Models\User;
 use App\Services\BrokerPricingService;
 use App\Services\FlutterwaveService;
 use App\Services\InventoryService;
-use App\Support\OrderSnapshot;
+use App\Services\OrderPlacementService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
@@ -34,6 +32,7 @@ class CheckoutController extends Controller
         private readonly BrokerPricingService $pricingService,
         private readonly FlutterwaveService $flutterwaveService,
         private readonly InventoryService $inventory,
+        private readonly OrderPlacementService $placement,
     ) {}
 
     public function store(CheckoutRequest $request): Response|RedirectResponse
@@ -184,44 +183,13 @@ class CheckoutController extends Controller
     }
 
     /**
-     * The order and its stock hold are saved together or not at all.
-     *
      * @param  array{unit_price: string, gross_amount: string, platform_fee_amount: string, broker_earning_amount: string, seller_net_amount: string, base_unit_price: string, platform_fee_percent: string, broker_markup_percent: string|null, broker_earning_model: string|null, broker_commission_percent: string|null}  $split
      * @param  array<string, string>  $delivery
      * @param  array<string, mixed>  $validated
      */
     private function createOrder(User $buyer, Product $product, ?ProductVariant $variant, ?BrokerListing $listing, ?int $cartItemId, int $quantity, array $split, array $delivery, array $validated): Order
     {
-        return DB::transaction(function () use ($buyer, $product, $variant, $listing, $cartItemId, $quantity, $split, $delivery, $validated): Order {
-            $order = Order::query()->create([
-                'idempotency_key' => $validated['idempotency_key'] ?? null,
-                'tx_ref' => 'flw-'.Str::uuid()->toString(),
-                'buyer_id' => $buyer->id,
-                'seller_id' => $product->seller_id,
-                'broker_id' => $listing?->broker_id,
-                'product_id' => $product->id,
-                'broker_listing_id' => $listing?->id,
-                'product_variant_id' => $variant?->id,
-                'product_name' => $product->name,
-                'variant_label' => $variant?->label(),
-                'cart_item_id' => $cartItemId,
-                'quantity' => $quantity,
-                'unit_price' => $split['unit_price'],
-                'gross_amount' => $split['gross_amount'],
-                'platform_fee_amount' => $split['platform_fee_amount'],
-                'broker_earning_amount' => $split['broker_earning_amount'],
-                'seller_net_amount' => $split['seller_net_amount'],
-                ...OrderSnapshot::for($product, $variant, $listing, $buyer, $split),
-                'currency' => (string) config('services.flutterwave.currency', 'UGX'),
-                ...$delivery,
-                'status' => OrderStatus::PendingPayment,
-                'payment_status' => PaymentStatus::Pending,
-            ]);
-
-            $this->inventory->reserve($order);
-
-            return $order;
-        });
+        return $this->placement->create($buyer, $product, $variant, $listing, $cartItemId, $quantity, $split, $delivery, $validated['idempotency_key'] ?? null);
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Order;
+use App\Models\PaymentGroup;
 use App\Models\User;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
@@ -15,6 +16,32 @@ class FlutterwaveService
      */
     public function initializePayment(Order $order, User $buyer, string $redirectUrl): string
     {
+        return $this->hostedLink($order->tx_ref, (string) $order->gross_amount, $order->currency, $buyer, $redirectUrl, 'Aire Order '.$order->order_number, [
+            'order_id' => $order->id,
+            'seller_id' => $order->seller_id,
+            'broker_id' => $order->broker_id,
+        ]);
+    }
+
+    /**
+     * One payment for every order of a cart.
+     *
+     * @throws RequestException
+     */
+    public function initializeGroupPayment(PaymentGroup $group, User $buyer, string $redirectUrl): string
+    {
+        return $this->hostedLink($group->tx_ref, (string) $group->amount, $group->currency, $buyer, $redirectUrl, 'Aire Order', [
+            'payment_group_id' => $group->id,
+        ]);
+    }
+
+    /**
+     * @param  array<string, int|null>  $meta
+     *
+     * @throws RequestException
+     */
+    private function hostedLink(string $txRef, string $amount, string $currency, User $buyer, string $redirectUrl, string $title, array $meta): string
+    {
         $secretKey = (string) config('services.flutterwave.secret_key');
         $baseUrl = rtrim((string) config('services.flutterwave.base_url', 'https://api.flutterwave.com/v3'), '/');
 
@@ -25,9 +52,9 @@ class FlutterwaveService
         $response = Http::withToken($secretKey)
             ->acceptJson()
             ->post("{$baseUrl}/payments", [
-                'tx_ref' => $order->tx_ref,
-                'amount' => $order->gross_amount,
-                'currency' => $order->currency,
+                'tx_ref' => $txRef,
+                'amount' => $amount,
+                'currency' => $currency,
                 'redirect_url' => $redirectUrl,
                 'customer' => [
                     // Flutterwave requires an email; phone-only accounts get a
@@ -37,13 +64,9 @@ class FlutterwaveService
                     'name' => $buyer->name,
                 ],
                 'customizations' => [
-                    'title' => 'Aire Order '.$order->order_number,
+                    'title' => $title,
                 ],
-                'meta' => [
-                    'order_id' => $order->id,
-                    'seller_id' => $order->seller_id,
-                    'broker_id' => $order->broker_id,
-                ],
+                'meta' => $meta,
             ])
             ->throw();
 
@@ -53,6 +76,12 @@ class FlutterwaveService
         }
 
         return $link;
+    }
+
+    /** Whether payments can be started at all: the provider key is set. */
+    public function isConfigured(): bool
+    {
+        return (string) config('services.flutterwave.secret_key') !== '';
     }
 
     /**

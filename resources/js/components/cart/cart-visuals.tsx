@@ -65,18 +65,27 @@ export function CartQuantity({
     quantity,
     disabled,
     onChange,
+    compact = false,
 }: {
     name: string;
     quantity: number;
     disabled: boolean;
     onChange: (quantity: number) => void;
+    compact?: boolean;
 }) {
+    const size = compact ? 'size-9' : 'size-11';
+
     return (
-        <div className="inline-flex h-12 shrink-0 items-center rounded-lg border border-line bg-white">
+        <div
+            className={cn(
+                'inline-flex shrink-0 items-center rounded-lg border border-line bg-white',
+                compact ? 'h-9' : 'h-12',
+            )}
+        >
             <Button
                 variant="ghost"
                 size="icon"
-                className="size-11"
+                className={size}
                 aria-label={`Decrease quantity of ${name}`}
                 disabled={disabled || quantity <= 1}
                 onClick={() => onChange(quantity - 1)}
@@ -93,7 +102,7 @@ export function CartQuantity({
             <Button
                 variant="ghost"
                 size="icon"
-                className="size-11"
+                className={size}
                 aria-label={`Increase quantity of ${name}`}
                 disabled={disabled}
                 onClick={() => onChange(quantity + 1)}

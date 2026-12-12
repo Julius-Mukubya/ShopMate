@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property int $order_id
+ * @property int|null $payment_group_id
  * @property string $provider
  * @property string $tx_ref
  * @property string|null $provider_transaction_id
@@ -26,7 +27,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
-#[Fillable(['order_id', 'provider', 'tx_ref', 'provider_transaction_id', 'status', 'amount', 'currency', 'note'])]
+#[Fillable(['order_id', 'payment_group_id', 'provider', 'tx_ref', 'provider_transaction_id', 'status', 'amount', 'currency', 'note'])]
 #[UseEloquentBuilder(ProtectedBuilder::class)]
 class PaymentAttempt extends Model
 {

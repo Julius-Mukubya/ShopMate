@@ -41,6 +41,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $flw_transaction_id
  * @property string|null $payment_link
  * @property int|null $cart_item_id
+ * @property int|null $payment_group_id
  * @property int|null $product_variant_id
  * @property string|null $product_name
  * @property string|null $variant_label
@@ -86,6 +87,7 @@ use Illuminate\Support\Carbon;
     'paid_at',
     'payment_link',
     'cart_item_id',
+    'payment_group_id',
     'product_variant_id',
     'product_name',
     'variant_label',
