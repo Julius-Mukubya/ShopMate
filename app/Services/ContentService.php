@@ -12,7 +12,9 @@ use App\Models\SellerProfile;
 use App\Models\User;
 use App\Notifications\AppNotice;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 /** Homepage banners, featured placements and announcements, managed by staff. */
@@ -28,6 +30,95 @@ class ContentService
         AdminAction::record($actor, 'banner_changed', null, ['title' => $banner->title, 'active' => $banner->is_active], $banner);
 
         return $banner;
+    }
+
+    /** The built-in homepage hero pictures staff may replace. Keep in step with resources/js/data/home/hero-content.ts. */
+    public const HERO_SLOTS = ['everything-within-reach', 'big-choices', 'favourite-shop', 'request-a-product', 'fashion', 'electronics'];
+
+    private const HERO_PLACEMENT = 'hero:';
+
+    /**
+     * What staff changed on the built-in hero, by slot. A slot with no entry
+     * (or switched off) shows the built-in design.
+     *
+     * @return array<string, array{heading: string|null, description: string|null, href: string|null, image: string|null, active: bool}>
+     */
+    public function heroSlides(bool $activeOnly = true): array
+    {
+        $rows = Banner::query()->where('placement', 'like', self::HERO_PLACEMENT.'%')
+            ->when($activeOnly, fn ($q) => $q->where('is_active', true))->get();
+        $slides = [];
+
+        foreach ($rows as $row) {
+            $slot = substr($row->placement, strlen(self::HERO_PLACEMENT));
+
+            if (in_array($slot, self::HERO_SLOTS, true)) {
+                $slides[$slot] = [
+                    'heading' => $row->title !== '' ? $row->title : null,
+                    'description' => $row->subtitle,
+                    'href' => $row->link_url,
+                    'image' => $row->image_path === null ? null : Storage::disk((string) config('catalog.images.disk', 'public'))->url($row->image_path),
+                    'active' => $row->is_active,
+                ];
+            }
+        }
+
+        return $slides;
+    }
+
+    /**
+     * Changes one built-in hero slot. Anything left empty keeps the built-in
+     * text or picture. A new picture replaces (and removes) the previous one.
+     *
+     * @param  array{heading?: string|null, description?: string|null, href?: string|null, active?: bool}  $data
+     */
+    public function saveHeroSlot(User $actor, string $slot, array $data, ?UploadedFile $image = null): void
+    {
+        if (! in_array($slot, self::HERO_SLOTS, true)) {
+            throw ValidationException::withMessages(['slot' => 'This banner does not exist.']);
+        }
+
+        DB::transaction(function () use ($actor, $slot, $data, $image): void {
+            $banner = Banner::query()->where('placement', self::HERO_PLACEMENT.$slot)->lockForUpdate()->first()
+                ?? new Banner(['placement' => self::HERO_PLACEMENT.$slot, 'created_by' => $actor->id]);
+            $old = $banner->image_path;
+
+            $banner->fill([
+                'title' => (string) ($data['heading'] ?? ''),
+                'subtitle' => $data['description'] ?? null,
+                'link_url' => $data['href'] ?? null,
+                'is_active' => (bool) ($data['active'] ?? true),
+            ]);
+
+            if ($image !== null) {
+                $banner->image_path = app(ProductImageService::class)->storeBanner($image);
+            }
+
+            $banner->save();
+
+            if ($image !== null && $old !== null) {
+                Storage::disk((string) config('catalog.images.disk', 'public'))->delete($old);
+            }
+
+            AdminAction::record($actor, 'banner_changed', null, ['slot' => $slot, 'active' => $banner->is_active, 'picture' => $image !== null], $banner);
+        });
+    }
+
+    /** Puts one slot back to the built-in design. */
+    public function resetHeroSlot(User $actor, string $slot): void
+    {
+        $banner = Banner::query()->where('placement', self::HERO_PLACEMENT.$slot)->first();
+
+        if ($banner === null) {
+            return;
+        }
+
+        if ($banner->image_path !== null) {
+            Storage::disk((string) config('catalog.images.disk', 'public'))->delete($banner->image_path);
+        }
+
+        AdminAction::record($actor, 'banner_changed', null, ['slot' => $slot, 'change' => 'reset to built-in'], $banner);
+        $banner->delete();
     }
 
     /**

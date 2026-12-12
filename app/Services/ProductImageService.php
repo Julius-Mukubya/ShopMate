@@ -61,6 +61,34 @@ class ProductImageService
         return $path;
     }
 
+    /**
+     * A homepage picture: re-encoded like every upload, at most $max pixels on
+     * its longest side, and keeping any transparency so it sits on the
+     * banner's own background. Returns the stored path on the catalogue disk.
+     */
+    public function storeBanner(UploadedFile $file, int $max = 1600): string
+    {
+        $source = $this->decode($file);
+        $scale = min(1, $max / max(imagesx($source), imagesy($source)));
+        $width = max(1, (int) round(imagesx($source) * $scale));
+        $height = max(1, (int) round(imagesy($source) * $scale));
+
+        $canvas = imagecreatetruecolor($width, $height);
+        imagealphablending($canvas, false);
+        imagesavealpha($canvas, true);
+        imagefill($canvas, 0, 0, (int) imagecolorallocatealpha($canvas, 255, 255, 255, 127));
+        imagecopyresampled($canvas, $source, 0, 0, 0, 0, $width, $height, imagesx($source), imagesy($source));
+
+        $extension = function_exists('imagewebp') ? 'webp' : 'png';
+        $path = 'banners/'.Str::random(32).".{$extension}";
+
+        ob_start();
+        $extension === 'webp' ? imagewebp($canvas, null, 90) : imagepng($canvas);
+        Storage::disk((string) config('catalog.images.disk', 'public'))->put($path, (string) ob_get_clean(), 'public');
+
+        return $path;
+    }
+
     /** A copy of a saved photo for another product, with its own files. */
     public function copy(ProductImage $image, Product $to): ?ProductImage
     {

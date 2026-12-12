@@ -403,6 +403,8 @@ class FinancialRecordProtectionTest extends TestCase
             'settings/profile',
             // A saved address only; each order keeps its own copy of where it went.
             'settings/addresses/{address}',
+            // A homepage banner override only (restores the built-in banner); no account, product or money record.
+            'admin/operations/hero/{slot}',
         ];
 
         $found = collect(Route::getRoutes()->getRoutes())

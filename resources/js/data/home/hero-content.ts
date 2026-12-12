@@ -105,7 +105,43 @@ export const promoBanners: PromoBanner[] = [
     },
 ];
 
-export const bannersAt = (position: BannerPosition) =>
+/** What staff chose for one slot; anything missing keeps the built-in version. */
+export type HeroOverride = {
+    heading?: string | null;
+    description?: string | null;
+    href?: string | null;
+    image?: string | null;
+};
+
+export type HeroOverrides = Record<string, HeroOverride | undefined>;
+
+/** The built-in banner with staff's picture and wording laid over it. */
+const withOverride = (
+    banner: PromoBanner,
+    overrides: HeroOverrides,
+): PromoBanner => {
+    const own = overrides[banner.id];
+
+    if (!own) {
+        return banner;
+    }
+
+    return {
+        ...banner,
+        heading: own.heading || banner.heading,
+        description: own.description || banner.description,
+        href: own.href || banner.href,
+        // One uploaded picture serves both desktop and phone.
+        image: own.image || banner.image,
+        mobileImage: own.image ? undefined : banner.mobileImage,
+    };
+};
+
+export const bannersAt = (
+    position: BannerPosition,
+    overrides: HeroOverrides = {},
+) =>
     promoBanners
         .filter((banner) => banner.position === position)
-        .sort((a, b) => a.order - b.order);
+        .sort((a, b) => a.order - b.order)
+        .map((banner) => withOverride(banner, overrides));

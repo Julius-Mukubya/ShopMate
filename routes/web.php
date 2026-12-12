@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\CentreController;
+use App\Http\Controllers\Admin\HomepageHeroController;
 use App\Http\Controllers\Admin\OperationsModerationController;
 use App\Http\Controllers\Admin\PayoutController as AdminPayoutController;
 use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
@@ -216,6 +217,9 @@ Route::middleware(['auth'])->group(function () {
                     ->name('dashboard.products.approve');
                 Route::post('dashboard/products/{product}/reject', [OperationsModerationController::class, 'reject'])
                     ->name('dashboard.products.reject');
+                Route::get('hero', [HomepageHeroController::class, 'index'])->name('hero.index');
+                Route::post('hero/{slot}', [HomepageHeroController::class, 'update'])->name('hero.update');
+                Route::delete('hero/{slot}', [HomepageHeroController::class, 'reset'])->name('hero.reset');
             });
 
         Route::middleware('role:superadmin,support')

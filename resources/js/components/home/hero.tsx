@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
     ChevronLeft,
@@ -8,7 +8,12 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { bannersAt } from '@/data/home/hero-content';
-import type { PromoBanner } from '@/data/home/hero-content';
+import type { HeroOverrides, PromoBanner } from '@/data/home/hero-content';
+
+/** Pictures and wording staff set in the Admin Centre. */
+const useHeroOverrides = (): HeroOverrides =>
+    (usePage<{ heroSlides?: HeroOverrides }>().props.heroSlides ??
+        {}) as HeroOverrides;
 
 /** The sweeping curves of the Aire mark, kept faint behind the pictures. */
 function Curves() {
@@ -93,7 +98,7 @@ const RESUME_MS = 8000;
  * visitor pauses it. With reduced motion it does not move by itself.
  */
 function HeroCarousel() {
-    const slides = bannersAt('carousel');
+    const slides = bannersAt('carousel', useHeroOverrides());
     const track = useRef<HTMLUListElement>(null);
     const [index, setIndex] = useState(0);
     const [paused, setPaused] = useState(false);
@@ -304,9 +309,10 @@ function SecondaryBanner({ banner }: { banner: PromoBanner }) {
  * Desktop: the carousel takes about two thirds, the promotions stack beside it.
  */
 export default function Hero() {
+    const overrides = useHeroOverrides();
     const secondary = [
-        ...bannersAt('secondary-top'),
-        ...bannersAt('secondary-bottom'),
+        ...bannersAt('secondary-top', overrides),
+        ...bannersAt('secondary-bottom', overrides),
     ];
 
     return (

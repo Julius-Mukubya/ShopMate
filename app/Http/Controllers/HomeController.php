@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\SourcingRequest;
+use App\Services\ContentService;
 use App\Support\Catalog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -16,7 +17,7 @@ class HomeController extends Controller
     /** Each product row shows one line: five cards on desktop. */
     private const ROW = 5;
 
-    public function __invoke(Request $request): Response|RedirectResponse
+    public function __invoke(Request $request, ContentService $content): Response|RedirectResponse
     {
         // Older search links pointed at the home page.
         $query = array_filter($request->only(['search', 'category']), 'is_string');
@@ -54,6 +55,8 @@ class HomeController extends Controller
         $arrivals = $row(fn (Builder $q) => $q->latest()->orderByDesc('id'));
 
         return Inertia::render('home', [
+            // Pictures and wording staff chose for the hero; empty slots keep the built-in art.
+            'heroSlides' => (object) $content->heroSlides(),
             'deals' => $deals,
             'products' => $arrivals,
             'madeInUganda' => $madeInUganda,
