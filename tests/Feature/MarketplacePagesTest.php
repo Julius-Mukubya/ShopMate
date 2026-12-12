@@ -132,6 +132,31 @@ class MarketplacePagesTest extends TestCase
                 ->where('shop.name', 'Nile Valley Goods'));
     }
 
+    public function test_the_product_page_sends_only_real_short_text_and_measurements(): void
+    {
+        $seller = User::factory()->create(['role' => UserRole::Seller]);
+        SellerProfile::query()->create(['user_id' => $seller->id, 'business_name' => 'Nile Valley Goods']);
+
+        $plain = $seller->products()->create(['name' => 'Plain Bowl', 'price' => '10000.00', 'status' => ProductStatus::Approved]);
+        $measured = $seller->products()->create(['name' => 'Measured Bowl', 'price' => '12000.00', 'status' => ProductStatus::Approved, 'short_description' => 'Hand-glazed, dishwasher safe.']);
+        $measured->forceFill(['weight_kg' => '1.250', 'length_cm' => '20.0', 'width_cm' => '20.0', 'height_cm' => '8.5'])->save();
+
+        // Nothing is invented: no short text, no measurements, no discount and no rating.
+        $this->get(route('catalog.product.show', $plain->id))->assertInertia(fn (Assert $page) => $page
+            ->where('product.shortDescription', null)
+            ->where('product.specifications', [])
+            ->where('product.compareAtPrice', null)
+            ->where('product.rating', null)
+            ->where('product.reviewCount', 0));
+
+        $this->get(route('catalog.product.show', $measured->id))->assertInertia(fn (Assert $page) => $page
+            ->where('product.shortDescription', 'Hand-glazed, dishwasher safe.')
+            ->where('product.specifications', [
+                ['label' => 'Weight', 'value' => '1.25 kg'],
+                ['label' => 'Size (L × W × H)', 'value' => '20 × 20 × 8.5 cm'],
+            ]));
+    }
+
     public function test_the_request_box_signs_guests_in_then_opens_the_form_filled_in(): void
     {
         $this->get(route('requests.create', ['title' => 'Kitenge fabric']))->assertRedirect(route('login'));

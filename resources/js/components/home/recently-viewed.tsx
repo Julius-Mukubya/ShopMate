@@ -12,10 +12,12 @@ import { viewedIds } from '@/lib/shopper';
 export default function RecentlyViewed({
     exclude,
     minimum,
+    compact = false,
 }: {
     /** Products already in another row on the page. */
     exclude: number[];
     minimum: number;
+    compact?: boolean;
 }) {
     const [products, setProducts] = useState<ProductCardData[]>([]);
     const excluded = exclude.join(',');
@@ -43,7 +45,7 @@ export default function RecentlyViewed({
     }
 
     return (
-        <HomeSection title="Recently viewed">
+        <HomeSection title="Recently viewed" compact={compact}>
             <Carousel label="Recently viewed" size="products">
                 {products.map((product) => (
                     <li key={product.key}>

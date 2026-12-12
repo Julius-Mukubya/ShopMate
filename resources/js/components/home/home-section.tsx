@@ -9,6 +9,7 @@ export default function HomeSection({
     linkLabel = 'See all',
     badge,
     className = '',
+    compact = false,
     children,
 }: {
     id?: string;
@@ -17,6 +18,8 @@ export default function HomeSection({
     linkLabel?: string;
     badge?: string;
     className?: string;
+    /** A small heading, for pages that keep to the product. */
+    compact?: boolean;
     children: ReactNode;
 }) {
     return (
@@ -26,8 +29,16 @@ export default function HomeSection({
             // Leaves room for the sticky header when jumping to a section.
             className={`scroll-mt-20 md:scroll-mt-32 ${className}`}
         >
-            <div className="mb-2 flex min-h-9 items-center justify-between gap-3">
-                <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight text-ink md:text-[22px]">
+            <div
+                className={`flex items-center justify-between gap-3 ${compact ? 'mb-1 min-h-8' : 'mb-2 min-h-9'}`}
+            >
+                <h2
+                    className={
+                        compact
+                            ? 'flex items-center gap-2 text-sm font-semibold text-ink'
+                            : 'flex items-center gap-2 text-lg font-bold tracking-tight text-ink md:text-[22px]'
+                    }
+                >
                     {title}
                     {badge && (
                         <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-hover">

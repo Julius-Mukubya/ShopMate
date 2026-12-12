@@ -281,6 +281,27 @@ class Catalog
         return $rows;
     }
 
+    /**
+     * Measurements the supplier filled in, as label and value. Nothing is invented: an empty field is left out.
+     *
+     * @return list<array{label: string, value: string}>
+     */
+    public static function specificationRows(Product $product): array
+    {
+        $number = fn (mixed $value): string => rtrim(rtrim(number_format((float) $value, 3, '.', ''), '0'), '.');
+        $rows = [];
+
+        if ($product->weight_kg !== null) {
+            $rows[] = ['label' => 'Weight', 'value' => $number($product->weight_kg).' kg'];
+        }
+
+        if ($product->length_cm !== null && $product->width_cm !== null && $product->height_cm !== null) {
+            $rows[] = ['label' => 'Size (L × W × H)', 'value' => $number($product->length_cm).' × '.$number($product->width_cm).' × '.$number($product->height_cm).' cm'];
+        }
+
+        return $rows;
+    }
+
     public static function categoryName(?string $id): ?string
     {
         return $id === null ? null : (config("catalog.categories.{$id}.name") ?? ucfirst($id));

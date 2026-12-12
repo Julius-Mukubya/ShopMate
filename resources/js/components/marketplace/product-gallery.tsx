@@ -1,11 +1,4 @@
-import {
-    ChevronLeft,
-    ChevronRight,
-    Expand,
-    Minus,
-    Plus,
-    ZoomIn,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,6 +10,12 @@ import {
 import { cn } from '@/lib/utils';
 import type { ProductImage } from '@/types/product-detail';
 
+/**
+ * The product photos: one 5:4 frame that swipes sideways, with small dots
+ * under it when there is more than one photo. No thumbnails, counters or
+ * overlays. Tapping a photo opens it larger. Photos are shown whole
+ * (contained, never stretched or cropped); the frame is only a light backdrop.
+ */
 export default function ProductGallery({
     images,
     name,
@@ -28,65 +27,29 @@ export default function ProductGallery({
     const [open, setOpen] = useState(false);
     const [zoom, setZoom] = useState(1);
     const track = useRef<HTMLDivElement>(null);
-    const zoomViewport = useRef<HTMLDivElement>(null);
     const current = images[active];
 
     function select(index: number) {
         const next = (index + images.length) % images.length;
         setActive(next);
         setZoom(1);
-        zoomViewport.current?.scrollTo(0, 0);
         track.current?.scrollTo({
             left: next * track.current.clientWidth,
-            behavior: 'instant',
+            behavior: 'smooth',
         });
     }
 
-    const thumbnails = (inDialog = false) => (
-        <div
-            className="flex [scrollbar-width:none] justify-center gap-3 overflow-x-auto py-1 [&::-webkit-scrollbar]:hidden"
-            aria-label={
-                inDialog
-                    ? 'Enlarged image thumbnails'
-                    : 'Product image thumbnails'
-            }
-        >
-            {images.map((image, index) => (
-                <button
-                    key={image.url}
-                    type="button"
-                    aria-label={`View photo ${index + 1}`}
-                    aria-pressed={index === active}
-                    onClick={() => select(index)}
-                    className={cn(
-                        'size-17 shrink-0 overflow-hidden rounded-xl border bg-white p-1 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:size-20',
-                        index === active
-                            ? 'border-primary ring-1 ring-primary'
-                            : 'border-gray-200 hover:border-gray-400',
-                    )}
-                >
-                    <img
-                        src={image.thumbnail}
-                        alt={image.alt ?? `${name}, view ${index + 1}`}
-                        loading="lazy"
-                        className="h-full w-full rounded-lg object-contain"
-                    />
-                </button>
-            ))}
-        </div>
-    );
-
     if (!current) {
         return (
-            <div className="flex aspect-square items-center justify-center rounded-2xl bg-gray-50 text-sm text-gray-500">
+            <div className="mx-1 flex aspect-[5/4] items-center justify-center rounded-lg bg-page text-sm text-muted-ink md:mx-0">
                 Photos coming soon
             </div>
         );
     }
 
     return (
-        <div className="min-w-0 space-y-4">
-            <div className="group relative overflow-hidden rounded-2xl border border-gray-100 bg-[#f7f8fa]">
+        <div className="min-w-0">
+            <div className="group relative mx-1 overflow-hidden rounded-lg bg-page md:mx-0">
                 <div
                     ref={track}
                     className="flex snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden"
@@ -103,16 +66,19 @@ export default function ProductGallery({
                         <button
                             key={image.url}
                             type="button"
-                            aria-label={`Enlarge photo ${index + 1} of ${name}`}
+                            aria-label={`Enlarge photo ${index + 1} of ${images.length}, ${name}`}
                             onClick={() => {
                                 setZoom(1);
                                 setOpen(true);
                             }}
-                            className="aspect-square w-full shrink-0 cursor-zoom-in snap-center p-6 outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset sm:p-10"
+                            className="aspect-[5/4] w-full shrink-0 snap-center outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-inset"
                         >
                             <img
                                 src={image.url}
                                 alt={image.alt ?? `${name}, view ${index + 1}`}
+                                width={1000}
+                                height={800}
+                                decoding="async"
                                 loading={index === 0 ? 'eager' : 'lazy'}
                                 fetchPriority={index === 0 ? 'high' : 'auto'}
                                 className="h-full w-full object-contain mix-blend-multiply"
@@ -120,49 +86,58 @@ export default function ProductGallery({
                         </button>
                     ))}
                 </div>
-                <span className="pointer-events-none absolute top-4 left-4 rounded-full border border-gray-200 bg-white/95 px-3 py-1 text-xs font-medium text-gray-600">
-                    {active + 1} / {images.length}
-                </span>
-                <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Open image zoom"
-                    onClick={() => {
-                        setZoom(1);
-                        setOpen(true);
-                    }}
-                    className="absolute top-3 right-3 size-11 rounded-full border-gray-200 bg-white"
-                >
-                    <Expand className="size-4" />
-                </Button>
                 {images.length > 1 && (
                     <>
+                        {/* Phones swipe; the arrows are for mouse users only. */}
                         <Button
                             variant="outline"
                             size="icon"
-                            aria-label="Previous product photo"
+                            aria-label="Previous photo"
                             onClick={() => select(active - 1)}
-                            className="absolute top-1/2 left-3 size-11 -translate-y-1/2 rounded-full bg-white/95"
+                            className="absolute top-1/2 left-2 hidden size-9 -translate-y-1/2 rounded-full bg-white/90 md:flex"
                         >
                             <ChevronLeft />
                         </Button>
                         <Button
                             variant="outline"
                             size="icon"
-                            aria-label="Next product photo"
+                            aria-label="Next photo"
                             onClick={() => select(active + 1)}
-                            className="absolute top-1/2 right-3 size-11 -translate-y-1/2 rounded-full bg-white/95"
+                            className="absolute top-1/2 right-2 hidden size-9 -translate-y-1/2 rounded-full bg-white/90 md:flex"
                         >
                             <ChevronRight />
                         </Button>
                     </>
                 )}
-                <div className="pointer-events-none absolute right-0 bottom-4 left-0 flex items-center justify-center gap-1.5 text-xs text-gray-500">
-                    <ZoomIn className="size-3.5" /> Click to zoom · Swipe to
-                    explore
-                </div>
             </div>
-            {images.length > 1 && thumbnails()}
+            {images.length > 1 && (
+                <div
+                    className="flex items-center justify-center gap-[5px] py-1.5"
+                    role="group"
+                    aria-label="Photos"
+                >
+                    {images.map((image, index) => (
+                        <button
+                            key={image.url}
+                            type="button"
+                            aria-label={`Show photo ${index + 1}`}
+                            aria-current={index === active}
+                            onClick={() => select(index)}
+                            // The touch area is larger than the 5px dot.
+                            className="-m-2 flex size-6 items-center justify-center"
+                        >
+                            <span
+                                className={cn(
+                                    'size-[5px] rounded-full',
+                                    index === active
+                                        ? 'bg-brand'
+                                        : 'bg-gray-300',
+                                )}
+                            />
+                        </button>
+                    ))}
+                </div>
+            )}
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent
                     className="grid h-[90dvh] max-w-[calc(100%-1rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 rounded-2xl bg-white p-4 sm:max-w-5xl sm:p-6"
@@ -179,14 +154,12 @@ export default function ProductGallery({
                 >
                     <div className="pr-7">
                         <DialogTitle className="text-base">{name}</DialogTitle>
-                        <DialogDescription className="mt-2 text-sm">
-                            Photo {active + 1} of {images.length}. Use + to
-                            zoom, then scroll to explore the details.
+                        <DialogDescription className="mt-1 text-sm">
+                            Photo {active + 1} of {images.length}.
                         </DialogDescription>
                     </div>
                     <div
-                        ref={zoomViewport}
-                        className="min-h-0 overflow-auto rounded-xl bg-gray-50"
+                        className="min-h-0 overflow-auto rounded-xl bg-page"
                         tabIndex={0}
                         aria-label="Zoomed product image"
                     >
@@ -201,62 +174,55 @@ export default function ProductGallery({
                             }}
                         />
                     </div>
-                    <div className="space-y-3">
-                        <div className="flex items-center justify-center gap-3">
+                    <div className="flex items-center justify-center gap-3">
+                        <Button
+                            variant="outline"
+                            size="icon"
+                            className="size-11"
+                            aria-label="Previous enlarged photo"
+                            onClick={() => select(active - 1)}
+                            disabled={images.length < 2}
+                        >
+                            <ChevronLeft />
+                        </Button>
+                        <div className="flex items-center rounded-lg border">
                             <Button
-                                variant="outline"
+                                variant="ghost"
                                 size="icon"
                                 className="size-11"
-                                aria-label="Previous enlarged photo"
-                                onClick={() => select(active - 1)}
-                                disabled={images.length < 2}
+                                aria-label="Zoom out"
+                                disabled={zoom === 1}
+                                onClick={() => setZoom(Math.max(1, zoom - 0.5))}
                             >
-                                <ChevronLeft />
+                                <Minus />
                             </Button>
-                            <div className="flex items-center rounded-lg border">
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="size-11"
-                                    aria-label="Zoom out"
-                                    disabled={zoom === 1}
-                                    onClick={() =>
-                                        setZoom(Math.max(1, zoom - 0.5))
-                                    }
-                                >
-                                    <Minus />
-                                </Button>
-                                <span
-                                    className="w-14 text-center text-sm tabular-nums"
-                                    aria-live="polite"
-                                >
-                                    {Math.round(zoom * 100)}%
-                                </span>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="size-11"
-                                    aria-label="Zoom in"
-                                    disabled={zoom === 3}
-                                    onClick={() =>
-                                        setZoom(Math.min(3, zoom + 0.5))
-                                    }
-                                >
-                                    <Plus />
-                                </Button>
-                            </div>
+                            <span
+                                className="w-14 text-center text-sm tabular-nums"
+                                aria-live="polite"
+                            >
+                                {Math.round(zoom * 100)}%
+                            </span>
                             <Button
-                                variant="outline"
+                                variant="ghost"
                                 size="icon"
                                 className="size-11"
-                                aria-label="Next enlarged photo"
-                                onClick={() => select(active + 1)}
-                                disabled={images.length < 2}
+                                aria-label="Zoom in"
+                                disabled={zoom === 3}
+                                onClick={() => setZoom(Math.min(3, zoom + 0.5))}
                             >
-                                <ChevronRight />
+                                <Plus />
                             </Button>
                         </div>
-                        {images.length > 1 && thumbnails(true)}
+                        <Button
+                            variant="outline"
+                            size="icon"
+                            className="size-11"
+                            aria-label="Next enlarged photo"
+                            onClick={() => select(active + 1)}
+                            disabled={images.length < 2}
+                        >
+                            <ChevronRight />
+                        </Button>
                     </div>
                 </DialogContent>
             </Dialog>

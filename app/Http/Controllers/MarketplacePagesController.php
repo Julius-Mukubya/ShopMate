@@ -295,10 +295,13 @@ class MarketplacePagesController extends Controller
                 ...$card,
                 'sellerId' => $product->seller_id,
                 'description' => $product->description,
+                // The shop's own short text; the page falls back to the start of the description.
+                'shortDescription' => $product->short_description,
                 'categoryId' => $product->category,
                 'categoryName' => Catalog::categoryName($product->category),
                 'subcategory' => $product->subcategory,
                 'details' => Catalog::detailRows($product),
+                'specifications' => Catalog::specificationRows($product),
                 'images' => $product->images->map(fn ($image): array => [
                     'url' => $image->url(),
                     'thumbnail' => $image->thumbnailUrl(),
