@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { ArrowRight, FlaskConical, ImageIcon, Search } from 'lucide-react';
+import { ArrowRight, ImageIcon, Search } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -88,20 +88,6 @@ export function SearchField({
                 className="min-h-11 bg-white pl-10"
             />
         </div>
-    );
-}
-
-export function DemoNotice({ children }: { children: ReactNode }) {
-    return (
-        <p className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950">
-            <FlaskConical
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0"
-            />
-            <span>
-                <strong>Preview · Sample data.</strong> {children}
-            </span>
-        </p>
     );
 }
 

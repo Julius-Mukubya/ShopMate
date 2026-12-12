@@ -1,19 +1,16 @@
 import {
     Bell,
-    Building2,
     ChartNoAxesCombined,
     CircleHelp,
     ClipboardList,
     Handshake,
     House,
-    MessageSquare,
     Package,
     ReceiptText,
     Search,
     Settings,
     Share2,
     ShoppingBag,
-    Star,
     Store,
     Wallet,
 } from 'lucide-react';
@@ -28,7 +25,6 @@ const groups = [
             { id: 'home', label: 'Home', icon: House },
             { id: 'products', label: 'My Products', icon: Package },
             { id: 'orders', label: 'Orders', icon: ReceiptText },
-            { id: 'shop', label: 'My Shop', icon: Store },
         ],
     },
     {
@@ -53,16 +49,13 @@ const groups = [
                 label: 'Business Performance',
                 icon: ChartNoAxesCombined,
             },
-            { id: 'businesses', label: 'Managed Businesses', icon: Building2 },
         ],
     },
     {
         title: 'Money and Communication',
         items: [
             { id: 'earnings', label: 'My Earnings', icon: Wallet },
-            { id: 'messages', label: 'Messages', icon: MessageSquare },
             { id: 'notifications', label: 'Notifications', icon: Bell },
-            { id: 'reviews', label: 'Reviews', icon: Star },
         ],
     },
     {
@@ -123,7 +116,7 @@ export default function BrokerCentreLayout({
                     : undefined
             }
             shop={{ name: 'Broker Workspace' }}
-            messagesId="messages"
+            messagesId="notifications"
             notificationsId="notifications"
             workspaceName="Broker Centre"
             workspaceRole="Broker"

@@ -1,28 +1,17 @@
 import {
     Check,
     Circle,
-    CircleAlert,
     Clock,
     CreditCard,
-    Package,
     ReceiptText,
-    ArrowDown,
-    ArrowUp,
-    ArrowUpDown,
-    ChevronLeft,
-    ChevronRight,
-    Search,
-    Truck,
     Wallet,
-    X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { productPhoto } from '@/components/broker/catalogue';
 import type { BrokerCatalogue } from '@/components/broker/catalogue';
 import {
     brokerCard,
-    DemoNotice,
     fieldClass,
     Panel,
     PhotoThumb,
@@ -33,7 +22,6 @@ import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
-    DialogClose,
     DialogDescription,
     DialogHeader,
     DialogTitle,
@@ -46,7 +34,6 @@ import {
     SalesChart,
 } from '@/components/workspace/ui';
 import { support } from '@/data/footer-content';
-import { exampleShop } from '@/components/broker/demo';
 import {
     earningsByCurrency,
     formatBrokerMoney as money,
@@ -54,8 +41,6 @@ import {
 } from '@/lib/broker';
 import { EmptyState } from '@/lib/shop';
 import type { BrokerOrderItem } from '@/types/broker';
-import { sampleBrokerOrders } from '@/data/sampleBrokerOrders';
-import type { SampleBrokerOrder } from '@/data/sampleBrokerOrders';
 
 export const orderLabels: Record<BrokerOrderItem['status'], string> = {
     pending_payment: 'Waiting for payment',
@@ -310,718 +295,96 @@ export function OrderDetails({
     );
 }
 
-type SampleOrderStatus = SampleBrokerOrder['status'];
-type SampleSort = 'date' | 'amount';
-const sampleOrderColumns =
-    'grid grid-cols-[minmax(9rem,auto)_minmax(9rem,auto)_minmax(15rem,1fr)_8.5rem_9rem_7rem_9rem]';
-
-const sampleStatuses: {
-    status: SampleOrderStatus;
+const orderFilters: {
+    value: BrokerOrderItem['status'] | 'all';
     label: string;
-    cardLabel: string;
-    icon: typeof Clock;
-    badge: string;
 }[] = [
-    {
-        status: 'new',
-        label: 'New',
-        cardLabel: 'New orders',
-        icon: Clock,
-        badge: 'bg-amber-50 text-amber-800 ring-amber-600/20',
-    },
-    {
-        status: 'preparing',
-        label: 'Being prepared',
-        cardLabel: 'Being prepared',
-        icon: Package,
-        badge: 'bg-blue-50 text-blue-800 ring-blue-600/20',
-    },
-    {
-        status: 'on_the_way',
-        label: 'On the way',
-        cardLabel: 'On the way',
-        icon: Truck,
-        badge: 'bg-indigo-50 text-indigo-800 ring-indigo-600/20',
-    },
-    {
-        status: 'delivered',
-        label: 'Delivered',
-        cardLabel: 'Delivered',
-        icon: Check,
-        badge: 'bg-green-50 text-green-800 ring-green-600/20',
-    },
-    {
-        status: 'needs_attention',
-        label: 'Needs attention',
-        cardLabel: 'Needs attention',
-        icon: CircleAlert,
-        badge: 'bg-red-50 text-red-800 ring-red-600/20',
-    },
+    { value: 'all', label: 'All' },
+    { value: 'pending_payment', label: orderLabels.pending_payment },
+    { value: 'processing', label: orderLabels.processing },
+    { value: 'shipped', label: orderLabels.shipped },
+    { value: 'delivered', label: orderLabels.delivered },
+    { value: 'needs_attention', label: orderLabels.needs_attention },
 ];
 
-const sampleStatus = (status: SampleOrderStatus) =>
-    sampleStatuses.find((item) => item.status === status)!;
-
-const sampleMoney = (amount: number) => money(amount, 'UGX');
-
-function SampleStatusBadge({ status }: { status: SampleOrderStatus }) {
-    const meta = sampleStatus(status);
-    return (
-        <span
-            className={`inline-flex min-h-6 items-center rounded-full px-2 py-0.5 text-xs leading-tight font-semibold whitespace-nowrap ring-1 ring-inset ${meta.badge}`}
-        >
-            {meta.label}
-        </span>
-    );
-}
-
-function SampleProductImage({
-    image,
-    product,
-    className,
+/** Orders placed through this broker's listings, from the database. */
+export function OrdersView({
+    orders,
+    catalogue,
+    onOpen,
 }: {
-    image?: string;
-    product: string;
-    className: string;
+    orders: BrokerOrderItem[];
+    catalogue: BrokerCatalogue;
+    onOpen: (id: number) => void;
 }) {
-    const [failed, setFailed] = useState(false);
-
-    if (!image || failed) {
-        return (
-            <span
-                aria-hidden="true"
-                className={`grid shrink-0 place-items-center rounded-[10px] border border-slate-200 bg-slate-100 text-slate-400 ${className}`}
-            >
-                <Package className="size-5" />
-            </span>
-        );
-    }
-
-    return (
-        <img
-            src={image}
-            alt={product}
-            loading="lazy"
-            onError={() => setFailed(true)}
-            className={`shrink-0 rounded-[10px] border border-slate-200 bg-slate-100 object-cover ${className}`}
-        />
-    );
-}
-
-function SampleOrderDetails({
-    order,
-    onClose,
-}: {
-    order: SampleBrokerOrder | null;
-    onClose: () => void;
-}) {
-    return (
-        <Dialog
-            open={Boolean(order)}
-            onOpenChange={(open) => !open && onClose()}
-        >
-            <DialogContent className="!fixed !inset-x-0 !top-auto !right-0 !bottom-0 !left-0 !max-h-[85dvh] !w-full !max-w-none !translate-x-0 !translate-y-0 overflow-y-auto rounded-t-2xl border-x-0 border-b-0 p-5 md:!inset-y-0 md:!top-0 md:!right-0 md:!left-auto md:!h-dvh md:!max-h-none md:!w-[28rem] md:!rounded-none md:!border-y-0 md:!border-r-0 md:!border-l md:!p-6">
-                {order && (
-                    <>
-                        <DialogHeader className="pr-10 text-left">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <DialogTitle className="font-mono text-sm sm:text-base">
-                                    {order.id}
-                                </DialogTitle>
-                                <SampleStatusBadge status={order.status} />
-                            </div>
-                            <DialogDescription>
-                                Sample order details for design review.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <SampleProductImage
-                            image={order.image}
-                            product={order.product}
-                            className="size-24"
-                        />
-                        <dl className="divide-y divide-line rounded-xl border border-line px-3">
-                            {[
-                                ['Customer', order.customer],
-                                ['Product', order.product],
-                                ['Supplier', order.supplier],
-                                ['Amount', sampleMoney(order.amount)],
-                                [
-                                    'My commission',
-                                    sampleMoney(order.commission),
-                                ],
-                                ['Date', order.date],
-                            ].map(([label, value]) => (
-                                <div
-                                    key={label}
-                                    className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 py-3 text-sm"
-                                >
-                                    <dt className="text-slate-600">{label}</dt>
-                                    <dd
-                                        className={`min-w-0 text-right font-medium ${label === 'My commission' ? 'text-emerald-700' : ''}`}
-                                    >
-                                        {value}
-                                    </dd>
-                                </div>
-                            ))}
-                        </dl>
-                        {order.attentionReason && (
-                            <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
-                                {order.attentionReason}
-                            </p>
-                        )}
-                        <DialogClose asChild>
-                            <Button
-                                variant="outline"
-                                className="min-h-11 w-full"
-                            >
-                                Close order details
-                            </Button>
-                        </DialogClose>
-                    </>
-                )}
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-export function OrdersView() {
     const [query, setQuery] = useState('');
-    const [status, setStatus] = useState<SampleOrderStatus | null>(null);
-    const [sort, setSort] = useState<SampleSort>('date');
-    const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
-    const [page, setPage] = useState(1);
-    const [selectedOrder, setSelectedOrder] =
-        useState<SampleBrokerOrder | null>(null);
-    const [showSampleNotice, setShowSampleNotice] = useState(true);
-    const pageSize = 10;
-
-    useEffect(() => {
-        setShowSampleNotice(
-            window.sessionStorage.getItem(
-                'aire.broker.orders.sample-notice',
-            ) !== 'dismissed',
-        );
-    }, []);
-
-    const activeFilters = Boolean(query.trim() || status);
-    const filtered = sampleBrokerOrders
-        .filter((order) => !status || order.status === status)
-        .filter((order) => {
-            const needle = query.trim().toLocaleLowerCase();
-            return (
+    const [status, setStatus] = useState<BrokerOrderItem['status'] | 'all'>(
+        'all',
+    );
+    const needle = query.trim().toLocaleLowerCase();
+    const shown = orders
+        .filter((order) => status === 'all' || order.status === status)
+        .filter(
+            (order) =>
                 !needle ||
-                [order.id, order.customer, order.product, order.supplier].some(
+                [order.orderNumber, order.productName, order.sellerName].some(
                     (value) => value.toLocaleLowerCase().includes(needle),
-                )
-            );
-        })
-        .sort((a, b) => {
-            const comparison =
-                sort === 'date'
-                    ? a.sortDate.localeCompare(b.sortDate)
-                    : a.amount - b.amount;
-            return sortDirection === 'asc' ? comparison : -comparison;
-        });
-    const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
-    const currentPage = Math.min(page, pageCount);
-    const startIndex = (currentPage - 1) * pageSize;
-    const visible = filtered.slice(startIndex, startIndex + pageSize);
-    const startLabel = filtered.length ? startIndex + 1 : 0;
-    const endLabel = Math.min(startIndex + pageSize, filtered.length);
+                ),
+        );
 
-    function clearFilters() {
-        setQuery('');
-        setStatus(null);
-        setPage(1);
-    }
-
-    function changeSort(next: SampleSort) {
-        if (sort === next)
-            setSortDirection((current) =>
-                current === 'desc' ? 'asc' : 'desc',
-            );
-        else {
-            setSort(next);
-            setSortDirection('desc');
-        }
-    }
-
-    function sortButton(
-        label: string,
-        key: SampleSort,
-        align: 'left' | 'right' = 'left',
-    ) {
-        const Icon =
-            sort === key
-                ? sortDirection === 'asc'
-                    ? ArrowUp
-                    : ArrowDown
-                : ArrowUpDown;
+    if (orders.length === 0) {
         return (
-            <button
-                type="button"
-                onClick={() => changeSort(key)}
-                className={`flex w-full items-center gap-1 rounded-sm font-semibold hover:text-sky-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${align === 'right' ? 'justify-end' : 'justify-start'}`}
-            >
-                {label}
-                <Icon aria-hidden="true" className="size-3.5" />
-            </button>
+            <EmptyState title="No orders yet">
+                Orders made through your listings appear here once a customer
+                buys.
+            </EmptyState>
         );
     }
 
     return (
-        <div className="space-y-4 md:space-y-5">
-            {showSampleNotice && (
-                <div className="flex min-w-0 items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-950">
-                    <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 font-bold text-sky-900">
-                        Sample
-                    </span>
-                    <p
-                        title="Sample data. Everything marked Sample is made-up example data for design review."
-                        className="min-w-0 flex-1 truncate whitespace-nowrap"
-                    >
-                        <span aria-hidden="true" className="hidden sm:inline">
-                            Sample data. Everything marked Sample is made-up
-                            example data for design review.
-                        </span>
-                        <span aria-hidden="true" className="sm:hidden">
-                            Made-up design review data.
-                        </span>
-                        <span className="sr-only">
-                            Sample data. Everything marked Sample is made-up
-                            example data for design review.
-                        </span>
-                    </p>
-                    <button
-                        type="button"
-                        aria-label="Dismiss sample data notice"
-                        onClick={() => {
-                            setShowSampleNotice(false);
-                            window.sessionStorage.setItem(
-                                'aire.broker.orders.sample-notice',
-                                'dismissed',
-                            );
-                        }}
-                        className="grid size-8 shrink-0 place-items-center rounded-md hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
-                    >
-                        <X aria-hidden="true" className="size-4" />
-                    </button>
-                </div>
-            )}
-
-            <div className="-mx-4 snap-x snap-mandatory overflow-x-auto px-4 pb-1 md:mx-0 md:snap-none md:overflow-visible md:px-0 md:pb-0">
-                <div className="flex w-max gap-2 md:grid md:w-auto md:grid-cols-5 md:gap-3">
-                    {sampleStatuses.map(
-                        ({ status: itemStatus, cardLabel, icon: Icon }) => {
-                            const selected = status === itemStatus;
-                            const count = sampleBrokerOrders.filter(
-                                (order) => order.status === itemStatus,
-                            ).length;
-                            return (
-                                <button
-                                    key={itemStatus}
-                                    type="button"
-                                    role="button"
-                                    aria-pressed={selected}
-                                    onClick={() => {
-                                        setStatus(selected ? null : itemStatus);
-                                        setPage(1);
-                                    }}
-                                    className={`flex w-[132px] snap-start flex-col rounded-xl border bg-white p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 md:w-auto ${selected ? 'border-sky-400 bg-sky-50 ring-1 ring-sky-100' : 'border-line hover:border-sky-200 hover:bg-slate-50'}`}
-                                >
-                                    <span className="flex min-w-0 items-center gap-2">
-                                        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-sky-50 text-sky-800">
-                                            <Icon
-                                                aria-hidden="true"
-                                                className="size-3.5"
-                                            />
-                                        </span>
-                                        <span className="truncate text-xs leading-tight font-medium text-slate-600">
-                                            {cardLabel}
-                                        </span>
-                                    </span>
-                                    <span className="mt-1 block text-2xl leading-none font-semibold text-slate-950 tabular-nums">
-                                        {count}
-                                    </span>
-                                </button>
-                            );
-                        },
-                    )}
-                </div>
-            </div>
-
-            <div className="flex flex-col gap-2 md:flex-row md:items-center">
-                <div className="min-w-0 flex-1">
-                    <SearchField
-                        label="Search order number, product or supplier"
-                        value={query}
-                        onChange={(value) => {
-                            setQuery(value);
-                            setPage(1);
-                        }}
-                    />
-                </div>
-                <select
-                    aria-label="Order status"
-                    value={status ?? ''}
-                    className={`${fieldClass} md:w-[180px] md:shrink-0`}
-                    onChange={(event) => {
-                        setStatus(
-                            (event.target.value ||
-                                null) as SampleOrderStatus | null,
-                        );
-                        setPage(1);
-                    }}
-                >
-                    <option value="">All orders</option>
-                    {sampleStatuses.map((item) => (
-                        <option key={item.status} value={item.status}>
-                            {item.label}
-                        </option>
-                    ))}
-                </select>
-                {activeFilters && (
-                    <button
-                        type="button"
-                        onClick={clearFilters}
-                        className="min-h-10 self-start px-1 text-sm font-semibold text-sky-800 underline-offset-2 hover:underline md:shrink-0 md:self-center"
-                    >
-                        Clear filters
-                    </button>
-                )}
-            </div>
-
-            {filtered.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-7 text-center">
-                    {sampleBrokerOrders.length === 0 ? (
-                        <>
-                            <ReceiptText
-                                aria-hidden="true"
-                                className="size-5 text-slate-500"
-                            />
-                            <p className="text-sm text-slate-600">
-                                No orders yet. Orders made through your broker
-                                offers appear here.
-                            </p>
-                        </>
-                    ) : (
-                        <>
-                            <Search
-                                aria-hidden="true"
-                                className="size-5 text-slate-500"
-                            />
-                            <p className="text-sm text-slate-600">
-                                No orders match your filters
-                            </p>
-                            <Button
-                                variant="outline"
-                                className="min-h-10"
-                                onClick={clearFilters}
-                            >
-                                Clear filters
-                            </Button>
-                        </>
-                    )}
-                </div>
-            ) : (
-                <>
-                    <div className="hidden overflow-hidden rounded-2xl border border-line bg-white md:block">
-                        <div className="overflow-x-auto">
-                            <div
-                                role="table"
-                                aria-label="Broker orders"
-                                className="w-full min-w-[1064px] text-left text-xs"
-                            >
-                                <div
-                                    role="rowgroup"
-                                    className="sticky top-0 z-10 border-b border-line bg-slate-50 text-slate-600"
-                                >
-                                    <div
-                                        role="row"
-                                        className={`${sampleOrderColumns} h-11 items-center`}
-                                    >
-                                        <div
-                                            role="columnheader"
-                                            className="px-3 py-2"
-                                        >
-                                            Order
-                                        </div>
-                                        <div
-                                            role="columnheader"
-                                            className="px-3 py-2"
-                                        >
-                                            Customer
-                                        </div>
-                                        <div
-                                            role="columnheader"
-                                            className="px-3 py-2"
-                                        >
-                                            Product
-                                        </div>
-                                        <div
-                                            role="columnheader"
-                                            aria-sort={
-                                                sort === 'amount'
-                                                    ? sortDirection === 'asc'
-                                                        ? 'ascending'
-                                                        : 'descending'
-                                                    : 'none'
-                                            }
-                                            className="px-3 py-2 text-right"
-                                        >
-                                            {sortButton(
-                                                'Amount',
-                                                'amount',
-                                                'right',
-                                            )}
-                                        </div>
-                                        <div
-                                            role="columnheader"
-                                            className="px-3 py-2 text-right"
-                                        >
-                                            My commission
-                                        </div>
-                                        <div
-                                            role="columnheader"
-                                            aria-sort={
-                                                sort === 'date'
-                                                    ? sortDirection === 'asc'
-                                                        ? 'ascending'
-                                                        : 'descending'
-                                                    : 'none'
-                                            }
-                                            className="px-3 py-2"
-                                        >
-                                            {sortButton('Date', 'date')}
-                                        </div>
-                                        <div
-                                            role="columnheader"
-                                            className="px-3 py-2"
-                                        >
-                                            Status
-                                        </div>
-                                    </div>
-                                </div>
-                                <div
-                                    role="rowgroup"
-                                    className="divide-y divide-line"
-                                >
-                                    {visible.map((order) => (
-                                        <div
-                                            key={order.id}
-                                            role="row"
-                                            tabIndex={0}
-                                            aria-label={`Open order ${order.id}`}
-                                            onClick={() =>
-                                                setSelectedOrder(order)
-                                            }
-                                            onKeyDown={(event) => {
-                                                if (
-                                                    event.key === 'Enter' ||
-                                                    event.key === ' '
-                                                ) {
-                                                    event.preventDefault();
-                                                    setSelectedOrder(order);
-                                                }
-                                            }}
-                                            className={`${sampleOrderColumns} focus-visible:outline-inset h-16 cursor-pointer items-center hover:bg-sky-50/60 focus-visible:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-600`}
-                                        >
-                                            <div
-                                                role="cell"
-                                                className="px-3 py-2 font-mono text-[11px] whitespace-nowrap"
-                                            >
-                                                {order.id}
-                                            </div>
-                                            <div
-                                                role="cell"
-                                                className="px-3 py-2 whitespace-nowrap"
-                                            >
-                                                {order.customer}
-                                            </div>
-                                            <div
-                                                role="cell"
-                                                className="min-w-0 px-3 py-2"
-                                            >
-                                                <div className="flex min-w-0 items-center gap-2.5">
-                                                    <SampleProductImage
-                                                        image={order.image}
-                                                        product={order.product}
-                                                        className="size-11"
-                                                    />
-                                                    <span className="min-w-0 flex-1">
-                                                        <span
-                                                            className="block truncate text-sm font-medium text-slate-900"
-                                                            title={
-                                                                order.product
-                                                            }
-                                                        >
-                                                            {order.product}
-                                                        </span>
-                                                        <span className="block truncate text-xs text-slate-500">
-                                                            {order.supplier} ·
-                                                            Qty 1
-                                                        </span>
-                                                    </span>
-                                                </div>
-                                            </div>
-                                            <div
-                                                role="cell"
-                                                className="px-3 py-2 text-right font-medium whitespace-nowrap tabular-nums"
-                                            >
-                                                {sampleMoney(order.amount)}
-                                            </div>
-                                            <div
-                                                role="cell"
-                                                className="px-3 py-2 text-right font-semibold whitespace-nowrap text-emerald-700 tabular-nums"
-                                            >
-                                                {sampleMoney(order.commission)}
-                                            </div>
-                                            <div
-                                                role="cell"
-                                                className="px-3 py-2 whitespace-nowrap text-slate-500"
-                                            >
-                                                {order.date}
-                                            </div>
-                                            <div
-                                                role="cell"
-                                                className="px-3 py-1"
-                                            >
-                                                <SampleStatusBadge
-                                                    status={order.status}
-                                                />
-                                                {order.attentionReason && (
-                                                    <p
-                                                        className="mt-0.5 max-w-48 truncate text-[11px] leading-tight text-slate-500"
-                                                        title={
-                                                            order.attentionReason
-                                                        }
-                                                    >
-                                                        {order.attentionReason}
-                                                    </p>
-                                                )}
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <ul className="space-y-2 md:hidden">
-                        {visible.map((order) => (
-                            <li key={order.id}>
-                                <button
-                                    type="button"
-                                    onClick={() => setSelectedOrder(order)}
-                                    aria-label={`Open order ${order.id}, ${order.customer}, ${order.product}`}
-                                    className="block min-h-24 w-full rounded-xl border border-line bg-white p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
-                                >
-                                    <span className="flex min-w-0 items-center justify-between gap-2">
-                                        <span className="truncate font-mono text-xs">
-                                            {order.id}
-                                        </span>
-                                        <SampleStatusBadge
-                                            status={order.status}
-                                        />
-                                    </span>
-                                    <span className="mt-1.5 flex min-w-0 items-center gap-2.5">
-                                        <SampleProductImage
-                                            image={order.image}
-                                            product={order.product}
-                                            className="size-14"
-                                        />
-                                        <span className="flex min-h-14 min-w-0 flex-1 flex-col justify-between">
-                                            <span
-                                                className="block truncate text-sm font-semibold"
-                                                title={order.product}
-                                            >
-                                                {order.product}
-                                            </span>
-                                            <span className="block truncate text-xs text-slate-500">
-                                                {order.customer} ·{' '}
-                                                {order.supplier}
-                                            </span>
-                                            <span className="flex min-w-0 items-center justify-between gap-2 text-xs">
-                                                <span className="shrink-0 font-semibold tabular-nums">
-                                                    {sampleMoney(order.amount)}
-                                                </span>
-                                                <span className="min-w-0 text-right">
-                                                    <span className="block truncate font-medium text-emerald-700 tabular-nums">
-                                                        +{' '}
-                                                        {sampleMoney(
-                                                            order.commission,
-                                                        )}
-                                                    </span>
-                                                    <span className="block truncate text-[10px] leading-tight text-slate-500">
-                                                        {order.date}
-                                                    </span>
-                                                </span>
-                                            </span>
-                                        </span>
-                                    </span>
-                                    {order.attentionReason && (
-                                        <span
-                                            className="mt-1 block truncate text-[11px] leading-tight text-red-800"
-                                            title={order.attentionReason}
-                                        >
-                                            {order.attentionReason}
-                                        </span>
-                                    )}
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-3 py-2">
-                        <p className="text-xs text-slate-600">
-                            Showing {startLabel}-{endLabel} of {filtered.length}
-                        </p>
-                        <div className="flex items-center gap-2">
-                            <button
-                                type="button"
-                                disabled={currentPage === 1}
-                                onClick={() =>
-                                    setPage((value) => Math.max(1, value - 1))
-                                }
-                                className="flex min-h-9 items-center gap-1 rounded-lg border border-line px-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                                <ChevronLeft
-                                    aria-hidden="true"
-                                    className="size-4"
-                                />
-                                <span className="hidden min-[380px]:inline">
-                                    Previous
-                                </span>
-                            </button>
-                            <span className="text-xs text-slate-600 tabular-nums">
-                                {currentPage} / {pageCount}
-                            </span>
-                            <button
-                                type="button"
-                                disabled={currentPage >= pageCount}
-                                onClick={() =>
-                                    setPage((value) =>
-                                        Math.min(pageCount, value + 1),
-                                    )
-                                }
-                                className="flex min-h-9 items-center gap-1 rounded-lg border border-line px-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                                <span className="hidden min-[380px]:inline">
-                                    Next
-                                </span>
-                                <ChevronRight
-                                    aria-hidden="true"
-                                    className="size-4"
-                                />
-                            </button>
-                        </div>
-                    </div>
-                </>
-            )}
-            <SampleOrderDetails
-                order={selectedOrder}
-                onClose={() => setSelectedOrder(null)}
+        <div className="space-y-4">
+            <SearchField
+                label="Search orders"
+                value={query}
+                onChange={setQuery}
             />
+            <div
+                className="flex flex-wrap gap-2"
+                role="group"
+                aria-label="Filter by status"
+            >
+                {orderFilters.map((filter) => (
+                    <button
+                        key={filter.value}
+                        type="button"
+                        aria-pressed={status === filter.value}
+                        onClick={() => setStatus(filter.value)}
+                        className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${
+                            status === filter.value
+                                ? 'border-brand bg-brand-light text-brand'
+                                : 'border-line bg-white'
+                        }`}
+                    >
+                        {filter.label}
+                    </button>
+                ))}
+            </div>
+            {shown.length === 0 ? (
+                <p className="py-8 text-center text-sm text-slate-600">
+                    No orders match.
+                </p>
+            ) : (
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {shown.map((order) => (
+                        <OrderCard
+                            key={order.id}
+                            order={order}
+                            catalogue={catalogue}
+                            onOpen={() => onOpen(order.id)}
+                        />
+                    ))}
+                </div>
+            )}
         </div>
     );
 }
@@ -1373,38 +736,6 @@ export function Performance({
                     from specific links require tracking. Those figures are not
                     available yet.
                 </p>
-                <details className="mt-4 rounded-xl border border-line p-3">
-                    <summary className="min-h-10 cursor-pointer font-semibold">
-                        See a sample marketing report
-                    </summary>
-                    <div className="space-y-3">
-                        <DemoNotice>
-                            Example only. These figures do not come from your
-                            shop or links.
-                        </DemoNotice>
-                        <ul className="divide-y divide-line text-sm">
-                            <li className="flex justify-between gap-2 py-2">
-                                <span>Shop visits</span>
-                                <strong>24</strong>
-                            </li>
-                            <li className="flex justify-between gap-2 py-2">
-                                <span>Opens of the cookware link</span>
-                                <strong>12</strong>
-                            </li>
-                            <li className="flex justify-between gap-2 py-2">
-                                <span>
-                                    Paid order from the link (
-                                    {exampleShop.order})
-                                </span>
-                                <strong>1</strong>
-                            </li>
-                            <li className="flex justify-between gap-2 py-2">
-                                <span>Gross earnings on that order</span>
-                                <strong>{money(exampleShop.gross)}</strong>
-                            </li>
-                        </ul>
-                    </div>
-                </details>
             </Panel>
         </div>
     );

@@ -1,4 +1,4 @@
-﻿import { Head, router, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -19,19 +19,13 @@ import {
     OrdersView,
     Performance,
 } from '@/components/broker/orders';
-import {
-    MyShop,
-    Promote,
-    ShareOfferDialog,
-} from '@/components/broker/shop-promotion';
-import type { SharedLink, ShopDraft } from '@/components/broker/shop-promotion';
+import { Promote, ShareOfferDialog } from '@/components/broker/shop-promotion';
+import type { SharedLink } from '@/components/broker/shop-promotion';
+import type { BuyerRequestItem } from '@/components/broker/support-views';
 import {
     BrokerHelp,
     BuyerRequests,
-    ManagedBusinesses,
-    Messages,
     Notifications,
-    Reviews,
     SettingsOverview,
 } from '@/components/broker/support-views';
 import { useAccount } from '@/components/navigation/account-links';
@@ -42,11 +36,13 @@ import type { WorkspaceContext } from '@/types/workspace';
 type Props = BrokerCatalogue & {
     brokerName: string;
     orders: BrokerOrderItem[];
+    requests: BuyerRequestItem[];
 };
 
 export default function BrokerDashboard({
     brokerName,
     orders,
+    requests,
     ...catalogue
 }: Props) {
     const { url, props } = usePage<{
@@ -66,16 +62,6 @@ export default function BrokerDashboard({
     const [shareListingId, setShareListingId] = useState<number | null>(null);
     const [drafts, setDrafts] = useState<ListingDraft[]>([]);
     const [shared, setShared] = useState<SharedLink[]>([]);
-    const [shopDraft, setShopDraft] = useState<ShopDraft>(() => ({
-        name: props.workspaceContext?.shop?.name ?? brokerName,
-        avatar: user?.avatar ?? null,
-        cover: null,
-        bio: '',
-        category: '',
-        location: '',
-        contact: '',
-    }));
-
     const priceProduct = catalogue.availableProducts.find(
         (product) => product.id === priceProductId,
     );
@@ -172,23 +158,20 @@ export default function BrokerDashboard({
                 onForgetDraft={eraseDraft}
             />
         ),
-        orders: <OrdersView />,
-        shop: (
-            <MyShop
-                draft={shopDraft}
+        orders: (
+            <OrdersView
+                orders={orders}
                 catalogue={catalogue}
-                onChange={setShopDraft}
-                onPromote={() => go('promote')}
+                onOpen={showOrder}
             />
         ),
-        requests: <BuyerRequests />,
+        requests: <BuyerRequests requests={requests} />,
         promote: (
             <Promote
                 catalogue={catalogue}
-                shopName={shopDraft.name.trim() || brokerName}
+                shopName={brokerName}
                 shared={shared}
                 onShare={showShare}
-                onShop={() => go('shop')}
             />
         ),
         performance: (
@@ -198,9 +181,7 @@ export default function BrokerDashboard({
                 onSuppliers={() => go('suppliers')}
             />
         ),
-        businesses: <ManagedBusinesses />,
         earnings: <EarningsView orders={orders} onOpen={showOrder} />,
-        messages: <Messages />,
         notifications: (
             <Notifications
                 orders={orders}
@@ -209,8 +190,7 @@ export default function BrokerDashboard({
                 onSuppliers={() => go('suppliers')}
             />
         ),
-        reviews: <Reviews />,
-        settings: <SettingsOverview onShop={() => go('shop')} />,
+        settings: <SettingsOverview />,
         help: <BrokerHelp />,
     };
 
@@ -281,7 +261,7 @@ export default function BrokerDashboard({
                             catalogue.discoverShops,
                         )
                     }
-                    shopName={shopDraft.name.trim() || brokerName}
+                    shopName={brokerName}
                     onClose={() => setShareListingId(null)}
                     onShared={() =>
                         setShared((items) => [

@@ -11,7 +11,6 @@ import {
     ReceiptText,
     Search,
     Share2,
-    Store,
     Wallet,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -37,7 +36,7 @@ import type { BrokerOrderItem } from '@/types/broker';
 const quickActions = [
     { id: 'find-products', title: 'Find products to sell', icon: Search },
     { id: 'find-suppliers', title: 'Find suppliers', icon: Handshake },
-    { id: 'shop', title: 'Share my shop', icon: Share2 },
+    { id: 'promote', title: 'Share my products', icon: Share2 },
     { id: 'orders', title: 'View orders', icon: ReceiptText },
     { id: 'earnings', title: 'Check my earnings', icon: Wallet },
 ] as const;
@@ -94,7 +93,6 @@ export default function BrokerHome({
             completed: Boolean(user?.name && user.email),
             section: 'settings',
         },
-        { title: 'Set up your shop', completed: false, section: 'shop' },
         {
             title: 'Find a supplier',
             completed: suppliers.length > 0,
@@ -207,10 +205,10 @@ export default function BrokerHome({
                     </Button>
                     <Button
                         className="min-h-11 w-full border border-sky-200/60 bg-white/10 text-white hover:bg-white/20 sm:w-auto"
-                        onClick={() => onSection('shop')}
+                        onClick={() => onSection('promote')}
                     >
-                        <Store aria-hidden="true" className="size-4" /> View my
-                        shop
+                        <Share2 aria-hidden="true" className="size-4" /> Share
+                        and promote
                     </Button>
                 </div>
             </section>

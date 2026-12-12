@@ -158,4 +158,33 @@ class BrokerApplicationTest extends TestCase
                 ->has('discoverShops', 1)
                 ->where('discoverShops.0.name', 'Open Store'));
     }
+
+    public function test_broker_dashboard_shows_only_real_requests_and_orders(): void
+    {
+        $broker = User::factory()->create(['role' => UserRole::Broker]);
+        $buyer = User::factory()->create(['role' => UserRole::Customer]);
+
+        // A fresh account has nothing: no sample orders, requests or suppliers.
+        $this->actingAs($broker)->get(route('broker.dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('requests', 0)
+                ->has('orders', 0)
+                ->has('listings', 0)
+                ->has('availableProducts', 0));
+
+        $this->actingAs($buyer)->post(route('requests.store'), [
+            'title' => 'Two desk lamps',
+            'category' => 'gadget',
+            'description' => 'Rechargeable please.',
+            'quantity' => 2,
+            'budget_min' => 40000,
+            'budget_max' => 90000,
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($broker)->get(route('broker.dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('requests', 1)
+                ->where('requests.0.title', 'Two desk lamps')
+                ->where('requests.0.quantity', 2));
+    }
 }

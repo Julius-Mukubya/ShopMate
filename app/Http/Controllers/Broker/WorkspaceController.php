@@ -9,8 +9,10 @@ use App\Models\BrokerListing;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\SellerProfile;
+use App\Models\SourcingRequest;
 use App\Models\User;
 use App\Services\BrokerPricingService;
+use App\Support\Catalog;
 use App\Support\SalesTrend;
 use App\Support\ShopDirectory;
 use Illuminate\Http\Request;
@@ -178,6 +180,16 @@ class WorkspaceController extends Controller
             'availableProducts' => $availableProducts,
             'listings' => $listings,
             'orders' => $orders,
+            // Open buyer requests: brokers can read them and send an offer.
+            'requests' => SourcingRequest::query()
+                ->with('buyer:id,name')
+                ->withCount('offers')
+                ->whereIn('status', ['open', 'offers_received'])
+                ->latest()
+                ->limit(30)
+                ->get()
+                ->map(fn (SourcingRequest $item): array => Catalog::request($item))
+                ->all(),
         ]);
     }
 }
