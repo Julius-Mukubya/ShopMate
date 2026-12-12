@@ -2,15 +2,20 @@
 
 namespace App\Models;
 
+use App\Enums\BrokerApplicationStatus;
 use App\Enums\BrokerListingStatus;
+use App\Enums\BrokerPricingModel;
 use App\Models\Builders\ProtectedBuilder;
 use App\Models\Concerns\ProtectsHistory;
+use App\Services\BrokerPricingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
@@ -69,5 +74,34 @@ class BrokerListing extends Model
     public function application(): BelongsTo
     {
         return $this->belongsTo(BrokerApplication::class, 'broker_application_id');
+    }
+
+    /**
+     * Listings a shopper may buy, decided in the database so searching and
+     * paging need not load them all. It is the SQL form of
+     * BrokerPricingService::isListingSellable(); a test keeps the two equal.
+     * Stock is checked on the cards that are shown, not here.
+     *
+     * @param  Builder<BrokerListing>  $query
+     */
+    public function scopeSellable(Builder $query): void
+    {
+        $cap = app(BrokerPricingService::class)->platformMarkupCap();
+        $markup = [BrokerPricingModel::Markup->value, BrokerPricingModel::Both->value];
+
+        $query->where('broker_listings.status', BrokerListingStatus::Active)
+            ->whereHas('product', fn (Builder $product) => $product->published()->where('products.is_resellable', true))
+            ->whereHas('broker', fn (Builder $broker) => $broker->activeBroker())
+            ->whereExists(fn ($application) => $application->select(DB::raw(1))
+                ->from('broker_applications')
+                ->join('products as priced', 'priced.id', '=', 'broker_listings.product_id')
+                ->whereColumn('broker_applications.id', 'broker_listings.broker_application_id')
+                ->where('broker_applications.status', BrokerApplicationStatus::Approved)
+                ->whereIn('broker_applications.pricing_model', $markup)
+                ->whereColumn('broker_listings.listing_price', '>=', 'priced.price')
+                ->whereRaw(
+                    'broker_listings.listing_price <= ROUND(priced.price * (1 + (CASE WHEN COALESCE(broker_applications.max_markup_percent, ?) < ? THEN COALESCE(broker_applications.max_markup_percent, ?) ELSE ? END) / 100.0), 2)',
+                    [$cap, $cap, $cap, $cap],
+                ));
     }
 }

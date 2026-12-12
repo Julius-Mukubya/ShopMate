@@ -6,6 +6,7 @@ use App\Enums\BrokerApplicationStatus;
 use App\Http\Controllers\Controller;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
+use App\Models\BrokerProfile;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\SellerProfile;
@@ -168,6 +169,18 @@ class WorkspaceController extends Controller
 
         return Inertia::render('broker/dashboard', [
             'brokerName' => $broker->name,
+            'shop' => (function () use ($broker): array {
+                $profile = BrokerProfile::forBroker($broker);
+
+                return [
+                    'name' => $profile->display_name,
+                    'description' => $profile->bio,
+                    'slug' => $profile->slug,
+                    'url' => $profile->url(),
+                    'logo' => $profile->logoUrl(),
+                    'cover' => $profile->coverUrl(),
+                ];
+            })(),
             'discoverShops' => $discoverShops,
             'brokerEmail' => $broker->email,
             'earningsTrend' => SalesTrend::lastTwoWeeks(

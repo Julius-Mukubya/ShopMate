@@ -4,6 +4,8 @@ export type ProductOffer = {
     brokerListingId: number | null;
     /** The supplier's or broker's account id, for their shop page. */
     sellerId: number;
+    /** The trader's shop page. */
+    shopHref: string;
     seller: string;
     sellerType: 'supplier' | 'broker';
     price: number;

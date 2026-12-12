@@ -6,6 +6,8 @@ export type BrokerOfferData = {
     listingId: number;
     brokerId: number;
     brokerName: string;
+    /** The broker's own shop page. */
+    shopHref: string;
     /** The supplier who owns the product, stock and delivery. */
     supplier: string;
     href: string;

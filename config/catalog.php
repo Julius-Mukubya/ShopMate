@@ -1,5 +1,7 @@
 <?php
 
+use App\Support\Marketplace\RotatingOfferRanking;
+
 return [
 
     /*
@@ -98,10 +100,13 @@ return [
 
     'per_page' => (int) env('CATALOG_PER_PAGE', 24),
 
-    'broker_offers' => [
-        // How many broker offers may sit beside one product in a list. They
-        // rotate daily so every eligible broker takes a turn. Pending approval.
-        'per_product' => (int) env('BROKER_OFFERS_PER_PRODUCT', 1),
+    'offers' => [
+        // How many offers (the supplier's, or a broker's) one product may take
+        // in a list. The rest are on the product page.
+        'per_product' => (int) env('MARKETPLACE_OFFERS_PER_PRODUCT', 1),
+        // Which offer represents a product when it cannot show all of them.
+        // The default is provisional; see the OfferRanking interface in app/Support/Marketplace.
+        'ranking' => RotatingOfferRanking::class,
     ],
 
     'images' => [

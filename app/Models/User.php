@@ -10,6 +10,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -224,5 +225,18 @@ class User extends Authenticatable implements PasskeyUser
     public function brokeredOrders(): HasMany
     {
         return $this->hasMany(Order::class, 'broker_id');
+    }
+
+    /**
+     * Brokers in good standing: a broker account that is not suspended.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeActiveBroker(Builder $query): void
+    {
+        $query->whereNull('users.suspended_at')
+            ->where(fn (Builder $role) => $role->where('users.role', UserRole::Broker)
+                ->orWhere(fn (Builder $customer) => $customer->where('users.role', UserRole::Customer)
+                    ->where('users.can_broker', true)->where('users.can_sell', false)));
     }
 }

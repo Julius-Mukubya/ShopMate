@@ -2,13 +2,11 @@
 
 namespace App\Support;
 
-use App\Enums\BrokerApplicationStatus;
 use App\Enums\BrokerListingStatus;
 use App\Models\BrokerListing;
 use App\Models\Product;
-use App\Models\User;
 use App\Services\BrokerPricingService;
-use Illuminate\Database\Eloquent\Builder;
+use App\Support\Marketplace\Offer;
 use Illuminate\Support\Collection;
 
 /**
@@ -42,7 +40,7 @@ class BrokerOffers
         return BrokerListing::query()
             ->whereIn('product_id', $products->keys())
             ->where('status', BrokerListingStatus::Active)
-            ->with(['broker:id,name,role,can_broker,suspended_at', 'application'])
+            ->with(['broker:id,name,role,can_broker,suspended_at', 'broker.brokerProfile', 'application'])
             ->orderBy('id')
             ->get()
             ->filter(function (BrokerListing $listing) use ($products, $pricing): bool {
@@ -54,30 +52,6 @@ class BrokerOffers
             })
             ->groupBy('product_id')
             ->map(fn (Collection $group): Collection => collect($group->values()->all()));
-    }
-
-    /**
-     * The listings shown in a page of products. A supplier's product always
-     * shows as itself; brokers are added next to it, never instead of it. To
-     * keep one product from filling a page, at most `per_product` broker
-     * offers are shown for it, and the choice rotates each day so every broker
-     * with an eligible listing takes a turn. Product pages show them all.
-     *
-     * @param  Collection<int, BrokerListing>  $listings
-     * @return Collection<int, BrokerListing>
-     */
-    public static function rotate(Collection $listings, int $productId): Collection
-    {
-        $count = $listings->count();
-        $show = min($count, max(0, (int) config('catalog.broker_offers.per_product', 1)));
-
-        if ($show === 0) {
-            return collect();
-        }
-
-        $start = (intdiv(now()->getTimestamp(), 86400) + $productId) % $count;
-
-        return $listings->values()->slice($start)->concat($listings->values()->slice(0, $start))->take($show)->values();
     }
 
     /**
@@ -101,14 +75,15 @@ class BrokerOffers
             // A broker's price is a markup, not a discount.
             'compareAtPrice' => null,
             'discountPercent' => null,
-            'seller' => $listing->broker->name,
+            'seller' => self::shopName($listing),
             'sellerId' => $listing->broker_id,
             'location' => null,
             'isVerified' => false,
             'offer' => [
                 'listingId' => $listing->id,
                 'brokerId' => $listing->broker_id,
-                'brokerName' => $listing->broker->name,
+                'brokerName' => self::shopName($listing),
+                'shopHref' => self::shopHref($listing),
                 'supplier' => $card['seller'],
                 'href' => "/product/{$product->id}?brokerListingId={$listing->id}",
             ],
@@ -116,8 +91,9 @@ class BrokerOffers
     }
 
     /**
-     * The cards for a list of products: each supplier card, followed by the
-     * broker offers chosen for it.
+     * The cards for a list of products: one per product. Which offer stands for
+     * it (the supplier's or a broker's) is decided by the configured
+     * OfferRanking, so no trader has a fixed place. Product pages show all.
      *
      * @param  Collection<int, Product>  $products
      * @return list<array<string, mixed>>
@@ -125,79 +101,31 @@ class BrokerOffers
     public static function cards(Collection $products): array
     {
         $eligible = self::eligible($products);
+        $ranking = app((string) config('catalog.offers.ranking'));
+        $show = max(1, (int) config('catalog.offers.per_product', 1));
         $cards = [];
 
         foreach ($products as $product) {
-            $cards[] = Catalog::card($product);
+            $offers = collect([new Offer($product)])
+                ->concat($eligible->get($product->id, collect())->map(fn (BrokerListing $listing): Offer => new Offer($product, $listing)));
 
-            foreach (self::rotate($eligible->get($product->id, collect()), $product->id) as $listing) {
-                $cards[] = self::card($product, $listing);
+            foreach ($ranking->order($offers, $product->id)->take($show) as $offer) {
+                $cards[] = $offer->listing === null ? Catalog::card($product) : self::card($product, $offer->listing);
             }
         }
 
         return $cards;
     }
 
-    /**
-     * Listings that could be public: active, on an approved partnership, for a
-     * published product. The exact buying rules are checked again per card.
-     *
-     * @param  Builder<BrokerListing>  $listing
-     * @return Builder<BrokerListing>
-     */
-    public static function visibleListings(Builder $listing): Builder
+    /** The broker's shop name, as shoppers see it. */
+    public static function shopName(BrokerListing $listing): string
     {
-        return $listing
-            ->where('broker_listings.status', BrokerListingStatus::Active)
-            ->whereHas('application', fn (Builder $application) => $application->where('status', BrokerApplicationStatus::Approved))
-            ->whereHas('product', fn (Builder $product) => $product->published());
+        return $listing->broker->brokerProfile->display_name ?? $listing->broker->name;
     }
 
-    /**
-     * How many products each broker can sell right now, by broker id. A broker
-     * with none has no public storefront. It applies exactly the rules that
-     * allow a purchase, so the directory never lists an empty shop.
-     *
-     * @return array<int, int>
-     */
-    public static function storefrontCounts(): array
+    /** The broker's own storefront address. */
+    public static function shopHref(BrokerListing $listing): string
     {
-        $candidates = BrokerListing::query()
-            ->tap(fn (Builder $query) => self::visibleListings($query))
-            ->pluck('product_id')
-            ->unique()
-            ->values();
-
-        if ($candidates->isEmpty()) {
-            return [];
-        }
-
-        $products = Catalog::products()->whereIn('products.id', $candidates)->get();
-
-        $counts = [];
-
-        foreach (self::eligible($products) as $listings) {
-            foreach ($listings as $listing) {
-                $counts[$listing->broker_id] = ($counts[$listing->broker_id] ?? 0) + 1;
-            }
-        }
-
-        return $counts;
-    }
-
-    /**
-     * Brokers a shopper can visit, optionally matching a name.
-     *
-     * @param  array<int, int>  $counts  from storefrontCounts()
-     * @return Builder<User>
-     */
-    public static function storefronts(array $counts, string $search = ''): Builder
-    {
-        return User::query()
-            ->whereNull('suspended_at')
-            ->whereIn('id', array_keys($counts))
-            ->when($search !== '', fn (Builder $query) => $query->where('name', 'like', '%'.addcslashes($search, '%_\\').'%'))
-            ->orderBy('name')
-            ->orderBy('id');
+        return $listing->broker->brokerProfile?->url() ?? "/brokers/{$listing->broker_id}";
     }
 }

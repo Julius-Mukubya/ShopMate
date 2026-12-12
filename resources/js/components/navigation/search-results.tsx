@@ -247,13 +247,26 @@ export default function SearchResults({
                         {data.brokers.map((broker) => (
                             <li key={broker.id}>
                                 <Link
-                                    href={`/brokers/${broker.id}`}
+                                    href={`/brokers/${broker.slug}`}
                                     onClick={picked}
                                     className={row}
                                 >
-                                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-light font-bold text-brand">
-                                        {broker.name.charAt(0).toUpperCase()}
-                                    </span>
+                                    {broker.logo ? (
+                                        <img
+                                            src={broker.logo}
+                                            alt=""
+                                            width={44}
+                                            height={44}
+                                            loading="lazy"
+                                            className="h-11 w-11 shrink-0 rounded-full bg-page object-cover"
+                                        />
+                                    ) : (
+                                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-light font-bold text-brand">
+                                            {broker.name
+                                                .charAt(0)
+                                                .toUpperCase()}
+                                        </span>
+                                    )}
                                     <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
                                         {broker.name}
                                     </span>

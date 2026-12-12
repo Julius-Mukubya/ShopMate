@@ -5,13 +5,23 @@ namespace Tests\Feature;
 use App\Enums\BrokerApplicationStatus;
 use App\Enums\BrokerListingStatus;
 use App\Enums\BrokerPricingModel;
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use App\Enums\ProductStatus;
 use App\Enums\UserRole;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
+use App\Models\BrokerProfile;
+use App\Models\BrokerReview;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\BrokerPricingService;
+use App\Support\Marketplace\OfferRanking;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -23,24 +33,37 @@ class BrokerStorefrontTest extends TestCase
 
     private Product $product;
 
+    private int $orders = 0;
+
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake('public');
         $this->supplier = User::factory()->create(['role' => UserRole::Seller, 'name' => 'Namanve Supplies']);
-        $this->product = $this->complete($this->supplier->products()->create([
-            'name' => 'Smart Kettle', 'category' => 'home-living', 'price' => '200000.00', 'status' => ProductStatus::Approved,
+        $this->product = $this->product('Smart Kettle', '200000.00');
+    }
+
+    private function product(string $name, string $price, string $category = 'home-living'): Product
+    {
+        return $this->complete($this->supplier->products()->create([
+            'name' => $name, 'category' => $category, 'price' => $price, 'status' => ProductStatus::Approved,
         ]));
     }
 
     private function broker(string $name, ?Product $product = null, float $markup = 10, ?BrokerApplicationStatus $status = null): BrokerListing
     {
         $broker = User::factory()->create(['role' => UserRole::Broker, 'name' => $name]);
+        BrokerProfile::forBroker($broker);
         $application = BrokerApplication::query()->firstOrCreate(
             ['broker_id' => $broker->id, 'seller_id' => $this->supplier->id],
             ['status' => $status ?? BrokerApplicationStatus::Approved, 'pricing_model' => BrokerPricingModel::Markup, 'commission_rate' => '0.00', 'max_markup_percent' => '15.00'],
         );
-        $product ??= $this->product;
 
+        return $this->list($broker, $application, $product ?? $this->product, $markup);
+    }
+
+    private function list(User $broker, BrokerApplication $application, Product $product, float $markup = 10): BrokerListing
+    {
         return BrokerListing::query()->create([
             'broker_id' => $broker->id, 'seller_id' => $this->supplier->id, 'product_id' => $product->id,
             'broker_application_id' => $application->id, 'markup_percent' => (string) $markup,
@@ -49,113 +72,248 @@ class BrokerStorefrontTest extends TestCase
         ]);
     }
 
+    /** Puts the broker's offer before the supplier's, to prove ranking is swappable. */
+    private function brokersFirst(): void
+    {
+        $this->app->bind('test.ranking', fn () => new class implements OfferRanking
+        {
+            public function order(Collection $offers, int $productId): Collection
+            {
+                return $offers->sortByDesc(fn ($offer) => $offer->isBroker())->values();
+            }
+        });
+        config(['catalog.offers.ranking' => 'test.ranking']);
+    }
+
     /** @return list<array<string, mixed>> */
     private function cards(string $url = '/products'): array
     {
         return $this->get($url)->viewData('page')['props']['products']['data'];
     }
 
-    public function test_a_broker_offer_is_listed_beside_the_supplier_with_the_brokers_identity_and_price(): void
+    private function shopUrl(BrokerListing $listing): string
     {
-        $listing = $this->broker('Naalya Home Finds');
+        return BrokerProfile::forBroker($listing->broker)->url();
+    }
 
-        $cards = $this->cards();
+    private function deliveredOrder(User $buyer, BrokerListing $listing): Order
+    {
+        $this->orders++;
 
-        $this->assertCount(2, $cards);
-        $this->assertNull($cards[0]['offer']);
-        $this->assertSame('Namanve Supplies', $cards[0]['seller']);
-        $this->assertEquals(200000, $cards[0]['price']);
-        $this->assertSame('Naalya Home Finds', $cards[1]['seller']);
-        $this->assertEquals(220000, $cards[1]['price']);
-        $this->assertSame($this->product->id, $cards[1]['id']);
-        $this->assertSame("/product/{$this->product->id}?brokerListingId={$listing->id}", $cards[1]['offer']['href']);
-        $this->assertNotSame($cards[0]['key'], $cards[1]['key']);
-        // The product record is shared: no copy was made.
+        return Order::query()->create([
+            'order_number' => 'SM-BS'.$this->orders, 'tx_ref' => 'flw-bs-'.$this->orders,
+            'buyer_id' => $buyer->id, 'seller_id' => $this->supplier->id, 'broker_id' => $listing->broker_id,
+            'product_id' => $listing->product_id, 'broker_listing_id' => $listing->id, 'quantity' => 1,
+            'unit_price' => '220000.00', 'gross_amount' => '220000.00', 'platform_fee_amount' => '2500.00',
+            'broker_earning_amount' => '20000.00', 'seller_net_amount' => '197500.00', 'currency' => 'UGX',
+            'status' => OrderStatus::Delivered, 'payment_status' => PaymentStatus::Successful,
+        ]);
+    }
+
+    public function test_a_product_takes_one_card_whichever_offer_stands_for_it_and_page_sizes_stay_equal(): void
+    {
+        $this->broker('Naalya Home Finds');
+        $this->broker('Kireka Traders');
+        $this->product('Cookware set', '50000.00');
+
+        // Two products, three offers on the first: still one card for each.
+        $this->assertCount(2, $this->cards());
+        $this->assertCount(1, Product::query()->where('name', 'Smart Kettle')->get());
+    }
+
+    public function test_the_supplier_has_no_permanent_place_and_brokers_show_their_shop_identity_and_price(): void
+    {
+        $this->broker('Naalya Home Finds');
+        $names = [];
+        $start = now()->startOfDay();
+
+        foreach ([0, 1] as $day) {
+            $this->travelTo($start->copy()->addDays($day));
+            $card = $this->cards()[0];
+            $names[] = $card['seller'];
+
+            if ($card['offer'] !== null) {
+                $this->assertSame('Naalya Home Finds', $card['seller']);
+                $this->assertEquals(220000, $card['price']);
+                $this->assertSame($this->product->id, $card['id']);
+                $this->assertStringStartsWith("/product/{$this->product->id}?brokerListingId=", $card['offer']['href']);
+                $this->assertSame('Namanve Supplies', $card['offer']['supplier']);
+            }
+        }
+
+        sort($names);
+        $this->assertSame(['Namanve Supplies', 'Naalya Home Finds'], array_reverse($names));
         $this->assertSame(1, Product::query()->count());
     }
 
-    public function test_offers_also_show_on_category_home_and_related_lists(): void
+    public function test_the_ranking_can_be_replaced_without_touching_the_pages(): void
     {
         $this->broker('Naalya Home Finds');
+        $this->brokersFirst();
 
-        $this->assertCount(2, $this->get('/category/home-living')->viewData('page')['props']['products']['data']);
-        $this->get('/')->assertInertia(fn (Assert $page) => $page->has('products', 2));
+        $this->assertSame('Naalya Home Finds', $this->cards()[0]['seller']);
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('products.0.seller', 'Naalya Home Finds'));
+        $this->assertSame('Naalya Home Finds', $this->cards('/category/home-living')[0]['seller']);
     }
 
-    public function test_only_eligible_listings_are_public(): void
+    public function test_an_ineligible_listing_is_never_shown_however_it_ranks(): void
     {
+        $this->brokersFirst();
         $this->broker('Revoked Broker', status: BrokerApplicationStatus::Revoked);
-        $paused = $this->broker('Paused Broker');
-        $paused->update(['status' => BrokerListingStatus::Paused]);
-        $capped = $this->broker('Over The Cap');
-        $capped->update(['listing_price' => '300000.00']);
-        $pending = $this->complete($this->supplier->products()->create([
-            'name' => 'Draft', 'category' => 'home-living', 'price' => '10000.00', 'status' => ProductStatus::PendingReview,
-        ]));
-        $this->broker('Pending Product Broker', $pending);
-        $suspended = $this->broker('Suspended Broker');
-        $suspended->broker->forceFill(['suspended_at' => now()])->save();
+        $this->broker('Paused Broker')->update(['status' => BrokerListingStatus::Paused]);
+        $this->broker('Over The Cap')->update(['listing_price' => '300000.00']);
+        $this->broker('Suspended Broker')->broker->forceFill(['suspended_at' => now()])->save();
 
-        $this->assertCount(1, $this->cards());
-        $this->get('/brokers')->assertInertia(fn (Assert $page) => $page->has('brokers.data', 0));
-
-        foreach (['Revoked Broker', 'Paused Broker', 'Over The Cap', 'Suspended Broker'] as $name) {
-            $id = User::query()->where('name', $name)->value('id');
-            $this->get("/brokers/{$id}")->assertNotFound();
-        }
+        $this->assertSame('Namanve Supplies', $this->cards()[0]['seller']);
     }
 
-    public function test_repeated_offers_for_one_product_do_not_crowd_the_list_and_every_broker_gets_a_turn(): void
+    public function test_the_sql_rule_for_sellable_listings_matches_the_buying_rule(): void
     {
-        config(['catalog.broker_offers.per_product' => 1]);
-        $this->broker('Broker A');
-        $this->broker('Broker B');
-        $this->broker('Broker C');
+        $pricing = app(BrokerPricingService::class);
+        $this->broker('Fine');
+        $this->broker('Revoked', status: BrokerApplicationStatus::Revoked);
+        $this->broker('Paused')->update(['status' => BrokerListingStatus::Paused]);
+        $this->broker('Over')->update(['listing_price' => '240000.00']);
+        $this->broker('Under')->update(['listing_price' => '150000.00']);
+        $this->broker('Edge', markup: 15);
+        $this->broker('Suspended')->broker->forceFill(['suspended_at' => now()])->save();
+        $this->broker('Commission only')->application->update(['pricing_model' => BrokerPricingModel::Commission]);
+        $hidden = $this->product('Not for resale', '80000.00');
+        $hidden->update(['is_resellable' => false]);
+        $this->broker('Not resellable', $hidden);
+        $this->broker('Seller cap lower', markup: 12)->application->update(['max_markup_percent' => '10.00']);
 
-        $this->assertCount(2, $this->cards());
+        $expected = BrokerListing::query()->with(['product', 'broker', 'application'])->get()
+            ->filter(fn (BrokerListing $listing): bool => $pricing->isListingSellable($listing, $listing->product))
+            ->pluck('id')->sort()->values()->all();
+        $found = BrokerListing::query()->sellable()->pluck('id')->sort()->values()->all();
 
-        $seen = [];
-        $start = now()->startOfDay();
-
-        foreach ([0, 1, 2] as $day) {
-            $this->travelTo($start->copy()->addDays($day));
-            $seen[] = $this->cards()[1]['seller'];
-        }
-
-        sort($seen);
-        $this->assertSame(['Broker A', 'Broker B', 'Broker C'], $seen);
-
-        // The product page still offers every broker.
-        $offers = $this->get("/product/{$this->product->id}")->viewData('page')['props']['product']['options'][0]['offers'];
-        $this->assertCount(4, $offers);
+        // Fine and Edge can be bought; a check that finds nothing would prove nothing.
+        $this->assertCount(2, $expected);
+        $this->assertSame($expected, $found);
     }
 
-    public function test_the_storefront_lists_only_that_brokers_products_and_is_searchable(): void
+    public function test_a_broker_is_found_by_shop_address_and_old_id_links_still_work(): void
     {
         $listing = $this->broker('Naalya Home Finds');
-        $other = $this->complete($this->supplier->products()->create([
-            'name' => 'Cookware set', 'category' => 'home-living', 'price' => '50000.00', 'status' => ProductStatus::Approved,
-        ]));
-        BrokerListing::query()->create([
-            'broker_id' => $listing->broker_id, 'seller_id' => $this->supplier->id, 'product_id' => $other->id,
-            'broker_application_id' => $listing->broker_application_id, 'markup_percent' => '10.00',
-            'listing_price' => '55000.00', 'status' => BrokerListingStatus::Active,
-        ]);
-        $this->broker('Someone Else');
+        $profile = BrokerProfile::forBroker($listing->broker);
 
-        $this->get("/brokers/{$listing->broker_id}")->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->component('marketplace/broker-storefront')
-            ->where('broker.name', 'Naalya Home Finds')
-            ->has('products.data', 2)
-            ->where('products.data.0.seller', 'Naalya Home Finds'));
+        $this->assertSame('naalya-home-finds', $profile->slug);
+        $this->get("/brokers/{$profile->slug}")->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('marketplace/broker-storefront')->where('shop.name', 'Naalya Home Finds')
+            ->has('products.data', 1)->where('products.data.0.seller', 'Naalya Home Finds'));
 
-        $this->get("/brokers/{$listing->broker_id}?search=cookware")
-            ->assertInertia(fn (Assert $page) => $page->has('products.data', 1)->where('products.data.0.name', 'Cookware set'));
+        $this->get("/brokers/{$listing->broker_id}?search=x")->assertRedirect("/brokers/{$profile->slug}?search=x")->assertStatus(301);
+    }
 
-        $this->get('/brokers?search=naalya')->assertInertia(fn (Assert $page) => $page
-            ->has('brokers.data', 1)->where('brokers.data.0.name', 'Naalya Home Finds')->where('brokers.data.0.listingsCount', 2));
+    public function test_an_approved_broker_keeps_a_storefront_with_nothing_on_sale(): void
+    {
+        $listing = $this->broker('Quiet Broker');
+        $listing->update(['status' => BrokerListingStatus::Paused]);
 
-        $this->getJson('/search/suggestions?q=naalya')->assertJsonPath('brokers.0.name', 'Naalya Home Finds')->assertJsonPath('brokerTotal', 1);
+        $this->get($this->shopUrl($listing))->assertOk()->assertInertia(fn (Assert $page) => $page->has('products.data', 0));
+        $this->get('/brokers?search=quiet')->assertInertia(fn (Assert $page) => $page
+            ->has('brokers.data', 1)->where('brokers.data.0.listingsCount', 0));
+
+        $listing->broker->forceFill(['suspended_at' => now()])->save();
+        $this->get($this->shopUrl($listing))->assertNotFound();
+    }
+
+    public function test_storefront_search_and_category_filter_and_paging_are_done_by_the_database(): void
+    {
+        config(['catalog.per_page' => 2]);
+        $listing = $this->broker('Naalya Home Finds');
+
+        foreach (['Cookware set' => 'home-living', 'Silk scarf' => 'fashion', 'Cotton dress' => 'fashion'] as $name => $category) {
+            $this->list($listing->broker, $listing->application, $this->product($name, '50000.00', $category));
+        }
+
+        $url = $this->shopUrl($listing);
+
+        $this->get($url)->assertInertia(fn (Assert $page) => $page
+            ->has('products.data', 2)->where('products.total', 4)->where('products.last_page', 2)
+            ->has('categories', 2));
+        $this->get("{$url}?category=fashion")->assertInertia(fn (Assert $page) => $page->where('products.total', 2));
+        $this->get("{$url}?search=scarf")->assertInertia(fn (Assert $page) => $page
+            ->has('products.data', 1)->where('products.data.0.name', 'Silk scarf'));
+    }
+
+    public function test_the_directory_searches_and_pages_in_the_database(): void
+    {
+        config(['catalog.per_page' => 5]);
+
+        foreach (range(1, 12) as $n) {
+            $this->broker("Shop {$n}");
+        }
+
+        $this->get('/brokers')->assertInertia(fn (Assert $page) => $page->has('brokers.data', 5)->where('brokers.total', 12));
+        $this->get('/brokers?search=shop 12')->assertInertia(fn (Assert $page) => $page->has('brokers.data', 1));
+        $this->getJson('/search/suggestions?q=shop 1')->assertJsonPath('brokerTotal', 4);
+    }
+
+    public function test_a_broker_sets_the_shop_name_description_and_pictures_and_the_address_stays(): void
+    {
+        $listing = $this->broker('Naalya Home Finds');
+        $broker = $listing->broker;
+        $slug = BrokerProfile::forBroker($broker)->slug;
+
+        $this->actingAs($broker)->post('/broker/shop', [
+            'shop_name' => 'Naalya Home & Living',
+            'description' => 'Everyday things for the home.',
+            'logo' => UploadedFile::fake()->image('logo.png', 400, 400),
+            'cover' => UploadedFile::fake()->image('cover.jpg', 1600, 500),
+        ])->assertSessionHasNoErrors();
+
+        $profile = BrokerProfile::forBroker($broker);
+        $this->assertSame($slug, $profile->slug);
+        $this->assertSame('Naalya Home & Living', $profile->display_name);
+        Storage::disk('public')->assertExists((string) $profile->logo_path);
+        $oldLogo = (string) $profile->logo_path;
+
+        $this->actingAs($broker)->post('/broker/shop', [
+            'shop_name' => 'Naalya Home & Living',
+            'logo' => UploadedFile::fake()->image('new.png', 400, 400),
+            'remove_cover' => '1',
+        ])->assertSessionHasNoErrors();
+
+        Storage::disk('public')->assertMissing($oldLogo);
+        $this->assertNull($profile->fresh()->cover_path);
+        $this->get("/brokers/{$slug}")->assertInertia(fn (Assert $page) => $page
+            ->where('shop.name', 'Naalya Home & Living')->has('shop.logo')->where('shop.cover', null));
+
+        $this->actingAs($broker)->post('/broker/shop', ['shop_name' => 'x'])->assertSessionHasErrors('shop_name');
+        $this->actingAs(User::factory()->create(['role' => UserRole::Customer]))->post('/broker/shop', ['shop_name' => 'Nope shop'])->assertForbidden();
+    }
+
+    public function test_the_broker_centre_gets_the_shop_to_edit(): void
+    {
+        $listing = $this->broker('Naalya Home Finds');
+
+        $this->actingAs($listing->broker)->get('/broker/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('shop.name', 'Naalya Home Finds')
+            ->where('shop.url', '/brokers/naalya-home-finds')
+            ->where('shop.logo', null));
+    }
+
+    public function test_only_customers_with_a_delivered_order_through_the_broker_can_review_once(): void
+    {
+        $listing = $this->broker('Naalya Home Finds');
+        $url = $this->shopUrl($listing);
+        $buyer = User::factory()->create(['role' => UserRole::Customer]);
+        $stranger = User::factory()->create(['role' => UserRole::Customer]);
+
+        $this->actingAs($stranger)->post("{$url}/reviews", ['rating' => 5])->assertSessionHasErrors('rating');
+
+        $order = $this->deliveredOrder($buyer, $listing);
+        $this->actingAs($buyer)->get($url)->assertInertia(fn (Assert $page) => $page->where('reviewableOrderId', $order->id));
+        $this->actingAs($buyer)->post("{$url}/reviews", ['rating' => 4, 'comment' => 'Arrived well packed.'])->assertSessionHasNoErrors();
+        $this->actingAs($buyer)->post("{$url}/reviews", ['rating' => 1])->assertSessionHasErrors('rating');
+        $this->actingAs($buyer)->post("{$url}/reviews", ['rating' => 9])->assertSessionHasErrors('rating');
+
+        $this->assertSame(1, BrokerReview::query()->count());
+        $this->get($url)->assertInertia(fn (Assert $page) => $page
+            ->where('shop.rating', 4)->where('shop.reviewCount', 1)->has('reviews', 1)->where('reviews.0.comment', 'Arrived well packed.'));
+        $this->get('/brokers')->assertInertia(fn (Assert $page) => $page->where('brokers.data.0.rating', 4));
     }
 
     public function test_a_shared_link_keeps_the_brokers_offer_only_while_it_can_be_bought(): void
@@ -163,7 +321,10 @@ class BrokerStorefrontTest extends TestCase
         $listing = $this->broker('Naalya Home Finds');
         $url = "/product/{$this->product->id}?brokerListingId={$listing->id}";
 
-        $this->get($url)->assertInertia(fn (Assert $page) => $page->where('selectedListingId', $listing->id));
+        $this->get($url)->assertInertia(fn (Assert $page) => $page
+            ->where('selectedListingId', $listing->id)
+            ->where('product.options.0.offers.1.seller', 'Naalya Home Finds')
+            ->where('product.options.0.offers.1.shopHref', '/brokers/naalya-home-finds'));
 
         $listing->update(['status' => BrokerListingStatus::Paused]);
 

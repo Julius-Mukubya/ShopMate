@@ -14,6 +14,7 @@ use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\PhoneAuthController;
 use App\Http\Controllers\Broker\ApplicationController as BrokerApplicationController;
 use App\Http\Controllers\Broker\ListingController as BrokerListingController;
+use App\Http\Controllers\Broker\ShopController as BrokerShopController;
 use App\Http\Controllers\Broker\WorkspaceController as BrokerWorkspaceController;
 use App\Http\Controllers\BrokerEntryController;
 use App\Http\Controllers\BrokerStorefrontController;
@@ -62,7 +63,7 @@ Route::get('help', [MarketplacePagesController::class, 'helpCenter'])->name('hel
 Route::get('sell', SellerEntryController::class)->middleware('auth')->name('sell');
 Route::get('sell/start', fn () => redirect()->route('sell'))->middleware('auth')->name('sell.start');
 Route::get('brokers', [BrokerStorefrontController::class, 'index'])->name('brokers.index');
-Route::get('brokers/{brokerId}', [BrokerStorefrontController::class, 'show'])->whereNumber('brokerId')->name('brokers.show');
+Route::get('brokers/{key}', [BrokerStorefrontController::class, 'show'])->name('brokers.show');
 Route::get('become-broker', BrokerEntryController::class)->name('become-broker');
 Route::get('become-broker/start', fn () => redirect()->route('become-broker'))->middleware('auth')->name('become-broker.start');
 Route::post('become-broker', [BrokerEntryController::class, 'store'])->middleware(['auth', 'throttle:10,1'])->name('become-broker.apply');
@@ -150,10 +151,12 @@ Route::middleware(['auth'])->group(function () {
         Route::post('store-logo', [SellerStoreSettingsController::class, 'logo'])->name('store-logo.update');
     });
 
+    Route::post('brokers/{key}/reviews', [BrokerStorefrontController::class, 'review'])->middleware('throttle:10,1')->name('brokers.reviews.store');
     Route::post('broker/applications', [BrokerApplicationController::class, 'store'])->name('broker.applications.store');
 
     Route::middleware('capability:broker')->prefix('broker')->name('broker.')->group(function () {
         Route::get('dashboard', [BrokerWorkspaceController::class, 'dashboard'])->name('dashboard');
+        Route::post('shop', [BrokerShopController::class, 'update'])->name('shop.update');
         Route::post('listings', [BrokerListingController::class, 'store'])->name('listings.store');
         Route::patch('listings/{listing}', [BrokerListingController::class, 'update'])->name('listings.update');
     });

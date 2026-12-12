@@ -66,7 +66,7 @@ class ProductImageService
      * its longest side, and keeping any transparency so it sits on the
      * banner's own background. Returns the stored path on the catalogue disk.
      */
-    public function storeBanner(UploadedFile $file, int $max = 1600): string
+    public function storeBanner(UploadedFile $file, int $max = 1600, string $directory = 'banners'): string
     {
         $source = $this->decode($file);
         $scale = min(1, $max / max(imagesx($source), imagesy($source)));
@@ -80,7 +80,7 @@ class ProductImageService
         imagecopyresampled($canvas, $source, 0, 0, 0, 0, $width, $height, imagesx($source), imagesy($source));
 
         $extension = function_exists('imagewebp') ? 'webp' : 'png';
-        $path = 'banners/'.Str::random(32).".{$extension}";
+        $path = "{$directory}/".Str::random(32).".{$extension}";
 
         ob_start();
         $extension === 'webp' ? imagewebp($canvas, null, 90) : imagepng($canvas);

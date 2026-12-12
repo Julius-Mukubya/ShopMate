@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BrokerProfile;
 use App\Models\Product;
 use App\Models\SellerProfile;
-use App\Models\User;
-use App\Support\BrokerOffers;
 use App\Support\Catalog;
 use App\Support\ProductFilters;
 use App\Support\ShopDirectory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -44,7 +44,11 @@ class SearchSuggestionsController extends Controller
 
         $productTotal = (clone $products)->toBase()->getCountForPagination();
         $shopTotal = (clone $shops)->toBase()->getCountForPagination();
-        $brokers = BrokerOffers::storefronts(BrokerOffers::storefrontCounts(), $term);
+        $brokers = BrokerProfile::query()
+            ->where('status', 'active')
+            ->whereHas('user', fn (Builder $user) => $user->activeBroker())
+            ->where('display_name', 'like', '%'.addcslashes($term, '%_'.chr(92)).'%')
+            ->orderBy('display_name');
         $brokerTotal = (clone $brokers)->toBase()->getCountForPagination();
 
         $lower = mb_strtolower($term);
@@ -81,7 +85,7 @@ class SearchSuggestionsController extends Controller
                 })->all(),
             'shopTotal' => $shopTotal,
             'brokers' => $brokers->limit(self::BROKERS)->get()
-                ->map(fn (User $broker): array => ['id' => $broker->id, 'name' => $broker->name])
+                ->map(fn (BrokerProfile $broker): array => ['id' => $broker->user_id, 'name' => $broker->display_name, 'slug' => $broker->slug, 'logo' => $broker->logoUrl()])
                 ->all(),
             'brokerTotal' => $brokerTotal,
             'categories' => collect(Catalog::categories())

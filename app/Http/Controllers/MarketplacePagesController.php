@@ -212,7 +212,7 @@ class MarketplacePagesController extends Controller
                 'reviews.user:id,name',
                 'brokerListings' => fn ($query) => $query
                     ->where('status', BrokerListingStatus::Active)
-                    ->with(['broker:id,name,role,can_broker,suspended_at', 'application']),
+                    ->with(['broker:id,name,role,can_broker,suspended_at', 'broker.brokerProfile', 'application']),
             ])
             ->findOrFail($productId);
 
@@ -230,13 +230,15 @@ class MarketplacePagesController extends Controller
             $offers = collect([[
                 'brokerListingId' => null,
                 'sellerId' => $product->seller_id,
+                'shopHref' => "/suppliers/{$product->seller_id}",
                 'seller' => $card['seller'],
                 'sellerType' => 'supplier',
                 'price' => (float) $pricing->unitPrice($product, null, $variant),
             ]])->concat($listings->map(fn (BrokerListing $listing): array => [
                 'brokerListingId' => $listing->id,
                 'sellerId' => $listing->broker_id,
-                'seller' => $listing->broker->name,
+                'seller' => BrokerOffers::shopName($listing),
+                'shopHref' => BrokerOffers::shopHref($listing),
                 'sellerType' => 'broker',
                 'price' => (float) $pricing->unitPrice($product, $listing, $variant),
             ]));

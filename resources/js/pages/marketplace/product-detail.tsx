@@ -145,9 +145,7 @@ function ProductDetailView({
             (item) => item.brokerListingId === selected.brokerListingId,
         ) ?? offers[0];
     const byBroker = trader?.sellerType === 'broker';
-    const traderHref = byBroker
-        ? `/brokers/${trader.sellerId}`
-        : `/suppliers/${product.sellerId}`;
+    const traderHref = trader?.shopHref ?? `/suppliers/${product.sellerId}`;
     const soldOut = !product.inStock || selected.available === 0;
     const limit = selected.available ?? 99;
     const rating = product.rating;

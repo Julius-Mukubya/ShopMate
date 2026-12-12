@@ -22,7 +22,7 @@ export function ProductCardFrame({
     wasPrice = null,
     discountPercent = null,
     shop,
-    shopTag,
+    shopTitle,
     location,
     verified = false,
     note,
@@ -39,8 +39,8 @@ export function ProductCardFrame({
     wasPrice?: number | null;
     discountPercent?: number | null;
     shop: string;
-    /** A small label after the shop name, such as "Broker". */
-    shopTag?: string;
+    /** Spoken and hover text for the shop line, to say who fulfils the order. */
+    shopTitle?: string;
     location?: string | null;
     verified?: boolean;
     note?: ReactNode;
@@ -88,12 +88,9 @@ export function ProductCardFrame({
                             {wasPrice !== null && money(wasPrice)}
                         </span>
                         <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-ink">
-                            <span className="truncate">{shop}</span>
-                            {shopTag && (
-                                <span className="shrink-0 rounded bg-page px-1 text-[10px] font-semibold text-muted-ink">
-                                    {shopTag}
-                                </span>
-                            )}
+                            <span className="truncate" title={shopTitle}>
+                                {shop}
+                            </span>
                             {verified && (
                                 <BadgeCheck
                                     aria-label="Verified shop"
@@ -210,7 +207,11 @@ export default function ProductCard({
             wasPrice={product.compareAtPrice}
             discountPercent={product.discountPercent}
             shop={product.seller}
-            shopTag={product.offer ? 'Broker' : undefined}
+            shopTitle={
+                product.offer
+                    ? `Sold by ${product.seller}. Delivered by ${product.offer.supplier}.`
+                    : undefined
+            }
             verified={product.isVerified}
             open={(content) => (
                 <Link

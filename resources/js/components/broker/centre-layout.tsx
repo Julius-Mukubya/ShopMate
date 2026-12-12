@@ -25,6 +25,7 @@ const groups = [
             { id: 'home', label: 'Home', icon: House },
             { id: 'products', label: 'My Products', icon: Package },
             { id: 'orders', label: 'Orders', icon: ReceiptText },
+            { id: 'shop', label: 'My Shop', icon: Store },
         ],
     },
     {

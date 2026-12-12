@@ -1,52 +1,56 @@
 # Broker storefronts and offers
 
-A broker is an independent trader. Shoppers can find a broker's offers in the
-marketplace, next to the supplier's, and can visit and search the broker's own shop.
+A broker is an independent trader. Shoppers find a broker's products in the marketplace
+next to suppliers', and can visit, search and review the broker's own shop.
 
 ## One product record
 
 A broker never owns a product or stock. A `broker_listings` row is only a price and an
-identity laid over the supplier's product. Stock, photos, description, reviews and
-delivery stay with the supplier, and an order still goes to the supplier to fulfil.
+identity laid over the supplier's product. Stock, photos, description and delivery stay
+with the supplier, and the supplier still fulfils every order. Cards, the product page
+and the order say who sold it and who delivers it.
+
+## The shop (`broker_profiles`)
+
+The table was created by broker onboarding (`display_name`, `slug`, `bio`, `status`). This
+work adds `logo_path` and `cover_path` and nothing else.
+
+- A broker edits the shop name, description, logo and cover in **Broker Centre → My Shop**
+  (`POST /broker/shop`, `BrokerShopService`). Pictures are re-encoded like banners and
+  stored under `brokers/` on the catalogue disk; replaced files are deleted.
+- The address (`/brokers/{slug}`) is made once from the first name and never changes, so
+  shared links last. `/brokers/{id}` (the first version of these links) redirects to it.
+- A broker without a profile (made from the console) gets one the first time they open the
+  Broker Centre, or when `php artisan shopmate:backfill broker-profiles` is run.
+- A broker in good standing (`User::activeBroker()`) keeps a public storefront even when
+  nothing is on sale. A suspended broker's shop is not found.
+- Customers review a broker once for each delivered order made through them
+  (`broker_reviews`, unique on `order_id`).
 
 ## What is public
 
-`App\Support\BrokerOffers` is the one place that decides. An offer is public only if
-`BrokerPricingService::isListingSellable()` allows buying it (active listing, approved
-partnership on markup terms, price inside the current cap, broker in good standing,
-product published and resellable) and the product is not out of stock. Nothing there
-adds a financial rule.
+A listing is shown only if it is sellable: active, on an approved partnership with markup
+terms, priced within the supplier's and the platform's cap, the broker in good standing,
+the product published and resellable. `BrokerPricingService::isListingSellable()` is the
+rule for one listing in PHP; `BrokerListing::sellable()` is the same rule in SQL, used for
+the directory, storefronts, search and counts, so nothing is loaded just to be filtered. A
+test compares the two. Stock is checked on the cards that are shown.
 
-## Where offers appear
+## Visibility in lists (needs approval)
 
-| Surface                                | What is shown                                      |
-| -------------------------------------- | -------------------------------------------------- |
-| Home rows, `/products`, category pages | The supplier card, then up to N broker offer cards |
-| Related products on a product page     | The same                                           |
-| Product page                           | Every eligible offer, with a "Buy from" choice     |
-| `/brokers`, `/brokers/{id}`            | The broker directory and each broker's storefront  |
-| Header search                          | Brokers matching the typed name                    |
+Every list shows one card per product, so page sizes do not change. Which offer stands for
+the product (the supplier's or a broker's) is decided by `App\Support\Marketplace\OfferRanking`,
+chosen in `catalog.offers.ranking`. Nothing favours the supplier.
 
-Broker cards use the same card as supplier cards. They show the broker's name (tagged
-"Broker") and the broker's selling price, and open `/product/{id}?brokerListingId={id}`.
-That link is the existing sharing link, so shared and promotional links still work. The
-product page opens on that broker's offer while it can still be bought, and falls back to
-the supplier's offer otherwise. The chosen listing id goes to the cart and checkout as
-before, so the broker, the price and the earning are kept to the order.
+The default, `RotatingOfferRanking`, is provisional: it uses no signal and no weight, and
+every offer takes the first place in turn, moving on each day. It is a placeholder. To
+reward activity, genuine traffic, completed sales or customer satisfaction later, write a
+new strategy that reads those figures and set it in config; no page changes. The product
+page lists every offer under **Buy from**. `catalog.offers.per_product` (default 1) sets
+how many offers of one product a list may show.
 
-## Fair visibility (needs approval)
+## Links
 
-To stop repeated listings of one product from filling a page:
-
-- A supplier's own card always shows. Brokers are added, never swapped in.
-- At most `catalog.broker_offers.per_product` offers (default 1, env
-  `BROKER_OFFERS_PER_PRODUCT`) are shown for a product in a list.
-- Which broker is shown rotates by day, so every eligible broker takes a turn. There is
-  no weight for price, sales or age.
-
-This rule is a proposal: it has not been approved as marketplace policy.
-
-## Broker identity
-
-Brokers have no profile table yet, so a storefront shows the account name and an initial.
-A bio, logo, cover image or custom address would need a schema change and approval.
+Card and shared links are `/product/{id}?brokerListingId={id}`. The product page opens on
+that broker's offer while it can still be bought; the listing id travels with the cart item
+to the order, which keeps the broker, the price and the earning.

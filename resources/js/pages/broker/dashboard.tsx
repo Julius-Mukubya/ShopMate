@@ -12,6 +12,8 @@ import FindProducts from '@/components/broker/find-products';
 import type { BrokerCatalogue } from '@/components/broker/catalogue';
 import BrokerHome from '@/components/broker/home';
 import { MyProducts, SellingPriceDialog } from '@/components/broker/listings';
+import { MyShop } from '@/components/broker/my-shop';
+import type { BrokerShop } from '@/components/broker/my-shop';
 import type { ListingDraft } from '@/components/broker/listings';
 import {
     EarningsView,
@@ -37,12 +39,14 @@ type Props = BrokerCatalogue & {
     brokerName: string;
     orders: BrokerOrderItem[];
     requests: BuyerRequestItem[];
+    shop: BrokerShop;
 };
 
 export default function BrokerDashboard({
     brokerName,
     orders,
     requests,
+    shop,
     ...catalogue
 }: Props) {
     const { url, props } = usePage<{
@@ -165,14 +169,15 @@ export default function BrokerDashboard({
                 onOpen={showOrder}
             />
         ),
+        shop: <MyShop key={shop.name} shop={shop} />,
         requests: <BuyerRequests requests={requests} />,
         promote: (
             <Promote
                 catalogue={catalogue}
-                shopName={brokerName}
+                shopName={shop.name}
                 shared={shared}
                 onShare={showShare}
-                storefrontHref={`/brokers/${user?.id ?? ''}`}
+                storefrontHref={shop.url}
             />
         ),
         performance: (
@@ -262,7 +267,7 @@ export default function BrokerDashboard({
                             catalogue.discoverShops,
                         )
                     }
-                    shopName={brokerName}
+                    shopName={shop.name}
                     onClose={() => setShareListingId(null)}
                     onShared={() =>
                         setShared((items) => [
