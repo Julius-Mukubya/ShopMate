@@ -34,6 +34,10 @@ use Illuminate\Support\Str;
  * @property int|null $stock_quantity
  * @property int $min_order_quantity
  * @property bool $is_resellable
+ * @property string $broker_earning_model
+ * @property string|null $broker_earning_percent
+ * @property int|null $max_brokers
+ * @property bool $broker_requires_approval
  * @property string|null $short_description
  * @property string|null $sku
  * @property string|null $weight_kg
@@ -55,7 +59,7 @@ use Illuminate\Support\Str;
  */
 #[Fillable([
     'name', 'category', 'subcategory', 'slug', 'description', 'price', 'compare_at_price', 'stock_quantity', 'min_order_quantity',
-    'is_resellable', 'status', 'moderation_note', 'reviewed_by', 'reviewed_at', 'archived_at',
+    'is_resellable', 'broker_earning_model', 'broker_earning_percent', 'max_brokers', 'broker_requires_approval', 'status', 'moderation_note', 'reviewed_by', 'reviewed_at', 'archived_at',
     'short_description', 'sku', 'weight_kg', 'length_cm', 'width_cm', 'height_cm',
     'package_weight_kg', 'package_length_cm', 'package_width_cm', 'package_height_cm',
     'delivery_note', 'low_stock_threshold',
@@ -70,6 +74,8 @@ class Product extends Model
     protected $attributes = [
         'min_order_quantity' => 1,
         'is_resellable' => true,
+        'broker_earning_model' => 'markup',
+        'broker_requires_approval' => false,
     ];
 
     protected static function booted(): void
@@ -92,6 +98,9 @@ class Product extends Model
             'stock_quantity' => 'integer',
             'min_order_quantity' => 'integer',
             'is_resellable' => 'boolean',
+            'broker_earning_percent' => 'decimal:2',
+            'max_brokers' => 'integer',
+            'broker_requires_approval' => 'boolean',
             'low_stock_threshold' => 'integer',
             'weight_kg' => 'decimal:3',
             'length_cm' => 'decimal:2',

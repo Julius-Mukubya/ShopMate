@@ -2,9 +2,13 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\BrokerEarningModel;
 use App\Models\Product;
+use App\Services\BrokerListingService;
+use App\Services\BrokerPricingService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 
 /**
@@ -45,6 +49,11 @@ class StoreProductRequest extends FormRequest
             ],
             'min_order_quantity' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'is_resellable' => ['nullable', 'boolean'],
+            // How brokers earn from this product, and how many may sell it.
+            'broker_earning_model' => ['nullable', Rule::in(['markup', 'commission'])],
+            'broker_earning_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'max_brokers' => ['nullable', 'integer', 'min:1', 'max:'.app(BrokerListingService::class)->platformMaximum()],
+            'broker_requires_approval' => ['nullable', 'boolean'],
             'short_description' => ['nullable', 'string', 'max:160'],
             // Your own code; one product code is used once per shop.
             'sku' => [
@@ -128,6 +137,19 @@ class StoreProductRequest extends FormRequest
 
             if ($kept + count((array) $this->file('images', [])) > $max) {
                 $validator->errors()->add('images', "A product can have at most {$max} photos.");
+            }
+
+            if ($this->filled('broker_earning_model')) {
+                try {
+                    app(BrokerPricingService::class)->validateProductTerms(
+                        BrokerEarningModel::from((string) $this->input('broker_earning_model')),
+                        $this->filled('broker_earning_percent') ? (float) $this->input('broker_earning_percent') : null,
+                    );
+                } catch (ValidationException $e) {
+                    foreach ($e->errors() as $field => $messages) {
+                        $validator->errors()->add($field, $messages[0]);
+                    }
+                }
             }
 
             foreach ((array) $this->input('variants', []) as $index => $variant) {

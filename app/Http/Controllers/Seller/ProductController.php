@@ -18,6 +18,7 @@ use App\Models\SellerProfile;
 use App\Models\StoreMessage;
 use App\Models\User;
 use App\Notifications\AppNotice;
+use App\Services\BrokerListingService;
 use App\Services\BrokerPricingService;
 use App\Services\LedgerService;
 use App\Services\ProductImageService;
@@ -41,6 +42,7 @@ class ProductController extends Controller
     public function __construct(
         private readonly ProductImageService $images,
         private readonly BrokerPricingService $pricing,
+        private readonly BrokerListingService $brokerListings,
     ) {}
 
     public function dashboard(Request $request): Response
@@ -306,7 +308,9 @@ class ProductController extends Controller
                 $request->validated('stock_loaded'),
                 $product->stock_quantity,
             );
+            $oldTerms = $product->only(['broker_earning_model', 'broker_earning_percent', 'max_brokers', 'broker_requires_approval']);
             $product->fill($attributes);
+            $termsChanged = $product->isDirty(array_keys($oldTerms));
             $oldBrand = $product->detailValues()['brand'] ?? [];
 
             // What buyers read or see is reviewed again; price and stock are not.
@@ -331,6 +335,10 @@ class ProductController extends Controller
 
             $this->saveVariants($product, $request);
             $this->saveImages($product, $request);
+
+            if ($termsChanged) {
+                $this->brokerListings->termsChanged($product, $oldTerms, $request->user());
+            }
 
             if ($priceChanged) {
                 // Brokers keep the same markup percentage on the new price.
@@ -410,6 +418,10 @@ class ProductController extends Controller
                 'deliveryNote' => $product->delivery_note,
                 'lowStockThreshold' => $product->low_stock_threshold,
                 'isResellable' => $product->is_resellable,
+                'brokerEarningModel' => $product->broker_earning_model,
+                'brokerEarningPercent' => $product->broker_earning_percent === null ? null : (float) $product->broker_earning_percent,
+                'maxBrokers' => $product->max_brokers,
+                'brokerRequiresApproval' => $product->broker_requires_approval,
                 'variants' => $product->variants->map(fn ($variant): array => [
                     'id' => $variant->id,
                     'size' => $variant->size,
@@ -434,6 +446,14 @@ class ProductController extends Controller
         $data['compare_at_price'] = $request->validated('compare_at_price');
         $data['min_order_quantity'] = (int) ($request->validated('min_order_quantity') ?? 1);
         $data['is_resellable'] = $request->boolean('is_resellable', true);
+
+        // Only what the form sent, so an older form leaves the broker terms alone.
+        if ($request->exists('broker_earning_model')) {
+            $data['broker_earning_model'] = $request->validated('broker_earning_model') ?? 'markup';
+            $data['broker_earning_percent'] = $request->validated('broker_earning_percent');
+            $data['max_brokers'] = $request->validated('max_brokers');
+            $data['broker_requires_approval'] = $request->boolean('broker_requires_approval');
+        }
 
         // Only what the form sent: a field the form no longer shows (for example
         // the product's own measurements) keeps what is already stored.

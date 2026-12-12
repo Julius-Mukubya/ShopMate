@@ -18,7 +18,8 @@ class StoreBrokerListingRequest extends FormRequest
     {
         return [
             'product_id' => ['required', 'integer', 'exists:products,id'],
-            'markup_percent' => ['required', 'numeric', 'min:0', 'max:100'],
+            // Not needed for a commission product: the supplier sets the terms.
+            'markup_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ];
     }
 }

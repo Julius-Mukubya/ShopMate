@@ -16,7 +16,7 @@ final class OrderSnapshot
     public const VERSION = 1;
 
     /**
-     * @param  array{base_unit_price: string, platform_fee_percent: string, broker_markup_percent: string|null}  $rates
+     * @param  array{base_unit_price: string, platform_fee_percent: string, broker_markup_percent: string|null, broker_earning_model: string|null, broker_commission_percent: string|null}  $rates
      * @return array<string, mixed>
      */
     public static function for(Product $product, ?ProductVariant $variant, ?BrokerListing $listing, User $buyer, array $rates): array
@@ -29,9 +29,12 @@ final class OrderSnapshot
             'base_unit_price' => $rates['base_unit_price'],
             'platform_fee_percent' => $rates['platform_fee_percent'],
             'broker_markup_percent' => $rates['broker_markup_percent'],
+            'broker_earning_model' => $rates['broker_earning_model'],
+            'broker_commission_percent' => $rates['broker_commission_percent'],
             'shop_name' => $product->seller->sellerProfile->business_name ?? $product->seller->name,
             'buyer_name' => $buyer->name,
-            'broker_name' => $listing?->broker->name,
+            // The trader's shop name, as the customer saw it when buying.
+            'broker_name' => $listing === null ? null : ($listing->broker->brokerProfile->display_name ?? $listing->broker->name),
             'snapshot' => array_filter([
                 'product_slug' => $product->slug,
                 'description' => mb_substr((string) $product->description, 0, 2000),

@@ -7,6 +7,10 @@ return [
         'email' => env('SHOPMATE_ADMIN_EMAIL'),
         'password' => env('SHOPMATE_ADMIN_PASSWORD'),
     ],
+    // Brokers per product. Both can be changed in Platform Settings; these are
+    // the proposed starting points and are used until a value is saved there.
+    'broker_default_per_product' => (int) env('MARKETPLACE_BROKER_DEFAULT_PER_PRODUCT', 5),
+    'broker_platform_max_per_product' => (int) env('MARKETPLACE_BROKER_PLATFORM_MAX_PER_PRODUCT', 20),
     'platform_fee_percent' => (float) env('MARKETPLACE_PLATFORM_FEE_PERCENT', 5),
 
     /*

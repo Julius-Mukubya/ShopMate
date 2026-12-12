@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\BrokerApplicationStatus;
+use App\Enums\BrokerEarningModel;
 use App\Enums\BrokerListingStatus;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
@@ -25,17 +26,62 @@ class BrokerPricingService
         );
     }
 
-    public function effectiveMaxMarkup(BrokerApplication $application): float
+    /** The earning model the supplier chose for this product. */
+    public function earningModel(Product $product): BrokerEarningModel
+    {
+        return BrokerEarningModel::tryFrom((string) $product->broker_earning_model) ?? BrokerEarningModel::Markup;
+    }
+
+    /**
+     * The most a broker may add to a product: the lowest of the platform cap,
+     * the partnership's limit and the product's own limit, when each is set.
+     */
+    public function effectiveMaxMarkup(BrokerApplication $application, ?Product $product = null): float
     {
         $platformCap = $this->platformMarkupCap();
         $sellerCap = $application->max_markup_percent !== null
             ? (float) $application->max_markup_percent
             : $platformCap;
+        $cap = min($platformCap, $sellerCap);
 
-        return max(0.0, min($platformCap, $sellerCap));
+        if ($product !== null && $this->earningModel($product) === BrokerEarningModel::Markup && $product->broker_earning_percent !== null) {
+            $cap = min($cap, (float) $product->broker_earning_percent);
+        }
+
+        return max(0.0, $cap);
     }
 
-    public function validateMarkupForApplication(BrokerApplication $application, float $markupPercent): void
+    /** The most a commission may be: what is left of a sale once the platform fee is taken. */
+    public function maxCommission(): float
+    {
+        return max(0.0, 100.0 - $this->platformFeePercent());
+    }
+
+    public function platformFeePercent(): float
+    {
+        return (float) PlatformSetting::getValue('platform_fee_percent', config('marketplace.platform_fee_percent', 5));
+    }
+
+    /**
+     * Whether a product's supplier terms are usable: a commission product needs
+     * a percentage above zero that leaves the supplier something after the fee.
+     */
+    public function validateProductTerms(BrokerEarningModel $model, ?float $percent): void
+    {
+        if ($model === BrokerEarningModel::Commission && ($percent === null || $percent <= 0 || $percent > $this->maxCommission())) {
+            throw ValidationException::withMessages([
+                'broker_earning_percent' => 'Commission must be above 0% and at most '.rtrim(rtrim(number_format($this->maxCommission(), 2, '.', ''), '0'), '.').'%.',
+            ]);
+        }
+
+        if ($model === BrokerEarningModel::Markup && $percent !== null && ($percent < 0 || $percent > $this->platformMarkupCap())) {
+            throw ValidationException::withMessages([
+                'broker_earning_percent' => "The markup limit must be between 0% and {$this->platformMarkupCap()}%.",
+            ]);
+        }
+    }
+
+    public function validateMarkupForApplication(BrokerApplication $application, float $markupPercent, ?Product $product = null): void
     {
         if (! $this->allowsBrokering($application)) {
             throw ValidationException::withMessages([
@@ -43,12 +89,31 @@ class BrokerPricingService
             ]);
         }
 
-        $maxMarkup = $this->effectiveMaxMarkup($application);
+        $maxMarkup = $this->effectiveMaxMarkup($application, $product);
         if ($markupPercent < 0 || $markupPercent > $maxMarkup) {
             throw ValidationException::withMessages([
                 'markup_percent' => "Markup must be between 0% and {$maxMarkup}%.",
             ]);
         }
+    }
+
+    /**
+     * Whether a listing was accepted on terms the product no longer has: another
+     * earning model, another commission, or a markup above the new limit.
+     */
+    public function termsNeedAcceptance(BrokerListing $listing, Product $product): bool
+    {
+        if ($listing->earning_model !== $this->earningModel($product)->value) {
+            return true;
+        }
+
+        if ($listing->earning_model === BrokerEarningModel::Commission->value) {
+            return (float) $listing->commission_percent !== (float) $product->broker_earning_percent;
+        }
+
+        $application = $listing->application;
+
+        return $application !== null && (float) $listing->markup_percent > $this->effectiveMaxMarkup($application, $product);
     }
 
     /**
@@ -77,12 +142,28 @@ class BrokerPricingService
             || ! $product->isPublished()
             || ! $product->is_resellable
             || $application === null
-            || $application->status !== BrokerApplicationStatus::Approved
-            || ! $this->allowsBrokering($application)) {
+            || $application->status !== BrokerApplicationStatus::Approved) {
             return false;
         }
 
-        $maxPrice = $this->calculateListingPrice($product->price, $this->effectiveMaxMarkup($application));
+        // A markup listing also needs markup terms on the partnership (older
+        // commission-only partnerships stay paused for markup, as before).
+        if ($this->earningModel($product) === BrokerEarningModel::Markup && ! $this->allowsBrokering($application)) {
+            return false;
+        }
+
+        if ($this->earningModel($product) === BrokerEarningModel::Commission) {
+            // Sold at the supplier's price, on the commission the supplier set now.
+            return $listing->earning_model === BrokerEarningModel::Commission->value
+                && $product->broker_earning_percent !== null
+                && (float) $listing->commission_percent === (float) $product->broker_earning_percent;
+        }
+
+        if ($listing->earning_model !== BrokerEarningModel::Markup->value) {
+            return false;
+        }
+
+        $maxPrice = $this->calculateListingPrice($product->price, $this->effectiveMaxMarkup($application, $product));
         $price = (float) $listing->listing_price;
 
         return $price >= (float) $product->price && $price <= (float) $maxPrice;
@@ -96,7 +177,8 @@ class BrokerPricingService
     {
         $base = (string) ($variant->price ?? $product->price);
 
-        if ($listing === null) {
+        if ($listing === null || $listing->earning_model === BrokerEarningModel::Commission->value) {
+            // A commission is taken from the supplier's price; it never raises it.
             return number_format((float) $base, 2, '.', '');
         }
 
@@ -121,7 +203,9 @@ class BrokerPricingService
      *     seller_net_amount: string,
      *     base_unit_price: string,
      *     platform_fee_percent: string,
-     *     broker_markup_percent: string|null
+     *     broker_markup_percent: string|null,
+     *     broker_earning_model: string|null,
+     *     broker_commission_percent: string|null
      * }
      */
     public function calculateOrderSplit(
@@ -140,10 +224,14 @@ class BrokerPricingService
         );
         $platformFee = round($gross * ($platformFeePercent / 100), 2);
 
-        // Markup is the broker's only earning. No commission is added on top.
-        $brokerEarning = $listing !== null
-            ? round(max(0.0, $unitPrice - $baseUnit) * $quantity, 2)
-            : 0.0;
+        // One earning per sale: the markup the broker added, or the commission
+        // taken out of the supplier's price. Never both.
+        $commission = $listing !== null && $listing->earning_model === BrokerEarningModel::Commission->value;
+        $brokerEarning = match (true) {
+            $listing === null => 0.0,
+            $commission => round($gross * ((float) $listing->commission_percent / 100), 2),
+            default => round(max(0.0, $unitPrice - $baseUnit) * $quantity, 2),
+        };
 
         $sellerNet = round($gross - $platformFee - $brokerEarning, 2);
 
@@ -156,7 +244,9 @@ class BrokerPricingService
             // The rates this split used, kept on the order as sold.
             'base_unit_price' => number_format($baseUnit, 2, '.', ''),
             'platform_fee_percent' => number_format($platformFeePercent, 2, '.', ''),
-            'broker_markup_percent' => $listing === null ? null : number_format((float) $listing->markup_percent, 2, '.', ''),
+            'broker_markup_percent' => $listing === null || $commission ? null : number_format((float) $listing->markup_percent, 2, '.', ''),
+            'broker_earning_model' => $listing?->earning_model,
+            'broker_commission_percent' => $commission ? number_format((float) $listing->commission_percent, 2, '.', '') : null,
         ];
     }
 }

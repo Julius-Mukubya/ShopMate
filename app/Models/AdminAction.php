@@ -55,6 +55,8 @@ class AdminAction extends Model
         'payout_held' => 'Held payout',
         'payout_paid' => 'Recorded payout as paid',
         'settings_changed' => 'Changed platform settings',
+        'broker_terms_changed' => 'Changed a product\'s broker terms',
+        'broker_listing_decided' => 'Decided a broker listing',
         'support_case_updated' => 'Updated support case',
         'refund_approved' => 'Approved refund',
         'refund_rejected' => 'Rejected refund',

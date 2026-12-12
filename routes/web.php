@@ -159,6 +159,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('shop', [BrokerShopController::class, 'update'])->name('shop.update');
         Route::post('listings', [BrokerListingController::class, 'store'])->name('listings.store');
         Route::patch('listings/{listing}', [BrokerListingController::class, 'update'])->name('listings.update');
+        Route::post('listings/{listing}/accept', [BrokerListingController::class, 'accept'])->name('listings.accept');
+        Route::post('listings/{listing}/end', [BrokerListingController::class, 'end'])->name('listings.end');
     });
 
     Route::post('orders/checkout', [CheckoutController::class, 'store'])->name('orders.checkout');

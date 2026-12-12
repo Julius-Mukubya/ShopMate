@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\BrokerApplicationStatus;
+use App\Enums\BrokerEarningModel;
 use App\Enums\BrokerListingStatus;
 use App\Enums\BrokerPricingModel;
 use App\Models\Builders\ProtectedBuilder;
@@ -25,6 +26,8 @@ use Illuminate\Support\Facades\DB;
  * @property int $broker_application_id
  * @property string $markup_percent
  * @property string $listing_price
+ * @property string $earning_model
+ * @property string|null $commission_percent
  * @property BrokerListingStatus $status
  * @property Carbon|CarbonImmutable|null $created_at
  * @property Carbon|CarbonImmutable|null $updated_at
@@ -36,6 +39,8 @@ use Illuminate\Support\Facades\DB;
     'broker_application_id',
     'markup_percent',
     'listing_price',
+    'earning_model',
+    'commission_percent',
     'status',
 ])]
 #[UseEloquentBuilder(ProtectedBuilder::class)]
@@ -48,6 +53,7 @@ class BrokerListing extends Model
         return [
             'markup_percent' => 'decimal:2',
             'listing_price' => 'decimal:2',
+            'commission_percent' => 'decimal:2',
             'status' => BrokerListingStatus::class,
         ];
     }
@@ -88,6 +94,12 @@ class BrokerListing extends Model
     {
         $cap = app(BrokerPricingService::class)->platformMarkupCap();
         $markup = [BrokerPricingModel::Markup->value, BrokerPricingModel::Both->value];
+        // The lowest of the platform cap, the partnership's limit and the
+        // product's own limit (SQLite and MariaDB share no LEAST function).
+        $partnership = 'COALESCE(broker_applications.max_markup_percent, ?)';
+        $own = 'COALESCE(priced.broker_earning_percent, ?)';
+        $partnerOrPlatform = "(CASE WHEN {$partnership} < ? THEN {$partnership} ELSE ? END)";
+        $lowest = "(CASE WHEN {$own} < {$partnerOrPlatform} THEN {$own} ELSE {$partnerOrPlatform} END)";
 
         $query->where('broker_listings.status', BrokerListingStatus::Active)
             ->whereHas('product', fn (Builder $product) => $product->published()->where('products.is_resellable', true))
@@ -97,12 +109,23 @@ class BrokerListing extends Model
                 ->join('products as priced', 'priced.id', '=', 'broker_listings.product_id')
                 ->whereColumn('broker_applications.id', 'broker_listings.broker_application_id')
                 ->where('broker_applications.status', BrokerApplicationStatus::Approved)
-                ->whereIn('broker_applications.pricing_model', $markup)
-                ->whereColumn('broker_listings.listing_price', '>=', 'priced.price')
-                ->whereRaw(
-                    'broker_listings.listing_price <= ROUND(priced.price * (1 + (CASE WHEN COALESCE(broker_applications.max_markup_percent, ?) < ? THEN COALESCE(broker_applications.max_markup_percent, ?) ELSE ? END) / 100.0), 2)',
-                    [$cap, $cap, $cap, $cap],
-                ));
+                ->where(fn ($terms) => $terms
+                    // Commission: sold at the supplier's price, on the commission the supplier set now.
+                    ->where(fn ($commission) => $commission
+                        ->where('priced.broker_earning_model', BrokerEarningModel::Commission->value)
+                        ->where('broker_listings.earning_model', BrokerEarningModel::Commission->value)
+                        ->whereNotNull('priced.broker_earning_percent')
+                        ->whereColumn('broker_listings.commission_percent', 'priced.broker_earning_percent'))
+                    // Markup: markup terms on the partnership and a price inside the lowest limit.
+                    ->orWhere(fn ($markupTerms) => $markupTerms
+                        ->where('priced.broker_earning_model', BrokerEarningModel::Markup->value)
+                        ->where('broker_listings.earning_model', BrokerEarningModel::Markup->value)
+                        ->whereIn('broker_applications.pricing_model', $markup)
+                        ->whereColumn('broker_listings.listing_price', '>=', 'priced.price')
+                        ->whereRaw(
+                            "broker_listings.listing_price <= ROUND(priced.price * (1 + {$lowest} / 100.0), 2)",
+                            array_fill(0, 10, $cap),
+                        ))));
     }
 
     /**
