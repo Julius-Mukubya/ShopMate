@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Seller;
 
+use App\Enums\BrokerListingStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
+use App\Models\BrokerListing;
 use App\Models\Conversation;
 use App\Models\InventoryMovement;
 use App\Models\LedgerEntry;
@@ -18,6 +20,7 @@ use App\Models\Settlement;
 use App\Models\SourcingRequest;
 use App\Models\User;
 use App\Observers\StockObserver;
+use App\Services\BrokerListingService;
 use App\Services\LedgerService;
 use App\Support\MoneyPolicy;
 use Illuminate\Database\Eloquent\Builder;
@@ -103,6 +106,97 @@ class CentreController extends Controller
 
         return response()->json([
             'orders' => collect($page->items())->map(fn (Order $order): array => self::orderRow($order))->values(),
+            'counts' => $counts,
+            'page' => $page->currentPage(),
+            'lastPage' => $page->lastPage(),
+            'total' => $page->total(),
+        ]);
+    }
+
+    /**
+     * The shop's products that brokers sell or may sell, one page at a time, with
+     * the brokers on each: search by name and filter by how full a product is, all
+     * in the database. Waiting requests are listed with the brokers but hold no place.
+     */
+    public function brokerProducts(Request $request, BrokerListingService $service): JsonResponse
+    {
+        $seller = $this->seller($request);
+        $filters = ['all', 'waiting', 'full', 'over', 'open', 'commission', 'markup'];
+        $filter = in_array($request->query('filter'), $filters, true) ? (string) $request->query('filter') : 'all';
+        $search = mb_substr(trim((string) $request->query('search', '')), 0, 100);
+        $live = array_map(fn (BrokerListingStatus $status): string => $status->value, BrokerListingStatus::live());
+        $holding = array_map(fn (BrokerListingStatus $status): string => $status->value, BrokerListingStatus::holdingPosition());
+
+        // Products open to brokers, or that still have brokers after being closed.
+        $base = fn (): Builder => Product::query()
+            ->where('seller_id', $seller->id)
+            ->whereNull('archived_at')
+            ->where(fn (Builder $open) => $open->where('is_resellable', true)->orWhereHas('brokerListings', fn ($l) => $l->whereIn('status', $live)));
+        $narrow = function (Builder $query, string $name) use ($service): void {
+            match ($name) {
+                'waiting' => $query->whereHas('brokerListings', fn ($l) => $l->where('status', BrokerListingStatus::AwaitingApproval)),
+                'full', 'over', 'open' => $service->whereFullness($query, $name),
+                'commission' => $query->where('broker_earning_model', 'commission'),
+                'markup' => $query->where('broker_earning_model', 'markup'),
+                default => null,
+            };
+        };
+
+        $query = $base();
+        $narrow($query, $filter);
+        $page = $query
+            ->when($search !== '', fn (Builder $q) => $q->where('name', 'like', '%'.addcslashes($search, '%_'.chr(92)).'%'))
+            ->withCount([
+                'brokerListings as positions' => fn ($l) => $l->whereIn('status', $holding),
+                'brokerListings as waiting' => fn ($l) => $l->where('status', BrokerListingStatus::AwaitingApproval),
+            ])
+            // Requests to answer first, then the busiest products.
+            ->orderByDesc('waiting')
+            ->orderByDesc('positions')
+            ->orderByDesc('id')
+            ->paginate(20)
+            ->withQueryString();
+
+        $listings = BrokerListing::query()
+            ->whereIn('product_id', collect($page->items())->pluck('id'))
+            ->whereIn('status', $live)
+            ->with(['broker:id,name', 'broker.brokerProfile'])
+            ->orderBy('id')
+            ->get()
+            ->groupBy('product_id');
+
+        $counts = [];
+        foreach ($filters as $name) {
+            $counted = $base();
+            $narrow($counted, $name);
+            $counts[$name] = $counted->count();
+        }
+
+        return response()->json([
+            'products' => collect($page->items())->map(function (Product $product) use ($service, $listings): array {
+                $limit = $service->limitFor($product);
+                $used = (int) $product->getAttribute('positions');
+
+                return [
+                    'id' => $product->id,
+                    'name' => $product->name,
+                    'earningModel' => $product->broker_earning_model,
+                    'earningPercent' => $product->broker_earning_percent === null ? null : (float) $product->broker_earning_percent,
+                    'requiresApproval' => $product->broker_requires_approval,
+                    'limit' => $limit,
+                    'used' => $used,
+                    'open' => max(0, $limit - $used),
+                    'over' => $used > $limit,
+                    'brokers' => ($listings[$product->id] ?? collect())->map(fn (BrokerListing $listing): array => [
+                        'id' => $listing->id,
+                        'name' => $listing->broker->brokerProfile->display_name ?? $listing->broker->name,
+                        'status' => $listing->status->value,
+                        'price' => (float) $listing->listing_price,
+                        'earningModel' => $listing->earning_model,
+                        'percent' => $listing->earning_model === 'commission' ? (float) $listing->commission_percent : (float) $listing->markup_percent,
+                    ])->values()->all(),
+                ];
+            })->values(),
             'counts' => $counts,
             'page' => $page->currentPage(),
             'lastPage' => $page->lastPage(),

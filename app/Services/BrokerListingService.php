@@ -12,6 +12,7 @@ use App\Models\PlatformSetting;
 use App\Models\Product;
 use App\Models\User;
 use App\Notifications\AppNotice;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -20,7 +21,8 @@ use Illuminate\Validation\ValidationException;
  * Where a broker's offer on a supplier's product is created, kept and ended.
  *
  * A broker holds one listing per product (the database refuses a second) and a
- * product has a limited number of broker positions. Both are decided here,
+ * product has a limited number of broker positions, taken when a listing starts
+ * or is approved (a request waiting for approval holds none). Both are decided here,
  * inside a transaction that locks the product, so two brokers asking at once
  * cannot take the same last position. Nothing here copies a product or stock.
  */
@@ -45,13 +47,37 @@ class BrokerListingService
         return max(1, min($product->max_brokers ?? $this->defaultLimit(), $this->platformMaximum()));
     }
 
-    /** Positions in use: listings that are live, paused, or waiting for approval. */
+    /** Positions in use: listings that are active or paused. */
     public function positionsUsed(Product $product): int
     {
         return BrokerListing::query()
             ->where('product_id', $product->id)
             ->whereIn('status', BrokerListingStatus::holdingPosition())
             ->count();
+    }
+
+    /**
+     * Narrows products by how full they are, in the database, using each
+     * product's own limit (its number, else the usual one, never above the highest).
+     *
+     * @param  Builder<Product>  $products
+     * @param  'full'|'over'|'open'  $mode
+     */
+    public function whereFullness(Builder $products, string $mode): void
+    {
+        $holding = array_map(fn (BrokerListingStatus $status): string => $status->value, BrokerListingStatus::holdingPosition());
+        $marks = implode(',', array_fill(0, count($holding), '?'));
+        $used = "(select count(*) from broker_listings where broker_listings.product_id = products.id and broker_listings.status in ({$marks}))";
+        $limit = 'CASE WHEN COALESCE(products.max_brokers, ?) < ? THEN COALESCE(products.max_brokers, ?) ELSE ? END';
+        $default = $this->defaultLimit();
+        $maximum = $this->platformMaximum();
+        $operator = match ($mode) {
+            'over' => '>',
+            'open' => '<',
+            default => '=',
+        };
+
+        $products->whereRaw("{$used} {$operator} ({$limit})", [...$holding, $default, $maximum, $default, $maximum]);
     }
 
     /** @return array{limit: int, used: int, open: int, over: bool} */
@@ -101,8 +127,11 @@ class BrokerListingService
 
             $existing = BrokerListing::query()->where('broker_id', $broker->id)->where('product_id', $locked->id)->lockForUpdate()->first();
             $holds = $existing !== null && in_array($existing->status, BrokerListingStatus::holdingPosition(), true);
+            $waiting = $existing?->status === BrokerListingStatus::AwaitingApproval;
 
-            if (! $holds && $this->positionsUsed($locked) >= $this->limitFor($locked)) {
+            // A broker who already holds a place, or already waits for approval,
+            // needs no new place. Anyone else needs one that is free right now.
+            if (! $holds && ! $waiting && $this->positionsUsed($locked) >= $this->limitFor($locked)) {
                 throw ValidationException::withMessages(['product_id' => 'This product has reached its maximum number of brokers. Choose another product.']);
             }
 
@@ -110,7 +139,8 @@ class BrokerListingService
             // Someone already waiting keeps waiting; anyone else starts at once
             // unless the supplier approves each broker for this product.
             $status = match (true) {
-                $holds => $existing->status === BrokerListingStatus::AwaitingApproval ? BrokerListingStatus::AwaitingApproval : BrokerListingStatus::Active,
+                $holds => BrokerListingStatus::Active,
+                $waiting => BrokerListingStatus::AwaitingApproval,
                 $locked->broker_requires_approval => BrokerListingStatus::AwaitingApproval,
                 default => BrokerListingStatus::Active,
             };
@@ -160,7 +190,7 @@ class BrokerListingService
         DB::transaction(function () use ($listing): void {
             $locked = BrokerListing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
 
-            if (in_array($locked->status, BrokerListingStatus::holdingPosition(), true)) {
+            if (in_array($locked->status, BrokerListingStatus::live(), true)) {
                 $locked->status = BrokerListingStatus::Ended;
                 $locked->save();
             }
@@ -183,8 +213,10 @@ class BrokerListingService
                 throw ValidationException::withMessages(['listing' => 'This request is not waiting for approval.']);
             }
 
-            if ($this->positionsUsed($product) > $this->limitFor($product)) {
-                throw ValidationException::withMessages(['listing' => 'This product has more brokers than its limit allows. Raise the limit or end a listing first.']);
+            // The place is taken now, not when the request was made. Approvals of one
+            // product take turns on the product's lock, so the limit cannot be passed.
+            if ($this->positionsUsed($product) >= $this->limitFor($product)) {
+                throw ValidationException::withMessages(['listing' => 'This product has no free broker place. End another broker’s place or raise the limit first.']);
             }
 
             $locked->status = BrokerListingStatus::Active;
@@ -210,7 +242,7 @@ class BrokerListingService
 
         BrokerListing::query()
             ->where('product_id', $product->id)
-            ->whereIn('status', BrokerListingStatus::holdingPosition())
+            ->whereIn('status', BrokerListingStatus::live())
             ->with('broker')
             ->get()
             ->filter(fn (BrokerListing $listing): bool => $this->pricing->termsNeedAcceptance($listing, $product))

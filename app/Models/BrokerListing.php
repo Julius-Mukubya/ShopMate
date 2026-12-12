@@ -96,9 +96,12 @@ class BrokerListing extends Model
         $markup = [BrokerPricingModel::Markup->value, BrokerPricingModel::Both->value];
         // The lowest of the platform cap, the partnership's limit and the
         // product's own limit (SQLite and MariaDB share no LEAST function).
-        $partnership = 'COALESCE(broker_applications.max_markup_percent, ?)';
-        $own = 'COALESCE(priced.broker_earning_percent, ?)';
-        $partnerOrPlatform = "(CASE WHEN {$partnership} < ? THEN {$partnership} ELSE ? END)";
+        // Placeholders are cast to DECIMAL: MariaDB turns COALESCE(decimal, ?) into text
+        // when the binding is a string, and the comparisons would then be alphabetical.
+        $number = 'CAST(? AS DECIMAL(10,2))';
+        $partnership = "COALESCE(broker_applications.max_markup_percent, {$number})";
+        $own = "COALESCE(priced.broker_earning_percent, {$number})";
+        $partnerOrPlatform = "(CASE WHEN {$partnership} < {$number} THEN {$partnership} ELSE {$number} END)";
         $lowest = "(CASE WHEN {$own} < {$partnerOrPlatform} THEN {$own} ELSE {$partnerOrPlatform} END)";
 
         $query->where('broker_listings.status', BrokerListingStatus::Active)
@@ -124,7 +127,7 @@ class BrokerListing extends Model
                         ->whereColumn('broker_listings.listing_price', '>=', 'priced.price')
                         ->whereRaw(
                             "broker_listings.listing_price <= ROUND(priced.price * (1 + {$lowest} / 100.0), 2)",
-                            array_fill(0, 10, $cap),
+                            array_fill(0, 10, (float) $cap),
                         ))));
     }
 

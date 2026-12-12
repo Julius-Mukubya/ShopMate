@@ -25,12 +25,23 @@ enum BrokerListingStatus: string
 
     /**
      * Statuses that hold one of a product's broker positions. A pause (for
-     * example while stock runs out) keeps the position; ending or suspending
-     * through the partnership frees it.
+     * example while stock runs out) keeps the position; a request waiting for
+     * the supplier does not, so a request can never sit on a place for good.
+     * The limit is checked when a request is made and again when it is approved.
      *
      * @return list<self>
      */
     public static function holdingPosition(): array
+    {
+        return [self::Active, self::Paused];
+    }
+
+    /**
+     * Listings still in play: holding a place, or waiting for approval.
+     *
+     * @return list<self>
+     */
+    public static function live(): array
     {
         return [self::Active, self::Paused, self::AwaitingApproval];
     }

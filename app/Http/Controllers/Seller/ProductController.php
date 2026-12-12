@@ -2,14 +2,12 @@
 
 namespace App\Http\Controllers\Seller;
 
-use App\Enums\BrokerListingStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\ProductStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreProductRequest;
 use App\Models\BrokerApplication;
-use App\Models\BrokerListing;
 use App\Models\NotificationPreference;
 use App\Models\Order;
 use App\Models\Payout;
@@ -140,8 +138,6 @@ class ProductController extends Controller
                     'maxMarkupPercent' => $application->max_markup_percent,
                     'pitchNote' => $application->pitch_note,
                 ])->values(),
-            // Each product open to brokers: how many hold a place, who they are, who is waiting.
-            'brokerProducts' => $this->brokerProducts($seller),
             'payouts' => Payout::query()->where('user_id', $seller->id)->latest()->get()
                 ->map(fn (Payout $payout): array => [
                     'id' => $payout->id,
@@ -441,55 +437,6 @@ class ProductController extends Controller
                 ])->values(),
             ],
         ]);
-    }
-
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    private function brokerProducts(User $seller): array
-    {
-        $products = Product::query()
-            ->where('seller_id', $seller->id)
-            ->where('is_resellable', true)
-            ->whereNull('archived_at')
-            ->withCount(['brokerListings as positions' => fn ($listings) => $listings->whereIn('status', BrokerListingStatus::holdingPosition())])
-            // Products with the most brokers first, so full ones are easy to find.
-            ->orderByDesc('positions')
-            ->orderByDesc('id')
-            ->limit(100)
-            ->get();
-        $listings = BrokerListing::query()
-            ->whereIn('product_id', $products->modelKeys())
-            ->whereIn('status', BrokerListingStatus::holdingPosition())
-            ->with(['broker:id,name', 'broker.brokerProfile'])
-            ->orderBy('id')
-            ->get()
-            ->groupBy('product_id');
-
-        return $products->map(function (Product $product) use ($listings): array {
-            $limit = $this->brokerListings->limitFor($product);
-            $used = (int) $product->getAttribute('positions');
-
-            return [
-                'id' => $product->id,
-                'name' => $product->name,
-                'earningModel' => $product->broker_earning_model,
-                'earningPercent' => $product->broker_earning_percent === null ? null : (float) $product->broker_earning_percent,
-                'requiresApproval' => $product->broker_requires_approval,
-                'limit' => $limit,
-                'used' => $used,
-                'open' => max(0, $limit - $used),
-                'over' => $used > $limit,
-                'brokers' => ($listings[$product->id] ?? collect())->map(fn (BrokerListing $listing): array => [
-                    'id' => $listing->id,
-                    'name' => $listing->broker->brokerProfile->display_name ?? $listing->broker->name,
-                    'status' => $listing->status->value,
-                    'price' => (float) $listing->listing_price,
-                    'earningModel' => $listing->earning_model,
-                    'percent' => $listing->earning_model === 'commission' ? (float) $listing->commission_percent : (float) $listing->markup_percent,
-                ])->values()->all(),
-            ];
-        })->values()->all();
     }
 
     /** @return array<string, mixed> */

@@ -94,19 +94,11 @@ class BrokerListingsSection extends Section
     protected function filter(Builder $query, array $chosen): void
     {
         $service = app(BrokerListingService::class);
-        $holding = $this->holding();
 
         match ($chosen['level'] ?? null) {
             'commission' => $query->where('broker_earning_model', 'commission'),
             'approval' => $query->where('broker_requires_approval', true),
-            // The limit is a setting plus the product's own choice, so it is compared per product.
-            'over', 'full' => $query->whereIn('id', Product::query()->whereHas('brokerListings')
-                ->withCount(['brokerListings as positions' => fn ($listings) => $listings->whereIn('status', $holding)])
-                ->get(['id', 'max_brokers'])
-                ->filter(fn (Product $product): bool => $chosen['level'] === 'over'
-                    ? (int) $product->getAttribute('positions') > $service->limitFor($product)
-                    : (int) $product->getAttribute('positions') === $service->limitFor($product))
-                ->modelKeys()),
+            'over', 'full' => $service->whereFullness($query, $chosen['level']),
             default => null,
         };
     }

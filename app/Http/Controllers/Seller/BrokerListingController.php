@@ -9,6 +9,7 @@ use App\Models\BrokerListing;
 use App\Models\User;
 use App\Notifications\AppNotice;
 use App\Services\BrokerListingService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -20,33 +21,38 @@ class BrokerListingController extends Controller
 {
     public function __construct(private readonly BrokerListingService $listings) {}
 
-    public function approve(Request $request, BrokerListing $listing): RedirectResponse
+    public function approve(Request $request, BrokerListing $listing): JsonResponse|RedirectResponse
     {
         $seller = $this->owner($request, $listing);
         $this->listings->approve($listing);
         $this->tell($seller, $listing, 'You can now sell', 'The supplier approved you for this product.');
 
-        return back()->with('success', 'Broker approved for this product.');
+        return $this->done($request, 'Broker approved for this product.');
     }
 
-    public function decline(Request $request, BrokerListing $listing): RedirectResponse
+    public function decline(Request $request, BrokerListing $listing): JsonResponse|RedirectResponse
     {
         $seller = $this->owner($request, $listing);
         abort_unless($listing->status === BrokerListingStatus::AwaitingApproval, 422);
         $this->listings->end($listing);
         $this->tell($seller, $listing, 'Request not approved', 'The supplier did not approve this product for you.');
 
-        return back()->with('success', 'Request declined.');
+        return $this->done($request, 'Request declined.');
     }
 
     /** Takes a broker off one product. The position is free for another broker. */
-    public function end(Request $request, BrokerListing $listing): RedirectResponse
+    public function end(Request $request, BrokerListing $listing): JsonResponse|RedirectResponse
     {
         $seller = $this->owner($request, $listing);
         $this->listings->end($listing);
         $this->tell($seller, $listing, 'Selling ended', 'The supplier ended your listing of this product.');
 
-        return back()->with('success', 'Broker removed from this product.');
+        return $this->done($request, 'Broker removed from this product.');
+    }
+
+    private function done(Request $request, string $message): JsonResponse|RedirectResponse
+    {
+        return $request->expectsJson() ? response()->json(['message' => $message]) : back()->with('success', $message);
     }
 
     private function owner(Request $request, BrokerListing $listing): User

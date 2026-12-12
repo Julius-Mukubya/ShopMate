@@ -85,17 +85,19 @@ still match the product's.
   Supplier net = gross − platform charge − commission. Never both models on one sale.
 - **Orders** keep `broker_earning_model`, `broker_commission_percent` and
   `broker_markup_percent` as sold; ledgers and settlements use the stored amounts.
-- **Limit:** `BrokerListingService` locks the product row, counts places (active, paused,
-  waiting for approval), and creates or restarts a listing only if a place is free. Ending
-  frees a place; a pause does not. A lowered limit removes nobody. The platform's usual
+- **Limit:** `BrokerListingService` locks the product row, counts places (active and
+  paused only), and refuses a request when none is free. A request waiting for approval holds
+  no place, so it cannot block others; approval checks the limit again under the same lock.
+  Ending frees a place; a pause or a stock shortage does not. A lowered limit removes nobody. The platform's usual
   number (5) and highest (20) are settings changed by the superadmin.
 - **Changed terms:** `termsChanged()` audits the change and notifies each broker whose
   listing no longer matches. The listing stops selling until the broker accepts.
 
 ## Screens
 
-Supplier Centre → Brokers: each product with its places, brokers, and Approve, Decline and
-Remove. Product form: earning terms under Delivery and broker settings. Broker Centre: the
+Supplier Centre → Brokers: every product of the supplier, 20 per page, searched and filtered
+(waiting, full, over, open, markup, commission) in the database through
+`/seller/centre/broker-products`, with places, brokers, and Approve, Decline and Remove. Product form: earning terms under Delivery and broker settings. Broker Centre: the
 earning model, potential earning, places left and approval need before choosing; Accept
 new terms; Stop selling. Admin Centre → Broker Listings: terms, places and products over
 their limit; Settings holds the two limits (audited).

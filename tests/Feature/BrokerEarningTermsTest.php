@@ -192,24 +192,70 @@ class BrokerEarningTermsTest extends TestCase
         $this->service()->request($this->broker(), $product, 5);
     }
 
-    public function test_a_product_that_needs_approval_holds_a_position_while_waiting_and_cannot_bypass_the_limit(): void
+    public function test_a_waiting_request_holds_no_place_and_the_limit_is_checked_again_at_approval(): void
+    {
+        $product = $this->product('markup', '15.00', ['max_brokers' => 1, 'broker_requires_approval' => true]);
+        $first = $this->service()->request($this->broker(), $product, 5);
+        $second = $this->service()->request($this->broker(), $product, 5);
+
+        // Both may ask while the place is free; neither holds it yet.
+        $this->assertSame([BrokerListingStatus::AwaitingApproval, BrokerListingStatus::AwaitingApproval], [$first->status, $second->status]);
+        $this->assertSame(1, $this->service()->capacity($product)['open']);
+        $this->assertFalse(BrokerListing::query()->sellable()->whereKey($first->id)->exists());
+
+        // The supplier approves one; the other can no longer be approved, so a request cannot take a place it was never given.
+        $this->assertSame(BrokerListingStatus::Active, $this->service()->approve($first)->status);
+        $this->assertSame(0, $this->service()->capacity($product)['open']);
+
+        try {
+            $this->service()->approve($second);
+            $this->fail('A second approval passed the limit.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('no free broker place', $e->errors()['listing'][0]);
+        }
+
+        $this->assertSame(BrokerListingStatus::AwaitingApproval, $second->refresh()->status);
+        $this->assertSame(1, BrokerListing::query()->where('status', BrokerListingStatus::Active)->count());
+
+        // A place that is then freed can be given to the waiting broker.
+        $this->service()->end($first);
+        $this->assertSame(BrokerListingStatus::Active, $this->service()->approve($second)->status);
+    }
+
+    public function test_a_new_request_is_refused_while_the_product_is_full_but_a_waiting_broker_keeps_waiting(): void
     {
         $product = $this->product('markup', '15.00', ['max_brokers' => 1, 'broker_requires_approval' => true]);
         $waiting = $this->service()->request($this->broker(), $product, 5);
-
-        $this->assertSame(BrokerListingStatus::AwaitingApproval, $waiting->status);
-        $this->assertSame(0, $this->service()->capacity($product)['open']);
-        $this->assertFalse(BrokerListing::query()->sellable()->whereKey($waiting->id)->exists());
+        $holder = $this->service()->request($this->broker(), $product, 5);
+        $this->service()->approve($holder);
 
         try {
             $this->service()->request($this->broker(), $product, 5);
-            $this->fail('A second broker passed the limit while the first was waiting.');
+            $this->fail('A broker was accepted on a full product.');
         } catch (ValidationException) {
             // Expected.
         }
 
-        $this->assertSame(BrokerListingStatus::Active, $this->service()->approve($waiting)->status);
-        $this->assertSame(1, BrokerListing::query()->where('product_id', $product->id)->count());
+        // The one already waiting asks again (for example to change the markup) and keeps waiting.
+        $this->assertSame(BrokerListingStatus::AwaitingApproval, $this->service()->request($waiting->broker, $product, 8)->status);
+    }
+
+    public function test_pauses_stock_shortages_and_accepting_terms_keep_the_place(): void
+    {
+        $product = $this->product('commission', '10.00', ['max_brokers' => 1, 'stock_quantity' => 0]);
+        $broker = $this->broker();
+        $listing = $this->service()->request($broker, $product, null);
+        $listing->update(['status' => BrokerListingStatus::Paused]);
+
+        // Out of stock and paused: still the broker's place, and nobody else can take it.
+        $this->assertSame(0, $this->service()->capacity($product)['open']);
+
+        $product->forceFill(['broker_earning_percent' => '12.00'])->save();
+        $this->service()->acceptTerms($broker, $listing, null);
+
+        $listing->refresh();
+        $this->assertSame([BrokerListingStatus::Paused, '12.00'], [$listing->status, $listing->commission_percent]);
+        $this->assertSame(0, $this->service()->capacity($product)['open']);
     }
 
     public function test_a_change_of_terms_stops_the_listing_until_the_broker_accepts_and_the_broker_is_told(): void

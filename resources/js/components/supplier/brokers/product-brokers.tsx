@@ -1,9 +1,12 @@
-import { router } from '@inertiajs/react';
 import { Package } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { centreRequest } from '@/components/supplier/centre-api';
 import {
     EmptyPanel,
     outlineButton,
     primaryButton,
+    SearchField,
+    Tabs,
 } from '@/components/supplier/kit';
 import { Badge } from '@/components/workspace/ui';
 import { label } from '@/lib/shop';
@@ -28,31 +31,119 @@ export type BrokerProduct = {
     }[];
 };
 
-const act = (id: number, decision: 'approve' | 'decline' | 'end') =>
-    router.post(
-        `/seller/broker-listings/${id}/${decision}`,
-        {},
-        { preserveScroll: true },
+type Filter =
+    | 'all'
+    | 'waiting'
+    | 'full'
+    | 'over'
+    | 'open'
+    | 'commission'
+    | 'markup';
+
+type Page = {
+    products: BrokerProduct[];
+    counts: Record<Filter, number>;
+    page: number;
+    lastPage: number;
+};
+
+const filters: { id: Filter; label: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'waiting', label: 'Waiting' },
+    { id: 'full', label: 'Full' },
+    { id: 'over', label: 'Over limit' },
+    { id: 'open', label: 'Places open' },
+    { id: 'commission', label: 'Commission' },
+    { id: 'markup', label: 'Markup' },
+];
+
+/** Each product open to brokers, a page at a time: who sells it, who is waiting, and how many places are left. */
+export default function ProductBrokers() {
+    const [filter, setFilter] = useState<Filter>('all');
+    const [search, setSearch] = useState('');
+    const [products, setProducts] = useState<BrokerProduct[]>([]);
+    const [counts, setCounts] = useState<Partial<Record<Filter, number>>>({});
+    const [paging, setPaging] = useState({ page: 0, lastPage: 1 });
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const load = useCallback(
+        async (page: number, filterNow: Filter, searchNow: string) => {
+            setLoading(true);
+            try {
+                const data = await centreRequest<Page>(
+                    `/seller/centre/broker-products?filter=${filterNow}&search=${encodeURIComponent(searchNow)}&page=${page}`,
+                );
+                setProducts((current) =>
+                    page === 1 ? data.products : [...current, ...data.products],
+                );
+                setCounts(data.counts);
+                setPaging({ page: data.page, lastPage: data.lastPage });
+                setError(null);
+            } catch (caught) {
+                setError(
+                    caught instanceof Error
+                        ? caught.message
+                        : 'Products could not be loaded.',
+                );
+            } finally {
+                setLoading(false);
+            }
+        },
+        [],
     );
 
-/** Each product open to brokers: who sells it, who is waiting, and how many places are left. */
-export default function ProductBrokers({
-    products,
-}: {
-    products: BrokerProduct[];
-}) {
-    if (products.length === 0) {
-        return (
-            <EmptyPanel icon={Package} title="No products are open to brokers">
-                Open a product to brokers in its form, under Delivery and broker
-                settings.
-            </EmptyPanel>
-        );
-    }
+    // Back to the first page when the filter or search changes (search waits for a pause in typing).
+    useEffect(() => {
+        const timer = setTimeout(() => void load(1, filter, search), 250);
+
+        return () => clearTimeout(timer);
+    }, [filter, search, load]);
+
+    const act = async (id: number, decision: 'approve' | 'decline' | 'end') => {
+        try {
+            await centreRequest(
+                `/seller/broker-listings/${id}/${decision}`,
+                'POST',
+                {},
+            );
+            await load(1, filter, search);
+        } catch (caught) {
+            setError(
+                caught instanceof Error ? caught.message : 'Please try again.',
+            );
+        }
+    };
 
     return (
         <section aria-label="Brokers on each product" className="space-y-3">
             <h2 className="text-base font-bold">Brokers on each product</h2>
+            <SearchField
+                value={search}
+                onChange={setSearch}
+                placeholder="Search your products"
+            />
+            <Tabs
+                label="Show products"
+                value={filter}
+                onChange={setFilter}
+                tabs={filters.map((item) => ({
+                    ...item,
+                    count: counts[item.id],
+                }))}
+            />
+            {error && (
+                <p role="alert" className="text-sm text-red-700">
+                    {error}
+                </p>
+            )}
+            {products.length === 0 && !loading && (
+                <EmptyPanel icon={Package} title="No products here">
+                    {filter === 'all' && search === ''
+                        ? 'Open a product to brokers in its form, under Delivery and broker settings.'
+                        : 'No product matches. Try another search or filter.'}
+                </EmptyPanel>
+            )}
             <ul className="space-y-3">
                 {products.map((product) => (
                     <li
@@ -152,7 +243,7 @@ export default function ProductBrokers({
                                                                 `Remove ${broker.name} from this product?`,
                                                             )
                                                         ) {
-                                                            act(
+                                                            void act(
                                                                 broker.id,
                                                                 'end',
                                                             );
@@ -170,6 +261,16 @@ export default function ProductBrokers({
                     </li>
                 ))}
             </ul>
+            {paging.page < paging.lastPage && (
+                <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => void load(paging.page + 1, filter, search)}
+                    className="inline-flex min-h-11 items-center rounded-lg border border-line bg-white px-4 text-sm font-semibold hover:bg-page"
+                >
+                    {loading ? 'Loading…' : 'Show more products'}
+                </button>
+            )}
         </section>
     );
 }

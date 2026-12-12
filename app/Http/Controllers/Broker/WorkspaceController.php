@@ -141,7 +141,7 @@ class WorkspaceController extends Controller
                 'earningModel' => $listing->earning_model,
                 'commissionPercent' => $listing->commission_percent,
                 // The supplier changed the earning terms: accept them to keep selling.
-                'needsAcceptance' => in_array($listing->status, BrokerListingStatus::holdingPosition(), true)
+                'needsAcceptance' => in_array($listing->status, BrokerListingStatus::live(), true)
                     && $this->pricingService->termsNeedAcceptance($listing, $listing->product),
                 'status' => $listing->status->value,
             ])

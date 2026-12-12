@@ -8,7 +8,6 @@ import {
     Tabs,
 } from '@/components/supplier/kit';
 import ProductBrokers from '@/components/supplier/brokers/product-brokers';
-import type { BrokerProduct } from '@/components/supplier/brokers/product-brokers';
 import { Badge } from '@/components/workspace/ui';
 import { label } from '@/lib/shop';
 
@@ -35,11 +34,9 @@ const groupOf = (application: LiveApplication): Group =>
 /** Brokers who asked to resell your products, and the partnerships you have agreed. */
 export default function BrokersView({
     applications,
-    products = [],
     decide,
 }: {
     applications: LiveApplication[];
-    products?: BrokerProduct[];
     decide: (id: number, decision: Decision) => void;
 }) {
     const [tab, setTab] = useState<Group>('active');
@@ -79,7 +76,7 @@ export default function BrokersView({
                 />
             </div>
 
-            <ProductBrokers products={products} />
+            <ProductBrokers />
 
             <Tabs
                 label="Brokers"

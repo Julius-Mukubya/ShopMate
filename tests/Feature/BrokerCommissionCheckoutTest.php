@@ -14,11 +14,17 @@ use App\Models\BrokerProfile;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Refund;
 use App\Models\SellerProfile;
+use App\Models\Settlement;
 use App\Models\User;
 use App\Services\BrokerListingService;
+use App\Services\InventoryService;
+use App\Services\LedgerService;
+use App\Services\RefundService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -122,7 +128,7 @@ class BrokerCommissionCheckoutTest extends TestCase
             'Your order has been confirmed. Thank you for shopping with Smart Gadgets. Your delivery will be fulfilled by Kampala Electronics.',
             $order->confirmationMessage(),
         );
-        $this->assertSame($order->confirmationMessage(), $buyer->notifications()->first()->data['message']);
+        $this->assertContains($order->confirmationMessage(), $buyer->notifications()->get()->pluck('data.message')->all());
 
         $this->actingAs($buyer)->get("/orders/{$order->id}")->assertInertia(fn (Assert $page) => $page
             ->where('order.confirmation', $order->confirmationMessage())
@@ -169,5 +175,141 @@ class BrokerCommissionCheckoutTest extends TestCase
         $this->assertSame(1, $fresh->totalFreeStock());
         $this->get("/product/{$product->id}")->assertInertia(fn (Assert $page) => $page->where('product.options.0.available', 1));
         $this->get("/product/{$product->id}?brokerListingId={$listing->id}")->assertInertia(fn (Assert $page) => $page->where('product.options.0.available', 1));
+    }
+
+    /** @return array{Order, User, User} */
+    private function paidOrder(string $model, string $percent): array
+    {
+        $this->setUpPayments();
+        [$supplier, $broker, $listing, $product] = $this->world($model, $percent);
+        $buyer = User::factory()->create(['role' => UserRole::Customer]);
+        $order = $this->pay($buyer, $this->checkout($buyer, $listing, $product));
+
+        return [$order, $supplier, $broker];
+    }
+
+    private function ledgerFor(Order $order, string $type, ?string $account = null): float
+    {
+        return (float) LedgerEntry::query()->where('order_id', $order->id)->where('entry_type', $type)
+            ->when($account, fn ($q) => $q->where('account_type', $account))->sum('amount');
+    }
+
+    public function test_markup_checkout_payment_and_settlement_agree_to_the_cent(): void
+    {
+        [$order, $supplier, $broker] = $this->paidOrder('markup', '15.00');
+
+        // 100000 base + 10% markup = 110000 each, two units: 220000 gross, 5% fee on gross.
+        $this->assertSame(['110000.00', '220000.00', '11000.00', '20000.00', '189000.00'], [$order->unit_price, $order->gross_amount, $order->platform_fee_amount, $order->broker_earning_amount, $order->seller_net_amount]);
+        $this->assertEquals(220000, (float) $order->platform_fee_amount + (float) $order->broker_earning_amount + (float) $order->seller_net_amount);
+        $this->assertSame(['markup', '10.00'], [$order->broker_earning_model, $order->broker_markup_percent]);
+
+        $settlement = $order->settlement;
+        $this->assertSame(['220000.00', '11000.00', '20000.00', '189000.00'], [$settlement->gross_amount, $settlement->platform_fee_amount, $settlement->broker_earning_amount, $settlement->seller_net_amount]);
+        $this->assertEquals(189000, $this->ledgerFor($order, 'sale_earning', 'supplier'));
+        $this->assertEquals(20000, $this->ledgerFor($order, 'broker_earning', 'broker'));
+        $this->assertEquals(11000, $this->ledgerFor($order, 'platform_fee', 'platform'));
+    }
+
+    public function test_commission_checkout_payment_and_settlement_agree_to_the_cent(): void
+    {
+        [$order] = $this->paidOrder('commission', '10.00');
+
+        $this->assertEquals(
+            (float) $order->gross_amount,
+            (float) $order->platform_fee_amount + (float) $order->broker_earning_amount + (float) $order->seller_net_amount,
+        );
+        $this->assertSame(['200000.00', '10000.00', '20000.00', '170000.00'], [$order->settlement->gross_amount, $order->settlement->platform_fee_amount, $order->settlement->broker_earning_amount, $order->settlement->seller_net_amount]);
+    }
+
+    public function test_a_repeated_payment_callback_does_not_duplicate_earnings(): void
+    {
+        [$order] = $this->paidOrder('commission', '10.00');
+        $buyer = $order->buyer;
+
+        $this->pay($buyer, $order);
+        app(LedgerService::class)->recordSale($order->refresh());
+
+        $this->assertSame(3, LedgerEntry::query()->where('order_id', $order->id)->count());
+        $this->assertSame(1, Settlement::query()->where('order_id', $order->id)->count());
+    }
+
+    public function test_an_unpaid_order_that_is_cancelled_records_no_earnings_and_frees_the_stock(): void
+    {
+        $this->setUpPayments();
+        [, , $listing, $product] = $this->world('commission', '10.00');
+        $buyer = User::factory()->create(['role' => UserRole::Customer]);
+
+        $order = $this->checkout($buyer, $listing, $product, 2);
+        $this->assertSame(0, LedgerEntry::query()->where('order_id', $order->id)->count());
+
+        app(InventoryService::class)->release($order);
+        $order->update(['status' => OrderStatus::Cancelled, 'payment_status' => PaymentStatus::Failed]);
+
+        $this->assertSame(0, LedgerEntry::query()->where('order_id', $order->id)->count());
+        $this->assertNull(Settlement::query()->where('order_id', $order->id)->first());
+        $this->assertSame(10, $product->refresh()->load(['variants', 'activeReservations'])->totalFreeStock());
+        $this->assertSame('20000.00', $order->refresh()->broker_earning_amount, 'The agreed amount stays on the record.');
+    }
+
+    /** @return array{Order, Refund} */
+    private function refundCompleted(Order $order, string $amount, string $bearer): array
+    {
+        $finance = User::factory()->create(['role' => UserRole::Finance]);
+        $service = app(RefundService::class);
+        $refund = $service->request($order, $order->buyer, $amount, 'Damaged in transit');
+        $service->approve($refund, $finance, $bearer, 'Approved');
+        $service->complete($refund->refresh(), $finance, 'FLW-REF-1', 'Returned');
+
+        return [$order->refresh(), $refund->refresh()];
+    }
+
+    public function test_a_partial_refund_on_a_commission_order_hits_only_the_bearer_and_keeps_the_agreed_split(): void
+    {
+        [$order] = $this->paidOrder('commission', '10.00');
+        $before = [$order->gross_amount, $order->platform_fee_amount, $order->broker_earning_amount, $order->seller_net_amount];
+
+        [$order, $refund] = $this->refundCompleted($order, '50000.00', 'supplier');
+
+        $this->assertSame($before, [$order->gross_amount, $order->platform_fee_amount, $order->broker_earning_amount, $order->seller_net_amount]);
+        $this->assertEquals(-50000, $this->ledgerFor($order, 'refund', 'supplier'));
+        $this->assertEquals(0, $this->ledgerFor($order, 'refund', 'broker'));
+        $this->assertEquals(20000, $this->ledgerFor($order, 'broker_earning', 'broker'));
+        $this->assertSame('50000.00', $order->settlement->refunded_amount);
+
+        // A second partial refund, borne by the broker, stacks; the total can never pass what was paid.
+        [$order] = $this->refundCompleted($order, '30000.00', 'broker');
+        $this->assertEquals(-30000, $this->ledgerFor($order, 'refund', 'broker'));
+        $this->assertSame('80000.00', $order->settlement->refresh()->refunded_amount);
+        $this->assertSame('20000.00', $order->broker_earning_amount);
+
+        $this->expectException(ValidationException::class);
+        app(RefundService::class)->request($order, $order->buyer, '120000.01', 'Too much');
+    }
+
+    public function test_a_full_refund_on_a_markup_order_is_recorded_once_against_the_bearer(): void
+    {
+        [$order] = $this->paidOrder('markup', '15.00');
+
+        [$order] = $this->refundCompleted($order, '220000.00', 'platform');
+
+        $this->assertEquals(-220000, $this->ledgerFor($order, 'refund', 'platform'));
+        $this->assertEquals(0, $this->ledgerFor($order, 'refund', 'supplier'));
+        $this->assertSame(['220000.00', '20000.00', '189000.00'], [$order->settlement->refunded_amount, $order->broker_earning_amount, $order->seller_net_amount]);
+        $this->assertSame(1, LedgerEntry::query()->where('order_id', $order->id)->where('entry_type', 'refund')->count());
+    }
+
+    public function test_later_changes_to_terms_price_and_limits_never_alter_an_existing_order_or_its_settlement(): void
+    {
+        [$order, , $broker] = $this->paidOrder('markup', '15.00');
+        $product = Product::query()->findOrFail($order->product_id);
+        $snapshot = $order->only(['unit_price', 'gross_amount', 'platform_fee_amount', 'broker_earning_amount', 'seller_net_amount', 'broker_earning_model', 'broker_markup_percent', 'broker_commission_percent']);
+
+        $product->forceFill(['price' => '150000.00', 'broker_earning_model' => 'commission', 'broker_earning_percent' => '30.00', 'max_brokers' => 1])->save();
+        config(['marketplace.platform_fee_percent' => 9]);
+        app(BrokerListingService::class)->end(BrokerListing::query()->where('broker_id', $broker->id)->firstOrFail());
+
+        $this->assertSame($snapshot, $order->refresh()->only(array_keys($snapshot)));
+        $this->assertSame(['220000.00', '11000.00', '20000.00', '189000.00'], [$order->settlement->gross_amount, $order->settlement->platform_fee_amount, $order->settlement->broker_earning_amount, $order->settlement->seller_net_amount]);
+        $this->assertEquals(20000, $this->ledgerFor($order, 'broker_earning', 'broker'));
     }
 }

@@ -55,7 +55,7 @@ class BrokerCentresTest extends TestCase
             ->where('availableProducts.0.earningPercent', 10)
             ->where('availableProducts.0.earningPerUnit', 10000)
             ->where('availableProducts.0.positionsLimit', 2)
-            ->where('availableProducts.0.positionsOpen', 1)
+            ->where('availableProducts.0.positionsOpen', 2)
             ->where('availableProducts.0.requiresApproval', true)
             ->where('availableProducts.0.myListingStatus', null));
 
@@ -87,24 +87,67 @@ class BrokerCentresTest extends TestCase
         $this->assertDatabaseHas('admin_actions', ['action' => 'broker_listing_decided', 'actor_id' => $this->supplier->id]);
     }
 
-    public function test_the_supplier_centre_lists_each_product_with_its_brokers_and_places(): void
+    public function test_the_supplier_centre_pages_searches_and_filters_every_product_in_the_database(): void
     {
-        app(BrokerListingService::class)->request($this->broker(), $this->product, null);
+        $service = app(BrokerListingService::class);
+        $service->request($this->broker(), $this->product, null);
 
-        $this->actingAs($this->supplier)->get('/seller/dashboard?view=brokers')->assertInertia(fn (Assert $page) => $page
-            ->where('brokerProducts.0.name', 'Laptop')
-            ->where('brokerProducts.0.limit', 2)
-            ->where('brokerProducts.0.used', 1)
-            ->where('brokerProducts.0.open', 1)
-            ->where('brokerProducts.0.brokers.0.status', 'awaiting_approval'));
+        // More products than one page, and more than the old fixed 100.
+        for ($i = 1; $i <= 130; $i++) {
+            $extra = $this->supplier->products()->create(['name' => "Extra {$i}", 'category' => 'electronics', 'price' => '1000.00', 'status' => ProductStatus::Approved]);
+            $extra->forceFill(['broker_earning_model' => 'markup'])->save();
+        }
+
+        $get = fn (string $query) => $this->actingAs($this->supplier)->getJson("/seller/centre/broker-products?{$query}")->assertOk();
+
+        $first = $get('')->json();
+        $this->assertCount(20, $first['products']);
+        $this->assertSame(131, $first['total']);
+        $this->assertSame(7, $first['lastPage']);
+        // Products with requests to answer come first.
+        $this->assertSame('Laptop', $first['products'][0]['name']);
+        $this->assertSame('awaiting_approval', $first['products'][0]['brokers'][0]['status']);
+        $this->assertSame(0, $first['products'][0]['used']);
+        $this->assertSame(['all' => 131, 'waiting' => 1, 'full' => 0, 'over' => 0, 'open' => 131, 'commission' => 1, 'markup' => 130], $first['counts']);
+
+        $last = $get('page=7')->json();
+        $this->assertCount(11, $last['products']);
+        $this->assertSame([], array_intersect(array_column($first['products'], 'id'), array_column($last['products'], 'id')));
+
+        $this->assertSame(['Extra 77'], array_column($get('search=Extra 77')->json('products'), 'name'));
+        $this->assertSame(['Laptop'], array_column($get('filter=waiting')->json('products'), 'name'));
+        $this->assertSame(1, $get('filter=commission')->json('total'));
+
+        // Another supplier's catalogue is never shown.
+        $other = User::factory()->create(['role' => UserRole::Seller]);
+        $this->actingAs($other)->getJson('/seller/centre/broker-products')->assertOk()->assertJsonPath('total', 0);
+    }
+
+    public function test_full_and_over_limit_filters_use_each_products_own_limit(): void
+    {
+        $service = app(BrokerListingService::class);
+        $this->product->forceFill(['broker_requires_approval' => false, 'max_brokers' => 2])->save();
+        $service->request($this->broker(), $this->product, null);
+        $service->request($this->broker(), $this->product, null);
+        $this->product->forceFill(['max_brokers' => 1])->save();
+
+        $roomy = $this->supplier->products()->create(['name' => 'Roomy', 'category' => 'electronics', 'price' => '1000.00', 'status' => ProductStatus::Approved]);
+        $roomy->forceFill(['broker_earning_model' => 'commission', 'broker_earning_percent' => '5.00'])->save();
+        $service->request($this->broker(), $roomy, null);
+
+        $names = fn (string $filter) => array_column($this->actingAs($this->supplier)->getJson("/seller/centre/broker-products?filter={$filter}")->json('products'), 'name');
+
+        $this->assertSame(['Laptop'], $names('over'));
+        $this->assertSame([], $names('full'));
+        $this->assertSame(['Roomy'], $names('open'));
     }
 
     public function test_the_super_admin_sets_the_limits_and_they_are_audited_and_the_listings_page_flags_full_products(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Superadmin]);
         $service = app(BrokerListingService::class);
-        $service->request($this->broker(), $this->product, null);
-        $service->request($this->broker(), $this->product, null);
+        $service->approve($service->request($this->broker(), $this->product, null));
+        $service->approve($service->request($this->broker(), $this->product, null));
 
         $this->actingAs($admin)->getJson('/admin/centre/broker-listings')->assertOk()
             ->assertJsonPath('rows.0.name', 'Laptop')->assertJsonPath('rows.0.status', 'full');

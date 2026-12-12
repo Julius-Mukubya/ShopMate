@@ -142,6 +142,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('returns/{return}/decide', [SellerOrderController::class, 'decideReturn'])->whereNumber('return')->name('returns.decide');
         Route::prefix('centre')->name('centre.')->group(function () {
             Route::get('orders', [SellerCentreController::class, 'orders'])->name('orders');
+            Route::get('broker-products', [SellerCentreController::class, 'brokerProducts'])->name('broker-products');
             Route::get('inventory', [SellerCentreController::class, 'inventory'])->name('inventory');
             Route::post('inventory/{product}/adjust', [SellerCentreController::class, 'adjust'])->middleware('throttle:60,1')->name('inventory.adjust');
             Route::get('finances', [SellerCentreController::class, 'finances'])->name('finances');

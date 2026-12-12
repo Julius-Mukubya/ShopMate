@@ -148,7 +148,8 @@ class BrokerStorefrontTest extends TestCase
         $leaders = [];
         $start = now()->startOfDay();
 
-        foreach (range(0, 5) as $day) {
+        // A month of days: which of two offers leads on a given day depends on the ids.
+        foreach (range(0, 29) as $day) {
             $this->travelTo($start->copy()->addDays($day));
             $cards = $this->cards();
             $leaders[] = $cards[0]['seller'];
@@ -160,7 +161,7 @@ class BrokerStorefrontTest extends TestCase
             $this->assertSame('Namanve Supplies', $broker['offer']['supplier']);
         }
 
-        // Both appear first on some day of the week.
+        // Both appear first on some day of the month.
         $this->assertEqualsCanonicalizing(['Namanve Supplies', 'Naalya Home Finds'], array_values(array_unique($leaders)));
     }
 
