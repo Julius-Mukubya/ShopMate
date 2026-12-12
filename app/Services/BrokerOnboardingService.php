@@ -151,11 +151,8 @@ class BrokerOnboardingService
                 throw ValidationException::withMessages(['application' => $reason]);
             }
 
-            $user->role = UserRole::Broker;
-            $user->save();
-
-            AdminAction::record($admin, 'broker_on', $user, ['via' => 'broker application', 'reference' => $locked->reference], $locked);
-
+            // The shop is written first, named after the application, so the
+            // shop that every new broker gets automatically does not take its place.
             $profile = BrokerProfile::query()->firstOrNew(['user_id' => $user->id]);
             $profile->fill([
                 'supplier_application_id' => $locked->id,
@@ -168,6 +165,11 @@ class BrokerOnboardingService
                 'status' => 'active',
                 'needs_completion' => false,
             ])->save();
+
+            $user->role = UserRole::Broker;
+            $user->save();
+
+            AdminAction::record($admin, 'broker_on', $user, ['via' => 'broker application', 'reference' => $locked->reference], $locked);
         });
 
         $application->user->notify(new SupplierApplicationUpdated(

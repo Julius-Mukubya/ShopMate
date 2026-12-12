@@ -19,7 +19,6 @@ use App\Services\LedgerService;
 use App\Services\MessagingService;
 use App\Services\ReviewService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Str;
 
 /**
  * One-off, re-runnable backfills for the new tables. Each copies only facts
@@ -195,29 +194,27 @@ class Backfill extends Command
         return 1;
     }
 
-    /** Brokers made from the console get a profile to complete. */
+    /**
+     * Gives every broker without a shop one. Safe to run again: a shop that
+     * exists (its name, address, pictures and reviews) is never changed.
+     */
     private function brokerProfiles(): int
     {
         $written = 0;
 
-        User::query()->where('role', UserRole::Broker)->whereDoesntHave('brokerProfile')->orderBy('id')->each(function (User $user) use (&$written): void {
-            $base = Str::slug($user->name) ?: 'broker';
-            $slug = $base;
-            $n = 2;
-            while (BrokerProfile::query()->where('slug', $slug)->exists()) {
-                $slug = $base.'-'.$n++;
-            }
+        User::query()
+            ->where(fn ($brokers) => $brokers->where('role', UserRole::Broker)
+                ->orWhere(fn ($customer) => $customer->where('role', UserRole::Customer)->where('can_broker', true)->where('can_sell', false)))
+            ->whereDoesntHave('brokerProfile')
+            ->orderBy('id')
+            ->each(function (User $user) use (&$written): void {
+                $profile = BrokerProfile::forBroker($user);
 
-            BrokerProfile::query()->create([
-                'user_id' => $user->id,
-                'display_name' => $user->name,
-                'slug' => $slug,
-                'phone' => $user->mobile_number ?? $user->getAttribute('phone'),
-                'status' => 'active',
-                'needs_completion' => true,
-            ]);
-            $written++;
-        });
+                if ($profile->wasRecentlyCreated) {
+                    $profile->forceFill(['phone' => $user->mobile_number ?? $user->getAttribute('phone')])->save();
+                    $written++;
+                }
+            });
 
         return $written;
     }

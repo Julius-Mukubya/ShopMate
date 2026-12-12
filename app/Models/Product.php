@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -228,6 +229,45 @@ class Product extends Model
     public function variants(): HasMany
     {
         return $this->hasMany(ProductVariant::class)->whereNull('archived_at')->orderBy('id');
+    }
+
+    /**
+     * Products a shopper can still buy, in SQL: the same answer as
+     * totalFreeStock() !== 0. Untracked stock (null) counts as available, a
+     * product with variants is available when any variant is untracked or has
+     * a free unit, and live holds are taken off the count.
+     *
+     * @param  Builder<Product>  $query
+     */
+    public function scopeInStock(Builder $query): void
+    {
+        $held = fn (string $variantColumn) => DB::table('stock_reservations')
+            ->selectRaw('COALESCE(SUM(stock_reservations.quantity), 0)')
+            ->whereColumn('stock_reservations.product_id', 'products.id')
+            ->where('stock_reservations.status', StockReservation::HELD)
+            ->where('stock_reservations.expires_at', '>', now())
+            ->when(
+                $variantColumn === '',
+                fn ($reservations) => $reservations->whereNull('stock_reservations.product_variant_id'),
+                fn ($reservations) => $reservations->whereColumn('stock_reservations.product_variant_id', $variantColumn),
+            );
+
+        $query->where(fn (Builder $stock) => $stock
+            ->where(fn (Builder $plain) => $plain
+                ->whereNotExists(fn ($variants) => $variants->select(DB::raw(1))
+                    ->from('product_variants')
+                    ->whereNull('product_variants.archived_at')
+                    ->whereColumn('product_variants.product_id', 'products.id'))
+                ->where(fn (Builder $free) => $free
+                    ->whereNull('products.stock_quantity')
+                    ->orWhere('products.stock_quantity', '>', $held(''))))
+            ->orWhereExists(fn ($variants) => $variants->select(DB::raw(1))
+                ->from('product_variants')
+                ->whereNull('product_variants.archived_at')
+                ->whereColumn('product_variants.product_id', 'products.id')
+                ->where(fn ($free) => $free
+                    ->whereNull('product_variants.stock_quantity')
+                    ->orWhere('product_variants.stock_quantity', '>', $held('product_variants.id')))));
     }
 
     /** @return HasMany<StockReservation, $this> */

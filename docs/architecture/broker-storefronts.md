@@ -20,8 +20,12 @@ work adds `logo_path` and `cover_path` and nothing else.
   stored under `brokers/` on the catalogue disk; replaced files are deleted.
 - The address (`/brokers/{slug}`) is made once from the first name and never changes, so
   shared links last. `/brokers/{id}` (the first version of these links) redirects to it.
-- A broker without a profile (made from the console) gets one the first time they open the
-  Broker Centre, or when `php artisan shopmate:backfill broker-profiles` is run.
+- Every broker gets a shop the moment they become one, by any route (an approved
+  application, `shopmate:assign-role`, an admin workflow or a seeder): `BrokerShopObserver`
+  calls `BrokerProfile::forBroker()`, which only creates a missing shop. An approved
+  application writes its own shop (named after the application) first.
+- `php artisan shopmate:backfill broker-profiles` gives a shop to any broker that has none.
+  It can be run again at any time and never changes a shop that exists.
 - A broker in good standing (`User::activeBroker()`) keeps a public storefront even when
   nothing is on sale. A suspended broker's shop is not found.
 - Customers review a broker once for each delivered order made through them
@@ -32,9 +36,11 @@ work adds `logo_path` and `cover_path` and nothing else.
 A listing is shown only if it is sellable: active, on an approved partnership with markup
 terms, priced within the supplier's and the platform's cap, the broker in good standing,
 the product published and resellable. `BrokerPricingService::isListingSellable()` is the
-rule for one listing in PHP; `BrokerListing::sellable()` is the same rule in SQL, used for
-the directory, storefronts, search and counts, so nothing is loaded just to be filtered. A
-test compares the two. Stock is checked on the cards that are shown.
+rule for one listing in PHP; `BrokerListing::sellable()` is the same rule in SQL, and a test
+compares the two. `BrokerListing::buyable()` adds stock in SQL (`Product::inStock()`, equal to
+`totalFreeStock() !== 0`: untracked counts as available, live holds are subtracted, archived
+variants are ignored). The directory, storefronts and their counts use `buyable()`, so a
+page, its total and the number of pages always agree.
 
 ## Visibility in lists (needs approval)
 

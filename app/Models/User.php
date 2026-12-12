@@ -5,10 +5,12 @@ namespace App\Models;
 use App\Enums\UserRole;
 use App\Models\Builders\ProtectedBuilder;
 use App\Models\Concerns\ProtectsHistory;
+use App\Observers\BrokerShopObserver;
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -52,6 +54,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 #[Fillable(['name', 'email', 'password', 'shipping_address', 'shipping_city', 'phone'])]
 #[Hidden(['password', 'google_id', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 #[UseEloquentBuilder(ProtectedBuilder::class)]
+#[ObservedBy(BrokerShopObserver::class)]
 class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
@@ -109,6 +112,15 @@ class User extends Authenticatable implements PasskeyUser
             $brokers && ! $sells => UserRole::Broker,
             default => null,
         };
+    }
+
+    /** A broker in the sense the marketplace uses: a broker role, or a customer allowed to broker who does not sell. */
+    public function isBrokerAccount(): bool
+    {
+        return $this->role === UserRole::Broker
+            || ($this->role === UserRole::Customer
+                && (bool) $this->getAttribute('can_broker')
+                && ! (bool) $this->getAttribute('can_sell'));
     }
 
     /** True when the account is marked as both a supplier and a broker. */

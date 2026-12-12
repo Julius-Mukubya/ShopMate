@@ -87,7 +87,8 @@ class BrokerStorefrontController extends Controller
             ->get()
             ->keyBy('product_id');
 
-        // The exact buying rules (and stock) are checked again for the cards shown.
+        // Stock and eligibility are decided in SQL above; the exact rule is
+        // checked once more on the cards shown, so a page and its total agree.
         $cards = $products->getCollection()
             ->map(function (Product $product) use ($listings, $pricing): ?array {
                 $listing = $listings->get($product->id);
@@ -217,7 +218,7 @@ class BrokerStorefrontController extends Controller
      */
     private function sellable(Builder $listing): Builder
     {
-        return $listing->sellable();
+        return $listing->buyable();
     }
 
     private function term(Request $request): string

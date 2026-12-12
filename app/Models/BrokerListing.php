@@ -104,4 +104,16 @@ class BrokerListing extends Model
                     [$cap, $cap, $cap, $cap],
                 ));
     }
+
+    /**
+     * Sellable and still in stock: what a shopper can buy now. Counts and
+     * pages built from this agree with the cards that are shown.
+     *
+     * @param  Builder<BrokerListing>  $query
+     */
+    public function scopeBuyable(Builder $query): void
+    {
+        $query->sellable()
+            ->whereHas('product', fn (Builder $product) => $product->inStock());
+    }
 }
