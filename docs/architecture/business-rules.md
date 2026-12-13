@@ -149,6 +149,19 @@ Rules marked **Existing** are enforced in code on `main` today. Rules marked **P
 | R10.4 | The admin never shows invented numbers as real. When data does not exist yet, the screen says so.                                                                                                                                                                                                               | Existing principle |
 | R10.5 | The Super Admin Centre labels every block LIVE or SAMPLE. Buttons on sample records change nothing. (`resources/js/components/admin-centre`.)                                                                                                                                                                   | Existing           |
 
+## 11. Product requests (Phase 1)
+
+| #     | Rule                                                                                                                                                                                        | Status   |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| R11.1 | A request needs a title, category and type, a description, a quantity, a budget range and at least one photo. The most photos, the largest photo and the daily limit are platform settings. | New      |
+| R11.2 | A request expires after a set number of days. Expiry is decided from `expires_at` whenever a request is read or offered on; the scheduled command only tidies stored data.                  | New      |
+| R11.3 | An expired request can be renewed by its customer a limited number of times. Offers made before expiry stay expired and must be sent again.                                                 | New      |
+| R11.4 | Offers are sealed. The customer sees all offers; a trader sees only their own and the number of offers; the public sees the number only. Staff opening offers is written to the audit log.  | New      |
+| R11.5 | The public sees only the customer's first name. Contact details and addresses are never shown.                                                                                              | New      |
+| R11.6 | A trader has one live offer per request. A customer cannot offer on their own request.                                                                                                      | New      |
+| R11.7 | Changing the title, photos, category, quantity or the meaning of the description marks live offers as needing the trader to confirm them again.                                             | New      |
+| R11.8 | Choosing an offer, ordering from it and sourced products are not available yet. Earlier acceptances stay as history and are not purchase commitments.                                       | Deferred |
+
 ## Status transition reference
 
 | Record               | Transitions                                                                                                                                                                                                                           | Status              |

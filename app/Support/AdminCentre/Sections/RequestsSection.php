@@ -2,6 +2,7 @@
 
 namespace App\Support\AdminCentre\Sections;
 
+use App\Models\AdminAction;
 use App\Models\RequestOffer;
 use App\Models\SourcingRequest;
 use App\Models\User;
@@ -69,11 +70,24 @@ class RequestsSection extends Section
 
     public function detail(Model $record, User $viewer): array
     {
+        // Offers are sealed from the public, so staff opening them is written to the activity log (once an hour per person).
+        $seen = AdminAction::query()->where('action', 'request_offers_viewed')->where('actor_id', $viewer->id)
+            ->where('subject_type', AdminAction::subjectType($record))->where('subject_id', $record->getKey())
+            ->where('created_at', '>=', now()->subHour())->exists();
+
+        if (! $seen) {
+            AdminAction::record($viewer, 'request_offers_viewed', $record->buyer, ['offers' => $record->offers->count()], $record, 'Opened the offers on a buyer request.');
+        }
+
         return [
+
             'title' => $record->title,
             'subtitle' => 'Asked by '.$record->buyer->name,
-            'status' => $record->status,
+            'status' => $record->effectiveStatus(),
             'facts' => [
+                ['Category', $record->category.($record->subcategory ? ' / '.$record->subcategory : ''), 'text'],
+                ['Photos', $record->images()->count(), 'count'],
+                ['Expires', $record->expires_at?->toDateString() ?? '�', 'text'],
                 ['Description', $record->description, 'text'],
                 ['Quantity', $record->quantity, 'count'],
                 ['Budget', trim(($record->budget_min ?? '').' – '.($record->budget_max ?? ''), ' –') ?: '—', 'text'],

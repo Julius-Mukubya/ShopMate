@@ -47,6 +47,32 @@ class ProductImageService
     }
 
     /**
+     * A photo of a product a customer is asking for: re-encoded like every upload, with a thumbnail.
+     * Returns what the request's image row needs.
+     *
+     * @return array{disk: string, path: string, thumbnail_path: string}
+     */
+    public function storeRequestPhoto(UploadedFile $file, int $requestId): array
+    {
+        $source = $this->decode($file);
+
+        $disk = (string) config('catalog.images.disk', 'public');
+        $base = 'requests/'.$requestId.'/'.Str::random(32);
+        $extension = function_exists('imagewebp') ? 'webp' : 'jpg';
+
+        Storage::disk($disk)->put("{$base}.{$extension}", $this->encode($this->fit($source, (int) config('catalog.images.full_size', 1600)), $extension), 'public');
+        Storage::disk($disk)->put("{$base}-thumb.{$extension}", $this->encode($this->fit($source, (int) config('catalog.images.thumbnail_size', 480)), $extension), 'public');
+
+        return ['disk' => $disk, 'path' => "{$base}.{$extension}", 'thumbnail_path' => "{$base}-thumb.{$extension}"];
+    }
+
+    /** Removes a request photo's files. */
+    public function deleteRequestPhoto(string $disk, string $path, string $thumbnailPath): void
+    {
+        Storage::disk($disk)->delete([$path, $thumbnailPath]);
+    }
+
+    /**
      * A shop logo: re-encoded like product photos, at most $max pixels on its
      * longest side. Returns the stored path on the catalogue disk.
      */

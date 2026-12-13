@@ -180,8 +180,15 @@ Route::middleware(['auth'])->group(function () {
     Route::post('orders/checkout', [CheckoutController::class, 'store'])->name('orders.checkout');
     Route::get('payments/flutterwave/callback', [FlutterwaveController::class, 'callback'])->name('payments.flutterwave.callback');
     Route::get('requests/new', [SourcingRequestController::class, 'create'])->name('requests.create');
-    Route::post('requests', [SourcingRequestController::class, 'store'])->name('requests.store');
-    Route::post('requests/{sourcingRequest}/offers', [SourcingRequestController::class, 'storeOffer'])->name('requests.offers.store');
+    Route::post('requests', [SourcingRequestController::class, 'store'])->middleware('throttle:20,1')->name('requests.store');
+    Route::get('requests/{sourcingRequest}/edit', [SourcingRequestController::class, 'edit'])->whereNumber('sourcingRequest')->name('requests.edit');
+    Route::put('requests/{sourcingRequest}', [SourcingRequestController::class, 'update'])->whereNumber('sourcingRequest')->middleware('throttle:20,1')->name('requests.update');
+    Route::post('requests/{sourcingRequest}/cancel', [SourcingRequestController::class, 'cancel'])->whereNumber('sourcingRequest')->middleware('throttle:20,1')->name('requests.cancel');
+    Route::post('requests/{sourcingRequest}/renew', [SourcingRequestController::class, 'renew'])->whereNumber('sourcingRequest')->middleware('throttle:20,1')->name('requests.renew');
+    Route::post('requests/{sourcingRequest}/offers', [SourcingRequestController::class, 'storeOffer'])->whereNumber('sourcingRequest')->middleware('throttle:30,1')->name('requests.offers.store');
+    Route::put('requests/{sourcingRequest}/offers/{offer}', [SourcingRequestController::class, 'updateOffer'])->name('requests.offers.update');
+    Route::post('requests/{sourcingRequest}/offers/{offer}/reconfirm', [SourcingRequestController::class, 'reconfirmOffer'])->name('requests.offers.reconfirm');
+    Route::post('requests/{sourcingRequest}/offers/{offer}/withdraw', [SourcingRequestController::class, 'withdrawOffer'])->name('requests.offers.withdraw');
     Route::post('requests/{sourcingRequest}/offers/{offer}/accept', [SourcingRequestController::class, 'acceptOffer'])->name('requests.offers.accept');
     Route::post('products/{product}/reviews', [ProductReviewController::class, 'store'])->name('products.reviews.store');
     Route::post('messages', [StoreMessageController::class, 'store'])->name('messages.store');

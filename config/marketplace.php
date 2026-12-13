@@ -20,6 +20,17 @@ return [
     'cod_cash_reminder_gap_hours' => (int) env('COD_CASH_REMINDER_GAP_HOURS', 72),
     'cod_cash_reminder_max' => (int) env('COD_CASH_REMINDER_MAX', 3),
 
+    // Product requests. Each can be changed by a superadmin under Platform Settings; these are the starting values.
+    'requests' => [
+        'expiry_days' => (int) env('REQUEST_EXPIRY_DAYS', 30),
+        'max_renewals' => (int) env('REQUEST_MAX_RENEWALS', 2),
+        'selection_hold_hours' => (int) env('REQUEST_SELECTION_HOLD_HOURS', 48),
+        'daily_limit' => (int) env('REQUEST_DAILY_LIMIT', 5),
+        'min_photos' => (int) env('REQUEST_MIN_PHOTOS', 1),
+        'max_photos' => (int) env('REQUEST_MAX_PHOTOS', 6),
+        'max_image_mb' => (int) env('REQUEST_MAX_IMAGE_MB', 8),
+    ],
+
     'platform_fee_percent' => (float) env('MARKETPLACE_PLATFORM_FEE_PERCENT', 5),
 
     /*

@@ -2,22 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\RequestStatus;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
 use App\Models\Product;
 use App\Models\ProductVariant;
-use App\Models\RequestOffer;
 use App\Models\SellerProfile;
 use App\Models\ShopFollow;
 use App\Models\SourcingRequest;
 use App\Models\WishlistItem;
 use App\Services\BrokerPricingService;
 use App\Services\ProductViewService;
+use App\Services\SourcingRequestService;
 use App\Support\BrokerOffers;
 use App\Support\BusinessAccess;
 use App\Support\Catalog;
 use App\Support\Marketplace\Offers;
 use App\Support\ProductFilters;
+use App\Support\RequestRules;
 use App\Support\ShopDirectory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -183,18 +185,28 @@ class MarketplacePagesController extends Controller
     {
         $status = is_string($request->query('status')) ? $request->query('status') : '';
 
+        // The public list shows requests that can still be answered, plus finished historical ones.
+        $query = SourcingRequest::query()
+            ->with(['buyer:id,name', 'images'])
+            ->withOfferCount()
+            ->where(function ($visible): void {
+                $visible->live()->orWhereIn('status', [RequestStatus::LegacyAccepted->value, RequestStatus::LegacyClosed->value]);
+            });
+
+        if (in_array($status, [RequestStatus::Open->value, RequestStatus::OffersReceived->value], true)) {
+            $query->where('status', $status)->live();
+        }
+
         return Inertia::render('marketplace/requests', [
             'status' => $status,
             'categories' => Catalog::categories(),
+            'limits' => RequestRules::forForm(),
             // Filled in from the "Request a product" box.
             'draft' => [
                 'open' => $request->query('new') === '1',
                 'title' => is_string($request->query('title')) ? mb_substr($request->query('title'), 0, 255) : '',
             ],
-            'requests' => SourcingRequest::query()
-                ->with('buyer:id,name')
-                ->withCount('offers')
-                ->when($status !== '', fn ($q) => $q->where('status', $status))
+            'requests' => $query
                 ->latest()
                 ->orderByDesc('id')
                 ->paginate((int) config('catalog.per_page', 24))
@@ -203,27 +215,35 @@ class MarketplacePagesController extends Controller
         ]);
     }
 
-    public function requestDetail(int $requestId): Response
+    public function requestDetail(Request $http, int $requestId, SourcingRequestService $requests): Response
     {
         $request = SourcingRequest::query()
-            ->with(['buyer:id,name', 'offers.user:id,name'])
-            ->withCount('offers')
+            ->with(['buyer:id,name', 'images'])
+            ->withOfferCount()
             ->findOrFail($requestId);
+
+        $viewer = $http->user();
+        $view = $requests->offersFor($request, $viewer);
+        $owner = $view['viewer'] === 'owner';
+
+        // Finished or withdrawn requests are no longer public; only the customer and traders who answered see them.
+        $public = in_array($request->effectiveStatus(), [...RequestStatus::live(), RequestStatus::LegacyAccepted->value, RequestStatus::LegacyClosed->value], true);
+        abort_unless($public || $view['viewer'] !== 'public', 404);
 
         return Inertia::render('marketplace/request-detail', [
             'requestId' => $requestId,
             'dbRequest' => [
                 ...Catalog::request($request),
-                'buyerId' => $request->buyer_id,
-                'offers' => $request->offers->map(fn (RequestOffer $offer): array => [
-                    'id' => $offer->id,
-                    'sellerName' => $offer->user->name,
-                    'offererType' => $offer->offerer_type,
-                    'unitPrice' => (float) $offer->unit_price,
-                    'deliveryEstimate' => $offer->delivery_estimate,
-                    'notes' => $offer->notes,
-                    'status' => $offer->status,
-                ])->values()->all(),
+                'images' => $request->images->map(fn ($image): array => ['id' => $image->id, 'url' => $image->url(), 'thumb' => $image->thumbnailUrl()])->values()->all(),
+                'viewer' => $view['viewer'],
+                'isOwner' => $owner,
+                'offersCount' => $view['count'],
+                'offers' => $view['offers'],
+                'acceptsOffers' => $request->acceptsOffers(),
+                'canOffer' => $viewer !== null && ! $owner && $request->acceptsOffers() && $requests->mayOffer($viewer),
+                'canEdit' => $owner && $request->acceptsOffers(),
+                'canCancel' => $owner && in_array($request->effectiveStatus(), [...RequestStatus::live(), RequestStatus::OfferSelected->value], true),
+                'canRenew' => $owner && $request->effectiveStatus() === RequestStatus::Expired->value && $request->renewed_count < RequestRules::maxRenewals(),
             ],
         ]);
     }

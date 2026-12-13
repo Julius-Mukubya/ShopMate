@@ -226,9 +226,9 @@ class WorkspaceController extends Controller
             'orders' => $orders,
             // Open buyer requests: brokers can read them and send an offer.
             'requests' => SourcingRequest::query()
-                ->with('buyer:id,name')
-                ->withCount('offers')
-                ->whereIn('status', ['open', 'offers_received'])
+                ->with(['buyer:id,name', 'images'])
+                ->withOfferCount()
+                ->live()
                 ->latest()
                 ->limit(30)
                 ->get()

@@ -1,16 +1,15 @@
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import type { FormEvent } from 'react';
 import RequestCard from '@/components/marketplace/request-card';
+import RequestForm from '@/components/marketplace/request-form';
+import type { RequestLimits } from '@/components/marketplace/request-form';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import {
     buttonClass,
     EmptyState,
-    Errors,
     inputClass,
     label,
     Pagination,
-    secondaryButtonClass,
 } from '@/lib/shop';
 import type { Category, Paginated, RequestData } from '@/lib/shop';
 
@@ -18,41 +17,22 @@ type Props = {
     requests: Paginated<RequestData>;
     status: string;
     categories: Category[];
+    limits: RequestLimits;
     draft: { open: boolean; title: string };
 };
 
-const statuses = ['', 'open', 'offers_received', 'accepted', 'closed'];
+const statuses = ['', 'open', 'offers_received'];
 
 export default function RequestsPage({
     requests,
     status,
     categories,
+    limits,
     draft,
 }: Props) {
     const page = usePage<{ auth?: { user?: { id: number } | null } }>();
     const signedIn = Boolean(page.props.auth?.user);
     const [creating, setCreating] = useState(draft.open && signedIn);
-    const form = useForm({
-        title: draft.title,
-        category: categories[0]?.id ?? 'general',
-        description: '',
-        quantity: 1,
-        budget_min: '',
-        budget_max: '',
-    });
-
-    const submit = (event: FormEvent) => {
-        event.preventDefault();
-        form.post('/requests');
-    };
-
-    const fields = [
-        ['title', 'What do you need?', 'text'],
-        ['quantity', 'How many?', 'number'],
-        ['budget_min', 'Lowest price per item (UGX)', 'number'],
-        ['budget_max', 'Highest price per item (UGX)', 'number'],
-    ] as const;
-
     return (
         <StorefrontPageLayout>
             <Head title="Product requests — Aire" />
@@ -61,7 +41,8 @@ export default function RequestsPage({
                     Product requests
                 </h1>
                 <p className="mt-1 text-sm text-gray-600">
-                    Cannot find something? Ask, and sellers send you offers.
+                    Cannot find something? Add a photo and ask. Traders send you
+                    offers.
                 </p>
 
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -100,76 +81,22 @@ export default function RequestsPage({
                 </div>
 
                 {creating && (
-                    <form
-                        onSubmit={submit}
-                        className="mt-4 grid max-w-2xl gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:grid-cols-2"
-                    >
-                        {fields.map(([field, text, type]) => (
-                            <label key={field} className="text-sm">
-                                {text}
-                                <input
-                                    required
-                                    type={type}
-                                    min={type === 'number' ? 0 : undefined}
-                                    value={form.data[field]}
-                                    onChange={(event) =>
-                                        form.setData(field, event.target.value)
-                                    }
-                                    className={inputClass}
-                                />
-                            </label>
-                        ))}
-                        <label className="text-sm">
-                            Category
-                            <select
-                                value={form.data.category}
-                                onChange={(event) =>
-                                    form.setData('category', event.target.value)
-                                }
-                                className={inputClass}
-                            >
-                                {categories.map((category) => (
-                                    <option
-                                        key={category.id}
-                                        value={category.id}
-                                    >
-                                        {category.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                        <label className="text-sm sm:col-span-2">
-                            More details (optional)
-                            <textarea
-                                value={form.data.description}
-                                onChange={(event) =>
-                                    form.setData(
-                                        'description',
-                                        event.target.value,
-                                    )
-                                }
-                                className={`${inputClass} min-h-24`}
-                            />
-                        </label>
-                        <div className="space-y-2 sm:col-span-2">
-                            <Errors errors={form.errors} />
-                            <div className="flex gap-2">
-                                <button
-                                    disabled={form.processing}
-                                    className={buttonClass}
-                                >
-                                    Send request
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setCreating(false)}
-                                    className={secondaryButtonClass}
-                                >
-                                    Cancel
-                                </button>
-                            </div>
-                        </div>
-                    </form>
+                    <div className="mt-4 max-w-2xl">
+                        <RequestForm
+                            categories={categories}
+                            limits={limits}
+                            initial={{
+                                title: draft.title,
+                                category: categories[0]?.id ?? '',
+                                subcategory: '',
+                                description: '',
+                                quantity: 1,
+                                budgetMin: '',
+                                budgetMax: '',
+                            }}
+                            onCancel={() => setCreating(false)}
+                        />
+                    </div>
                 )}
 
                 <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -2,11 +2,13 @@
 
 namespace App\Support;
 
+use App\Enums\RequestStatus;
 use App\Models\Campaign;
 use App\Models\Product;
 use App\Models\SellerProfile;
 use App\Models\SourcingRequest;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 /**
  * One place that decides what a product, shop or request looks like to a
@@ -241,9 +243,14 @@ class Catalog
             'quantity' => $request->quantity,
             'budgetMin' => (float) $request->budget_min,
             'budgetMax' => (float) $request->budget_max,
-            'status' => $request->status,
-            'buyerName' => $request->buyer->name,
+            'subcategory' => $request->subcategory,
+            'status' => $request->effectiveStatus(),
+            'statusLabel' => RequestStatus::tryFrom($request->effectiveStatus())?->label() ?? Str::headline($request->effectiveStatus()),
+            // Only a first name is ever public; contact details and addresses never are.
+            'buyerName' => Str::before(trim((string) $request->buyer->name), ' '),
             'offersCount' => (int) $request->getAttribute('offers_count'),
+            'image' => $request->relationLoaded('images') ? $request->images->first()?->thumbnailUrl() : null,
+            'expiresAt' => $request->expires_at?->toDateString(),
             'createdAt' => $request->created_at?->toDateString(),
         ];
     }

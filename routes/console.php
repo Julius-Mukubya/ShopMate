@@ -10,3 +10,5 @@ Artisan::command('inspire', function () {
 
 // Quiet by design: the service sends at most one notice per shop per run and spaces repeats days apart.
 Schedule::command('shopmate:remind-cash-collection')->dailyAt('09:00')->withoutOverlapping();
+
+Schedule::command('shopmate:expire-requests')->hourly()->withoutOverlapping();

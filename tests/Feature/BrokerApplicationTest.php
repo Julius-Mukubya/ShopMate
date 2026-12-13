@@ -11,7 +11,10 @@ use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
 use App\Models\SellerProfile;
 use App\Models\User;
+use App\Support\Catalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -172,9 +175,15 @@ class BrokerApplicationTest extends TestCase
                 ->has('listings', 0)
                 ->has('availableProducts', 0));
 
+        Storage::fake('public');
+        config(['catalog.images.disk' => 'public']);
+        $category = Catalog::categories()[0];
+
         $this->actingAs($buyer)->post(route('requests.store'), [
             'title' => 'Two desk lamps',
-            'category' => 'gadget',
+            'category' => $category['id'],
+            'subcategory' => $category['subcategories'][0],
+            'photos' => [UploadedFile::fake()->image('lamp.jpg', 600, 600)],
             'description' => 'Rechargeable please.',
             'quantity' => 2,
             'budget_min' => 40000,

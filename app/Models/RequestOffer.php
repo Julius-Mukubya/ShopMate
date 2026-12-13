@@ -18,6 +18,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $notes
  * @property string $status
  * @property int|null $order_id
+ * @property int|null $active_slot
+ * @property Carbon|CarbonImmutable|null $withdrawn_at
+ * @property Carbon|CarbonImmutable|null $reconfirm_required_at
  * @property Carbon|CarbonImmutable|null $created_at
  * @property Carbon|CarbonImmutable|null $updated_at
  */
@@ -30,6 +33,9 @@ use Illuminate\Support\Carbon;
     'notes',
     'status',
     'order_id',
+    'active_slot',
+    'withdrawn_at',
+    'reconfirm_required_at',
 ])]
 class RequestOffer extends Model
 {
@@ -37,6 +43,8 @@ class RequestOffer extends Model
     {
         return [
             'unit_price' => 'decimal:2',
+            'withdrawn_at' => 'datetime',
+            'reconfirm_required_at' => 'datetime',
         ];
     }
 

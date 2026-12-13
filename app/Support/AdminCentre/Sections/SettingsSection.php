@@ -7,6 +7,7 @@ use App\Models\AdminAction;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Support\AdminCentre\Section;
+use App\Support\RequestRules;
 use App\Support\Retention;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -50,6 +51,22 @@ class SettingsSection extends Section
             'support_email' => ['label' => 'Support email', 'group' => 'general', 'type' => 'text', 'rules' => ['required', 'email', 'max:255'],
                 'help' => 'Shown to users who need help.', 'default' => null],
         ];
+
+        $requestHelp = [
+            'expiry_days' => ['Product requests: days before one expires', 'How long a new or renewed request stays open.'],
+            'max_renewals' => ['Product requests: renewals allowed', 'How many times a customer may renew an expired request.'],
+            'selection_hold_hours' => ['Product requests: hours an offer is held once chosen', 'Used when choosing an offer opens; it has no effect yet.'],
+            'daily_limit' => ['Product requests: new requests per customer per day', 'Stops one account flooding traders with requests.'],
+            'min_photos' => ['Product requests: fewest photos', 'Every request needs at least this many photos.'],
+            'max_photos' => ['Product requests: most photos', 'No request may have more photos than this.'],
+            'max_image_mb' => ['Product requests: largest photo (MB)', 'The largest original photo a customer may upload.'],
+        ];
+
+        foreach ($requestHelp as $name => [$label, $help]) {
+            [$low, $high] = RequestRules::BOUNDS[$name];
+            $settings["request_{$name}"] = ['label' => $label, 'group' => 'requests', 'type' => 'number', 'rules' => ['required', 'integer', "min:{$low}", "max:{$high}"],
+                'help' => $help, 'default' => config("marketplace.requests.{$name}")];
+        }
 
         foreach (Retention::CATEGORIES as $category => $label) {
             $settings["retention_{$category}_months"] = ['label' => 'Keep: '.$label.' (months)', 'group' => 'retention', 'type' => 'number', 'rules' => ['nullable', 'integer', 'min:1', 'max:240'],
@@ -196,6 +213,14 @@ class SettingsSection extends Section
 
         if ($record->key === 'broker_platform_max_per_product' && (int) $value < (int) self::current('broker_default_per_product')) {
             throw ValidationException::withMessages(['value' => 'The highest allowed cannot be below the usual number.']);
+        }
+
+        if ($record->key === 'request_max_photos' && (int) $value < RequestRules::minPhotos()) {
+            throw ValidationException::withMessages(['value' => 'The most photos cannot be below the fewest.']);
+        }
+
+        if ($record->key === 'request_min_photos' && (int) $value > RequestRules::maxPhotos()) {
+            throw ValidationException::withMessages(['value' => 'The fewest photos cannot be above the most.']);
         }
 
         $reason = self::reason($input);

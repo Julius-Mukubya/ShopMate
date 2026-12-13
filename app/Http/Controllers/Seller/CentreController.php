@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Seller;
 
 use App\Enums\BrokerListingStatus;
+use App\Enums\OfferStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
@@ -451,8 +452,8 @@ class CentreController extends Controller
         $mine = RequestOffer::query()->where('user_id', $seller->id)->with('sourcingRequest:id,title,quantity')->latest('id')->limit(50)->get();
 
         return response()->json([
-            'open' => SourcingRequest::query()->where('status', 'open')->where('buyer_id', '!=', $seller->id)
-                ->whereNotIn('id', $mine->pluck('sourcing_request_id'))
+            'open' => SourcingRequest::query()->live()->where('buyer_id', '!=', $seller->id)
+                ->whereNotIn('id', $mine->whereIn('status', OfferStatus::counted())->pluck('sourcing_request_id'))
                 ->latest('id')->limit(30)->get()
                 ->map(fn (SourcingRequest $item): array => [
                     'id' => $item->id,

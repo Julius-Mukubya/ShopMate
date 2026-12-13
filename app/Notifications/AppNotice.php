@@ -20,6 +20,7 @@ class AppNotice extends Notification
         'messages' => 'Messages',
         'applications' => 'Applications and verification',
         'moderation' => 'Products and reviews',
+        'requests' => 'Product requests',
         'announcements' => 'Announcements',
     ];
 

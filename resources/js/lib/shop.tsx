@@ -64,9 +64,13 @@ export type RequestData = {
     quantity: number;
     budgetMin: number;
     budgetMax: number;
+    subcategory?: string | null;
     status: string;
+    statusLabel?: string;
     buyerName: string;
     offersCount: number;
+    image?: string | null;
+    expiresAt?: string | null;
     createdAt: string | null;
 };
 

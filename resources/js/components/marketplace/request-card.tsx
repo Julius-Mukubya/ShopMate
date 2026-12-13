@@ -4,14 +4,14 @@ import { label, money } from '@/lib/shop';
 import type { RequestData } from '@/lib/shop';
 
 export default function RequestCard({ request }: { request: RequestData }) {
-    const photo = categoryPhoto(request.categoryId, 'square');
+    // The customer's own photo; older requests without one fall back to the category's picture.
+    const photo = request.image ?? categoryPhoto(request.categoryId, 'square');
 
     return (
         <Link
             href={`/requests/${request.id}`}
             className="flex gap-3 rounded-xl border border-gray-200 bg-white p-4 hover:shadow-md"
         >
-            {/* Buyers do not add pictures, so the category's photo hints at what is wanted. */}
             {photo && (
                 <img
                     src={photo}
@@ -28,7 +28,7 @@ export default function RequestCard({ request }: { request: RequestData }) {
                         {request.title}
                     </h3>
                     <span className="shrink-0 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700">
-                        {label(request.status)}
+                        {request.statusLabel ?? label(request.status)}
                     </span>
                 </div>
                 <p className="mt-1 text-xs text-gray-600">
