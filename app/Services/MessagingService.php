@@ -7,6 +7,7 @@ use App\Models\ConversationMessage;
 use App\Models\StoreMessage;
 use App\Models\User;
 use App\Notifications\AppNotice;
+use App\Support\Workspace;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -50,7 +51,7 @@ class MessagingService
         });
 
         foreach ($conversation->participants()->whereKeyNot($sender->id)->get() as $recipient) {
-            $recipient->notify(new AppNotice('messages', "New message from {$sender->name}", mb_substr($body, 0, 140), '/messages/'.$conversation->id));
+            $recipient->notify(new AppNotice('messages', "New message from {$sender->name}", mb_substr($body, 0, 140), Workspace::messageUrl($recipient, $conversation->id)));
         }
 
         return $message;

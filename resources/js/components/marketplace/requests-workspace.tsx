@@ -39,7 +39,10 @@ const states: Record<Section, { id: string; label: string }[]> = {
  */
 export default function RequestsWorkspace({
     supplier,
+    base,
 }: {
+    /** Where a request opens: inside the centre the list is shown in. */
+    base: string;
     /** Suppliers also confirm broker-sourced offers. */
     supplier: boolean;
 }) {
@@ -191,7 +194,7 @@ export default function RequestsWorkspace({
                                     {num(row.offersCount)} offers
                                 </p>
                                 <Link
-                                    href={`/requests/${row.id}`}
+                                    href={`${base}/${row.id}`}
                                     className="mt-2 inline-block font-semibold text-primary"
                                 >
                                     {row.answered
@@ -222,7 +225,7 @@ export default function RequestsWorkspace({
                                     </p>
                                 )}
                                 <Link
-                                    href={`/requests/${num(row.requestId)}`}
+                                    href={`${base}/${num(row.requestId)}`}
                                     className="mt-2 inline-block font-semibold text-primary"
                                 >
                                     Open request
@@ -241,7 +244,7 @@ export default function RequestsWorkspace({
                                     {text(row.statusLabel)}
                                 </p>
                                 <Link
-                                    href={`/requests/${num(row.requestId)}`}
+                                    href={`${base}/${num(row.requestId)}`}
                                     className="mt-2 inline-block font-semibold text-primary"
                                 >
                                     {state === 'pending'
@@ -268,7 +271,7 @@ export default function RequestsWorkspace({
                                 </p>
                                 {row.requestId ? (
                                     <Link
-                                        href={`/requests/${num(row.requestId)}`}
+                                        href={`${base}/${num(row.requestId)}`}
                                         className="mt-2 inline-block font-semibold text-primary"
                                     >
                                         Open request

@@ -1,4 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import RequestCard from '@/components/marketplace/request-card';
 import RequestForm from '@/components/marketplace/request-form';
@@ -33,6 +34,44 @@ export default function RequestsPage({
     const page = usePage<{ auth?: { user?: { id: number } | null } }>();
     const signedIn = Boolean(page.props.auth?.user);
     const [creating, setCreating] = useState(draft.open && signedIn);
+
+    // Asking for a product is its own compact screen: a back arrow, the title and the form.
+    if (creating) {
+        return (
+            <StorefrontPageLayout>
+                <Head title="Request a Product — Aire" />
+                <div className="mx-auto max-w-xl px-4 pt-3 pb-8">
+                    <div className="mb-4 flex items-center gap-2">
+                        <button
+                            type="button"
+                            aria-label="Back"
+                            onClick={() => setCreating(false)}
+                            className="-ml-2 flex size-10 items-center justify-center rounded-full text-gray-800"
+                        >
+                            <ArrowLeft className="size-5" />
+                        </button>
+                        <h1 className="text-lg font-semibold text-gray-900">
+                            Request a Product
+                        </h1>
+                    </div>
+                    <RequestForm
+                        categories={categories}
+                        limits={limits}
+                        initial={{
+                            title: draft.title,
+                            category: categories[0]?.id ?? '',
+                            subcategory: '',
+                            description: '',
+                            quantity: 1,
+                            budgetMin: '',
+                            budgetMax: '',
+                        }}
+                    />
+                </div>
+            </StorefrontPageLayout>
+        );
+    }
+
     return (
         <StorefrontPageLayout>
             <Head title="Product requests — Aire" />
@@ -79,25 +118,6 @@ export default function RequestsPage({
                         ))}
                     </select>
                 </div>
-
-                {creating && (
-                    <div className="mt-4 max-w-2xl">
-                        <RequestForm
-                            categories={categories}
-                            limits={limits}
-                            initial={{
-                                title: draft.title,
-                                category: categories[0]?.id ?? '',
-                                subcategory: '',
-                                description: '',
-                                quantity: 1,
-                                budgetMin: '',
-                                budgetMax: '',
-                            }}
-                            onCancel={() => setCreating(false)}
-                        />
-                    </div>
-                )}
 
                 <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {requests.data.map((request) => (

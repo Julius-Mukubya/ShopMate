@@ -29,6 +29,41 @@ class NotificationController extends Controller
         ]);
     }
 
+    /** The full history for the notifications page of a centre, newest first, a page at a time. */
+    public function feed(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        $page = $user->notifications()->latest()->latest('id')->paginate(20, ['*'], 'page', max(1, (int) $request->query('page', 1)));
+
+        return response()->json([
+            'unread' => $user->unreadNotifications()->count(),
+            'page' => $page->currentPage(),
+            'hasMore' => $page->hasMorePages(),
+            'items' => collect($page->items())->map(fn (DatabaseNotification $notification): array => [
+                'id' => $notification->id,
+                'kind' => (string) ($notification->data['kind'] ?? 'update'),
+                'title' => (string) ($notification->data['title'] ?? 'Update'),
+                'message' => (string) ($notification->data['message'] ?? ''),
+                'url' => $notification->data['url'] ?? null,
+                'read' => $notification->read_at !== null,
+                'at' => $notification->created_at?->toIso8601String(),
+            ])->values()->all(),
+        ]);
+    }
+
+    /** Marks one of the signed-in person's own notifications as read. */
+    public function readOne(Request $request, string $notification): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        $user->notifications()->whereKey($notification)->firstOrFail()->markAsRead();
+
+        return response()->json(['unread' => $user->unreadNotifications()->count()]);
+    }
+
     public function read(Request $request): JsonResponse
     {
         $user = $request->user();

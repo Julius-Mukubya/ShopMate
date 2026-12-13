@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Notifications\AppNotice;
 use App\Support\Catalog;
 use App\Support\RequestRules;
+use App\Support\Workspace;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -799,10 +800,11 @@ class SourcingRequestService
             return;
         }
 
-        $url ??= "/requests/{$request->id}";
-
-        DB::afterCommit(function () use ($userIds, $title, $message, $url): void {
-            User::query()->whereIn('id', $userIds)->get()->each(fn (User $user) => $user->notify(new AppNotice('requests', $title, $message, $url)));
+        DB::afterCommit(function () use ($userIds, $request, $title, $message, $url): void {
+            // Unless told otherwise, a trader is taken to the request inside their own centre, and the customer to the public page.
+            User::query()->whereIn('id', $userIds)->get()->each(fn (User $user) => $user->notify(new AppNotice(
+                'requests', $title, $message, $url ?? Workspace::requestUrl($user, $request->id, $user->id === $request->buyer_id),
+            )));
         });
     }
 }

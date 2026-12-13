@@ -29,8 +29,11 @@ class SaveSourcingRequestRequest extends FormRequest
             'subcategory' => ['required', 'string', 'max:100'],
             'description' => ['required', 'string', 'min:10', 'max:3000'],
             'quantity' => ['required', 'integer', 'min:1', 'max:100000'],
-            'budget_min' => ['required', 'numeric', 'min:0', 'max:999999999'],
-            'budget_max' => ['required', 'numeric', 'gte:budget_min', 'max:999999999'],
+            // A budget is a guide and optional. When one is given it needs both ends, and the top may not be below the bottom.
+            'budget_min' => ['nullable', 'required_with:budget_max', 'numeric', 'min:0', 'max:999999999'],
+            'budget_max' => $this->filled('budget_min')
+                ? ['required', 'numeric', 'gte:budget_min', 'max:999999999']
+                : ['nullable', 'required_with:budget_min', 'numeric', 'min:0', 'max:999999999'],
             'photos' => [$creating ? 'required' : 'nullable', 'array', 'max:'.RequestRules::maxPhotos()],
             'photos.*' => ['file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.$kilobytes],
             'remove_images' => ['nullable', 'array'],

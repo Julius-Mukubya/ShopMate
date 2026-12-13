@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\ReturnRequest;
 use App\Models\User;
 use App\Notifications\AppNotice;
+use App\Support\BrokerNotice;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -58,7 +59,8 @@ class DisputeService
             'order_id' => $order->id, 'requested_by' => $buyer->id, 'quantity' => $quantity, 'reason' => $reason, 'status' => 'requested',
         ]);
 
-        $order->seller->notify(new AppNotice('disputes', "Return asked for order {$order->order_number}", $reason, '/seller/dashboard?section=orders'));
+        $order->seller->notify(new AppNotice('disputes', "Return asked for order {$order->order_number}", $reason, '/seller/dashboard?view=orders'));
+        BrokerNotice::ofOrder($order, 'disputes', "Return asked for order {$order->order_number}", $reason);
 
         return $return;
     }
@@ -82,6 +84,10 @@ class DisputeService
                 AdminAction::record($actor, 'return_decided', $locked->order->buyer, ['approved' => $approve], $locked, $note);
             }
         });
+
+        BrokerNotice::ofOrder($order, 'disputes',
+            $approve ? "Return accepted for order {$order->order_number}" : "Return refused for order {$order->order_number}",
+            $approve ? 'The customer will send the item back. A refund is decided once it arrives.' : $note);
 
         $order->buyer->notify(new AppNotice('disputes',
             $approve ? "Your return for {$order->order_number} was accepted" : "Your return for {$order->order_number} was refused",
@@ -116,6 +122,8 @@ class DisputeService
                 $locked->status = OrderStatus::Disputed;
                 $locked->save();
             }
+
+            BrokerNotice::ofOrder($order, 'disputes', "Dispute opened on order {$order->order_number}", $reason);
 
             return $dispute;
         });
@@ -176,6 +184,8 @@ class DisputeService
 
             AdminAction::record($staff, 'dispute_resolved', $order->buyer, ['resolution' => $resolution, 'order' => $order->order_number], $locked, $note);
         });
+
+        BrokerNotice::ofOrder($dispute->order, 'disputes', "Dispute on {$dispute->order->order_number} resolved", self::RESOLUTIONS[$resolution].'. '.$note);
 
         foreach ([$dispute->order->buyer, $dispute->order->seller] as $party) {
             $party->notify(new AppNotice('disputes', "Dispute on {$dispute->order->order_number} resolved", self::RESOLUTIONS[$resolution].'. '.$note, '/orders'));

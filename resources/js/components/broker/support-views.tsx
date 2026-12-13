@@ -44,7 +44,7 @@ export function BuyerRequests() {
                     request to see the details and send an offer.
                 </p>
             </header>
-            <RequestsWorkspace supplier={false} />
+            <RequestsWorkspace supplier={false} base="/broker/requests" />
         </div>
     );
 }

@@ -322,6 +322,19 @@ class SourcingRequestTest extends TestCase
         $this->assertSame(1, AdminAction::query()->where('action', 'request_taken_down')->count());
     }
 
+    public function test_the_budget_is_optional_but_complete_when_given(): void
+    {
+        $buyer = User::factory()->create(['role' => UserRole::Customer]);
+        $post = fn (array $extra) => $this->actingAs($buyer)->post(route('requests.store'), [...$this->payload(), ...$extra]);
+
+        $post(['budget_min' => null, 'budget_max' => null])->assertSessionHasNoErrors();
+        $this->assertSame('0.00', SourcingRequest::query()->firstOrFail()->budget_max);
+
+        $post(['budget_min' => 500, 'budget_max' => null])->assertSessionHasErrors('budget_max');
+        $post(['budget_min' => 900, 'budget_max' => 500])->assertSessionHasErrors('budget_max');
+        $this->assertSame(1, SourcingRequest::query()->count());
+    }
+
     public function test_requests_are_a_notification_topic(): void
     {
         $this->assertArrayHasKey('requests', AppNotice::TOPICS);

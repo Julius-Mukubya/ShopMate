@@ -6,6 +6,7 @@ use App\Models\SourcingRequest;
 use App\Models\User;
 use App\Notifications\AppNotice;
 use App\Services\SourcingRequestService;
+use App\Support\Workspace;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -43,7 +44,7 @@ class NotifyTraderBatch implements ShouldQueue
                 ]);
 
                 if ($first === 1) {
-                    $user->notify(new AppNotice('requests', $title, $message, "/requests/{$request->id}"));
+                    $user->notify(new AppNotice('requests', $title, $message, Workspace::requestUrl($user, $request->id)));
                 }
             });
     }

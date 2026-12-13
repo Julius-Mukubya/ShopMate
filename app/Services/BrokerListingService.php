@@ -246,12 +246,16 @@ class BrokerListingService
             ->with('broker')
             ->get()
             ->filter(fn (BrokerListing $listing): bool => $this->pricing->termsNeedAcceptance($listing, $product))
-            ->each(fn (BrokerListing $listing) => $listing->broker?->notify(new AppNotice(
-                'applications',
-                "New earning terms for {$product->name}",
-                'The supplier changed how you earn on this product. Review and accept the new terms to keep selling it.',
-                '/broker/dashboard',
-            )));
+            ->each(function (BrokerListing $listing) use ($product): void {
+                $broker = $listing->broker;
+
+                DB::afterCommit(fn () => $broker?->notify(new AppNotice(
+                    'applications',
+                    "New earning terms for {$product->name}",
+                    'The supplier changed how you earn on this product. Review and accept the new terms to keep selling it.',
+                    '/broker/dashboard?section=products',
+                )));
+            });
     }
 
     /**

@@ -34,9 +34,11 @@ export default function RequestCard({ request }: { request: RequestData }) {
                 <p className="mt-1 text-xs text-gray-600">
                     {request.category} · Quantity {request.quantity}
                 </p>
-                <p className="mt-2 text-sm font-semibold text-primary">
-                    {money(request.budgetMin)} – {money(request.budgetMax)}
-                </p>
+                {request.budgetMax > 0 && (
+                    <p className="mt-2 text-sm font-semibold text-primary">
+                        {money(request.budgetMin)} – {money(request.budgetMax)}
+                    </p>
+                )}
                 <p className="mt-1 text-xs text-gray-600">
                     {request.offersCount}{' '}
                     {request.offersCount === 1 ? 'offer' : 'offers'}

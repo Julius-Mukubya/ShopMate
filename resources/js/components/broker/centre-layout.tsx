@@ -5,6 +5,7 @@ import {
     ClipboardList,
     Handshake,
     House,
+    MessageSquare,
     Package,
     ReceiptText,
     Search,
@@ -56,6 +57,7 @@ const groups = [
         title: 'Money and Communication',
         items: [
             { id: 'earnings', label: 'My Earnings', icon: Wallet },
+            { id: 'messages', label: 'Messages', icon: MessageSquare },
             { id: 'notifications', label: 'Notifications', icon: Bell },
         ],
     },
@@ -72,6 +74,10 @@ const items = groups.flatMap((group) => [...group.items]);
 export type BrokerSection = (typeof items)[number]['id'];
 
 export function brokerSectionHref(section: BrokerSection): string {
+    if (section === 'messages') {
+        return '/broker/messages';
+    }
+
     return section === 'home'
         ? '/broker/dashboard'
         : `/broker/dashboard?section=${section}`;
@@ -117,7 +123,7 @@ export default function BrokerCentreLayout({
                     : undefined
             }
             shop={{ name: 'Broker Workspace' }}
-            messagesId="notifications"
+            messagesId="messages"
             notificationsId="notifications"
             workspaceName="Broker Centre"
             workspaceRole="Broker"

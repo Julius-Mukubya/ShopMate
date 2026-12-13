@@ -124,6 +124,9 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware('capability:sell')->prefix('seller')->name('seller.')->group(function () {
         Route::get('dashboard', [ProductController::class, 'dashboard'])->name('dashboard');
+        // Customer requests, offers and messages open inside the Supplier Centre, never in the shopping layout.
+        Route::get('requests/{requestId}', [MarketplacePagesController::class, 'requestDetail'])->whereNumber('requestId')->defaults('workspace', 'seller')->name('requests.show');
+        Route::get('messages/{conversation?}', [MessagesController::class, 'index'])->whereNumber('conversation')->defaults('workspace', 'seller')->name('messages.index');
         Route::get('products', [ProductController::class, 'index'])->name('products.index');
         Route::post('products', [ProductController::class, 'store'])->name('products.store');
         Route::get('products/import/template', [SellerProductImportController::class, 'template'])->name('products.import.template');
@@ -171,6 +174,8 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware('capability:broker')->prefix('broker')->name('broker.')->group(function () {
         Route::get('dashboard', [BrokerWorkspaceController::class, 'dashboard'])->name('dashboard');
+        Route::get('requests/{requestId}', [MarketplacePagesController::class, 'requestDetail'])->whereNumber('requestId')->defaults('workspace', 'broker')->name('requests.show');
+        Route::get('messages/{conversation?}', [MessagesController::class, 'index'])->whereNumber('conversation')->defaults('workspace', 'broker')->name('messages.index');
         Route::post('shop', [BrokerShopController::class, 'update'])->name('shop.update');
         Route::post('listings', [BrokerListingController::class, 'store'])->name('listings.store');
         Route::patch('listings/{listing}', [BrokerListingController::class, 'update'])->name('listings.update');
@@ -218,7 +223,9 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('notifications/feed', [NotificationController::class, 'feed'])->name('notifications.feed');
     Route::post('notifications/read', [NotificationController::class, 'read'])->name('notifications.read');
+    Route::post('notifications/{notification}/read', [NotificationController::class, 'readOne'])->name('notifications.read-one');
     Route::middleware('role:seller,broker')->post('payouts', [PayoutController::class, 'store'])->name('payouts.store');
 
     Route::prefix('admin')->name('admin.')->group(function () {

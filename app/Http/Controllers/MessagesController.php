@@ -7,6 +7,7 @@ use App\Models\ConversationMessage;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\MessagingService;
+use App\Support\Workspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -33,6 +34,7 @@ class MessagesController extends Controller
             ->get();
 
         return Inertia::render('messages/index', [
+            'workspace' => Workspace::of($request),
             'conversations' => $list->map(function (Conversation $c) use ($user): array {
                 $readAt = $c->getRelationValue('pivot')?->getAttribute('last_read_at');
                 $other = $c->participants->firstWhere('id', '!=', $user->id);

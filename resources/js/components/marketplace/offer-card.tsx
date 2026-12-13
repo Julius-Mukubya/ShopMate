@@ -79,12 +79,15 @@ export default function OfferCard({
     isOwner,
     canChoose,
     onAct,
+    inWorkspace = false,
 }: {
     requestId: number;
     offer: Offer;
     isOwner: boolean;
     canChoose: boolean;
     onAct: (url: string, message?: string) => void;
+    /** Opened from the Supplier or Broker Centre: stay there instead of linking into the shop. */
+    inWorkspace?: boolean;
 }) {
     const [open, setOpen] = useState(false);
     const sourced = offer.kind === 'sourced';
@@ -202,7 +205,7 @@ export default function OfferCard({
                     {offer.notes && (
                         <p className="text-gray-600">{offer.notes}</p>
                     )}
-                    {offer.productId && !sourced && (
+                    {offer.productId && !sourced && !inWorkspace && (
                         <Link
                             href={`/products/${offer.productId}`}
                             className="text-xs underline"

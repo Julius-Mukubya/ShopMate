@@ -31,7 +31,19 @@ class SupplierApplicationUpdated extends Notification
             'status' => $this->application->status->value,
             'title' => $this->title,
             'message' => $this->message,
-            'url' => $this->application->status->value === 'approved' ? '/seller/dashboard' : '/sell',
+            'url' => $this->url(),
         ];
+    }
+
+    /** Where the applicant goes next: a broker applicant to the Broker Centre or the broker form, a supplier to the shop or the form. */
+    private function url(): string
+    {
+        $approved = $this->application->status->value === 'approved';
+
+        if ($this->application->kind === SupplierApplication::KIND_BROKER) {
+            return $approved ? '/broker/dashboard' : '/become-broker';
+        }
+
+        return $approved ? '/seller/dashboard' : '/sell';
     }
 }

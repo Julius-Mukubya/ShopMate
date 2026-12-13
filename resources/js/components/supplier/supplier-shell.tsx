@@ -115,6 +115,17 @@ export default function SupplierShell<T extends string>({
     const External = externalLink?.icon;
     const items = groups.flatMap((group) => group.items);
 
+    // The bell count is kept fresh while the tab is open: one light refresh of that single value every minute.
+    useEffect(() => {
+        const timer = window.setInterval(() => {
+            if (document.visibilityState === 'visible') {
+                router.reload({ only: ['unreadNotifications'] });
+            }
+        }, 60000);
+
+        return () => window.clearInterval(timer);
+    }, []);
+
     useEffect(() => {
         setCollapsed(window.localStorage.getItem(STORAGE_KEY) === 'collapsed');
     }, []);

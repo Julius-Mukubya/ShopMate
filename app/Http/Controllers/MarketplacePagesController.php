@@ -23,7 +23,9 @@ use App\Support\Marketplace\Offers;
 use App\Support\ProductFilters;
 use App\Support\RequestRules;
 use App\Support\ShopDirectory;
+use App\Support\Workspace;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -217,8 +219,15 @@ class MarketplacePagesController extends Controller
         ]);
     }
 
-    public function requestDetail(Request $http, int $requestId, SourcingRequestService $requests, RequestOfferService $offers, RequestPurchaseService $purchases): Response
+    public function requestDetail(Request $http, int $requestId, SourcingRequestService $requests, RequestOfferService $offers, RequestPurchaseService $purchases): Response|RedirectResponse
     {
+        $workspace = Workspace::of($http);
+
+        // A customer who is also a trader reads their own request as a customer.
+        if ($workspace !== Workspace::CUSTOMER && SourcingRequest::query()->whereKey($requestId)->where('buyer_id', $http->user()?->id)->exists()) {
+            return to_route('requests.show', $requestId);
+        }
+
         $request = SourcingRequest::query()->findOrFail($requestId);
         // A choice that ran out of time lets go as soon as anyone looks, whether or not the scheduler has run.
         $purchases->refresh($request);
@@ -237,6 +246,7 @@ class MarketplacePagesController extends Controller
 
         return Inertia::render('marketplace/request-detail', [
             'requestId' => $requestId,
+            'workspace' => $workspace,
             'limits' => RequestRules::forForm(),
             'dbRequest' => [
                 ...Catalog::request($request),

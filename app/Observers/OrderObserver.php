@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Notifications\AppNotice;
 use App\Services\LedgerService;
 use App\Services\RequestPurchaseService;
+use App\Support\BrokerNotice;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -180,6 +181,9 @@ class OrderObserver
         $buyerId = $order->buyer_id;
         $number = $order->order_number;
         $fulfilment = $order->fulfilmentName();
+
+        // The broker whose listing or offer the order came from follows it too: dispatch, delivery and cancellation.
+        BrokerNotice::ofOrder($order, 'orders', "Order {$number} {$words[$status->value]}", "Delivery is fulfilled by {$fulfilment}. Open your orders to see the details.");
 
         DB::afterCommit(function () use ($buyerId, $number, $words, $status, $fulfilment): void {
             User::query()->find($buyerId)?->notify(new AppNotice(

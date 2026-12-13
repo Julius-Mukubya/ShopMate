@@ -311,7 +311,7 @@ class CartCheckoutService
                 ));
 
                 if ($order->broker_id !== null) {
-                    User::query()->find($order->broker_id)?->notify(new AppNotice('orders', "New order {$number}", 'A customer ordered through your listing. The supplier will deliver it.', '/broker/dashboard'));
+                    User::query()->find($order->broker_id)?->notify(new AppNotice('orders', "New order {$number}", 'A customer ordered through your listing. The supplier will deliver it.', '/broker/dashboard?section=orders'));
                 }
 
                 User::query()->find($order->buyer_id)?->notify(new AppNotice(

@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import OfferForm from '@/components/marketplace/offer-form';
 import type { OfferOptions } from '@/components/marketplace/offer-form';
@@ -9,6 +10,8 @@ import type { Offer } from '@/components/marketplace/offer-card';
 import ReportButton from '@/components/report-button';
 import SupplierConfirmation from '@/components/marketplace/supplier-confirmation';
 import type { RequestLimits } from '@/components/marketplace/request-form';
+import BrokerCentreLayout from '@/components/broker/centre-layout';
+import SellerShell from '@/components/seller/seller-shell';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import { buttonClass, label, money, secondaryButtonClass } from '@/lib/shop';
 import type { RequestData } from '@/lib/shop';
@@ -35,10 +38,12 @@ type Detail = RequestData & {
 };
 
 export default function RequestDetailPage({
+    workspace = 'customer',
     dbRequest,
     limits,
 }: {
     requestId: number;
+    workspace?: 'customer' | 'seller' | 'broker';
     dbRequest: Detail;
     limits: RequestLimits;
 }) {
@@ -56,10 +61,28 @@ export default function RequestDetailPage({
 
     const main = dbRequest.images[shown] ?? dbRequest.images[0];
 
-    return (
-        <StorefrontPageLayout>
-            <Head title={`${dbRequest.title} — Aire`} />
-            <div className="mx-auto max-w-3xl space-y-4 px-4 py-5">
+    const business = workspace !== 'customer';
+    const body = (
+        <>
+            <div
+                className={
+                    business
+                        ? 'space-y-4'
+                        : 'mx-auto max-w-3xl space-y-4 px-4 py-5'
+                }
+            >
+                {business && (
+                    <Link
+                        href={
+                            workspace === 'seller'
+                                ? '/seller/dashboard?view=requests'
+                                : '/broker/dashboard?section=requests'
+                        }
+                        className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-gray-700"
+                    >
+                        <ArrowLeft className="size-4" /> Buyer requests
+                    </Link>
+                )}
                 <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
                     {main?.url && (
                         <img
@@ -107,10 +130,12 @@ export default function RequestDetailPage({
                                 {dbRequest.description}
                             </p>
                         )}
-                        <p className="mt-3 font-semibold text-primary">
-                            Budget per item: {money(dbRequest.budgetMin)} –{' '}
-                            {money(dbRequest.budgetMax)}
-                        </p>
+                        {dbRequest.budgetMax > 0 && (
+                            <p className="mt-3 font-semibold text-primary">
+                                Budget per item: {money(dbRequest.budgetMin)} –{' '}
+                                {money(dbRequest.budgetMax)}
+                            </p>
+                        )}
                         {dbRequest.expiresAt && dbRequest.acceptsOffers && (
                             <p className="mt-1 text-xs text-gray-600">
                                 Open until {dbRequest.expiresAt}
@@ -229,6 +254,7 @@ export default function RequestDetailPage({
                             isOwner={dbRequest.isOwner}
                             canChoose={dbRequest.status === 'offers_received'}
                             onAct={act}
+                            inWorkspace={business}
                         />
                     ))}
                     {dbRequest.isOwner && dbRequest.offers.length > 0 && (
@@ -247,6 +273,31 @@ export default function RequestDetailPage({
                     )}
                 </section>
             </div>
+        </>
+    );
+
+    // Where the page sits depends on the route it was opened from, not on who is signed in.
+    if (workspace === 'seller') {
+        return (
+            <SellerShell title="Product request" active="requests">
+                {body}
+            </SellerShell>
+        );
+    }
+
+    if (workspace === 'broker') {
+        return (
+            <BrokerCentreLayout section="requests" title="Buyer Requests">
+                <Head title={`${dbRequest.title} — Aire`} />
+                {body}
+            </BrokerCentreLayout>
+        );
+    }
+
+    return (
+        <StorefrontPageLayout>
+            <Head title={`${dbRequest.title} — Aire`} />
+            {body}
         </StorefrontPageLayout>
     );
 }

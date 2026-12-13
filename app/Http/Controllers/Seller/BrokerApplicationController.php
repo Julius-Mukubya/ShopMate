@@ -149,7 +149,7 @@ class BrokerApplicationController extends Controller
             'applications',
             "Your partnership with {$shop} was {$decision}",
             mb_substr($message, 0, 300),
-            '/broker/dashboard',
+            '/broker/dashboard?section=suppliers',
         ));
     }
 }

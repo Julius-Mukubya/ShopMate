@@ -1,3 +1,4 @@
+import NotificationsView from '@/components/supplier/notifications/notifications-view';
 import { Head, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -26,7 +27,6 @@ import type { SharedLink } from '@/components/broker/shop-promotion';
 import {
     BrokerHelp,
     BuyerRequests,
-    Notifications,
     SettingsOverview,
 } from '@/components/broker/support-views';
 import { useAccount } from '@/components/navigation/account-links';
@@ -185,13 +185,9 @@ export default function BrokerDashboard({
             />
         ),
         earnings: <EarningsView orders={orders} onOpen={showOrder} />,
+        messages: null,
         notifications: (
-            <Notifications
-                orders={orders}
-                applications={catalogue.applications}
-                onOrder={showOrder}
-                onSuppliers={() => go('suppliers')}
-            />
+            <NotificationsView emptyText="You are told here about orders from your shop, buyer requests, partnership and listing decisions, and messages." />
         ),
         settings: <SettingsOverview />,
         help: <BrokerHelp />,

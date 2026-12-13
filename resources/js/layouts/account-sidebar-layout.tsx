@@ -16,6 +16,7 @@ import {
     Store,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import BrokerCentreLayout from '@/components/broker/centre-layout';
 import SellerShell from '@/components/seller/seller-shell';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import SettingsTabs from '@/components/supplier/settings/settings-tabs';
@@ -41,6 +42,7 @@ export default function AccountSidebarLayout({
 }: Props) {
     const page = usePage<{
         auth?: { user?: { role?: string } | null };
+        workspace?: 'customer' | 'seller' | 'broker';
         cartCount?: number;
         wishlistCount?: number;
     }>();
@@ -187,7 +189,10 @@ export default function AccountSidebarLayout({
     const allNavItems = [...myAccountItems, ...tradingItems];
 
     // Sellers keep their own sidebar and top bar while they change settings.
-    if (role === 'seller' && currentPath.startsWith('/settings/')) {
+    if (
+        page.props.workspace === 'seller' &&
+        currentPath.startsWith('/settings/')
+    ) {
         const active: SettingsTab = currentPath.startsWith('/settings/security')
             ? 'security'
             : currentPath.startsWith('/settings/appearance')
@@ -203,6 +208,44 @@ export default function AccountSidebarLayout({
                 <SettingsTabs active={active} />
                 <div className="mx-auto max-w-3xl space-y-6">{children}</div>
             </SellerShell>
+        );
+    }
+
+    if (
+        page.props.workspace === 'broker' &&
+        currentPath.startsWith('/settings/')
+    ) {
+        const tabs = [
+            ['Personal profile', '/settings/profile'],
+            ['Addresses', '/settings/addresses'],
+            ['Notifications', '/settings/notifications'],
+            ['Security and password', '/settings/security'],
+            ['Appearance', '/settings/appearance'],
+        ] as const;
+
+        return (
+            <BrokerCentreLayout section="settings" title="Settings">
+                <nav
+                    aria-label="Settings"
+                    className="-mx-3 mb-5 flex gap-1 overflow-x-auto border-b border-line px-3 sm:mx-0 sm:px-0"
+                >
+                    {tabs.map(([label, href]) => (
+                        <Link
+                            key={href}
+                            href={href}
+                            aria-current={
+                                currentPath.startsWith(href)
+                                    ? 'page'
+                                    : undefined
+                            }
+                            className={`-mb-px flex min-h-11 shrink-0 items-center border-b-2 px-3.5 text-sm font-semibold whitespace-nowrap ${currentPath.startsWith(href) ? 'border-brand text-brand' : 'border-transparent text-slate-600 hover:text-ink'}`}
+                        >
+                            {label}
+                        </Link>
+                    ))}
+                </nav>
+                <div className="mx-auto max-w-3xl space-y-6">{children}</div>
+            </BrokerCentreLayout>
         );
     }
 

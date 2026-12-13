@@ -69,6 +69,6 @@ class BrokerListingController extends Controller
         $name = $listing->product->name;
 
         AdminAction::record($seller, 'broker_listing_decided', $listing->broker, ['decision' => $title, 'product' => $name], $listing);
-        $listing->broker->notify(new AppNotice('applications', "{$title}: {$name}", $message, '/broker/dashboard'));
+        $listing->broker->notify(new AppNotice('applications', "{$title}: {$name}", $message, '/broker/dashboard?section=products'));
     }
 }

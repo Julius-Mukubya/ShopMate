@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import { ArrowLeft } from 'lucide-react';
 import RequestForm from '@/components/marketplace/request-form';
 import type { RequestLimits } from '@/components/marketplace/request-form';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
@@ -28,21 +29,19 @@ export default function RequestEditPage({
     return (
         <StorefrontPageLayout>
             <Head title="Edit request — Aire" />
-            <div className="mx-auto max-w-2xl space-y-3 px-4 py-5">
-                <Link
-                    href={`/requests/${dbRequest.id}`}
-                    className="text-sm text-gray-600"
-                >
-                    ← Back to request
-                </Link>
-                <h1 className="text-xl font-bold text-gray-900">
-                    Edit request
-                </h1>
-                <p className="text-sm text-gray-600">
-                    If you change the title, photos, category, quantity or the
-                    meaning of the description, traders who already answered are
-                    asked to confirm their offers again.
-                </p>
+            <div className="mx-auto max-w-xl px-4 pt-3 pb-8">
+                <div className="mb-4 flex items-center gap-2">
+                    <Link
+                        href={`/requests/${dbRequest.id}`}
+                        aria-label="Back to request"
+                        className="-ml-2 flex size-10 items-center justify-center rounded-full text-gray-800"
+                    >
+                        <ArrowLeft className="size-5" />
+                    </Link>
+                    <h1 className="text-lg font-semibold text-gray-900">
+                        Edit request
+                    </h1>
+                </div>
                 <RequestForm
                     categories={categories}
                     limits={limits}

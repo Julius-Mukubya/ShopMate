@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Refund;
 use App\Models\User;
 use App\Notifications\AppNotice;
+use App\Support\BrokerNotice;
 use App\Support\MoneyPolicy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -88,6 +89,10 @@ class RefundService
             $settlement?->update(['refunded_amount' => number_format((float) $settlement->refunded_amount + (float) $locked->amount, 2, '.', '')]);
 
             AdminAction::record($actor, 'refund_completed', $locked->order->buyer, ['order' => $locked->order->order_number, 'amount' => $locked->amount], $locked, $note);
+
+            if ($locked->cost_bearer === 'broker') {
+                BrokerNotice::ofOrder($locked->order, 'payments', "Refund recorded on order {$locked->order->order_number}", "A refund of {$locked->currency} {$locked->amount} was charged to your earnings.", 'earnings');
+            }
         });
 
         $this->notify($refund->refresh(), 'Your refund was sent', "We returned {$refund->currency} {$refund->amount} for order {$refund->order->order_number}.");

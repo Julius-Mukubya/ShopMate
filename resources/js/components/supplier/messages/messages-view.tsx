@@ -41,7 +41,7 @@ export default function MessagesView() {
     return (
         <div className="space-y-4">
             <div className="flex justify-end">
-                <Link href="/messages" className={primaryButton}>
+                <Link href="/seller/messages" className={primaryButton}>
                     Open all messages
                 </Link>
             </div>
@@ -56,7 +56,7 @@ export default function MessagesView() {
                         {data.items.map((item) => (
                             <li key={item.id}>
                                 <Link
-                                    href={`/messages/${item.id}`}
+                                    href={`/seller/messages/${item.id}`}
                                     className="block px-3 py-3 hover:bg-page sm:px-5"
                                 >
                                     <div className="flex items-baseline justify-between gap-3">
