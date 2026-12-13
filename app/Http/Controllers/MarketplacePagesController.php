@@ -13,6 +13,7 @@ use App\Models\SourcingRequest;
 use App\Models\WishlistItem;
 use App\Services\BrokerPricingService;
 use App\Services\ProductViewService;
+use App\Services\RequestOfferService;
 use App\Services\SourcingRequestService;
 use App\Support\BrokerOffers;
 use App\Support\BusinessAccess;
@@ -215,7 +216,7 @@ class MarketplacePagesController extends Controller
         ]);
     }
 
-    public function requestDetail(Request $http, int $requestId, SourcingRequestService $requests): Response
+    public function requestDetail(Request $http, int $requestId, SourcingRequestService $requests, RequestOfferService $offers): Response
     {
         $request = SourcingRequest::query()
             ->with(['buyer:id,name', 'images'])
@@ -232,13 +233,17 @@ class MarketplacePagesController extends Controller
 
         return Inertia::render('marketplace/request-detail', [
             'requestId' => $requestId,
+            'limits' => RequestRules::forForm(),
             'dbRequest' => [
                 ...Catalog::request($request),
                 'images' => $request->images->map(fn ($image): array => ['id' => $image->id, 'url' => $image->url(), 'thumb' => $image->thumbnailUrl()])->values()->all(),
                 'viewer' => $view['viewer'],
                 'isOwner' => $owner,
+                'isBroker' => $viewer !== null && $viewer->canBroker(),
                 'offersCount' => $view['count'],
                 'offers' => $view['offers'],
+                'confirmations' => $view['confirmations'],
+                'offerOptions' => $viewer !== null && ! $owner && $request->acceptsOffers() && $requests->mayOffer($viewer) ? $offers->optionsFor($viewer, $request) : null,
                 'acceptsOffers' => $request->acceptsOffers(),
                 'canOffer' => $viewer !== null && ! $owner && $request->acceptsOffers() && $requests->mayOffer($viewer),
                 'canEdit' => $owner && $request->acceptsOffers(),

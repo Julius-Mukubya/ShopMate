@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\OfferKind;
 use App\Enums\OfferStatus;
 use App\Enums\RequestStatus;
 use App\Jobs\NotifyMatchingTraders;
@@ -31,7 +32,7 @@ use Throwable;
  */
 class SourcingRequestService
 {
-    public function __construct(private readonly ProductImageService $images) {}
+    public function __construct(private readonly ProductImageService $images, private readonly RequestOfferService $offers) {}
 
     // ---- Requests --------------------------------------------------------------------------------------------------
 
@@ -156,7 +157,7 @@ class SourcingRequestService
                     $locked->material_edited_at = now();
                     $holders = $this->holdersOfLiveOffers($locked);
 
-                    RequestOffer::query()->where('sourcing_request_id', $locked->id)->where('status', OfferStatus::Pending->value)
+                    RequestOffer::query()->where('sourcing_request_id', $locked->id)->whereIn('status', OfferStatus::live())
                         ->update(['reconfirm_required_at' => now()]);
 
                     $this->notify($holders, $locked, 'Please confirm your offer again', "The customer changed what they are asking for in “{$locked->title}”. Check your offer and confirm it again so they can choose it.");
@@ -281,40 +282,53 @@ class SourcingRequestService
         return ($user->canSell() || $user->canBroker()) && ! $user->isSuspended();
     }
 
-    /** @param  array{unit_price: int|float|string, delivery_estimate: string, notes?: string|null}  $data */
-    public function submitOffer(SourcingRequest $request, User $trader, array $data): RequestOffer
+    /**
+     * A trader sends an offer: an existing product they may sell, or a product they will source. The whole check
+     * runs under the request's lock, so stock, the request's state and the one-offer rule agree at one moment.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<UploadedFile>  $photos
+     */
+    public function submitOffer(SourcingRequest $request, User $trader, array $data, array $photos = []): RequestOffer
     {
         abort_unless($this->mayOffer($trader), 403);
 
+        $stored = [];
+
         try {
-            return DB::transaction(function () use ($request, $trader, $data): RequestOffer {
+            return DB::transaction(function () use ($request, $trader, $data, $photos, &$stored): RequestOffer {
                 $locked = SourcingRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
                 $this->expireIfDue($locked);
 
                 if (! $locked->acceptsOffers()) {
-                    throw ValidationException::withMessages(['unit_price' => $this->closedMessage($locked, 'offers')]);
+                    throw ValidationException::withMessages(['kind' => $this->closedMessage($locked, 'offers')]);
                 }
 
                 if ($locked->buyer_id === $trader->id) {
-                    throw ValidationException::withMessages(['unit_price' => 'You cannot send an offer on your own request.']);
+                    throw ValidationException::withMessages(['kind' => 'You cannot send an offer on your own request.']);
                 }
 
-                if (RequestOffer::query()->where('sourcing_request_id', $locked->id)->where('user_id', $trader->id)->where('status', OfferStatus::Pending->value)->exists()) {
-                    throw ValidationException::withMessages(['unit_price' => 'You already have an offer on this request. Change or withdraw it instead.']);
+                if (RequestOffer::query()->where('sourcing_request_id', $locked->id)->where('user_id', $trader->id)->whereIn('status', OfferStatus::live())->exists()) {
+                    throw ValidationException::withMessages(['kind' => 'You already have an offer on this request. Change or withdraw it instead.']);
                 }
+
+                $attributes = $this->offers->prepare($locked, $trader, $data, $photos);
 
                 $offer = RequestOffer::query()->create([
+                    ...$attributes,
                     'sourcing_request_id' => $locked->id,
                     'user_id' => $trader->id,
                     'offerer_type' => $trader->canSell() ? 'seller' : 'broker',
-                    'unit_price' => $data['unit_price'],
                     'delivery_estimate' => $data['delivery_estimate'],
                     'notes' => $data['notes'] ?? null,
-                    'status' => OfferStatus::Pending->value,
                     'active_slot' => 1,
                 ]);
 
-                if ($locked->status === RequestStatus::Open->value) {
+                $this->attachPhotos($offer, $locked, $photos, $stored);
+
+                if ($offer->status === OfferStatus::AwaitingSupplier->value) {
+                    $this->notify([(int) $offer->supplier_id], $locked, 'Please confirm a broker’s offer', "A broker you work with wants to offer a product for “{$locked->title}” that you would supply. Confirm availability, price and terms so the customer can see it.");
+                } elseif ($locked->status === RequestStatus::Open->value) {
                     $locked->status = RequestStatus::OffersReceived->value;
                     $locked->save();
                 }
@@ -322,43 +336,141 @@ class SourcingRequestService
                 return $offer;
             });
         } catch (UniqueConstraintViolationException) {
+            $this->discard($stored);
+
             // A second tap at the same moment: the database allows one live offer per trader and request.
-            throw ValidationException::withMessages(['unit_price' => 'You already have an offer on this request. Change or withdraw it instead.']);
+            throw ValidationException::withMessages(['kind' => 'You already have an offer on this request. Change or withdraw it instead.']);
+        } catch (Throwable $exception) {
+            $this->discard($stored);
+
+            throw $exception;
         }
     }
 
     /**
-     * The trader changes a waiting offer. Changing it also confirms it again after the request was changed.
+     * The trader changes a waiting offer. A broker's sourced offer goes back to its supplier for confirmation, because
+     * the terms the supplier agreed to are no longer the terms on the offer.
      *
-     * @param  array{unit_price: int|float|string, delivery_estimate: string, notes?: string|null}  $data
+     * @param  array<string, mixed>  $data
+     * @param  list<UploadedFile>  $photos
+     * @param  list<int>  $removeImageIds
      */
-    public function updateOffer(RequestOffer $offer, User $trader, array $data): RequestOffer
+    public function updateOffer(RequestOffer $offer, User $trader, array $data, array $photos = [], array $removeImageIds = []): RequestOffer
     {
         abort_unless($offer->user_id === $trader->id && $this->mayOffer($trader), 403);
 
-        return DB::transaction(function () use ($offer, $data): RequestOffer {
+        $stored = [];
+        $removed = [];
+
+        try {
+            $result = DB::transaction(function () use ($offer, $trader, $data, $photos, $removeImageIds, &$stored, &$removed): RequestOffer {
+                [$request, $locked] = $this->lockOffer($offer);
+
+                $kept = $locked->images()->whereNotIn('id', $removeImageIds)->count();
+                $attributes = $this->offers->prepare($request, $trader, [...$data, 'kind' => $locked->kind, ...($locked->kind === 'existing' ? ['product_id' => $locked->product_id, 'product_variant_id' => $locked->product_variant_id] : [])], $photos, $kept);
+
+                // Where the offer is in its confirmation stays as it was, unless a broker's terms changed.
+                $resend = $locked->kind === 'sourced' && $locked->supplier_id !== null && $attributes['supplier_status'] === 'pending';
+                unset($attributes['kind']);
+
+                if (! $resend) {
+                    unset($attributes['status'], $attributes['supplier_status'], $attributes['supplier_terms']);
+                }
+
+                $locked->fill([
+                    ...$attributes,
+                    'delivery_estimate' => $data['delivery_estimate'],
+                    'notes' => $data['notes'] ?? null,
+                    'reconfirm_required_at' => null,
+                    'supplier_confirmed_at' => $resend ? null : $locked->supplier_confirmed_at,
+                ])->save();
+
+                foreach ($locked->images()->whereIn('id', $removeImageIds)->get() as $image) {
+                    $removed[] = ['disk' => $image->disk, 'path' => $image->path, 'thumbnail_path' => $image->thumbnail_path];
+                    $image->delete();
+                }
+
+                $this->attachPhotos($locked, $request, $photos, $stored, $kept);
+
+                if ($resend) {
+                    $this->notify([(int) $locked->supplier_id], $request, 'Please confirm a broker’s offer again', "A broker changed their offer for “{$request->title}”. Check it and confirm it again.");
+                }
+
+                return $locked;
+            });
+        } catch (Throwable $exception) {
+            $this->discard($stored);
+
+            throw $exception;
+        }
+
+        $this->discard($removed);
+
+        return $result;
+    }
+
+    /**
+     * The trader confirms an offer as it is, after the request was changed. An existing product is checked against
+     * the new quantity and today's stock; a sourced one against what its supplier confirmed.
+     */
+    public function reconfirmOffer(RequestOffer $offer, User $trader): RequestOffer
+    {
+        abort_unless($offer->user_id === $trader->id && $this->mayOffer($trader), 403);
+
+        return DB::transaction(function () use ($offer, $trader): RequestOffer {
             [$request, $locked] = $this->lockOffer($offer);
 
-            $locked->fill([
-                'unit_price' => $data['unit_price'],
-                'delivery_estimate' => $data['delivery_estimate'],
-                'notes' => $data['notes'] ?? null,
-                'reconfirm_required_at' => null,
-            ])->save();
+            $locked->fill([...$this->offers->revalidate($request, $locked, $trader), 'reconfirm_required_at' => null])->save();
+
+            if ($locked->status === OfferStatus::AwaitingSupplier->value) {
+                $this->notify([(int) $locked->supplier_id], $request, 'Please confirm a broker’s offer again', "The customer changed “{$request->title}”. Check the quantity and confirm the offer again.");
+            }
 
             return $locked;
         });
     }
 
-    /** The trader confirms an offer as it is, after the request was changed. */
-    public function reconfirmOffer(RequestOffer $offer, User $trader): RequestOffer
+    /**
+     * The supplier named on a broker's sourced offer confirms it. Until they do, the customer cannot see it.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public function confirmBySupplier(RequestOffer $offer, User $supplier, array $input): RequestOffer
     {
-        abort_unless($offer->user_id === $trader->id && $this->mayOffer($trader), 403);
+        return $this->answerAsSupplier($offer, $supplier, function (SourcingRequest $request, RequestOffer $locked) use ($supplier, $input): void {
+            $locked->fill($this->offers->confirmation($request, $locked, $supplier, $input))->save();
 
-        return DB::transaction(function () use ($offer): RequestOffer {
-            [, $locked] = $this->lockOffer($offer);
-            $locked->reconfirm_required_at = null;
-            $locked->save();
+            if ($request->status === RequestStatus::Open->value) {
+                $request->status = RequestStatus::OffersReceived->value;
+                $request->save();
+            }
+
+            $this->notify([$locked->user_id], $request, 'Your offer was confirmed', "The supplier confirmed your offer for “{$request->title}”. The customer can now see it.");
+        });
+    }
+
+    /** The supplier declines; the broker is told and the offer ends. */
+    public function declineBySupplier(RequestOffer $offer, User $supplier): RequestOffer
+    {
+        return $this->answerAsSupplier($offer, $supplier, function (SourcingRequest $request, RequestOffer $locked): void {
+            $locked->fill(['status' => OfferStatus::SupplierDeclined->value, 'supplier_status' => 'declined', 'active_slot' => null])->save();
+
+            $this->notify([$locked->user_id], $request, 'A supplier declined your offer', "The supplier did not confirm your offer for “{$request->title}”. You can send another offer.");
+        });
+    }
+
+    private function answerAsSupplier(RequestOffer $offer, User $supplier, callable $apply): RequestOffer
+    {
+        abort_unless($offer->supplier_id === $supplier->id && $supplier->canSell() && ! $supplier->isSuspended(), 403);
+
+        return DB::transaction(function () use ($offer, $apply): RequestOffer {
+            [$request, $locked] = $this->lockOffer($offer);
+
+            if ($locked->status !== OfferStatus::AwaitingSupplier->value || $locked->supplier_status !== 'pending') {
+                throw ValidationException::withMessages(['offer' => 'This offer is not waiting for you.']);
+            }
+
+            $apply($request, $locked);
 
             return $locked;
         });
@@ -398,7 +510,7 @@ class SourcingRequestService
         $locked = RequestOffer::query()->whereKey($offer->id)->lockForUpdate()->firstOrFail();
         $this->expireIfDue($request);
 
-        if ($locked->status !== OfferStatus::Pending->value) {
+        if (! in_array($locked->status, OfferStatus::live(), true)) {
             throw ValidationException::withMessages(['offer' => 'This offer can no longer be changed.']);
         }
 
@@ -412,41 +524,86 @@ class SourcingRequestService
     // ---- What each person may see ----------------------------------------------------------------------------------
 
     /**
-     * Sealed bidding. The customer sees every offer on their own request. A trader sees only their own offer and
-     * how many offers there are. Anyone else, signed in or not, sees only how many. This is decided here, on the
-     * server; nothing else is sent to the page. Staff read offers in the admin centre, where it is logged.
+     * Sealed bidding. The customer sees every offer on their own request that is ready to be seen (a broker's sourced
+     * offer is held back until its supplier confirms it). A trader sees only their own offer and how many offers there
+     * are. Anyone else, signed in or not, sees only how many. This is decided here, on the server; nothing else is sent
+     * to the page. Staff read offers in the admin centre, where it is logged.
      *
-     * @return array{viewer: 'owner'|'trader'|'public', count: int, offers: array<int, array<string, mixed>>}
+     * A supplier named on a broker's offer also receives it, as something to confirm; that is not a competing offer.
+     *
+     * @return array{viewer: 'owner'|'trader'|'public', count: int, offers: array<int, array<string, mixed>>, confirmations: array<int, array<string, mixed>>}
      */
     public function offersFor(SourcingRequest $request, ?User $viewer): array
     {
         $count = RequestOffer::query()->where('sourcing_request_id', $request->id)->whereIn('status', OfferStatus::counted())->count();
         $owner = $viewer !== null && $viewer->id === $request->buyer_id;
+        $base = RequestOffer::query()->where('sourcing_request_id', $request->id)->with(['user:id,name', 'images', 'supplier:id,name', 'product:id,slug']);
 
         if ($owner) {
-            $offers = RequestOffer::query()->where('sourcing_request_id', $request->id)->with('user:id,name')->orderBy('id')->get();
+            $offers = $base->whereNotIn('status', [OfferStatus::AwaitingSupplier->value, OfferStatus::SupplierDeclined->value])->orderBy('id')->get();
         } elseif ($viewer !== null) {
-            $offers = RequestOffer::query()->where('sourcing_request_id', $request->id)->where('user_id', $viewer->id)->orderBy('id')->get();
+            $offers = $base->where('user_id', $viewer->id)->orderBy('id')->get();
         } else {
             $offers = collect();
         }
 
+        $confirmations = $viewer === null || $owner ? collect() : RequestOffer::query()->where('sourcing_request_id', $request->id)
+            ->where('supplier_id', $viewer->id)->where('user_id', '!=', $viewer->id)->where('status', OfferStatus::AwaitingSupplier->value)
+            ->with(['user:id,name', 'images'])->orderBy('id')->get();
+
         return [
             'viewer' => $owner ? 'owner' : ($offers->isNotEmpty() ? 'trader' : 'public'),
             'count' => $count,
-            'offers' => $offers->map(fn (RequestOffer $offer): array => [
-                'id' => $offer->id,
-                // Who sent it is shown to the customer only; a trader sees their own offer.
-                'sellerName' => $owner ? $offer->user->name : null,
-                'offererType' => $offer->offerer_type,
-                'unitPrice' => (float) $offer->unit_price,
-                'deliveryEstimate' => $offer->delivery_estimate,
-                'notes' => $offer->notes,
-                'status' => $offer->status,
-                'statusLabel' => OfferStatus::tryFrom($offer->status)?->label() ?? Str::headline($offer->status),
-                'needsReconfirmation' => $offer->reconfirm_required_at !== null && $offer->status === OfferStatus::Pending->value,
-                'mine' => $viewer !== null && $offer->user_id === $viewer->id,
-            ])->values()->all(),
+            'offers' => $offers->map(fn (RequestOffer $offer): array => $this->offerView($offer, $viewer, $owner))->values()->all(),
+            'confirmations' => $confirmations->map(fn (RequestOffer $offer): array => [...$this->offerView($offer, $viewer, false), 'brokerName' => $offer->user->name])->values()->all(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function offerView(RequestOffer $offer, ?User $viewer, bool $owner): array
+    {
+        $mine = $viewer !== null && $offer->user_id === $viewer->id;
+        $kind = OfferKind::tryFrom($offer->kind) ?? OfferKind::Legacy;
+        $images = [];
+
+        if ($offer->kind === OfferKind::Sourced->value) {
+            foreach ($offer->images as $image) {
+                $images[] = ['url' => $image->url(), 'thumb' => $image->thumbnailUrl()];
+            }
+        } else {
+            foreach ((array) ($offer->snapshot['images'] ?? []) as $url) {
+                $images[] = ['url' => (string) $url, 'thumb' => (string) $url];
+            }
+        }
+
+        return [
+            'id' => $offer->id,
+            // Who sent it is shown to the customer only; a trader sees their own offer.
+            'sellerName' => $owner ? $offer->user->name : null,
+            'offererType' => $offer->offerer_type,
+            'kind' => $kind->value,
+            'kindLabel' => $kind->label(),
+            'name' => $offer->name,
+            'description' => $offer->description,
+            'specifications' => $offer->specifications ?? [],
+            'quantity' => $offer->quantity,
+            'unitPrice' => (float) $offer->unit_price,
+            'deliveryEstimate' => $offer->delivery_estimate,
+            'sourcingDays' => $offer->sourcing_days,
+            'notes' => $offer->notes,
+            'images' => $images,
+            'productId' => $offer->product_id,
+            'variant' => $offer->snapshot['variant'] ?? null,
+            'status' => $offer->status,
+            'statusLabel' => OfferStatus::tryFrom($offer->status)?->label() ?? Str::headline($offer->status),
+            'needsReconfirmation' => $offer->reconfirm_required_at !== null && in_array($offer->status, OfferStatus::live(), true),
+            'mine' => $mine,
+            // Only the trader (and the supplier named on it) learn about the publication choice and supplier terms.
+            'publication' => $mine ? $offer->publication : null,
+            'supplierId' => $mine ? $offer->supplier_id : null,
+            'supplierName' => $mine ? $offer->supplier?->name : null,
+            'supplierStatus' => $mine ? $offer->supplier_status : null,
+            'supplierTerms' => $mine ? $offer->supplier_terms : null,
         ];
     }
 
@@ -490,6 +647,26 @@ class SourcingRequestService
         }
     }
 
+    /**
+     * Stores a sourced offer's new photos and records them. Files already stored are collected so a failure can remove them.
+     *
+     * @param  list<UploadedFile>  $photos
+     * @param  list<array{disk: string, path: string, thumbnail_path: string}>  $stored
+     */
+    private function attachPhotos(RequestOffer $offer, SourcingRequest $request, array $photos, array &$stored, int $from = 0): void
+    {
+        foreach ($photos as $index => $file) {
+            try {
+                $info = $this->images->storeOfferPhoto($file, $request->id);
+            } catch (ValidationException $exception) {
+                throw ValidationException::withMessages(['photos' => (string) collect($exception->errors())->flatten()->first()]);
+            }
+
+            $stored[] = $info;
+            $offer->images()->create([...$info, 'position' => $from + $index]);
+        }
+    }
+
     /** @param  list<array{disk: string, path: string, thumbnail_path: string}>  $files */
     private function discard(array $files): void
     {
@@ -519,7 +696,7 @@ class SourcingRequestService
     {
         $ids = [];
 
-        foreach (RequestOffer::query()->where('sourcing_request_id', $request->id)->whereIn('status', [OfferStatus::Pending->value, OfferStatus::Selected->value])->pluck('user_id') as $id) {
+        foreach (RequestOffer::query()->where('sourcing_request_id', $request->id)->whereIn('status', [...OfferStatus::live(), OfferStatus::Selected->value])->pluck('user_id') as $id) {
             $ids[(int) $id] = (int) $id;
         }
 
@@ -528,7 +705,7 @@ class SourcingRequestService
 
     private function endLiveOffers(SourcingRequest $request, OfferStatus $to): void
     {
-        RequestOffer::query()->where('sourcing_request_id', $request->id)->whereIn('status', [OfferStatus::Pending->value, OfferStatus::Selected->value])
+        RequestOffer::query()->where('sourcing_request_id', $request->id)->whereIn('status', [...OfferStatus::live(), OfferStatus::Selected->value])
             ->update(['status' => $to->value, 'active_slot' => null]);
     }
 

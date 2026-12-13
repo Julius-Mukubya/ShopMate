@@ -189,6 +189,8 @@ Route::middleware(['auth'])->group(function () {
     Route::put('requests/{sourcingRequest}/offers/{offer}', [SourcingRequestController::class, 'updateOffer'])->name('requests.offers.update');
     Route::post('requests/{sourcingRequest}/offers/{offer}/reconfirm', [SourcingRequestController::class, 'reconfirmOffer'])->name('requests.offers.reconfirm');
     Route::post('requests/{sourcingRequest}/offers/{offer}/withdraw', [SourcingRequestController::class, 'withdrawOffer'])->name('requests.offers.withdraw');
+    Route::post('requests/{sourcingRequest}/offers/{offer}/supplier-confirm', [SourcingRequestController::class, 'confirmOffer'])->middleware('throttle:30,1')->name('requests.offers.confirm');
+    Route::post('requests/{sourcingRequest}/offers/{offer}/supplier-decline', [SourcingRequestController::class, 'declineOffer'])->middleware('throttle:30,1')->name('requests.offers.decline');
     Route::post('requests/{sourcingRequest}/offers/{offer}/accept', [SourcingRequestController::class, 'acceptOffer'])->name('requests.offers.accept');
     Route::post('products/{product}/reviews', [ProductReviewController::class, 'store'])->name('products.reviews.store');
     Route::post('messages', [StoreMessageController::class, 'store'])->name('messages.store');

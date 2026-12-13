@@ -7,8 +7,10 @@ use App\Enums\BrokerListingStatus;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
 use App\Models\Product;
+use App\Models\SellerProfile;
 use App\Models\SourcingRequest;
 use App\Models\User;
+use App\Support\Catalog;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -28,8 +30,10 @@ class RequestMatchingService
      */
     public function eligibleTraderIds(SourcingRequest $request): array
     {
+        // A request without a type (an earlier one) is matched on its category alone, and so is a product without one.
         $products = Product::query()->published()->where('products.category', $request->category)
-            ->where(fn (Builder $type) => $type->whereNull('products.subcategory')->orWhere('products.subcategory', (string) $request->subcategory));
+            ->when(trim((string) $request->subcategory) !== '', fn (Builder $query) => $query
+                ->where(fn (Builder $type) => $type->whereNull('products.subcategory')->orWhere('products.subcategory', (string) $request->subcategory)));
 
         $sellers = (clone $products)->pluck('products.seller_id')->all();
 
@@ -42,9 +46,33 @@ class RequestMatchingService
         $partners = BrokerApplication::query()->where('status', BrokerApplicationStatus::Approved->value)
             ->whereIn('seller_id', $sellers)->pluck('broker_id')->all();
 
-        $ids = array_values(array_unique(array_map('intval', [...$sellers, ...$brokers, ...$partners])));
+        // A supplier's registered business category counts too, so a new supplier hears about relevant requests
+        // before uploading any product. Brokers with no listing and no approved partnership are not notified.
+        $registered = SellerProfile::query()->whereIn('category', $this->categoryNames((string) $request->category))
+            ->where(fn (Builder $profile) => $profile->whereNull('status')->orWhere('status', '!=', 'paused'))->pluck('user_id')->all();
+
+        $ids = array_values(array_unique(array_map('intval', [...$sellers, ...$registered, ...$brokers, ...$partners])));
 
         return array_values(array_filter($ids, fn (int $id): bool => $id !== $request->buyer_id));
+    }
+
+    /**
+     * The ways a category may be written in a supplier's profile: its id or its display name, in any case.
+     *
+     * @return list<string>
+     */
+    private function categoryNames(string $category): array
+    {
+        $names = [$category, mb_strtolower($category)];
+
+        foreach (Catalog::categories() as $item) {
+            if ($item['id'] === $category) {
+                $names[] = $item['name'];
+                $names[] = mb_strtolower($item['name']);
+            }
+        }
+
+        return array_values(array_unique($names));
     }
 
     /**
@@ -65,6 +93,17 @@ class RequestMatchingService
             ->select('products.category', 'products.subcategory')->get();
 
         $interests = [];
+
+        // The business category a supplier registered with, for every type in it.
+        $registered = $trader->sellerProfile?->category;
+
+        if ($trader->canSell() && is_string($registered) && trim($registered) !== '') {
+            foreach (Catalog::categories() as $item) {
+                if (in_array(mb_strtolower(trim($registered)), [mb_strtolower($item['id']), mb_strtolower($item['name'])], true)) {
+                    $interests[$item['id']] = null;
+                }
+            }
+        }
 
         foreach ($own->concat($resold)->concat($partnered) as $product) {
             $category = (string) $product->category;

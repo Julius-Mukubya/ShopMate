@@ -101,7 +101,7 @@ class SourcingRequestController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 403);
 
-        $this->requests->submitOffer($sourcingRequest, $user, $request->offerData());
+        $this->requests->submitOffer($sourcingRequest, $user, $request->offerData(), $request->photoFiles());
 
         return back()->with('success', 'Offer submitted.');
     }
@@ -111,7 +111,7 @@ class SourcingRequestController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User && $offer->sourcing_request_id === $sourcingRequest->id, 403);
 
-        $this->requests->updateOffer($offer, $user, $request->offerData());
+        $this->requests->updateOffer($offer, $user, $request->offerData(), $request->photoFiles(), $request->removedImageIds());
 
         return back()->with('success', 'Offer updated.');
     }
@@ -124,6 +124,36 @@ class SourcingRequestController extends Controller
         $this->requests->reconfirmOffer($offer, $user);
 
         return back()->with('success', 'Offer confirmed.');
+    }
+
+    /** The supplier named on a broker's sourced offer confirms it. */
+    public function confirmOffer(Request $request, SourcingRequest $sourcingRequest, RequestOffer $offer): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User && $offer->sourcing_request_id === $sourcingRequest->id, 403);
+
+        $input = $request->validate([
+            'available_quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'supplier_unit_price' => ['required', 'numeric', 'min:0.01', 'max:999999999'],
+            'fulfilment' => ['required', 'in:supplier,broker'],
+            'earning_model' => ['required', 'in:markup,commission'],
+            'earning_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'confirm_availability' => ['accepted'],
+        ], ['confirm_availability.accepted' => 'Confirm that the product is available before you continue.']);
+
+        $this->requests->confirmBySupplier($offer, $user, $input);
+
+        return back()->with('success', 'Offer confirmed. The customer can now see it.');
+    }
+
+    public function declineOffer(Request $request, SourcingRequest $sourcingRequest, RequestOffer $offer): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User && $offer->sourcing_request_id === $sourcingRequest->id, 403);
+
+        $this->requests->declineBySupplier($offer, $user);
+
+        return back()->with('success', 'Offer declined.');
     }
 
     public function withdrawOffer(Request $request, SourcingRequest $sourcingRequest, RequestOffer $offer): RedirectResponse

@@ -9,6 +9,9 @@ namespace App\Enums;
 enum OfferStatus: string
 {
     case Pending = 'pending';
+    /** A broker's sourced offer, waiting for the supplier to confirm it. The customer does not see it yet. */
+    case AwaitingSupplier = 'awaiting_supplier';
+    case SupplierDeclined = 'supplier_declined';
     case Selected = 'selected';
     case Ordered = 'ordered';
     case Withdrawn = 'withdrawn';
@@ -21,6 +24,8 @@ enum OfferStatus: string
     {
         return match ($this) {
             self::Pending => 'Sent',
+            self::AwaitingSupplier => 'Waiting for the supplier',
+            self::SupplierDeclined => 'Supplier declined',
             self::Selected => 'Selected',
             self::Ordered => 'Ordered',
             self::Withdrawn => 'Withdrawn',
@@ -31,10 +36,24 @@ enum OfferStatus: string
         };
     }
 
-    /** Offers the customer can still weigh up, or that are held by a choice. */
-    /** @return list<string> */
+    /**
+     * Offers the customer can see and weigh up, or that are held by a choice.
+     *
+     * @return list<string>
+     */
     public static function counted(): array
     {
         return [self::Pending->value, self::Selected->value, self::Ordered->value, self::LegacyAccepted->value, self::LegacyRejected->value];
+    }
+
+    /**
+     * Offers a trader still holds: waiting offers, including one waiting for its supplier. They use the trader's
+     * one live place on the request.
+     *
+     * @return list<string>
+     */
+    public static function live(): array
+    {
+        return [self::Pending->value, self::AwaitingSupplier->value];
     }
 }

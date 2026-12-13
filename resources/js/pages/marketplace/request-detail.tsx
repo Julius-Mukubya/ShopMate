@@ -1,37 +1,52 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import OfferForm from '@/components/marketplace/offer-form';
+import type { OfferOptions } from '@/components/marketplace/offer-form';
+import SupplierConfirmation from '@/components/marketplace/supplier-confirmation';
+import type { RequestLimits } from '@/components/marketplace/request-form';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
-import {
-    buttonClass,
-    Errors,
-    inputClass,
-    label,
-    money,
-    secondaryButtonClass,
-} from '@/lib/shop';
+import { buttonClass, label, money, secondaryButtonClass } from '@/lib/shop';
 import type { RequestData } from '@/lib/shop';
 
 type Offer = {
     id: number;
     sellerName: string | null;
     offererType: string;
+    kind: string;
+    kindLabel: string;
+    name: string | null;
+    description: string | null;
+    specifications: { label: string; value: string }[];
+    quantity: number | null;
     unitPrice: number;
     deliveryEstimate: string;
+    sourcingDays: number | null;
     notes: string | null;
+    images: { url: string; thumb: string }[];
+    productId: number | null;
+    variant: string | null;
     status: string;
     statusLabel: string;
     needsReconfirmation: boolean;
     mine: boolean;
+    publication: string | null;
+    supplierId: number | null;
+    supplierName: string | null;
+    supplierStatus: string | null;
+    brokerName?: string;
 };
 
 type Detail = RequestData & {
     images: { id: number; url: string | null; thumb: string | null }[];
     viewer: 'owner' | 'trader' | 'public';
     isOwner: boolean;
+    isBroker: boolean;
     offers: Offer[];
     acceptsOffers: boolean;
     canOffer: boolean;
+    confirmations: Offer[];
+    offerOptions: OfferOptions | null;
+    limits?: RequestLimits;
     canEdit: boolean;
     canCancel: boolean;
     canRenew: boolean;
@@ -39,38 +54,22 @@ type Detail = RequestData & {
 
 export default function RequestDetailPage({
     dbRequest,
+    limits,
 }: {
     requestId: number;
     dbRequest: Detail;
+    limits: RequestLimits;
 }) {
     const [shown, setShown] = useState(0);
     const active = dbRequest.offers.find(
-        (offer) => offer.mine && offer.status === 'pending',
+        (offer) =>
+            offer.mine &&
+            ['pending', 'awaiting_supplier'].includes(offer.status),
     );
-    const form = useForm({
-        unit_price: active ? String(active.unitPrice) : '',
-        delivery_estimate: active?.deliveryEstimate ?? '2-3 days',
-        notes: active?.notes ?? '',
-    });
     const act = (url: string, message?: string) => {
         if (message && !window.confirm(message)) return;
 
         router.post(url, {}, { preserveScroll: true });
-    };
-
-    const submit = (event: FormEvent) => {
-        event.preventDefault();
-
-        if (active) {
-            form.put(`/requests/${dbRequest.id}/offers/${active.id}`, {
-                preserveScroll: true,
-            });
-        } else {
-            form.post(`/requests/${dbRequest.id}/offers`, {
-                preserveScroll: true,
-                onSuccess: () => form.reset(),
-            });
-        }
     };
 
     const main = dbRequest.images[shown] ?? dbRequest.images[0];
@@ -177,66 +176,25 @@ export default function RequestDetailPage({
                     </div>
                 </section>
 
-                {dbRequest.canOffer && (
-                    <form
-                        onSubmit={submit}
-                        className="space-y-3 rounded-xl border border-gray-200 bg-white p-4"
-                    >
-                        <h2 className="font-bold text-gray-900">
-                            {active ? 'Change your offer' : 'Send an offer'}
-                        </h2>
-                        <p className="text-xs text-gray-600">
-                            Your offer must cover the full quantity asked for.
-                            Only the customer can see all offers.
-                        </p>
-                        <label className="block text-sm">
-                            Price per item (UGX)
-                            <input
-                                required
-                                type="number"
-                                min={1}
-                                value={form.data.unit_price}
-                                onChange={(event) =>
-                                    form.setData(
-                                        'unit_price',
-                                        event.target.value,
-                                    )
-                                }
-                                className={inputClass}
-                            />
-                        </label>
-                        <label className="block text-sm">
-                            Delivery time
-                            <input
-                                required
-                                value={form.data.delivery_estimate}
-                                onChange={(event) =>
-                                    form.setData(
-                                        'delivery_estimate',
-                                        event.target.value,
-                                    )
-                                }
-                                className={inputClass}
-                            />
-                        </label>
-                        <label className="block text-sm">
-                            Notes (optional)
-                            <textarea
-                                value={form.data.notes}
-                                onChange={(event) =>
-                                    form.setData('notes', event.target.value)
-                                }
-                                className={inputClass}
-                            />
-                        </label>
-                        <Errors errors={form.errors} />
-                        <button
-                            disabled={form.processing}
-                            className={buttonClass}
-                        >
-                            {active ? 'Save offer' : 'Send offer'}
-                        </button>
-                    </form>
+                {dbRequest.confirmations.map((offer) => (
+                    <SupplierConfirmation
+                        key={offer.id}
+                        requestId={dbRequest.id}
+                        quantity={dbRequest.quantity}
+                        offer={offer}
+                    />
+                ))}
+
+                {dbRequest.canOffer && dbRequest.offerOptions && (
+                    <OfferForm
+                        key={active?.id ?? 'new'}
+                        requestId={dbRequest.id}
+                        quantity={dbRequest.quantity}
+                        isBroker={dbRequest.isBroker}
+                        options={dbRequest.offerOptions}
+                        limits={limits}
+                        offer={active}
+                    />
                 )}
 
                 <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-4">
@@ -253,17 +211,89 @@ export default function RequestDetailPage({
                             key={offer.id}
                             className="space-y-2 rounded-lg border border-gray-200 p-3 text-sm"
                         >
-                            <p className="font-semibold text-gray-900">
-                                {offer.mine
-                                    ? 'Your offer'
-                                    : `${offer.sellerName} (${label(offer.offererType)})`}
-                            </p>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="font-semibold text-gray-900">
+                                    {offer.mine
+                                        ? 'Your offer'
+                                        : `${offer.sellerName} (${label(offer.offererType)})`}
+                                </p>
+                                <span
+                                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${offer.kind === 'sourced' ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800'}`}
+                                >
+                                    {offer.kindLabel}
+                                </span>
+                            </div>
+                            {offer.images.length > 0 && (
+                                <div className="flex gap-2 overflow-x-auto">
+                                    {offer.images.map((image) => (
+                                        <img
+                                            key={image.url}
+                                            src={image.thumb}
+                                            alt=""
+                                            width={64}
+                                            height={64}
+                                            className="size-16 shrink-0 rounded-lg object-cover"
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                            {offer.name && (
+                                <p className="font-medium text-gray-900">
+                                    {offer.productId ? (
+                                        <Link
+                                            href={`/products/${offer.productId}`}
+                                            className="underline"
+                                        >
+                                            {offer.name}
+                                        </Link>
+                                    ) : (
+                                        offer.name
+                                    )}
+                                    {offer.variant && ` · ${offer.variant}`}
+                                </p>
+                            )}
+                            {offer.description && (
+                                <p className="whitespace-pre-line text-gray-700">
+                                    {offer.description}
+                                </p>
+                            )}
+                            {offer.specifications.length > 0 && (
+                                <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-gray-700">
+                                    {offer.specifications.map((row) => (
+                                        <div
+                                            key={row.label}
+                                            className="contents"
+                                        >
+                                            <dt className="text-gray-500">
+                                                {row.label}
+                                            </dt>
+                                            <dd>{row.value}</dd>
+                                        </div>
+                                    ))}
+                                </dl>
+                            )}
                             <p className="text-gray-700">
-                                {money(offer.unitPrice)} each ·{' '}
-                                {offer.deliveryEstimate} · {offer.statusLabel}
+                                {money(offer.unitPrice)} each
+                                {offer.quantity
+                                    ? ` × ${offer.quantity} = ${money(offer.unitPrice * offer.quantity)}`
+                                    : ''}{' '}
+                                · {offer.deliveryEstimate}
+                                {offer.kind === 'sourced' && offer.sourcingDays
+                                    ? ` · about ${offer.sourcingDays} days to source`
+                                    : ''}{' '}
+                                · {offer.statusLabel}
                             </p>
                             {offer.notes && (
                                 <p className="text-gray-600">{offer.notes}</p>
+                            )}
+                            {offer.mine && offer.kind === 'sourced' && (
+                                <p className="text-xs text-gray-600">
+                                    {offer.publication === 'public'
+                                        ? 'You asked to publish this product on Aire later.'
+                                        : 'Private: only for this request.'}
+                                    {offer.supplierName &&
+                                        ` Supplier: ${offer.supplierName}.`}
+                                </p>
                             )}
                             {offer.mine && offer.needsReconfirmation && (
                                 <div className="space-y-2">
@@ -284,20 +314,23 @@ export default function RequestDetailPage({
                                     </button>
                                 </div>
                             )}
-                            {offer.mine && offer.status === 'pending' && (
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        act(
-                                            `/requests/${dbRequest.id}/offers/${offer.id}/withdraw`,
-                                            'Withdraw this offer?',
-                                        )
-                                    }
-                                    className={secondaryButtonClass}
-                                >
-                                    Withdraw offer
-                                </button>
-                            )}
+                            {offer.mine &&
+                                ['pending', 'awaiting_supplier'].includes(
+                                    offer.status,
+                                ) && (
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            act(
+                                                `/requests/${dbRequest.id}/offers/${offer.id}/withdraw`,
+                                                'Withdraw this offer?',
+                                            )
+                                        }
+                                        className={secondaryButtonClass}
+                                    >
+                                        Withdraw offer
+                                    </button>
+                                )}
                         </div>
                     ))}
                     {dbRequest.isOwner && dbRequest.offers.length > 0 && (

@@ -54,11 +54,19 @@ class SourcingRequestTest extends TestCase
         return SourcingRequest::query()->latest('id')->firstOrFail();
     }
 
+    /** @return array<string, mixed> */
+    private function sourcedPayload(int $price = 16000, array $override = []): array
+    {
+        return [
+            'kind' => 'sourced', 'unit_price' => $price, 'delivery_estimate' => '3 days', 'notes' => 'Direct.',
+            'name' => 'Shea butter, grade A', 'description' => 'Unrefined, from Lira, sealed tubs.', 'sourcing_days' => 4,
+            'photos' => [UploadedFile::fake()->image('shea.jpg', 600, 600)], ...$override,
+        ];
+    }
+
     private function offer(User $trader, SourcingRequest $request, int $price = 16000)
     {
-        return $this->actingAs($trader)->post(route('requests.offers.store', $request), [
-            'unit_price' => $price, 'delivery_estimate' => '3 days', 'notes' => 'Direct.',
-        ]);
+        return $this->actingAs($trader)->post(route('requests.offers.store', $request), $this->sourcedPayload($price));
     }
 
     public function test_request_needs_a_photo_and_stores_it_with_an_expiry(): void
@@ -133,7 +141,7 @@ class SourcingRequestTest extends TestCase
     {
         $request = $this->request();
         $first = User::factory()->create(['role' => UserRole::Seller]);
-        $second = User::factory()->create(['role' => UserRole::Broker]);
+        $second = User::factory()->create(['role' => UserRole::Seller]);
         $this->offer($first, $request, 16000);
         $this->offer($second, $request, 14500);
 
@@ -161,7 +169,7 @@ class SourcingRequestTest extends TestCase
         $this->assertSame(1, RequestOffer::query()->count());
 
         $offer = RequestOffer::query()->firstOrFail();
-        $this->actingAs($seller)->put(route('requests.offers.update', [$request, $offer]), ['unit_price' => 15500, 'delivery_estimate' => '2 days'])->assertSessionHasNoErrors();
+        $this->actingAs($seller)->put(route('requests.offers.update', [$request, $offer]), $this->sourcedPayload(15500, ['delivery_estimate' => '2 days', 'photos' => []]))->assertSessionHasNoErrors();
         $this->assertSame('15500.00', $offer->fresh()->unit_price);
 
         // Someone else cannot change it.
