@@ -65,7 +65,7 @@ class ModerationSection extends Section
 
     public function filters(): array
     {
-        return [['id' => 'type', 'label' => 'What', 'options' => self::options(['product' => 'Products', 'review' => 'Reviews', 'shop' => 'Shops', 'user' => 'Accounts'])]];
+        return [['id' => 'type', 'label' => 'What', 'options' => self::options(['product' => 'Products', 'review' => 'Reviews', 'shop' => 'Shops', 'user' => 'Accounts', 'request' => 'Buyer requests'])]];
     }
 
     protected function filter(Builder $query, array $chosen): void
@@ -91,7 +91,7 @@ class ModerationSection extends Section
 
     public function detail(Model $record, User $viewer): array
     {
-        $section = ['product' => 'products', 'review' => 'reviews', 'shop' => 'shops', 'user' => 'users'][$record->subject_type] ?? null;
+        $section = ['product' => 'products', 'review' => 'reviews', 'shop' => 'shops', 'user' => 'users', 'request' => 'requests'][$record->subject_type] ?? null;
 
         return [
             'title' => ucfirst($record->subject_type).' #'.$record->subject_id.' reported',

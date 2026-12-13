@@ -141,7 +141,7 @@ class RequestMatchingTest extends TestCase
         $broker = User::factory()->create(['role' => UserRole::Broker]);
         BrokerApplication::query()->create(['broker_id' => $broker->id, 'seller_id' => $matching->id, 'status' => BrokerApplicationStatus::Approved,
             'pricing_model' => BrokerPricingModel::Markup, 'commission_rate' => '0.00', 'max_markup_percent' => '10.00']);
-        $this->actingAs($broker)->get(route('broker.dashboard'))->assertInertia(fn ($page) => $page->has('requests', 1));
+        $this->actingAs($broker)->getJson(route('requests.workspace'))->assertOk()->assertJsonCount(1, 'items');
     }
 
     public function test_pruning_removes_only_unreferenced_request_photos(): void

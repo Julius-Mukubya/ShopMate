@@ -84,6 +84,7 @@ class ShopDirectory
             ->whereColumn('products.seller_id', 'seller_profiles.user_id')
             ->where('product_reviews.status', 'published')
             ->where('products.status', ProductStatus::Approved)
+            ->where('products.visibility', 'public')
             ->whereNull('products.archived_at');
 
         return Catalog::shops()->addSelect([
@@ -132,7 +133,7 @@ class ShopDirectory
     {
         return array_values(self::query()
             ->where('seller_profiles.is_verified', true)
-            ->whereRaw('(select count(*) from products where products.seller_id = seller_profiles.user_id and products.status = ? and products.archived_at is null) >= ?', [ProductStatus::Approved->value, self::FULL_SHOP])
+            ->whereRaw("(select count(*) from products where products.seller_id = seller_profiles.user_id and products.status = ? and products.visibility = 'public' and products.archived_at is null) >= ?", [ProductStatus::Approved->value, self::FULL_SHOP])
             ->orderByRaw('rating_avg IS NULL')
             ->orderByDesc('rating_avg')
             ->orderByDesc('review_count')
@@ -150,7 +151,7 @@ class ShopDirectory
     public static function newest(int $limit = 8): array
     {
         return array_values(self::query()
-            ->whereRaw('(select count(*) from products where products.seller_id = seller_profiles.user_id and products.status = ? and products.archived_at is null) > 0', [ProductStatus::Approved->value])
+            ->whereRaw("(select count(*) from products where products.seller_id = seller_profiles.user_id and products.status = ? and products.visibility = 'public' and products.archived_at is null) > 0", [ProductStatus::Approved->value])
             ->orderByDesc('seller_profiles.created_at')
             ->orderByDesc('seller_profiles.id')
             ->limit($limit)

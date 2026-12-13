@@ -24,6 +24,8 @@ use Illuminate\Support\Str;
 /**
  * @property int $id
  * @property int $seller_id
+ * @property string $visibility
+ * @property int|null $request_offer_id
  * @property string $name
  * @property string $category
  * @property string|null $subcategory
@@ -59,7 +61,7 @@ use Illuminate\Support\Str;
  */
 #[Fillable([
     'name', 'category', 'subcategory', 'slug', 'description', 'price', 'compare_at_price', 'stock_quantity', 'min_order_quantity',
-    'is_resellable', 'broker_earning_model', 'broker_earning_percent', 'max_brokers', 'broker_requires_approval', 'status', 'moderation_note', 'reviewed_by', 'reviewed_at', 'archived_at',
+    'is_resellable', 'broker_earning_model', 'broker_earning_percent', 'max_brokers', 'broker_requires_approval', 'status', 'visibility', 'request_offer_id', 'moderation_note', 'reviewed_by', 'reviewed_at', 'archived_at',
     'short_description', 'sku', 'weight_kg', 'length_cm', 'width_cm', 'height_cm',
     'package_weight_kg', 'package_length_cm', 'package_width_cm', 'package_height_cm',
     'delivery_note', 'low_stock_threshold',
@@ -142,7 +144,23 @@ class Product extends Model
         return $missing;
     }
 
+    /** Whether the product is in the public catalogue: approved, sold by an active shop, and not request-only. */
     public function isPublished(): bool
+    {
+        return $this->visibility === 'public'
+            && $this->isOfferPurchasable();
+    }
+
+    public function isRequestOnly(): bool
+    {
+        return $this->visibility !== 'public';
+    }
+
+    /**
+     * Whether the shop and product are in good standing, public or not. A customer's chosen offer is bought on
+     * this test, so a product made for one request can be ordered by that customer and nobody else.
+     */
+    public function isOfferPurchasable(): bool
     {
         return $this->status === ProductStatus::Approved
             && $this->archived_at === null
@@ -155,6 +173,7 @@ class Product extends Model
     public function scopePublished(Builder $query): void
     {
         $query->where('products.status', ProductStatus::Approved)
+            ->where('products.visibility', 'public')
             ->whereNull('products.archived_at')
             // Only shops that may sell now: not suspended, selling not turned off.
             ->whereHas('seller', fn (Builder $seller) => $seller
@@ -164,6 +183,19 @@ class Product extends Model
                     ->orWhere('can_sell', true))
                 // A shop paused by its owner or by staff shows nothing.
                 ->whereDoesntHave('sellerProfile', fn (Builder $shop) => $shop->where('status', 'paused')));
+    }
+
+    /** Products that exist for one request only, whether or not they were sent to be made public. */
+    /** @param Builder<Product> $query */
+    public function scopeRequestOnly(Builder $query): void
+    {
+        $query->where('products.visibility', '!=', 'public');
+    }
+
+    /** @return BelongsTo<RequestOffer, $this> */
+    public function requestOffer(): BelongsTo
+    {
+        return $this->belongsTo(RequestOffer::class);
     }
 
     /** @return BelongsTo<User, $this> */

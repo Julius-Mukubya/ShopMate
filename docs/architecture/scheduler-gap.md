@@ -6,12 +6,27 @@ The application relies on two background processes. `docs/DEPLOYMENT.md` mention
 
 Laravel's scheduler (`php artisan schedule:run`) must be run **every minute**, for example from cron. The tasks are declared in `routes/console.php`.
 
-| Command                           | When   | Purpose                                                 |
-| --------------------------------- | ------ | ------------------------------------------------------- |
-| `shopmate:remind-cash-collection` | Daily  | Reminds shops about cash they have to hand in           |
-| `shopmate:expire-requests`        | Hourly | Records expired product requests                        |
-| `shopmate:prune-product-images`   | Weekly | Removes product photo files that no product refers to   |
-| `shopmate:prune-request-images`   | Weekly | Removes request and offer photo files nothing refers to |
+| Command                           | When   | Purpose                                                  |
+| --------------------------------- | ------ | -------------------------------------------------------- |
+| `shopmate:remind-cash-collection` | Daily  | Reminds shops about cash they have to hand in            |
+| `shopmate:expire-requests`        | Hourly | Records expired requests and releases lapsed offer holds |
+| `shopmate:prune-product-images`   | Weekly | Removes product photo files that no product refers to    |
+| `shopmate:prune-request-images`   | Weekly | Removes request and offer photo files nothing refers to  |
+
+Exact commands for the people who run the server (this note does not change the server):
+
+```bash
+# cron, every minute
+* * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1
+
+# process manager (Supervisor or systemd), always running
+php artisan queue:work --sleep=3 --tries=3 --max-time=3600
+
+# after each deployment
+php artisan queue:restart
+```
+
+Photos of offers and of request-only products are on the private disk (`PRODUCT_PRIVATE_IMAGE_DISK`, default `local`, stored under `storage/app/private`). That folder must be writable, kept between deployments and included in backups. `shopmate:prune-request-images` covers both disks and never removes a file that an offer, request or product still refers to.
 
 ## 2. Queue worker
 
@@ -30,7 +45,7 @@ Without a worker, the jobs wait in the `jobs` table and traders are not told abo
 
 Correctness must never depend on either process. A scheduled command may tidy data or send reminders, and a queued job may deliver notices, but every rule is also enforced when the record is read or acted on.
 
-Product requests follow this: whether a request is expired is decided from `expires_at` (`SourcingRequest::effectiveStatus()`, `scopeLive()`), and offers on a request past its expiry are refused inside the same locked transaction. Notices are deduplicated by a unique key (`request_notifications`), so a retried or repeated job never tells anyone twice.
+Product requests follow this, including the 48-hour hold on a chosen offer (`RequestPurchaseService::refresh()` lets a lapsed hold go whenever the request, cart or checkout is touched): whether a request is expired is decided from `expires_at` (`SourcingRequest::effectiveStatus()`, `scopeLive()`), and offers on a request past its expiry are refused inside the same locked transaction. Notices are deduplicated by a unique key (`request_notifications`), so a retried or repeated job never tells anyone twice.
 
 ## For the maintainers
 

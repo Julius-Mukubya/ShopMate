@@ -34,6 +34,11 @@ use Illuminate\Support\Carbon;
  * @property Carbon|CarbonImmutable|null $supplier_confirmed_at
  * @property array<string, mixed>|null $supplier_terms
  * @property array<string, mixed>|null $snapshot
+ * @property Carbon|CarbonImmutable|null $selected_at
+ * @property Carbon|CarbonImmutable|null $selection_expires_at
+ * @property int|null $selected_slot
+ * @property Carbon|CarbonImmutable|null $availability_confirmed_at
+ * @property string|null $ended_reason
  * @property int|null $active_slot
  * @property Carbon|CarbonImmutable|null $withdrawn_at
  * @property Carbon|CarbonImmutable|null $reconfirm_required_at
@@ -65,6 +70,11 @@ use Illuminate\Support\Carbon;
     'status',
     'order_id',
     'active_slot',
+    'selected_at',
+    'selection_expires_at',
+    'selected_slot',
+    'availability_confirmed_at',
+    'ended_reason',
     'withdrawn_at',
     'reconfirm_required_at',
 ])]
@@ -78,6 +88,9 @@ class RequestOffer extends Model
             'supplier_terms' => 'array',
             'snapshot' => 'array',
             'supplier_confirmed_at' => 'datetime',
+            'selected_at' => 'datetime',
+            'selection_expires_at' => 'datetime',
+            'availability_confirmed_at' => 'datetime',
             'withdrawn_at' => 'datetime',
             'reconfirm_required_at' => 'datetime',
         ];

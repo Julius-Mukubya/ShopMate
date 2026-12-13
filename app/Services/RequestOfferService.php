@@ -103,8 +103,22 @@ class RequestOfferService
             throw ValidationException::withMessages(['product_id' => "Only {$free} in stock; the request needs {$quantity}."]);
         }
 
-        // A broker's price is the one their listing already sets; it is never typed in.
-        $unit = $listing !== null ? (float) $this->pricing->unitPrice($product, $listing, $variant) : (float) ($data['unit_price'] ?? 0);
+        if ($listing !== null) {
+            // A commission broker sells at the supplier's price. A markup broker may offer any price from the
+            // supplier's price up to the most their terms allow, so offers can compete without leaving those limits.
+            $base = (float) ($variant->price ?? $product->price);
+            $highest = $this->pricing->highestOfferPrice($listing, $product, $variant);
+            $typed = ($data['unit_price'] ?? null) === null ? null : (float) $data['unit_price'];
+            $unit = $listing->earning_model === BrokerEarningModel::Commission->value
+                ? $base
+                : ($typed ?? (float) $this->pricing->unitPrice($product, $listing, $variant));
+
+            if ($unit < $base || $unit > $highest) {
+                throw ValidationException::withMessages(['unit_price' => 'Your price must be between '.number_format($base).' and '.number_format($highest).' UGX, within your terms with this supplier.']);
+            }
+        } else {
+            $unit = (float) ($data['unit_price'] ?? 0);
+        }
 
         if ($unit <= 0) {
             throw ValidationException::withMessages(['unit_price' => 'Enter the price for each item.']);
@@ -296,7 +310,8 @@ class RequestOfferService
 
         if ($model === BrokerEarningModel::Markup) {
             // The broker's earning is the markup over the supplier's price, within the limits that already apply.
-            $percent = round(($offerPrice - $supplierPrice) / $supplierPrice * 100, 2);
+            // Rounded up to the cent, so the earning recorded always covers the price the customer is offered.
+            $percent = ceil(($offerPrice - $supplierPrice) / $supplierPrice * 10000) / 100;
             $max = $this->pricing->effectiveMaxMarkup($application);
 
             if ($percent > $max) {
@@ -313,8 +328,6 @@ class RequestOfferService
             $this->pricing->validateProductTerms($model, $percent);
         }
 
-        $responsibility = ($input['fulfilment'] ?? '') === 'broker' ? 'broker' : 'supplier';
-
         return [
             'status' => OfferStatus::Pending->value,
             'supplier_status' => 'confirmed',
@@ -323,7 +336,8 @@ class RequestOfferService
                 'available' => true,
                 'available_quantity' => $available,
                 'supplier_unit_price' => number_format($supplierPrice, 2, '.', ''),
-                'fulfilment' => $responsibility,
+                // The supplier always fulfils; brokers do not deliver.
+                'fulfilment' => 'supplier',
                 'earning_model' => $model->value,
                 'earning_percent' => $percent,
                 'confirmed_by' => $supplier->id,
@@ -333,13 +347,13 @@ class RequestOfferService
     }
 
     /**
-     * Products a trader may offer on a request, with their options and free stock. Suppliers see their own
-     * published products; brokers see the products they are allowed to resell. Stock that is not tracked is
-     * listed as such and cannot be chosen.
+     * One page of the products a trader may offer on a request, searchable by name. Suppliers see their own published
+     * products; brokers see the products they are allowed to resell. Products in the request's category come first.
+     * Stock that is not tracked is shown as such and cannot be chosen.
      *
-     * @return array{products: array<int, array<string, mixed>>, suppliers: array<int, array{id: int, name: string}>}
+     * @return array{products: array<int, array<string, mixed>>, hasMore: bool, page: int}
      */
-    public function optionsFor(User $trader, SourcingRequest $request): array
+    public function optionsFor(User $trader, SourcingRequest $request, string $search = '', int $page = 1, int $perPage = 20): array
     {
         $query = Product::query()->published()->with(['variants', 'activeReservations', 'primaryImage']);
 
@@ -352,11 +366,20 @@ class RequestOfferService
             $query->whereIn('products.id', $listings->keys()->all());
         }
 
-        $products = $query->orderByRaw('CASE WHEN products.category = ? THEN 0 ELSE 1 END', [$request->category])->orderBy('products.name')->limit(200)->get();
+        $term = trim($search);
 
-        $rows = $products->map(function (Product $product) use ($listings, $request): array {
+        if ($term !== '') {
+            $query->where('products.name', 'like', '%'.addcslashes($term, '%_\\').'%');
+        }
+
+        $page = max(1, $page);
+        $found = $query->orderByRaw('CASE WHEN products.category = ? THEN 0 ELSE 1 END', [$request->category])->orderBy('products.name')->orderBy('products.id')
+            ->offset(($page - 1) * $perPage)->limit($perPage + 1)->get();
+
+        $rows = $found->take($perPage)->map(function (Product $product) use ($listings, $request): array {
             $listing = $listings->get($product->id);
             $price = fn (?ProductVariant $variant): float => $listing !== null ? (float) $this->pricing->unitPrice($product, $listing, $variant) : (float) ($variant->price ?? $product->price);
+            $highest = fn (?ProductVariant $variant): ?float => $listing !== null ? $this->pricing->highestOfferPrice($listing, $product, $variant) : null;
             $sellable = $listing === null || $this->pricing->isListingSellable($listing, $product);
 
             return [
@@ -366,22 +389,36 @@ class RequestOfferService
                 'matches' => $product->category === $request->category,
                 'minOrder' => (int) $product->min_order_quantity,
                 'price' => $price(null),
+                'lowestPrice' => $listing !== null ? (float) $product->price : null,
+                'highestPrice' => $highest(null),
                 'stock' => $product->freeStock(),
                 'variants' => $product->variants->map(fn (ProductVariant $variant): array => [
-                    'id' => $variant->id, 'label' => $variant->label(), 'price' => $price($variant), 'stock' => $product->freeStock($variant),
+                    'id' => $variant->id, 'label' => $variant->label(), 'price' => $price($variant), 'lowestPrice' => $listing !== null ? (float) ($variant->price ?? $product->price) : null,
+                    'highestPrice' => $highest($variant), 'stock' => $product->freeStock($variant),
                 ])->values()->all(),
                 'brokerPriced' => $listing !== null,
+                'commission' => $listing !== null && $listing->earning_model === BrokerEarningModel::Commission->value,
                 'sellable' => $sellable,
             ];
         })->filter(fn (array $row): bool => $row['sellable'])->values();
 
-        $suppliers = $trader->canBroker()
-            ? User::query()->whereIn('id', BrokerApplication::query()->where('broker_id', $trader->id)->where('status', BrokerApplicationStatus::Approved->value)->select('seller_id'))
-                ->whereNull('suspended_at')->with('sellerProfile:user_id,business_name')->orderBy('name')->get()
-                ->filter(fn (User $supplier): bool => $supplier->canSell())
-                ->map(fn (User $supplier): array => ['id' => $supplier->id, 'name' => $supplier->sellerProfile instanceof SellerProfile ? $supplier->sellerProfile->business_name : $supplier->name])->values()->all()
-            : [];
+        return ['products' => $rows->all(), 'hasMore' => $found->count() > $perPage, 'page' => $page];
+    }
 
-        return ['products' => $rows->all(), 'suppliers' => $suppliers];
+    /**
+     * The partner suppliers a broker may name on a sourced offer.
+     *
+     * @return array<int, array{id: int, name: string}>
+     */
+    public function suppliersFor(User $trader): array
+    {
+        if (! $trader->canBroker()) {
+            return [];
+        }
+
+        return User::query()->whereIn('id', BrokerApplication::query()->where('broker_id', $trader->id)->where('status', BrokerApplicationStatus::Approved->value)->select('seller_id'))
+            ->whereNull('suspended_at')->with('sellerProfile:user_id,business_name')->orderBy('name')->get()
+            ->filter(fn (User $supplier): bool => $supplier->canSell())
+            ->map(fn (User $supplier): array => ['id' => $supplier->id, 'name' => $supplier->sellerProfile instanceof SellerProfile ? $supplier->sellerProfile->business_name : $supplier->name])->values()->all();
     }
 }

@@ -170,6 +170,21 @@ class BrokerPricingService
     }
 
     /**
+     * The highest price a broker may offer for a product: the supplier's price for commission products, and the
+     * supplier's price plus the largest markup the partnership, the product and the platform allow for markup ones.
+     */
+    public function highestOfferPrice(BrokerListing $listing, Product $product, ?ProductVariant $variant = null): float
+    {
+        $base = (string) ($variant->price ?? $product->price);
+
+        if ($listing->earning_model === BrokerEarningModel::Commission->value || $listing->application === null) {
+            return (float) $base;
+        }
+
+        return (float) $this->calculateListingPrice($base, $this->effectiveMaxMarkup($listing->application, $product));
+    }
+
+    /**
      * What a buyer pays per unit. A variant may have its own price; a broker's
      * markup percentage applies on top of whichever price is being sold.
      */
@@ -213,9 +228,11 @@ class BrokerPricingService
         ?BrokerListing $listing,
         int $quantity,
         ?ProductVariant $variant = null,
+        ?string $agreedUnitPrice = null,
     ): array {
         $baseUnit = (float) ($variant->price ?? $product->price);
-        $unitPrice = (float) $this->unitPrice($product, $listing, $variant);
+        // A price agreed on a request offer replaces the listing's price; the split is worked out the same way from it.
+        $unitPrice = $agreedUnitPrice !== null ? (float) $agreedUnitPrice : (float) $this->unitPrice($product, $listing, $variant);
         $gross = round($unitPrice * $quantity, 2);
 
         $platformFeePercent = (float) PlatformSetting::getValue(
@@ -244,7 +261,9 @@ class BrokerPricingService
             // The rates this split used, kept on the order as sold.
             'base_unit_price' => number_format($baseUnit, 2, '.', ''),
             'platform_fee_percent' => number_format($platformFeePercent, 2, '.', ''),
-            'broker_markup_percent' => $listing === null || $commission ? null : number_format((float) $listing->markup_percent, 2, '.', ''),
+            'broker_markup_percent' => $listing === null || $commission ? null : number_format($agreedUnitPrice !== null && $baseUnit > 0
+                ? round(($unitPrice - $baseUnit) / $baseUnit * 100, 2)
+                : (float) $listing->markup_percent, 2, '.', ''),
             'broker_earning_model' => $listing?->earning_model,
             'broker_commission_percent' => $commission ? number_format((float) $listing->commission_percent, 2, '.', '') : null,
         ];

@@ -205,6 +205,7 @@ class ProductController extends Controller
                 'price' => (float) $product->price,
                 'image' => $product->primaryImage?->thumbnailUrl(),
                 'status' => $product->status->value,
+                'visibility' => $product->visibility,
                 'moderationNote' => $product->moderation_note,
                 'sku' => $product->sku,
                 'stock' => $product->totalFreeStock(),

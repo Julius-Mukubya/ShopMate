@@ -75,19 +75,23 @@ class ProductImageService
     {
         $source = $this->decode($file);
 
-        $disk = (string) config('catalog.images.disk', 'public');
+        $disk = (string) config('catalog.images.private_disk', 'local');
         $base = 'request-offers/'.$requestId.'/'.Str::random(32);
         $extension = function_exists('imagewebp') ? 'webp' : 'jpg';
 
-        Storage::disk($disk)->put("{$base}.{$extension}", $this->encode($this->fit($source, (int) config('catalog.images.full_size', 1600)), $extension), 'public');
-        Storage::disk($disk)->put("{$base}-thumb.{$extension}", $this->encode($this->fit($source, (int) config('catalog.images.thumbnail_size', 480)), $extension), 'public');
+        Storage::disk($disk)->put("{$base}.{$extension}", $this->encode($this->fit($source, (int) config('catalog.images.full_size', 1600)), $extension));
+        Storage::disk($disk)->put("{$base}-thumb.{$extension}", $this->encode($this->fit($source, (int) config('catalog.images.thumbnail_size', 480)), $extension));
 
         return ['disk' => $disk, 'path' => "{$base}.{$extension}", 'thumbnail_path' => "{$base}-thumb.{$extension}"];
     }
 
-    /** Removes a request photo's files. */
+    /** Removes a request photo's files, unless a product made from the offer still shows the same file. */
     public function deleteRequestPhoto(string $disk, string $path, string $thumbnailPath): void
     {
+        if (ProductImage::query()->where('disk', $disk)->where('path', $path)->exists()) {
+            return;
+        }
+
         Storage::disk($disk)->delete([$path, $thumbnailPath]);
     }
 

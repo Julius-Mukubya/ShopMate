@@ -30,13 +30,19 @@ class ProductImage extends Model
         return $this->belongsTo(Product::class);
     }
 
+    /** Whether the file is kept off the public web and served only to the people involved. */
+    public function isPrivate(): bool
+    {
+        return $this->disk === config('catalog.images.private_disk');
+    }
+
     public function url(): string
     {
-        return Storage::disk($this->disk)->url($this->path);
+        return $this->isPrivate() ? route('media.product-image', $this) : Storage::disk($this->disk)->url($this->path);
     }
 
     public function thumbnailUrl(): string
     {
-        return Storage::disk($this->disk)->url($this->thumbnail_path);
+        return $this->isPrivate() ? route('media.product-image', [$this, 'size' => 'thumb']) : Storage::disk($this->disk)->url($this->thumbnail_path);
     }
 }

@@ -8,6 +8,7 @@ use App\Models\ModerationAction;
 use App\Models\Product;
 use App\Models\ProductReview;
 use App\Models\SellerProfile;
+use App\Models\SourcingRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 /** Reports from users and what moderators did about them. */
 class ModerationService
 {
-    public const SUBJECTS = ['product' => Product::class, 'review' => ProductReview::class, 'shop' => SellerProfile::class, 'user' => User::class];
+    public const SUBJECTS = ['product' => Product::class, 'review' => ProductReview::class, 'shop' => SellerProfile::class, 'user' => User::class, 'request' => SourcingRequest::class];
 
     public const REASONS = [
         'counterfeit' => 'Fake or counterfeit',

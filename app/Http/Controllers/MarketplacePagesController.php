@@ -14,6 +14,7 @@ use App\Models\WishlistItem;
 use App\Services\BrokerPricingService;
 use App\Services\ProductViewService;
 use App\Services\RequestOfferService;
+use App\Services\RequestPurchaseService;
 use App\Services\SourcingRequestService;
 use App\Support\BrokerOffers;
 use App\Support\BusinessAccess;
@@ -216,8 +217,11 @@ class MarketplacePagesController extends Controller
         ]);
     }
 
-    public function requestDetail(Request $http, int $requestId, SourcingRequestService $requests, RequestOfferService $offers): Response
+    public function requestDetail(Request $http, int $requestId, SourcingRequestService $requests, RequestOfferService $offers, RequestPurchaseService $purchases): Response
     {
+        $request = SourcingRequest::query()->findOrFail($requestId);
+        // A choice that ran out of time lets go as soon as anyone looks, whether or not the scheduler has run.
+        $purchases->refresh($request);
         $request = SourcingRequest::query()
             ->with(['buyer:id,name', 'images'])
             ->withOfferCount()
@@ -244,6 +248,12 @@ class MarketplacePagesController extends Controller
                 'offers' => $view['offers'],
                 'confirmations' => $view['confirmations'],
                 'offerOptions' => $viewer !== null && ! $owner && $request->acceptsOffers() && $requests->mayOffer($viewer) ? $offers->optionsFor($viewer, $request) : null,
+                'suppliers' => $viewer !== null && ! $owner && $request->acceptsOffers() && $requests->mayOffer($viewer) ? $offers->suppliersFor($viewer) : [],
+                'canReopen' => $owner && $request->canReopen(),
+                'closedReason' => $request->closed_reason,
+                'budgetMin' => (float) $request->budget_min,
+                'budgetMax' => (float) $request->budget_max,
+                'holdHours' => RequestRules::selectionHoldHours(),
                 'acceptsOffers' => $request->acceptsOffers(),
                 'canOffer' => $viewer !== null && ! $owner && $request->acceptsOffers() && $requests->mayOffer($viewer),
                 'canEdit' => $owner && $request->acceptsOffers(),

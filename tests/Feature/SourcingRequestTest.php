@@ -253,14 +253,14 @@ class SourcingRequestTest extends TestCase
         $this->actingAs($seller)->put(route('requests.update', $request), $this->payload(['photos' => []]))->assertForbidden();
     }
 
-    public function test_choosing_an_offer_is_not_available_yet_and_changes_nothing(): void
+    public function test_a_sourced_offer_cannot_be_chosen_by_anyone_but_the_customer(): void
     {
         $request = $this->request();
         $seller = User::factory()->create(['role' => UserRole::Seller]);
         $this->offer($seller, $request);
         $offer = RequestOffer::query()->firstOrFail();
 
-        $this->actingAs($request->buyer)->post(route('requests.offers.accept', [$request, $offer]))->assertSessionHasErrors('offer');
+        $this->actingAs($seller)->post(route('requests.offers.select', [$request, $offer]))->assertForbidden();
         $this->assertSame('pending', $offer->fresh()->status);
         $this->assertSame('offers_received', $request->fresh()->status);
     }
@@ -278,17 +278,48 @@ class SourcingRequestTest extends TestCase
         $this->get(route('requests.index'))->assertOk()->assertSee('Old request');
     }
 
-    public function test_staff_opening_offers_is_audited_once_an_hour(): void
+    public function test_staff_see_offers_only_after_a_deliberate_audited_opening(): void
     {
         $request = $this->request();
         $seller = User::factory()->create(['role' => UserRole::Seller]);
         $this->offer($seller, $request);
         $staff = User::factory()->create(['role' => UserRole::Operations]);
+        $url = '/admin/centre/requests/'.$request->id;
 
-        $this->actingAs($staff)->getJson('/admin/centre/requests/'.$request->id)->assertOk();
-        $this->actingAs($staff)->getJson('/admin/centre/requests/'.$request->id)->assertOk();
+        // Opening the page, or refreshing it, shows no offers and writes nothing.
+        $this->actingAs($staff)->getJson($url)->assertOk()->assertJsonCount(0, 'detail.tables');
+        $this->actingAs($staff)->getJson($url)->assertOk()->assertJsonCount(0, 'detail.tables');
+        $this->assertSame(0, AdminAction::query()->where('action', 'request_offers_viewed')->count());
 
+        // A reason is required, and the opening is recorded once with it.
+        $this->actingAs($staff)->postJson($url.'/reveal_offers', ['reason' => ''])->assertStatus(422);
+        $this->actingAs($staff)->postJson($url.'/reveal_offers', ['reason' => 'Checking a complaint'])->assertOk();
+        $this->actingAs($staff)->getJson($url)->assertOk()->assertJsonCount(1, 'detail.tables');
+        $this->actingAs($staff)->getJson($url)->assertOk();
         $this->assertSame(1, AdminAction::query()->where('action', 'request_offers_viewed')->count());
+
+        // It closes again after the hour.
+        $this->travel(61)->minutes();
+        $this->actingAs($staff)->getJson($url)->assertOk()->assertJsonCount(0, 'detail.tables');
+    }
+
+    public function test_operations_can_take_down_a_spam_request_and_everyone_involved_is_told(): void
+    {
+        $request = $this->request();
+        $seller = User::factory()->create(['role' => UserRole::Seller]);
+        $this->offer($seller, $request);
+        $ops = User::factory()->create(['role' => UserRole::Operations]);
+        $support = User::factory()->create(['role' => UserRole::Support]);
+        $url = '/admin/centre/requests/'.$request->id.'/take_down';
+
+        $this->actingAs($support)->postJson($url, ['reason' => 'Looks like spam'])->assertForbidden();
+        $this->actingAs($ops)->postJson($url, ['reason' => 'Looks like spam'])->assertOk();
+
+        $this->assertSame('cancelled', $request->fresh()->status);
+        $this->assertSame('moderation', $request->fresh()->closed_reason);
+        $this->assertSame('unsuccessful', RequestOffer::query()->firstOrFail()->status);
+        $this->assertGreaterThan(0, $request->buyer->notifications()->count());
+        $this->assertSame(1, AdminAction::query()->where('action', 'request_taken_down')->count());
     }
 
     public function test_requests_are_a_notification_topic(): void

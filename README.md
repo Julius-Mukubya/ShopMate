@@ -174,6 +174,8 @@ After running `php artisan migrate --seed` (or `php artisan db:seed --class=Role
 
 **Product photos:** run `php artisan storage:link` once. PHP needs the `gd` and `exif` extensions, and `upload_max_filesize` of at least 8M. Choose the disk with `PRODUCT_IMAGE_DISK`. `php artisan shopmate:prune-product-images` removes unused files.
 
+**Request a Product:** photos of offers and of request-only products are private. They are stored on `PRODUCT_PRIVATE_IMAGE_DISK` (default `local`, `storage/app/private`) and served only to the people on the request and to staff. Production needs the scheduler and a queue worker running; see [docs/architecture/scheduler-gap.md](docs/architecture/scheduler-gap.md) for the exact commands.
+
 > **Note:** Public registration (`/register`) always creates a `customer` account. Role assignment is intentionally restricted to CLI or admin management.
 
 ---

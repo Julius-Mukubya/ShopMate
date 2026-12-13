@@ -117,7 +117,7 @@ class RequestOffersTest extends TestCase
         $this->assertDatabaseCount('request_offers', 0);
     }
 
-    public function test_a_broker_offers_only_a_product_they_resell_at_their_listing_price(): void
+    public function test_a_broker_offers_only_a_product_they_resell_within_their_terms(): void
     {
         $supplier = $this->seller();
         $product = $this->product($supplier);
@@ -127,11 +127,15 @@ class RequestOffersTest extends TestCase
         $this->send($broker, $this->existing($product, ['unit_price' => 1]))->assertSessionHasErrors('product_id');
 
         $this->listing($broker, $product, $application);
-        $this->send($broker, $this->existing($product, ['unit_price' => 1]))->assertSessionHasNoErrors();
+        // Below the supplier's price, or above what the terms allow (15%), is refused.
+        $this->send($broker, $this->existing($product, ['unit_price' => 1]))->assertSessionHasErrors('unit_price');
+        $this->send($broker, $this->existing($product, ['unit_price' => 120000]))->assertSessionHasErrors('unit_price');
+        $this->assertDatabaseCount('request_offers', 0);
 
-        // The typed price is ignored: the listing sets it, so the broker stays within the agreed terms.
+        // A competitive price inside the limits is accepted as typed.
+        $this->send($broker, $this->existing($product, ['unit_price' => 102000]))->assertSessionHasNoErrors();
         $offer = RequestOffer::query()->firstOrFail();
-        $this->assertSame('105000.00', $offer->unit_price);
+        $this->assertSame('102000.00', $offer->unit_price);
         $this->assertSame('pending', $offer->status);
     }
 
@@ -279,13 +283,15 @@ class RequestOffersTest extends TestCase
         $this->get(route('requests.show', $this->request->id))->assertDontSee('Raw shea butter');
     }
 
-    public function test_choosing_an_offer_is_still_unavailable(): void
+    public function test_only_the_customer_can_choose_an_offer_and_it_changes_nothing_else(): void
     {
         $seller = $this->seller();
-        $this->send($seller, $this->sourced());
+        $this->send($seller, $this->existing($this->product($seller)));
         $offer = RequestOffer::query()->firstOrFail();
+        $url = route('requests.offers.select', [$this->request, $offer]);
 
-        $this->actingAs($this->buyer)->post(route('requests.offers.accept', [$this->request, $offer]))->assertSessionHasErrors('offer');
+        $this->actingAs($seller)->post($url)->assertForbidden();
+        $this->actingAs(User::factory()->create(['role' => UserRole::Customer]))->post($url)->assertForbidden();
         $this->assertSame('pending', $offer->fresh()->status);
     }
 }

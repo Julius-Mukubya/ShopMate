@@ -6,6 +6,7 @@ use App\Enums\OfferKind;
 use App\Enums\OfferStatus;
 use App\Enums\RequestStatus;
 use App\Jobs\NotifyMatchingTraders;
+use App\Models\CartItem;
 use App\Models\RequestOffer;
 use App\Models\SourcingRequest;
 use App\Models\User;
@@ -183,7 +184,7 @@ class SourcingRequestService
     {
         abort_unless($request->buyer_id === $buyer->id, 403);
 
-        return DB::transaction(function () use ($request): SourcingRequest {
+        $result = DB::transaction(function () use ($request): SourcingRequest {
             $locked = SourcingRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
             $this->expireIfDue($locked);
 
@@ -192,9 +193,10 @@ class SourcingRequestService
             }
 
             $holders = $this->holdersOfLiveOffers($locked);
-            $this->endLiveOffers($locked, OfferStatus::Unsuccessful);
+            $this->endLiveOffers($locked, OfferStatus::Unsuccessful, 'request_cancelled');
 
             $locked->status = RequestStatus::Cancelled->value;
+            $locked->closed_reason = 'customer';
             $locked->cancelled_at = now();
             $locked->save();
 
@@ -202,6 +204,41 @@ class SourcingRequestService
 
             return $locked;
         });
+
+        // Cart lines made from this request's offers are cleared once the request is saved, never inside its lock.
+        CartItem::query()->whereIn('request_offer_id', RequestOffer::query()->where('sourcing_request_id', $result->id)->select('id'))->delete();
+
+        return $result;
+    }
+
+    /**
+     * Staff take a request down for spam or abuse. Offers end, held choices are let go, carts are cleared, and the
+     * customer and the traders who answered are told. It is recorded by the caller in the activity log.
+     */
+    public function moderate(SourcingRequest $request, User $staff, string $reason): SourcingRequest
+    {
+        abort_unless($staff->isStaff(), 403);
+
+        $result = DB::transaction(function () use ($request, $reason): SourcingRequest {
+            $locked = SourcingRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($locked->status, [...RequestStatus::live(), RequestStatus::OfferSelected->value], true)) {
+                throw ValidationException::withMessages(['request' => 'Only a request that is still open can be taken down.']);
+            }
+
+            $holders = $this->holdersOfLiveOffers($locked);
+            $this->endLiveOffers($locked, OfferStatus::Unsuccessful, 'request_cancelled');
+            $locked->fill(['status' => RequestStatus::Cancelled->value, 'closed_reason' => 'moderation', 'cancelled_at' => now()])->save();
+
+            $this->notify([$locked->buyer_id], $locked, 'Your request was taken down', "“{$locked->title}” broke our rules and was removed. {$reason}");
+            $this->notify($holders, $locked, 'A request was closed', "“{$locked->title}” was closed by our team.");
+
+            return $locked;
+        });
+
+        CartItem::query()->whereIn('request_offer_id', RequestOffer::query()->where('sourcing_request_id', $result->id)->select('id'))->delete();
+
+        return $result;
     }
 
     /** Gives an expired request another period. Offers that lapsed with it stay lapsed: traders send them again. */
@@ -246,7 +283,7 @@ class SourcingRequestService
         }
 
         $holders = $this->holdersOfLiveOffers($locked);
-        $this->endLiveOffers($locked, OfferStatus::Expired);
+        $this->endLiveOffers($locked, OfferStatus::Expired, 'request_expired');
 
         $locked->status = RequestStatus::Expired->value;
         $locked->save();
@@ -328,9 +365,13 @@ class SourcingRequestService
 
                 if ($offer->status === OfferStatus::AwaitingSupplier->value) {
                     $this->notify([(int) $offer->supplier_id], $locked, 'Please confirm a broker’s offer', "A broker you work with wants to offer a product for “{$locked->title}” that you would supply. Confirm availability, price and terms so the customer can see it.");
-                } elseif ($locked->status === RequestStatus::Open->value) {
-                    $locked->status = RequestStatus::OffersReceived->value;
-                    $locked->save();
+                } else {
+                    if ($locked->status === RequestStatus::Open->value) {
+                        $locked->status = RequestStatus::OffersReceived->value;
+                        $locked->save();
+                    }
+
+                    $this->notify([$locked->buyer_id], $locked, 'You have a new offer', "A new offer arrived for “{$locked->title}”. Compare it with the others.");
                 }
 
                 return $offer;
@@ -394,6 +435,8 @@ class SourcingRequestService
 
                 if ($resend) {
                     $this->notify([(int) $locked->supplier_id], $request, 'Please confirm a broker’s offer again', "A broker changed their offer for “{$request->title}”. Check it and confirm it again.");
+                } elseif ($locked->status === OfferStatus::Pending->value) {
+                    $this->notify([$request->buyer_id], $request, 'An offer was updated', "An offer on “{$request->title}” was changed. Have another look.");
                 }
 
                 return $locked;
@@ -446,6 +489,7 @@ class SourcingRequestService
             }
 
             $this->notify([$locked->user_id], $request, 'Your offer was confirmed', "The supplier confirmed your offer for “{$request->title}”. The customer can now see it.");
+            $this->notify([$request->buyer_id], $request, 'You have a new offer', "A new offer arrived for “{$request->title}”. Compare it with the others.");
         });
     }
 
@@ -487,6 +531,10 @@ class SourcingRequestService
             $locked->active_slot = null;
             $locked->withdrawn_at = now();
             $locked->save();
+
+            if ($locked->supplier_status !== 'pending' || $locked->supplier_id === null) {
+                $this->notify([$request->buyer_id], $request, 'An offer was withdrawn', "A trader withdrew their offer on “{$request->title}”.");
+            }
 
             if ($request->status === RequestStatus::OffersReceived->value
                 && ! RequestOffer::query()->where('sourcing_request_id', $request->id)->whereIn('status', OfferStatus::counted())->exists()) {
@@ -537,7 +585,7 @@ class SourcingRequestService
     {
         $count = RequestOffer::query()->where('sourcing_request_id', $request->id)->whereIn('status', OfferStatus::counted())->count();
         $owner = $viewer !== null && $viewer->id === $request->buyer_id;
-        $base = RequestOffer::query()->where('sourcing_request_id', $request->id)->with(['user:id,name', 'images', 'supplier:id,name', 'product:id,slug']);
+        $base = RequestOffer::query()->where('sourcing_request_id', $request->id)->with(['user:id,name', 'user.sellerProfile:id,user_id,business_name', 'user.brokerProfile:id,user_id,display_name', 'images', 'supplier:id,name', 'product:id,slug']);
 
         if ($owner) {
             $offers = $base->whereNotIn('status', [OfferStatus::AwaitingSupplier->value, OfferStatus::SupplierDeclined->value])->orderBy('id')->get();
@@ -548,19 +596,22 @@ class SourcingRequestService
         }
 
         $confirmations = $viewer === null || $owner ? collect() : RequestOffer::query()->where('sourcing_request_id', $request->id)
-            ->where('supplier_id', $viewer->id)->where('user_id', '!=', $viewer->id)->where('status', OfferStatus::AwaitingSupplier->value)
+            ->where('supplier_id', $viewer->id)->where('user_id', '!=', $viewer->id)
+            // Waiting for the supplier's yes, or chosen by the customer and waiting for the supplier's stock.
+            ->where(fn ($query) => $query->where('status', OfferStatus::AwaitingSupplier->value)
+                ->orWhere(fn ($chosen) => $chosen->where('status', OfferStatus::Selected->value)->whereNull('availability_confirmed_at')))
             ->with(['user:id,name', 'images'])->orderBy('id')->get();
 
         return [
             'viewer' => $owner ? 'owner' : ($offers->isNotEmpty() ? 'trader' : 'public'),
             'count' => $count,
-            'offers' => $offers->map(fn (RequestOffer $offer): array => $this->offerView($offer, $viewer, $owner))->values()->all(),
+            'offers' => $offers->map(fn (RequestOffer $offer): array => $this->offerView($offer, $viewer, $owner, $request))->values()->all(),
             'confirmations' => $confirmations->map(fn (RequestOffer $offer): array => [...$this->offerView($offer, $viewer, false), 'brokerName' => $offer->user->name])->values()->all(),
         ];
     }
 
     /** @return array<string, mixed> */
-    private function offerView(RequestOffer $offer, ?User $viewer, bool $owner): array
+    private function offerView(RequestOffer $offer, ?User $viewer, bool $owner, ?SourcingRequest $request = null): array
     {
         $mine = $viewer !== null && $offer->user_id === $viewer->id;
         $kind = OfferKind::tryFrom($offer->kind) ?? OfferKind::Legacy;
@@ -576,8 +627,34 @@ class SourcingRequestService
             }
         }
 
+        $rating = null;
+        $reviews = 0;
+
+        // Only real reviews of a real product; a sourced product has none, so nothing is shown for it.
+        if ($offer->product_id !== null && $offer->kind === OfferKind::Existing->value) {
+            $row = DB::table('product_reviews')->where('product_id', $offer->product_id)->where('status', 'published')
+                ->selectRaw('count(*) as total, avg(rating) as average')->first();
+            $reviews = (int) ($row->total ?? 0);
+            $rating = $reviews > 0 ? round((float) $row->average, 1) : null;
+        }
+
+        $total = round((float) $offer->unit_price * (int) $offer->quantity, 2);
+        $budgetMax = $request !== null && (float) $request->budget_max > 0 ? (float) $request->budget_max : null;
+        $held = $offer->status === OfferStatus::Selected->value;
+        $awaitingStock = $held && $offer->kind === OfferKind::Sourced->value && $offer->availability_confirmed_at === null;
+
         return [
             'id' => $offer->id,
+            'shopName' => $owner ? (data_get($offer->user, 'sellerProfile.business_name') ?? data_get($offer->user, 'brokerProfile.display_name') ?? $offer->user->name) : null,
+            'rating' => $rating,
+            'reviewCount' => $reviews,
+            'total' => $total,
+            'outsideBudget' => $budgetMax !== null && (float) $offer->unit_price > $budgetMax,
+            'selected' => $held,
+            'holdExpiresAt' => $held ? $offer->selection_expires_at?->toIso8601String() : null,
+            'awaitingStock' => $awaitingStock,
+            'readyToBuy' => $held && ! $awaitingStock,
+            'canSelect' => $owner && $offer->status === OfferStatus::Pending->value && $offer->reconfirm_required_at === null && $offer->kind !== OfferKind::Legacy->value,
             // Who sent it is shown to the customer only; a trader sees their own offer.
             'sellerName' => $owner ? $offer->user->name : null,
             'offererType' => $offer->offerer_type,
@@ -703,20 +780,26 @@ class SourcingRequestService
         return array_values($ids);
     }
 
-    private function endLiveOffers(SourcingRequest $request, OfferStatus $to): void
+    private function endLiveOffers(SourcingRequest $request, OfferStatus $to, string $reason = 'request_closed'): void
     {
         RequestOffer::query()->where('sourcing_request_id', $request->id)->whereIn('status', [...OfferStatus::live(), OfferStatus::Selected->value])
-            ->update(['status' => $to->value, 'active_slot' => null]);
+            ->update(['status' => $to->value, 'active_slot' => null, 'selected_slot' => null, 'selection_expires_at' => null, 'ended_reason' => $reason]);
     }
 
-    /** @param  list<int>  $userIds */
-    private function notify(array $userIds, SourcingRequest $request, string $title, string $message): void
+    /**
+     * Tells people about a request, once the surrounding change is saved. Preferences are respected by AppNotice.
+     *
+     * @param  list<int>  $userIds
+     */
+    public function notify(array $userIds, SourcingRequest $request, string $title, string $message, ?string $url = null): void
     {
+        $userIds = array_values(array_unique($userIds));
+
         if ($userIds === []) {
             return;
         }
 
-        $url = "/requests/{$request->id}";
+        $url ??= "/requests/{$request->id}";
 
         DB::afterCommit(function () use ($userIds, $title, $message, $url): void {
             User::query()->whereIn('id', $userIds)->get()->each(fn (User $user) => $user->notify(new AppNotice('requests', $title, $message, $url)));

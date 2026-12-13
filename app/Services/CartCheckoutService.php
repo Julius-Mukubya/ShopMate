@@ -43,6 +43,7 @@ class CartCheckoutService
         private readonly InventoryService $inventory,
         private readonly OrderPlacementService $placement,
         private readonly FlutterwaveService $flutterwave,
+        private readonly RequestPurchaseService $requestPurchases,
     ) {}
 
     /**
@@ -268,7 +269,9 @@ class CartCheckoutService
                     }
 
                     $item = $line->item;
-                    $this->placement->create($buyer, $item->product, $item->variant, $item->brokerListing, $item->id, $item->quantity, $line->mustSplit(), $delivery, null, $group->id, $method);
+                    $order = $this->placement->create($buyer, $item->product, $item->variant, $item->brokerListing, $item->id, $item->quantity, $line->mustSplit(), $delivery, null, $group->id, $method);
+                    // A line bought from a request's offer ties the offer, the request and the order together, or the checkout fails.
+                    $this->requestPurchases->markOrdered($item, $order, $buyer);
                     $paid += $line->gross();
                 }
 
@@ -352,7 +355,7 @@ class CartCheckoutService
      */
     private function lines(User $buyer, ?Collection $only = null): Collection
     {
-        $relations = ['product.primaryImage', 'product.seller.sellerProfile', 'variant', 'brokerListing.application'];
+        $relations = ['product.primaryImage', 'product.seller.sellerProfile', 'variant', 'brokerListing.application', 'requestOffer.sourcingRequest'];
         $items = $only !== null
             ? (new EloquentCollection($only->all()))->load($relations)
             : CartItem::query()->with($relations)->where('user_id', $buyer->id)->orderBy('id')->get();
@@ -361,10 +364,12 @@ class CartCheckoutService
             ->map(function (CartItem $item) use ($buyer): CheckoutLine {
                 $problem = $this->problem($buyer, $item);
                 $product = $item->product;
+                // A line bought from an offer is priced at the price that was agreed, not the product's current one.
+                $agreed = $this->requestPurchases->agreedPrice($item);
                 $split = $problem === null
-                    ? $this->pricing->calculateOrderSplit($product, $item->brokerListing, $item->quantity, $item->variant)
+                    ? $this->pricing->calculateOrderSplit($product, $item->brokerListing, $item->quantity, $item->variant, $agreed)
                     : null;
-                $unit = (float) $this->pricing->unitPrice($product, $item->brokerListing, $item->variant);
+                $unit = $agreed !== null ? (float) $agreed : (float) $this->pricing->unitPrice($product, $item->brokerListing, $item->variant);
 
                 return new CheckoutLine($item, $split, $problem, [
                     'id' => $item->id,
@@ -380,6 +385,7 @@ class CartCheckoutService
                     // The delivering business, for the delivery step only; the cart never shows it.
                     'fulfilledBy' => $product->seller->sellerProfile->business_name ?? $product->seller->name,
                     'deliveryNote' => $product->delivery_note,
+                    'requestOfferId' => $item->request_offer_id,
                     'problem' => $problem,
                 ]);
             })
@@ -389,6 +395,10 @@ class CartCheckoutService
     private function problem(User $buyer, CartItem $item): ?string
     {
         $product = $item->product;
+
+        if ($item->request_offer_id !== null) {
+            return $this->requestPurchases->cartProblem($buyer, $item);
+        }
 
         if (! $product->isPublished() || $item->variant?->archived_at !== null) {
             return 'This item is no longer available.';

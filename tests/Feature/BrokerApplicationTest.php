@@ -170,7 +170,6 @@ class BrokerApplicationTest extends TestCase
         // A fresh account has nothing: no sample orders, requests or suppliers.
         $this->actingAs($broker)->get(route('broker.dashboard'))
             ->assertInertia(fn (Assert $page) => $page
-                ->has('requests', 0)
                 ->has('orders', 0)
                 ->has('listings', 0)
                 ->has('availableProducts', 0));
@@ -195,10 +194,9 @@ class BrokerApplicationTest extends TestCase
         $supplier->products()->create(['name' => 'Lamp', 'price' => '10000.00', 'category' => $category['id'], 'status' => ProductStatus::Approved]);
         BrokerApplication::query()->create(['broker_id' => $broker->id, 'seller_id' => $supplier->id, 'status' => BrokerApplicationStatus::Approved]);
 
-        $this->actingAs($broker)->get(route('broker.dashboard'))
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('requests', 1)
-                ->where('requests.0.title', 'Two desk lamps')
-                ->where('requests.0.quantity', 2));
+        $this->actingAs($broker)->getJson(route('requests.workspace'))
+            ->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.title', 'Two desk lamps')
+            ->assertJsonPath('items.0.quantity', 2);
     }
 }

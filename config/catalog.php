@@ -116,6 +116,9 @@ return [
         // Any disk from config/filesystems.php. Each image remembers its disk,
         // so switching later (for example to s3) does not break older photos.
         'disk' => env('PRODUCT_IMAGE_DISK', 'public'),
+        // Photos of sourced products and offers are only for the people involved. They are stored here, off the public
+        // web, and served through an authorised route.
+        'private_disk' => env('PRODUCT_PRIVATE_IMAGE_DISK', 'local'),
         'directory' => env('PRODUCT_IMAGE_DIRECTORY', 'products'),
         'max_per_product' => (int) env('PRODUCT_IMAGE_MAX_COUNT', 6),
         'max_kilobytes' => (int) env('PRODUCT_IMAGE_MAX_KB', 5120),

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ProductImage;
 use App\Models\RequestImage;
 use App\Models\RequestOfferImage;
 use Illuminate\Console\Command;
@@ -20,13 +21,27 @@ class PruneRequestImages extends Command
 
     public function handle(): int
     {
-        $disk = (string) config('catalog.images.disk', 'public');
+        $count = 0;
 
-        // A photo is in use while a request or an offer refers to it, whatever the status of either.
+        // Request photos are public; photos of offers and of request-only products are on the private disk.
+        foreach (array_unique([(string) config('catalog.images.disk', 'public'), (string) config('catalog.images.private_disk', 'local')]) as $disk) {
+            $count += $this->prune($disk);
+        }
+
+        $this->components->info($count.' unused file(s) '.($this->option('dry-run') ? 'found.' : 'removed.'));
+
+        return self::SUCCESS;
+    }
+
+    private function prune(string $disk): int
+    {
+        // A photo is in use while a request, an offer or a product made from an offer refers to it, whatever the status.
         $used = RequestImage::query()->where('disk', $disk)->get(['path', 'thumbnail_path'])
             ->flatMap(fn (RequestImage $image): array => [$image->path, $image->thumbnail_path])
             ->merge(RequestOfferImage::query()->where('disk', $disk)->get(['path', 'thumbnail_path'])
                 ->flatMap(fn (RequestOfferImage $image): array => [$image->path, $image->thumbnail_path]))
+            ->merge(ProductImage::query()->where('disk', $disk)->where('path', 'like', 'request-offers/%')->get(['path', 'thumbnail_path'])
+                ->flatMap(fn (ProductImage $image): array => [$image->path, $image->thumbnail_path]))
             ->flip();
 
         // Very new files may belong to an upload that is still being saved.
@@ -44,8 +59,6 @@ class PruneRequestImages extends Command
             Storage::disk($disk)->delete($unused);
         }
 
-        $this->components->info(count($unused).' unused file(s) '.($this->option('dry-run') ? 'found.' : 'removed.'));
-
-        return self::SUCCESS;
+        return count($unused);
     }
 }

@@ -28,6 +28,10 @@ class CatalogModerationService
             }
 
             $pending->status = $status;
+            // A product sent to be made public from a request joins the catalogue only if review approves it.
+            if ($pending->visibility === 'public_requested') {
+                $pending->visibility = $status === ProductStatus::Approved ? 'public' : 'request_only';
+            }
             $pending->moderation_note = $note;
             $pending->reviewed_by = $reviewer->id;
             $pending->reviewed_at = now();

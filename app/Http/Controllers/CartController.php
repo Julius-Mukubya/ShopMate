@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\OfferStatus;
 use App\Models\BrokerListing;
 use App\Models\CartItem;
 use App\Models\Product;
@@ -9,6 +10,7 @@ use App\Models\User;
 use App\Services\BrokerPricingService;
 use App\Services\CartService;
 use App\Services\InventoryService;
+use App\Services\RequestPurchaseService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -18,11 +20,12 @@ use Inertia\Response;
 
 class CartController extends Controller
 {
-    public function index(Request $request, BrokerPricingService $pricing, CartService $cart): Response
+    public function index(Request $request, BrokerPricingService $pricing, CartService $cart, RequestPurchaseService $purchases): Response
     {
         $user = $request->user();
         $items = $user instanceof User ? CartItem::query()
             ->with([
+                'requestOffer.sourcingRequest',
                 'product',
                 'product.primaryImage',
                 'variant',
@@ -33,8 +36,10 @@ class CartController extends Controller
             ->where('user_id', $user->id)
             ->latest()
             ->get()
-            ->map(function (CartItem $item) use ($pricing): array {
-                $unitPrice = (float) $pricing->unitPrice($item->product, $item->brokerListing, $item->variant);
+            ->map(function (CartItem $item) use ($pricing, $purchases, $user): array {
+                // A line from a request's offer is at the agreed price, and cannot be changed here.
+                $agreed = $purchases->agreedPrice($item);
+                $unitPrice = $agreed !== null ? (float) $agreed : (float) $pricing->unitPrice($item->product, $item->brokerListing, $item->variant);
 
                 return [
                     'id' => $item->id,
@@ -43,7 +48,12 @@ class CartController extends Controller
                     'variantId' => $item->product_variant_id,
                     'variantLabel' => $item->variant?->label(),
                     'image' => $item->product->primaryImage?->thumbnailUrl(),
-                    'unavailable' => ! $item->product->isPublished() || $item->variant?->archived_at !== null,
+                    'unavailable' => $item->request_offer_id !== null
+                        ? $purchases->cartProblem($user, $item) !== null
+                        : (! $item->product->isPublished() || $item->variant?->archived_at !== null),
+                    'requestOfferId' => $item->request_offer_id,
+                    'requestId' => $item->requestOffer?->sourcing_request_id,
+                    'problem' => $item->request_offer_id !== null ? $purchases->cartProblem($user, $item) : null,
                     'productName' => $item->product->name,
                     'description' => Str::limit((string) $item->product->short_description, 70),
                     'sellerName' => $item->product->seller->name,
@@ -127,6 +137,9 @@ class CartController extends Controller
         $cartItem = CartItem::query()->findOrFail($cartItem);
         abort_unless($cartItem->user_id === $user->id, 403);
 
+        // The quantity and price of a line from a request's offer are what was agreed.
+        abort_if($cartItem->request_offer_id !== null, 422, 'The quantity of a chosen offer cannot be changed.');
+
         $inventory->assertCanBuy($cartItem->product, $cartItem->variant, (int) $validated['quantity']);
         $cartItem->quantity = (int) $validated['quantity'];
         $cartItem->save();
@@ -134,7 +147,7 @@ class CartController extends Controller
         return back();
     }
 
-    public function destroy(Request $request, string $cartItem, CartService $cart): RedirectResponse
+    public function destroy(Request $request, string $cartItem, CartService $cart, RequestPurchaseService $purchases): RedirectResponse
     {
         $user = $request->user();
         if (! $user instanceof User) {
@@ -145,7 +158,17 @@ class CartController extends Controller
         $cartItem = CartItem::query()->findOrFail($cartItem);
         abort_unless($cartItem->user_id === $user->id, 403);
 
+        $offer = $cartItem->requestOffer;
         $cartItem->delete();
+
+        // Taking a chosen offer out of the cart lets go of the choice, so the customer can pick another.
+        if ($offer !== null && $offer->status === OfferStatus::Selected->value) {
+            try {
+                $purchases->release($offer, $user);
+            } catch (ValidationException) {
+                // Already released or ordered: nothing more to do.
+            }
+        }
 
         return back()->with('success', 'Item removed from cart.');
     }

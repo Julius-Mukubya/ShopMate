@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string $title
  * @property string $category
  * @property string|null $subcategory
+ * @property string|null $closed_reason
  * @property string|null $description
  * @property int $quantity
  * @property string $budget_min
@@ -37,6 +38,7 @@ use Illuminate\Support\Carbon;
     'title',
     'category',
     'subcategory',
+    'closed_reason',
     'description',
     'quantity',
     'budget_min',
@@ -85,6 +87,17 @@ class SourcingRequest extends Model
         return in_array($this->status, RequestStatus::live(), true)
             && $this->expires_at !== null
             && $this->expires_at->lte(now());
+    }
+
+    /** Whether the customer may open it again: after a cancelled order, or while their own cancellation still has time left. */
+    public function canReopen(): bool
+    {
+        if ($this->status !== RequestStatus::Cancelled->value) {
+            return false;
+        }
+
+        return $this->closed_reason === 'order_cancelled'
+            || ($this->closed_reason === 'customer' && $this->expires_at !== null && $this->expires_at->gt(now()));
     }
 
     /** Whether traders may send, change or withdraw offers on it right now. */

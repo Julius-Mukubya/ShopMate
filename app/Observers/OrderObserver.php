@@ -9,6 +9,7 @@ use App\Models\OrderEvent;
 use App\Models\User;
 use App\Notifications\AppNotice;
 use App\Services\LedgerService;
+use App\Services\RequestPurchaseService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -81,6 +82,13 @@ class OrderObserver
 
         if ($status) {
             $this->notify($order, $toStatus);
+
+            // An order bought from a request's offer keeps that request in step with it.
+            if ($toStatus === OrderStatus::Cancelled) {
+                app(RequestPurchaseService::class)->orderCancelled($order);
+            } elseif ($toStatus === OrderStatus::Delivered) {
+                app(RequestPurchaseService::class)->orderDelivered($order);
+            }
         }
     }
 

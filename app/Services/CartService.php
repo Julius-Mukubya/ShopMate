@@ -6,6 +6,7 @@ use App\Models\BrokerListing;
 use App\Models\CartItem;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\RequestOffer;
 use App\Models\User;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -154,6 +155,36 @@ class CartService
         if ($adjusted) {
             $session->flash('cart_notice', 'Your cart was updated to reflect current availability. Please review it before checking out.');
         }
+    }
+
+    /**
+     * The one cart line a selected offer makes. Its quantity and price are the offer's and cannot be changed in the
+     * cart. It never merges with an ordinary line for the same product, and a request has at most one such line.
+     */
+    public function addOffer(User $buyer, RequestOffer $offer): CartItem
+    {
+        return DB::transaction(function () use ($buyer, $offer): CartItem {
+            User::query()->whereKey($buyer->id)->lockForUpdate()->first();
+
+            // Only the chosen offer of this request may be in the cart.
+            CartItem::query()->where('user_id', $buyer->id)->whereIn('request_offer_id', RequestOffer::query()
+                ->where('sourcing_request_id', $offer->sourcing_request_id)->where('id', '!=', $offer->id)->select('id'))->delete();
+
+            $line = CartItem::query()->where('user_id', $buyer->id)->where('request_offer_id', $offer->id)->lockForUpdate()->first();
+
+            if ($line !== null) {
+                return $line;
+            }
+
+            return CartItem::query()->create([
+                'user_id' => $buyer->id,
+                'product_id' => (int) $offer->product_id,
+                'product_variant_id' => $offer->product_variant_id,
+                'broker_listing_id' => $offer->broker_listing_id,
+                'request_offer_id' => $offer->id,
+                'quantity' => (int) $offer->quantity,
+            ]);
+        });
     }
 
     /**

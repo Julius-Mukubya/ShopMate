@@ -4,21 +4,29 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SaveRequestOfferRequest;
 use App\Http\Requests\SaveSourcingRequestRequest;
+use App\Models\Product;
 use App\Models\RequestOffer;
 use App\Models\SourcingRequest;
 use App\Models\User;
+use App\Services\RequestOfferService;
+use App\Services\RequestPublicationService;
+use App\Services\RequestPurchaseService;
 use App\Services\SourcingRequestService;
 use App\Support\Catalog;
 use App\Support\RequestRules;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class SourcingRequestController extends Controller
 {
-    public function __construct(private readonly SourcingRequestService $requests) {}
+    public function __construct(
+        private readonly SourcingRequestService $requests,
+        private readonly RequestPurchaseService $purchases,
+        private readonly RequestPublicationService $publications,
+    ) {}
 
     /**
      * From the "Request a product" box: sign in first if needed (login comes
@@ -166,15 +174,68 @@ class SourcingRequestController extends Controller
         return back()->with('success', 'Offer withdrawn.');
     }
 
-    /**
-     * Choosing an offer arrives together with checkout, so that choosing leads to a purchase. Until then
-     * nothing is chosen, and no other offer is turned down.
-     */
-    public function acceptOffer(Request $request, SourcingRequest $sourcingRequest, RequestOffer $offer): RedirectResponse
+    /** The customer chooses an offer. It is held for them, and an offer that can be bought goes to their cart. */
+    public function selectOffer(Request $request, SourcingRequest $sourcingRequest, RequestOffer $offer): RedirectResponse
     {
         $buyer = $request->user();
         abort_unless($buyer instanceof User && $sourcingRequest->buyer_id === $buyer->id && $offer->sourcing_request_id === $sourcingRequest->id, 403);
 
-        throw ValidationException::withMessages(['offer' => 'Choosing an offer opens soon, together with checkout. Your request and its offers are kept.']);
+        $selected = $this->purchases->select($offer, $buyer);
+
+        return $selected->kind === 'existing'
+            ? to_route('cart.index')->with('success', 'Offer chosen. It is in your cart.')
+            : back()->with('success', 'Offer chosen. The supplier now confirms the stock, and you will be told when you can check out.');
+    }
+
+    public function releaseOffer(Request $request, SourcingRequest $sourcingRequest, RequestOffer $offer): RedirectResponse
+    {
+        $buyer = $request->user();
+        abort_unless($buyer instanceof User && $sourcingRequest->buyer_id === $buyer->id && $offer->sourcing_request_id === $sourcingRequest->id, 403);
+
+        $this->purchases->release($offer, $buyer);
+
+        return back()->with('success', 'Choice released. You can choose another offer.');
+    }
+
+    /** The supplier of a sourced product confirms the stock they really hold. */
+    public function confirmStock(Request $request, SourcingRequest $sourcingRequest, RequestOffer $offer): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User && $offer->sourcing_request_id === $sourcingRequest->id, 403);
+
+        $data = $request->validate(['quantity' => ['required', 'integer', 'min:1', 'max:1000000']]);
+        $this->purchases->confirmStock($offer, $user, (int) $data['quantity']);
+
+        return back()->with('success', 'Stock confirmed. The customer can now check out.');
+    }
+
+    public function reopen(Request $request, SourcingRequest $sourcingRequest): RedirectResponse
+    {
+        $buyer = $request->user();
+        abort_unless($buyer instanceof User, 403);
+
+        $this->purchases->reopen($sourcingRequest, $buyer);
+
+        return back()->with('success', 'Request reopened. Traders were asked to confirm their offers.');
+    }
+
+    /** One page of the products the signed-in trader may offer, for the offer form's search. */
+    public function offerOptions(Request $request, SourcingRequest $sourcingRequest, RequestOfferService $offers): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User && $this->requests->mayOffer($user) && $sourcingRequest->buyer_id !== $user->id, 403);
+
+        return response()->json($offers->optionsFor($user, $sourcingRequest, (string) $request->query('search', ''), $request->integer('page', 1)));
+    }
+
+    /** The shop that owns a request-only product sends it for the usual review, to be sold to everyone if approved. */
+    public function publishProduct(Request $request, Product $product): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        $this->publications->submit($product, $user);
+
+        return back()->with('success', 'Sent for review. It stays private until it is approved.');
     }
 }

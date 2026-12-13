@@ -32,9 +32,11 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderDetailController;
 use App\Http\Controllers\OrderHistoryController;
 use App\Http\Controllers\PayoutController;
+use App\Http\Controllers\PrivateMediaController;
 use App\Http\Controllers\ProductCatalogController;
 use App\Http\Controllers\ProductReviewController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\RequestWorkspaceController;
 use App\Http\Controllers\SearchSuggestionsController;
 use App\Http\Controllers\Seller\BrokerApplicationController as SellerBrokerApplicationController;
 use App\Http\Controllers\Seller\BrokerListingController as SellerBrokerListingController;
@@ -79,6 +81,8 @@ Route::get('suppliers/{supplierId}', [MarketplacePagesController::class, 'suppli
     ->whereNumber('supplierId')
     ->name('suppliers.show');
 Route::get('requests', [MarketplacePagesController::class, 'requests'])->name('requests.index');
+Route::get('media/offer-images/{image}', [PrivateMediaController::class, 'offerImage'])->whereNumber('image')->name('media.offer-image');
+Route::get('media/product-images/{image}', [PrivateMediaController::class, 'productImage'])->whereNumber('image')->name('media.product-image');
 Route::get('requests/{requestId}', [MarketplacePagesController::class, 'requestDetail'])
     ->whereNumber('requestId')
     ->name('requests.show');
@@ -191,7 +195,14 @@ Route::middleware(['auth'])->group(function () {
     Route::post('requests/{sourcingRequest}/offers/{offer}/withdraw', [SourcingRequestController::class, 'withdrawOffer'])->name('requests.offers.withdraw');
     Route::post('requests/{sourcingRequest}/offers/{offer}/supplier-confirm', [SourcingRequestController::class, 'confirmOffer'])->middleware('throttle:30,1')->name('requests.offers.confirm');
     Route::post('requests/{sourcingRequest}/offers/{offer}/supplier-decline', [SourcingRequestController::class, 'declineOffer'])->middleware('throttle:30,1')->name('requests.offers.decline');
-    Route::post('requests/{sourcingRequest}/offers/{offer}/accept', [SourcingRequestController::class, 'acceptOffer'])->name('requests.offers.accept');
+    Route::post('requests/{sourcingRequest}/offers/{offer}/select', [SourcingRequestController::class, 'selectOffer'])->middleware('throttle:30,1')->name('requests.offers.select');
+    Route::post('requests/{sourcingRequest}/offers/{offer}/release', [SourcingRequestController::class, 'releaseOffer'])->middleware('throttle:30,1')->name('requests.offers.release');
+    Route::post('requests/{sourcingRequest}/offers/{offer}/confirm-stock', [SourcingRequestController::class, 'confirmStock'])->middleware('throttle:30,1')->name('requests.offers.confirm-stock');
+    Route::post('requests/{sourcingRequest}/reopen', [SourcingRequestController::class, 'reopen'])->whereNumber('sourcingRequest')->middleware('throttle:20,1')->name('requests.reopen');
+    Route::get('my/requests', [RequestWorkspaceController::class, 'mine'])->name('requests.mine');
+    Route::get('requests-workspace', [RequestWorkspaceController::class, 'trader'])->name('requests.workspace');
+    Route::get('requests/{sourcingRequest}/offer-options', [SourcingRequestController::class, 'offerOptions'])->whereNumber('sourcingRequest')->name('requests.offer-options');
+    Route::post('request-products/{product}/publish', [SourcingRequestController::class, 'publishProduct'])->whereNumber('product')->middleware('throttle:20,1')->name('request-products.publish');
     Route::post('products/{product}/reviews', [ProductReviewController::class, 'store'])->name('products.reviews.store');
     Route::post('messages', [StoreMessageController::class, 'store'])->name('messages.store');
     Route::post('shops/{sellerId}/follow', [ShopFollowController::class, 'toggle'])->whereNumber('sellerId')->name('shops.follow');

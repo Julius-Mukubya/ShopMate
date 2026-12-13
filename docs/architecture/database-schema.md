@@ -326,7 +326,9 @@ History of product reviews: `product_id` (restrict), `actor_id`, `from_status`, 
 | `sourcing_requests` | Existing | Buyer requests: `buyer_id` (cascade, **→ restrict** once offers can become orders), `title`, `category`, `description`, `quantity`, `budget_min`, `budget_max`, `status` (`open → offers_received → accepted / closed`). |
 | `request_offers`    | Existing | `sourcing_request_id`, `user_id`, `offerer_type` (`seller` or `broker`), `unit_price`, `delivery_estimate`, `notes`, `status` (`pending → accepted / rejected`).                                                         |
 
-**Proposed:** `request_offers.order_id` (FK orders, null, restrict), set when an accepted offer is checked out (D-26). **Services:** `CartService` (Existing); proposed `BuyerRequestService` extracted from `SourcingRequestController`.
+**Added for choosing and buying an offer (migration `2026_12_20_000001`):** `request_offers.selected_at`, `selection_expires_at`, `selected_slot` (unique with the request, so one choice per request), `availability_confirmed_at`, `ended_reason`; `sourcing_requests.closed_reason`; `products.visibility` (`public`, `request_only`, `public_requested`) and `products.request_offer_id`; `cart_items.request_offer_id`. `request_offers.order_id` is set in the same transaction as the order. Services: `RequestPurchaseService`, `RequestPublicationService`, `RequestWorkspaceService`.
+
+**Earlier proposal:** `request_offers.order_id` (FK orders, null, restrict), set when an accepted offer is checked out (D-26). **Services:** `CartService` (Existing); proposed `BuyerRequestService` extracted from `SourcingRequestController`.
 
 ---
 

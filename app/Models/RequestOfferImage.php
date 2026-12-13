@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * A photo a trader attached to a sourced offer. Seen only by the customer, the trader and staff.
@@ -30,11 +29,11 @@ class RequestOfferImage extends Model
 
     public function url(): string
     {
-        return Storage::disk($this->disk)->url($this->path);
+        return route('media.offer-image', $this);
     }
 
     public function thumbnailUrl(): string
     {
-        return Storage::disk($this->disk)->url($this->thumbnail_path);
+        return route('media.offer-image', [$this, 'size' => 'thumb']);
     }
 }
