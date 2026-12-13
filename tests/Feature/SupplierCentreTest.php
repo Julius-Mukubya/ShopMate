@@ -654,6 +654,8 @@ class SupplierCentreTest extends TestCase
 
     public function test_requests_and_conversations_are_listed_for_this_shop(): void
     {
+        // Requests are listed when they match something the shop sells.
+        $this->product();
         $buyer = User::factory()->create();
         SourcingRequest::query()->create([
             'buyer_id' => $buyer->id, 'title' => 'Forty solar lamps', 'category' => 'gadget',

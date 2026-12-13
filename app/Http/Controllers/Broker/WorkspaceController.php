@@ -15,6 +15,7 @@ use App\Models\SourcingRequest;
 use App\Models\User;
 use App\Services\BrokerListingService;
 use App\Services\BrokerPricingService;
+use App\Services\RequestMatchingService;
 use App\Support\Catalog;
 use App\Support\SalesTrend;
 use App\Support\ShopDirectory;
@@ -224,13 +225,12 @@ class WorkspaceController extends Controller
             'availableProducts' => $availableProducts,
             'listings' => $listings,
             'orders' => $orders,
-            // Open buyer requests: brokers can read them and send an offer.
-            'requests' => SourcingRequest::query()
+            // Open buyer requests that match what this broker resells or may resell.
+            'requests' => app(RequestMatchingService::class)->relevantRequests($broker)
                 ->with(['buyer:id,name', 'images'])
                 ->withOfferCount()
-                ->live()
                 ->latest()
-                ->limit(30)
+                ->limit(50)
                 ->get()
                 ->map(fn (SourcingRequest $item): array => Catalog::request($item))
                 ->all(),

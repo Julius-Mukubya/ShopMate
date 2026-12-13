@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\OfferStatus;
 use App\Enums\RequestStatus;
+use App\Jobs\NotifyMatchingTraders;
 use App\Models\RequestOffer;
 use App\Models\SourcingRequest;
 use App\Models\User;
@@ -73,6 +74,9 @@ class SourcingRequestService
                     $stored[] = $info = $this->storePhoto($file, $request->id);
                     $request->images()->create([...$info, 'position' => $position]);
                 }
+
+                // Every trader the request is relevant to is told, in queued batches, once the request is saved.
+                DB::afterCommit(fn () => NotifyMatchingTraders::dispatch($request->id, 'new'));
 
                 return $request;
             });
@@ -222,6 +226,9 @@ class SourcingRequestService
             $locked->expires_at = now()->addDays(RequestRules::expiryDays());
             $locked->renewed_count++;
             $locked->save();
+
+            $kind = 'renewed-'.$locked->renewed_count;
+            DB::afterCommit(fn () => NotifyMatchingTraders::dispatch($locked->id, $kind));
 
             return $locked;
         });

@@ -25,6 +25,7 @@ use App\Services\BrokerListingService;
 use App\Services\CashCollectionService;
 use App\Services\CodCancellationService;
 use App\Services\LedgerService;
+use App\Services\RequestMatchingService;
 use App\Support\MoneyPolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -452,13 +453,15 @@ class CentreController extends Controller
         $mine = RequestOffer::query()->where('user_id', $seller->id)->with('sourcingRequest:id,title,quantity')->latest('id')->limit(50)->get();
 
         return response()->json([
-            'open' => SourcingRequest::query()->live()->where('buyer_id', '!=', $seller->id)
+            'open' => app(RequestMatchingService::class)->relevantRequests($seller)->with('images')
                 ->whereNotIn('id', $mine->whereIn('status', OfferStatus::counted())->pluck('sourcing_request_id'))
-                ->latest('id')->limit(30)->get()
+                ->latest('id')->limit(50)->get()
                 ->map(fn (SourcingRequest $item): array => [
                     'id' => $item->id,
                     'title' => $item->title,
                     'category' => $item->category,
+                    'subcategory' => $item->subcategory,
+                    'image' => $item->images->first()?->thumbnailUrl(),
                     'quantity' => $item->quantity,
                     'budgetMin' => (float) $item->budget_min,
                     'budgetMax' => (float) $item->budget_max,

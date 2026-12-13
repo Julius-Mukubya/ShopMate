@@ -151,16 +151,19 @@ Rules marked **Existing** are enforced in code on `main` today. Rules marked **P
 
 ## 11. Product requests (Phase 1)
 
-| #     | Rule                                                                                                                                                                                        | Status   |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| R11.1 | A request needs a title, category and type, a description, a quantity, a budget range and at least one photo. The most photos, the largest photo and the daily limit are platform settings. | New      |
-| R11.2 | A request expires after a set number of days. Expiry is decided from `expires_at` whenever a request is read or offered on; the scheduled command only tidies stored data.                  | New      |
-| R11.3 | An expired request can be renewed by its customer a limited number of times. Offers made before expiry stay expired and must be sent again.                                                 | New      |
-| R11.4 | Offers are sealed. The customer sees all offers; a trader sees only their own and the number of offers; the public sees the number only. Staff opening offers is written to the audit log.  | New      |
-| R11.5 | The public sees only the customer's first name. Contact details and addresses are never shown.                                                                                              | New      |
-| R11.6 | A trader has one live offer per request. A customer cannot offer on their own request.                                                                                                      | New      |
-| R11.7 | Changing the title, photos, category, quantity or the meaning of the description marks live offers as needing the trader to confirm them again.                                             | New      |
-| R11.8 | Choosing an offer, ordering from it and sourced products are not available yet. Earlier acceptances stay as history and are not purchase commitments.                                       | Deferred |
+| #      | Rule                                                                                                                                                                                                                               | Status   |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| R11.1  | A request needs a title, category and type, a description, a quantity, a budget range and at least one photo. The most photos, the largest photo and the daily limit are platform settings.                                        | New      |
+| R11.2  | A request expires after a set number of days. Expiry is decided from `expires_at` whenever a request is read or offered on; the scheduled command only tidies stored data.                                                         | New      |
+| R11.3  | An expired request can be renewed by its customer a limited number of times. Offers made before expiry stay expired and must be sent again.                                                                                        | New      |
+| R11.4  | Offers are sealed. The customer sees all offers; a trader sees only their own and the number of offers; the public sees the number only. Staff opening offers is written to the audit log.                                         | New      |
+| R11.5  | The public sees only the customer's first name. Contact details and addresses are never shown.                                                                                                                                     | New      |
+| R11.6  | A trader has one live offer per request. A customer cannot offer on their own request.                                                                                                                                             | New      |
+| R11.7  | Changing the title, photos, category, quantity or the meaning of the description marks live offers as needing the trader to confirm them again.                                                                                    | New      |
+| R11.8  | Choosing an offer, ordering from it and sourced products are not available yet. Earlier acceptances stay as history and are not purchase commitments.                                                                              | Deferred |
+| R11.9  | A request is relevant to a trader who sells (or resells, or may resell through an approved partnership) a published product in its category, with the same type or no type set. A trader in several categories is matched in each. | New      |
+| R11.10 | Every relevant trader is told once, in queued batches with no cap on the audience. A trader is never told twice for the same announcement (new, or each renewal), and a muted topic is respected.                                  | New      |
+| R11.11 | Supplier and Broker Centres list only relevant live requests. Request photos stay with their request whatever its status; only files no request refers to are pruned.                                                              | New      |
 
 ## Status transition reference
 

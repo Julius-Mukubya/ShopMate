@@ -190,6 +190,11 @@ class BrokerApplicationTest extends TestCase
             'budget_max' => 90000,
         ])->assertSessionHasNoErrors();
 
+        // The broker sees it once they work with a supplier who sells in that category.
+        $supplier = User::factory()->create(['role' => UserRole::Seller]);
+        $supplier->products()->create(['name' => 'Lamp', 'price' => '10000.00', 'category' => $category['id'], 'status' => ProductStatus::Approved]);
+        BrokerApplication::query()->create(['broker_id' => $broker->id, 'seller_id' => $supplier->id, 'status' => BrokerApplicationStatus::Approved]);
+
         $this->actingAs($broker)->get(route('broker.dashboard'))
             ->assertInertia(fn (Assert $page) => $page
                 ->has('requests', 1)
