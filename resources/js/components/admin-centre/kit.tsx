@@ -1,5 +1,4 @@
 import {
-    AlertTriangle,
     ArrowDown,
     ArrowLeft,
     ArrowUp,
@@ -402,7 +401,7 @@ export function PageIntro({
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div className="min-w-0">
                 {/* On phones the top bar already shows the page title. */}
-                <h2 className="flex flex-wrap items-center gap-2 text-xl font-bold tracking-tight max-md:sr-only">
+                <h2 className="flex flex-wrap items-center gap-2 text-lg font-bold tracking-tight max-md:sr-only">
                     {title}
                     {tag === 'live' && <LiveTag />}
                     {tag === 'sample' && <SampleTag />}
@@ -551,36 +550,28 @@ export function ChartTable({
 }
 
 /**
- * Figures as one compact summary panel, not a card per number. Phones show
- * the first four and wide screens the first eight; the rest open on request.
+ * The Super Admin Centre's numbers as small tiles: one thin-bordered tile per
+ * figure, as many per row as the width allows (so it works with the sidebar
+ * open or collapsed). Phones show the first eight and the rest open on request.
  */
-export function Grid({
+export function StatTiles({
     children,
-    className = 'grid-cols-2 lg:grid-cols-4',
+    label = 'Summary',
 }: {
     children: ReactNode;
-    className?: string;
+    label?: string;
 }) {
     const [open, setOpen] = useState(false);
     const items = Children.toArray(children);
-    const phoneLimit = 4;
-    const wideLimit = 8;
+    const phoneLimit = 8;
 
     return (
-        <div className={`${card} p-3 sm:p-4`}>
-            <div className={`grid gap-x-4 gap-y-3 ${className}`}>
+        <section aria-label={label}>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]">
                 {items.map((item, index) => (
                     <div
                         key={index}
-                        className={`min-w-0 ${
-                            open
-                                ? ''
-                                : index >= wideLimit
-                                  ? 'hidden'
-                                  : index >= phoneLimit
-                                    ? 'max-md:hidden'
-                                    : ''
-                        }`}
+                        className={`min-w-0 ${!open && index >= phoneLimit ? 'max-sm:hidden' : ''}`}
                     >
                         {item}
                     </div>
@@ -591,61 +582,97 @@ export function Grid({
                     type="button"
                     aria-expanded={open}
                     onClick={() => setOpen(!open)}
-                    className={`mt-2 flex min-h-11 w-full items-center justify-center gap-1 rounded-lg text-sm font-semibold text-brand hover:bg-brand-light ${items.length <= wideLimit ? 'md:hidden' : ''}`}
+                    className="mt-1 flex min-h-11 w-full items-center justify-center gap-1 rounded-lg text-xs font-semibold text-brand hover:bg-brand-light sm:hidden"
                 >
                     {open ? 'Show fewer numbers' : 'Show more numbers'}
                     <ChevronDown
                         aria-hidden="true"
-                        className={`h-4 w-4 ${open ? 'rotate-180' : ''}`}
+                        className={`h-3.5 w-3.5 ${open ? 'rotate-180' : ''}`}
                     />
                 </button>
             )}
-        </div>
+        </section>
     );
 }
 
-/** One figure inside a Grid: a label, a value and an optional line. */
-export function Figure({
+/**
+ * One compact tile: a small label over the value, with an optional line of
+ * support. A value of null means the figure is unavailable and shows a dash
+ * (never a zero); `loading` shows a placeholder of the same size. With
+ * `onClick` the whole tile is a button.
+ */
+export function StatTile({
     label,
     value,
     note,
     tone = 'default',
     onClick,
     icon: Icon,
+    loading = false,
 }: {
     label: string;
-    value: ReactNode;
+    value: ReactNode | null;
     note?: ReactNode;
     tone?: 'default' | 'warn' | 'bad' | 'good';
     onClick?: () => void;
     icon?: LucideIcon;
+    loading?: boolean;
 }) {
     const valueTone = {
-        default: '',
+        default: 'text-ink',
         warn: 'text-amber-700',
         bad: 'text-red-700',
         good: 'text-green-700',
     }[tone];
+    const dot = {
+        default: '',
+        warn: 'bg-amber-500',
+        bad: 'bg-red-500',
+        good: 'bg-green-500',
+    }[tone];
+    const unavailable = value === null || value === undefined;
+    const box =
+        'block h-full w-full min-w-0 rounded-lg border border-line bg-white px-2.5 py-1 text-left';
+
+    if (loading) {
+        return (
+            <div className={box} aria-busy="true">
+                <span className="block h-3 w-16 animate-pulse rounded bg-page" />
+                <span className="mt-1.5 block h-4 w-10 animate-pulse rounded bg-page" />
+            </div>
+        );
+    }
+
     const body = (
         <>
-            <span className="flex items-center gap-1.5 text-sm text-muted-ink">
-                {tone === 'warn' || tone === 'bad' ? (
-                    <AlertTriangle
+            <span className="flex items-center gap-1 text-xs leading-4 text-muted-ink">
+                {dot ? (
+                    <span
                         aria-hidden="true"
-                        className={`h-3.5 w-3.5 shrink-0 ${valueTone}`}
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`}
                     />
                 ) : (
-                    Icon && <Icon aria-hidden="true" className="h-3.5 w-3.5" />
+                    Icon && (
+                        <Icon aria-hidden="true" className="h-3 w-3 shrink-0" />
+                    )
                 )}
                 <span className="truncate">{label}</span>
             </span>
             <span
-                className={`mt-0.5 block text-xl leading-tight font-bold tracking-tight tabular-nums ${valueTone}`}
+                className={`block text-base leading-6 font-semibold break-words tabular-nums ${unavailable ? 'text-muted-ink' : valueTone}`}
+                title={unavailable ? 'Not available' : undefined}
             >
-                {value}
+                {unavailable ? (
+                    <>
+                        <span aria-hidden="true">–</span>
+                        <span className="sr-only">Not available</span>
+                    </>
+                ) : (
+                    value
+                )}
             </span>
             {note && (
-                <span className="mt-0.5 block text-xs text-muted-ink">
+                <span className="block truncate text-xs leading-4 text-muted-ink">
                     {note}
                 </span>
             )}
@@ -656,12 +683,12 @@ export function Figure({
         <button
             type="button"
             onClick={onClick}
-            className="-m-1.5 block w-[calc(100%+0.75rem)] min-w-0 rounded-lg p-1.5 text-left hover:bg-page focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
+            className={`${box} hover:border-brand/40 hover:bg-page focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none`}
         >
             {body}
         </button>
     ) : (
-        <div className="min-w-0">{body}</div>
+        <div className={box}>{body}</div>
     );
 }
 

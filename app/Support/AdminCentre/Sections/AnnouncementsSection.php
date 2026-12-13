@@ -38,6 +38,16 @@ class AnnouncementsSection extends Section
         return Announcement::query()->latest('id');
     }
 
+    public function summary(User $viewer): array
+    {
+        $by = Announcement::query()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        return [
+            ['label' => 'Drafts', 'value' => (int) ($by['draft'] ?? 0), 'kind' => 'count'],
+            ['label' => 'Sent', 'value' => (int) ($by['published'] ?? 0), 'kind' => 'count'],
+        ];
+    }
+
     public function columns(): array
     {
         return [self::col('title', 'Title'), self::col('audience', 'For'), self::col('recipients', 'Sent to', 'count'),

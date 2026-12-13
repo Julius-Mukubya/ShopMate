@@ -80,6 +80,7 @@ class ShopsSection extends Section
     {
         return [
             ['label' => 'Shops', 'value' => SellerProfile::query()->count(), 'kind' => 'count'],
+            ['label' => 'Open for selling', 'value' => SellerProfile::query()->open()->count(), 'kind' => 'count'],
             ['label' => 'Paused', 'value' => SellerProfile::query()->where('status', 'paused')->count(), 'kind' => 'count'],
             ['label' => 'With verified badge', 'value' => SellerProfile::query()->where('is_verified', true)->count(), 'kind' => 'count'],
         ];

@@ -103,11 +103,20 @@ class OrdersSection extends Section
 
     public function summary(User $viewer): array
     {
+        /** @var array<string, int> $by One query for every status count. */
+        $by = Order::query()->selectRaw('status, count(*) as total')->groupBy('status')
+            ->pluck('total', 'status')->map(fn ($n): int => (int) $n)->all();
+        $of = fn (OrderStatus ...$statuses): int => array_sum(array_map(fn (OrderStatus $s): int => $by[$s->value] ?? 0, $statuses));
+
         return [
-            ['label' => 'Orders', 'value' => Order::query()->count(), 'kind' => 'count'],
+            ['label' => 'Orders', 'value' => array_sum($by), 'kind' => 'count'],
             ['label' => 'Paid value', 'value' => (float) Order::query()->where('payment_status', PaymentStatus::Successful)->sum('gross_amount'), 'kind' => 'money'],
-            ['label' => 'Being prepared', 'value' => Order::query()->where('status', OrderStatus::Processing)->count(), 'kind' => 'count'],
-            ['label' => 'Need attention', 'value' => Order::query()->whereIn('status', [OrderStatus::NeedsAttention, OrderStatus::Disputed])->count(), 'kind' => 'count', 'tone' => 'warn'],
+            ['label' => 'Awaiting payment', 'value' => $of(OrderStatus::PendingPayment), 'kind' => 'count'],
+            ['label' => 'Being prepared', 'value' => $of(OrderStatus::Processing), 'kind' => 'count'],
+            ['label' => 'Shipped', 'value' => $of(OrderStatus::Shipped), 'kind' => 'count'],
+            ['label' => 'Delivered', 'value' => $of(OrderStatus::Delivered), 'kind' => 'count'],
+            ['label' => 'Cancelled', 'value' => $of(OrderStatus::Cancelled), 'kind' => 'count'],
+            ['label' => 'Need attention', 'value' => $of(OrderStatus::NeedsAttention, OrderStatus::Disputed), 'kind' => 'count', 'tone' => 'warn'],
         ];
     }
 

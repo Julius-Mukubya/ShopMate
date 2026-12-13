@@ -2,8 +2,10 @@
 
 namespace App\Support\AdminCentre\Sections;
 
+use App\Enums\SupplierApplicationStatus;
 use App\Enums\UserRole;
 use App\Models\AdminAction;
+use App\Models\SupplierApplication;
 use App\Models\User;
 use App\Services\AccountClosureService;
 use App\Services\BusinessRoleService;
@@ -118,12 +120,30 @@ class UsersSection extends Section
     {
         $base = $this->query(request());
 
-        return [
+        $summary = [
             ['label' => 'Accounts', 'value' => (clone $base)->count(), 'kind' => 'count'],
+            ['label' => 'Active', 'value' => (clone $base)->whereNull('suspended_at')->whereNull('closed_at')->count(), 'kind' => 'count'],
             ['label' => 'Suspended', 'value' => (clone $base)->whereNotNull('suspended_at')->whereNull('closed_at')->count(), 'kind' => 'count'],
             ['label' => 'Closed', 'value' => (clone $base)->whereNotNull('closed_at')->count(), 'kind' => 'count'],
             ['label' => 'Joined in 30 days', 'value' => (clone $base)->where('created_at', '>=', now()->subDays(30))->count(), 'kind' => 'count'],
         ];
+
+        $kind = match ($this->only) {
+            'suppliers' => 'supplier',
+            'brokers' => 'broker',
+            default => null,
+        };
+
+        if ($kind !== null) {
+            $summary[] = [
+                'label' => ucfirst($kind).' applications waiting',
+                'value' => SupplierApplication::query()->where('status', SupplierApplicationStatus::Submitted)->where('kind', $kind)->count(),
+                'kind' => 'count',
+                'tone' => 'warn',
+            ];
+        }
+
+        return $summary;
     }
 
     public function find(string $id): ?Model

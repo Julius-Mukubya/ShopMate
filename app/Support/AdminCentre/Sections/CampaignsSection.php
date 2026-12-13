@@ -83,6 +83,9 @@ class CampaignsSection extends Section
         return [
             ['label' => 'Waiting for review', 'value' => Campaign::query()->where('status', ProductStatus::PendingReview)->count(), 'kind' => 'count', 'tone' => 'warn'],
             ['label' => 'Running now', 'value' => Campaign::query()->running()->count(), 'kind' => 'count'],
+            ['label' => 'Starting later', 'value' => Campaign::query()->where('status', ProductStatus::Approved)->whereDate('starts_on', '>', now()->toDateString())->count(), 'kind' => 'count'],
+            ['label' => 'Ended', 'value' => Campaign::query()->where('status', ProductStatus::Approved)->whereDate('ends_on', '<', now()->toDateString())->count(), 'kind' => 'count'],
+            ['label' => 'Rejected', 'value' => Campaign::query()->where('status', ProductStatus::Rejected)->count(), 'kind' => 'count'],
         ];
     }
 

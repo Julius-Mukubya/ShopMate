@@ -36,6 +36,26 @@ class AdminCentreTest extends TestCase
         }
     }
 
+    public function test_summary_tiles_count_real_records_and_show_zero_when_empty(): void
+    {
+        $admin = $this->staff(UserRole::Superadmin);
+        User::factory()->create(['suspended_at' => now()]);
+        $seller = User::factory()->create(['role' => UserRole::Seller]);
+        $this->complete($seller->products()->create(['name' => 'Torn bag', 'price' => '9000.00', 'status' => ProductStatus::Rejected]));
+
+        $figure = fn (string $section, string $label) => collect($this->actingAs($admin)->getJson("/admin/centre/{$section}")->assertOk()->json('summary'))
+            ->firstWhere('label', $label)['value'] ?? null;
+
+        // Every account counts as active unless it is suspended or closed.
+        $this->assertSame(1, $figure('users', 'Suspended'));
+        $this->assertSame($figure('users', 'Accounts') - 1, $figure('users', 'Active'));
+        $this->assertSame(1, $figure('products', 'Rejected'));
+        $this->assertSame(0, $figure('orders', 'Orders'));
+        $this->assertSame(0, $figure('orders', 'Cancelled'));
+        $this->assertSame(0, $figure('announcements', 'Drafts'));
+        $this->assertSame(0, $figure('campaigns', 'Starting later'));
+    }
+
     public function test_each_staff_role_only_opens_the_pages_its_work_needs(): void
     {
         $finance = $this->staff(UserRole::Finance);

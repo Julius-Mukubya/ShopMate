@@ -3,6 +3,8 @@ import type { FormEvent } from 'react';
 import { toast } from 'sonner';
 import {
     Panel,
+    StatTile,
+    StatTiles,
     fieldClass,
     outlineButton,
     primaryButton,
@@ -1227,8 +1229,55 @@ export function HomepageManager() {
         return <p className="p-4 text-sm text-muted-ink">Loading…</p>;
     }
 
+    const live = state.banners.filter((banner) => banner.showing).length;
+    const scheduled = state.banners.filter(
+        (banner) =>
+            banner.is_active &&
+            banner.starts_on !== null &&
+            banner.starts_on > state.today,
+    ).length;
+    const ended = state.banners.filter(
+        (banner) => banner.ends_on !== null && banner.ends_on < state.today,
+    ).length;
+
     return (
         <div className="grid gap-4">
+            <StatTiles label="Homepage Management summary">
+                <StatTile
+                    label="Banners"
+                    value={state.banners.length}
+                    note={`${live} showing`}
+                    onClick={() => setTab('banners')}
+                />
+                <StatTile
+                    label="Banners scheduled"
+                    value={scheduled}
+                    onClick={() => setTab('banners')}
+                />
+                <StatTile
+                    label="Banners ended"
+                    value={ended}
+                    onClick={() => setTab('banners')}
+                />
+                <StatTile
+                    label="Featured products"
+                    value={state.featuredProducts.length}
+                    note={`${state.featuredProducts.filter((row) => row.showing).length} showing`}
+                    onClick={() => setTab('products')}
+                />
+                <StatTile
+                    label="Featured shops"
+                    value={state.featuredShops.length}
+                    note={`${state.featuredShops.filter((row) => row.showing).length} showing`}
+                    onClick={() => setTab('shops')}
+                />
+                <StatTile
+                    label="Campaigns featured"
+                    value={state.campaigns.filter((row) => row.featured).length}
+                    note={`${state.campaigns.filter((row) => row.bucket === 'pending').length} waiting for review`}
+                    onClick={() => setTab('campaigns')}
+                />
+            </StatTiles>
             <nav
                 aria-label="Homepage Management"
                 className="flex flex-wrap gap-1 border-b border-line"

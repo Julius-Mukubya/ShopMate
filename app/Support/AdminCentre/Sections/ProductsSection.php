@@ -84,6 +84,7 @@ class ProductsSection extends Section
         return [
             ['label' => 'Waiting for review', 'value' => Product::query()->whereNull('archived_at')->where('status', ProductStatus::PendingReview)->count(), 'kind' => 'count', 'tone' => 'warn'],
             ['label' => 'On sale', 'value' => Product::query()->published()->count(), 'kind' => 'count'],
+            ['label' => 'Rejected', 'value' => Product::query()->whereNull('archived_at')->where('status', ProductStatus::Rejected)->count(), 'kind' => 'count'],
             ['label' => 'Archived', 'value' => Product::query()->whereNotNull('archived_at')->count(), 'kind' => 'count'],
         ];
     }

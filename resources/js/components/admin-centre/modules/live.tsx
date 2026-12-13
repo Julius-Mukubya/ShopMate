@@ -7,8 +7,8 @@ import {
     ChartTable,
     EmptyPanel,
     Facts,
-    Figure,
-    Grid,
+    StatTile,
+    StatTiles,
     PageIntro,
     Panel,
     RecordHeader,
@@ -325,16 +325,21 @@ function ListView({ section }: { section: SectionId }) {
             />
 
             {data.summary.length > 0 && (
-                <Grid>
+                <StatTiles label={`${data.title} summary`}>
                     {data.summary.map((item) => (
-                        <Figure
+                        <StatTile
                             key={item.label}
                             label={item.label}
                             value={summaryValue(item)}
-                            tone={figureTone(item.tone)}
+                            tone={
+                                typeof item.value === 'number' &&
+                                item.value === 0
+                                    ? 'default'
+                                    : figureTone(item.tone)
+                            }
                         />
                     ))}
-                </Grid>
+                </StatTiles>
             )}
 
             {data.series.map((series) => (
@@ -376,12 +381,14 @@ function ListView({ section }: { section: SectionId }) {
 
             <section className={`${card} min-w-0`}>
                 {(data.filters.length > 0 || data.columns.length > 0) && (
-                    <div className="flex flex-col gap-3 border-b border-line p-3 sm:flex-row sm:flex-wrap sm:items-end">
-                        <SearchField
-                            value={typed}
-                            onChange={setTyped}
-                            placeholder={`Search ${data.title.toLowerCase()}`}
-                        />
+                    <div className="grid grid-cols-2 gap-x-2 gap-y-2 border-b border-line p-3 sm:flex sm:flex-row sm:flex-wrap sm:items-end sm:gap-3">
+                        <div className="col-span-2 sm:col-auto">
+                            <SearchField
+                                value={typed}
+                                onChange={setTyped}
+                                placeholder={`Search ${data.title.toLowerCase()}`}
+                            />
+                        </div>
                         {data.filters.map((filter) => (
                             <SelectField
                                 key={filter.id}
@@ -401,7 +408,7 @@ function ListView({ section }: { section: SectionId }) {
                             />
                         ))}
                         <p
-                            className="text-sm text-muted-ink sm:ml-auto"
+                            className="col-span-2 text-sm text-muted-ink sm:col-auto sm:ml-auto"
                             aria-live="polite"
                         >
                             {loading
