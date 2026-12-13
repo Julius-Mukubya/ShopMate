@@ -12,6 +12,10 @@ export type CartItemRow = {
     variantLabel: string | null;
     image: string | null;
     unavailable: boolean;
+    /** Set when the line was made from a request's offer: agreed price and quantity, fixed. */
+    requestOfferId?: number | null;
+    requestId?: number | null;
+    problem?: string | null;
     quantity: number;
     unitPrice: number;
     lineTotal: number;

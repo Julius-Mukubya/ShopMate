@@ -21,14 +21,20 @@ export type OfferOptions = {
         price: number;
         stock: number | null;
         brokerPriced: boolean;
+        commission?: boolean;
+        lowestPrice?: number | null;
+        highestPrice?: number | null;
         variants: {
             id: number;
             label: string;
             price: number;
+            lowestPrice?: number | null;
+            highestPrice?: number | null;
             stock: number | null;
         }[];
     }[];
-    suppliers: { id: number; name: string }[];
+    hasMore?: boolean;
+    page?: number;
 };
 
 export type OwnOffer = {
@@ -57,6 +63,7 @@ export default function OfferForm({
     quantity,
     isBroker,
     options,
+    suppliers,
     limits,
     offer,
 }: {
@@ -64,6 +71,7 @@ export default function OfferForm({
     quantity: number;
     isBroker: boolean;
     options: OfferOptions;
+    suppliers: { id: number; name: string }[];
     limits: RequestLimits;
     offer?: OwnOffer;
 }) {
@@ -105,7 +113,44 @@ export default function OfferForm({
     const gallery = useRef<HTMLInputElement>(null);
     const camera = useRef<HTMLInputElement>(null);
 
-    const product = options.products.find(
+    // The trader's whole eligible catalogue, found by search and loaded a page at a time.
+    const [catalog, setCatalog] = useState(options.products);
+    const [more, setMore] = useState(options.hasMore ?? false);
+    const [page, setPage] = useState(options.page ?? 1);
+    const [search, setSearch] = useState('');
+    const [loading, setLoading] = useState(false);
+    const loaded = useRef('');
+
+    const load = (term: string, next: number) => {
+        setLoading(true);
+        void fetch(
+            `/requests/${requestId}/offer-options?search=${encodeURIComponent(term)}&page=${next}`,
+            { headers: { Accept: 'application/json' } },
+        )
+            .then((response) => response.json())
+            .then((data: OfferOptions) => {
+                setCatalog((current) =>
+                    next === 1 ? data.products : [...current, ...data.products],
+                );
+                setMore(data.hasMore ?? false);
+                setPage(data.page ?? next);
+            })
+            .finally(() => setLoading(false));
+    };
+
+    useEffect(() => {
+        if (loaded.current === search) return;
+
+        const timer = window.setTimeout(() => {
+            loaded.current = search;
+            load(search, 1);
+        }, 300);
+
+        return () => window.clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [search]);
+
+    const product = catalog.find(
         (item) => String(item.id) === form.data.product_id,
     );
     const variant = product?.variants.find(
@@ -170,7 +215,7 @@ export default function OfferForm({
         );
     };
 
-    const selectable = options.products.filter(
+    const selectable = catalog.filter(
         (item) =>
             item.stock === null ||
             item.variants.length > 0 ||
@@ -221,11 +266,23 @@ export default function OfferForm({
                     ) : (
                         <>
                             <label className="block text-sm">
+                                Find in your products
+                                <input
+                                    type="search"
+                                    value={search}
+                                    onChange={(event) =>
+                                        setSearch(event.target.value)
+                                    }
+                                    placeholder="Search by name"
+                                    className={inputClass}
+                                />
+                            </label>
+                            <label className="block text-sm">
                                 Product
                                 <select
                                     value={form.data.product_id}
                                     onChange={(event) => {
-                                        const next = options.products.find(
+                                        const next = catalog.find(
                                             (item) =>
                                                 String(item.id) ===
                                                 event.target.value,
@@ -252,6 +309,18 @@ export default function OfferForm({
                                     ))}
                                 </select>
                             </label>
+                            {more && (
+                                <button
+                                    type="button"
+                                    disabled={loading}
+                                    onClick={() => load(search, page + 1)}
+                                    className="text-sm font-medium text-primary underline"
+                                >
+                                    {loading
+                                        ? 'Loading…'
+                                        : 'Show more products'}
+                                </button>
+                            )}
                             {product && (
                                 <div className="flex items-center gap-3 rounded-lg bg-gray-50 p-2 text-sm">
                                     {product.image && (
@@ -313,10 +382,11 @@ export default function OfferForm({
                             )}
                         </>
                     )}
-                    {product?.brokerPriced ? (
+                    {product?.brokerPriced && product.commission ? (
                         <p className="text-sm text-gray-700">
                             Price each: {money(variant?.price ?? product.price)}{' '}
-                            (set by your listing; it cannot be changed here).
+                            (the supplier&apos;s price; you earn your commission
+                            from it).
                         </p>
                     ) : (
                         <label className="block text-sm">
@@ -334,6 +404,23 @@ export default function OfferForm({
                                 }
                                 className={inputClass}
                             />
+                            {product?.brokerPriced && (
+                                <span className="mt-1 block text-xs text-gray-600">
+                                    Within your terms with this supplier:{' '}
+                                    {money(
+                                        variant?.lowestPrice ??
+                                            product.lowestPrice ??
+                                            0,
+                                    )}{' '}
+                                    to{' '}
+                                    {money(
+                                        variant?.highestPrice ??
+                                            product.highestPrice ??
+                                            0,
+                                    )}
+                                    .
+                                </span>
+                            )}
                         </label>
                     )}
                 </>
@@ -343,7 +430,7 @@ export default function OfferForm({
                 <p className="text-sm text-gray-700">
                     {offer.name}.{' '}
                     {isBroker
-                        ? `Price each: ${money(offer.unitPrice)} (set by your listing).`
+                        ? `Price each: ${money(offer.unitPrice)} (within your terms).`
                         : null}
                 </p>
             )}
@@ -591,7 +678,7 @@ export default function OfferForm({
                                 className={inputClass}
                             >
                                 <option value="">Choose a supplier</option>
-                                {options.suppliers.map((supplier) => (
+                                {suppliers.map((supplier) => (
                                     <option
                                         key={supplier.id}
                                         value={supplier.id}
@@ -602,8 +689,8 @@ export default function OfferForm({
                             </select>
                             <span className="mt-1 block text-xs text-gray-600">
                                 The customer sees your offer only after this
-                                supplier confirms availability, price,
-                                fulfilment and your earning terms.
+                                supplier confirms availability, price and your
+                                earning terms. The supplier always delivers.
                             </span>
                         </label>
                     )}

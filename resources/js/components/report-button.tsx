@@ -26,7 +26,7 @@ export default function ReportButton({
     id,
     label = 'Report',
 }: {
-    type: 'product' | 'review' | 'shop' | 'user';
+    type: 'product' | 'review' | 'shop' | 'user' | 'request';
     id: number;
     label?: string;
 }) {

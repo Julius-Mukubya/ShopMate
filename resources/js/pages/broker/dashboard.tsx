@@ -23,7 +23,6 @@ import {
 } from '@/components/broker/orders';
 import { Promote, ShareOfferDialog } from '@/components/broker/shop-promotion';
 import type { SharedLink } from '@/components/broker/shop-promotion';
-import type { BuyerRequestItem } from '@/components/broker/support-views';
 import {
     BrokerHelp,
     BuyerRequests,
@@ -38,14 +37,12 @@ import type { WorkspaceContext } from '@/types/workspace';
 type Props = BrokerCatalogue & {
     brokerName: string;
     orders: BrokerOrderItem[];
-    requests: BuyerRequestItem[];
     shop: BrokerShop;
 };
 
 export default function BrokerDashboard({
     brokerName,
     orders,
-    requests,
     shop,
     ...catalogue
 }: Props) {
@@ -170,7 +167,7 @@ export default function BrokerDashboard({
             />
         ),
         shop: <MyShop key={shop.name} shop={shop} />,
-        requests: <BuyerRequests requests={requests} />,
+        requests: <BuyerRequests />,
         promote: (
             <Promote
                 catalogue={catalogue}

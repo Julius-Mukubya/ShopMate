@@ -79,7 +79,11 @@ export default function CartIndexPage({ items, notice }: CartPageData) {
                                         className="grid grid-cols-[64px_minmax(0,1fr)] gap-3 rounded-xl border border-line bg-white p-2.5"
                                     >
                                         <Link
-                                            href={`/product/${item.productId}`}
+                                            href={
+                                                item.requestId
+                                                    ? `/requests/${item.requestId}`
+                                                    : `/product/${item.productId}`
+                                            }
                                             className="self-start"
                                         >
                                             <CartProductImage
@@ -90,7 +94,11 @@ export default function CartIndexPage({ items, notice }: CartPageData) {
                                         </Link>
                                         <div className="min-w-0">
                                             <Link
-                                                href={`/product/${item.productId}`}
+                                                href={
+                                                    item.requestId
+                                                        ? `/requests/${item.requestId}`
+                                                        : `/product/${item.productId}`
+                                                }
                                                 className="line-clamp-2 text-sm leading-5 font-medium text-ink"
                                             >
                                                 {item.productName}
@@ -102,10 +110,17 @@ export default function CartIndexPage({ items, notice }: CartPageData) {
                                                         item.description}
                                                 </p>
                                             )}
+                                            {item.requestOfferId && (
+                                                <p className="mt-0.5 text-xs font-medium text-primary">
+                                                    From your request · price
+                                                    and quantity are agreed
+                                                </p>
+                                            )}
                                             {item.unavailable ? (
                                                 <p className="mt-1 text-xs font-medium text-red-600">
-                                                    No longer available. Remove
-                                                    it to continue.
+                                                    {item.problem ??
+                                                        'No longer available.'}{' '}
+                                                    Remove it to continue.
                                                 </p>
                                             ) : (
                                                 <p className="mt-1 text-sm font-semibold text-ink tabular-nums">
@@ -118,7 +133,9 @@ export default function CartIndexPage({ items, notice }: CartPageData) {
                                                     name={item.productName}
                                                     quantity={item.quantity}
                                                     disabled={
-                                                        busy || item.unavailable
+                                                        busy ||
+                                                        item.unavailable ||
+                                                        !!item.requestOfferId
                                                     }
                                                     onChange={(quantity) =>
                                                         updateQuantity(

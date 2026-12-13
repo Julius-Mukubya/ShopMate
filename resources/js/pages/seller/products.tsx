@@ -28,6 +28,7 @@ type Row = {
     price: number;
     image: string | null;
     status: string;
+    visibility: string;
     moderationNote: string | null;
     stock: number | null;
     lowStockThreshold: number | null;
@@ -39,7 +40,14 @@ type Props = {
     archived: boolean;
 };
 
-type View = 'all' | 'active' | 'review' | 'low' | 'out' | 'archived';
+type View =
+    | 'all'
+    | 'active'
+    | 'review'
+    | 'low'
+    | 'out'
+    | 'request'
+    | 'archived';
 
 /** The warning level a shop chose, or 5 when it chose none. */
 const lowLevel = (product: Row) => product.lowStockThreshold ?? 5;
@@ -55,21 +63,30 @@ export default function SellerProducts({ products, archived }: Props) {
         );
 
     const state = (product: Row): [string, Tone] =>
-        product.status === 'approved'
-            ? ['Live', 'green']
-            : product.status === 'incomplete'
-              ? ['Incomplete', 'red']
-              : product.status === 'pending_review'
-                ? ['Waiting for review', 'amber']
-                : product.status === 'rejected'
-                  ? ['Needs changes', 'red']
-                  : [label(product.status), 'grey'];
+        product.visibility === 'request_only'
+            ? ['Request only', 'grey']
+            : product.status === 'approved'
+              ? ['Live', 'green']
+              : product.status === 'incomplete'
+                ? ['Incomplete', 'red']
+                : product.status === 'pending_review'
+                  ? ['Waiting for review', 'amber']
+                  : product.status === 'rejected'
+                    ? ['Needs changes', 'red']
+                    : [label(product.status), 'grey'];
 
     const liveList = useMemo(
         () =>
             products.filter((product) => {
                 const needle = search.trim().toLowerCase();
                 const stock = product.stock;
+
+                const privateProduct = product.visibility !== 'public';
+
+                // Products made for one request are kept apart from the shop's own range.
+                if (!archived && (view === 'request') !== privateProduct) {
+                    return false;
+                }
 
                 return (
                     (!needle ||
@@ -79,6 +96,7 @@ export default function SellerProducts({ products, archived }: Props) {
                     (view === 'all' ||
                         view === 'archived' ||
                         (view === 'active' && product.status === 'approved') ||
+                        view === 'request' ||
                         (view === 'review' && product.status !== 'approved') ||
                         (view === 'low' &&
                             stock !== null &&
@@ -97,6 +115,7 @@ export default function SellerProducts({ products, archived }: Props) {
         { id: 'review', label: 'In review' },
         { id: 'low', label: 'Low stock' },
         { id: 'out', label: 'Out of stock' },
+        { id: 'request', label: 'Request only' },
         { id: 'archived', label: 'Archived' },
     ];
 
@@ -211,6 +230,32 @@ export default function SellerProducts({ products, archived }: Props) {
                                                     {product.moderationNote}
                                                 </p>
                                             )}
+                                            {product.visibility ===
+                                                'request_only' &&
+                                                !archived && (
+                                                    <p className="bg-surface mt-2 rounded-lg px-3 py-2 text-xs text-muted-ink">
+                                                        Made for one customer
+                                                        request. Only the people
+                                                        on that request can see
+                                                        it.
+                                                        <button
+                                                            type="button"
+                                                            className="ml-1 font-semibold text-brand underline"
+                                                            onClick={() =>
+                                                                router.post(
+                                                                    `/request-products/${product.id}/publish`,
+                                                                    {},
+                                                                    {
+                                                                        preserveScroll: true,
+                                                                    },
+                                                                )
+                                                            }
+                                                        >
+                                                            Send for public
+                                                            review
+                                                        </button>
+                                                    </p>
+                                                )}
                                             <div className="mt-auto flex gap-2 pt-4">
                                                 {archived ? (
                                                     <button

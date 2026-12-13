@@ -67,6 +67,7 @@ export function useAccountLinks(): {
     const main: AccountLink[] = [
         { label: 'My orders', href: '/orders', icon: Package },
         { label: 'Saved items', href: '/wishlist', icon: Heart },
+        { label: 'My requests', href: '/my/requests', icon: ClipboardList },
         { label: 'Product requests', href: '/requests', icon: ClipboardList },
         {
             label: 'Profile settings',

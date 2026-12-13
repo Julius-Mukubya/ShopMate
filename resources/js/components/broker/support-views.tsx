@@ -9,11 +9,11 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { searchable } from '@/components/broker/catalogue';
-import { brokerCard, Panel, SearchField } from '@/components/broker/ui';
+import { Panel, SearchField } from '@/components/broker/ui';
+import RequestsWorkspace from '@/components/marketplace/requests-workspace';
 import { Button } from '@/components/ui/button';
 import { formatDate } from '@/components/workspace/ui';
 import { support } from '@/data/footer-content';
-import { formatBrokerMoney as money } from '@/lib/broker';
 import { EmptyState, label } from '@/lib/shop';
 import type { BrokerApplicationItem, BrokerOrderItem } from '@/types/broker';
 
@@ -31,13 +31,8 @@ export type BuyerRequestItem = {
     createdAt: string | null;
 };
 
-/** Open buyer requests, from the database. Offers are made on the request page. */
-export function BuyerRequests({ requests }: { requests: BuyerRequestItem[] }) {
-    const [query, setQuery] = useState('');
-    const shown = requests.filter((request) =>
-        searchable(query, request.title, request.category, request.description),
-    );
-
+/** Buyer requests for a broker: those that fit what they resell, their offers and request-only products. */
+export function BuyerRequests() {
     return (
         <div className="space-y-4">
             <header>
@@ -49,78 +44,7 @@ export function BuyerRequests({ requests }: { requests: BuyerRequestItem[] }) {
                     request to see the details and send an offer.
                 </p>
             </header>
-            {requests.length === 0 ? (
-                <EmptyState title="No open requests right now">
-                    New requests from buyers appear here.
-                </EmptyState>
-            ) : (
-                <>
-                    <SearchField
-                        label="Search requests"
-                        value={query}
-                        onChange={setQuery}
-                    />
-                    {shown.length === 0 ? (
-                        <p className="py-8 text-center text-sm text-slate-600">
-                            No requests match.
-                        </p>
-                    ) : (
-                        <ul className="grid gap-3 md:grid-cols-2">
-                            {shown.map((request) => (
-                                <li
-                                    key={request.id}
-                                    className={`${brokerCard} space-y-2`}
-                                >
-                                    <h3 className="font-bold break-words">
-                                        {request.title}
-                                    </h3>
-                                    <p className="text-sm text-slate-600">
-                                        {[
-                                            request.category,
-                                            request.quantity
-                                                ? `Quantity ${request.quantity}`
-                                                : null,
-                                            `Posted ${formatDate(request.createdAt)}`,
-                                        ]
-                                            .filter(Boolean)
-                                            .join(' · ')}
-                                    </p>
-                                    {request.budgetMax ? (
-                                        <p className="text-sm font-semibold">
-                                            Budget {money(request.budgetMin)} –{' '}
-                                            {money(request.budgetMax)}
-                                        </p>
-                                    ) : null}
-                                    {request.description && (
-                                        <p className="line-clamp-3 text-sm text-slate-700">
-                                            {request.description}
-                                        </p>
-                                    )}
-                                    <div className="flex items-center justify-between gap-2 pt-1">
-                                        <span className="text-xs text-slate-600">
-                                            {request.offersCount}{' '}
-                                            {request.offersCount === 1
-                                                ? 'offer'
-                                                : 'offers'}
-                                        </span>
-                                        <Button
-                                            asChild
-                                            variant="outline"
-                                            className="min-h-11"
-                                        >
-                                            <Link
-                                                href={`/requests/${request.id}`}
-                                            >
-                                                View request
-                                            </Link>
-                                        </Button>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </>
-            )}
+            <RequestsWorkspace supplier={false} />
         </div>
     );
 }

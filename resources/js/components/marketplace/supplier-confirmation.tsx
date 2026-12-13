@@ -35,7 +35,6 @@ export default function SupplierConfirmation({
     const form = useForm({
         available_quantity: String(quantity),
         supplier_unit_price: '',
-        fulfilment: 'supplier',
         earning_model: 'markup',
         earning_percent: '',
         confirm_availability: false,
@@ -59,6 +58,10 @@ export default function SupplierConfirmation({
             <h2 className="font-bold text-gray-900">
                 {offer.brokerName} wants you to supply this
             </h2>
+            <p className="text-xs text-gray-600">
+                You remain responsible for stock and delivery. Brokers never
+                deliver.
+            </p>
             <p className="text-gray-700">
                 {offer.name} · offered at {money(offer.unitPrice)} each for{' '}
                 {quantity} · {offer.deliveryEstimate}
@@ -100,19 +103,6 @@ export default function SupplierConfirmation({
                         }
                         className={inputClass}
                     />
-                </label>
-                <label className="block">
-                    Who fulfils the order
-                    <select
-                        value={form.data.fulfilment}
-                        onChange={(event) =>
-                            form.setData('fulfilment', event.target.value)
-                        }
-                        className={inputClass}
-                    >
-                        <option value="supplier">I do</option>
-                        <option value="broker">The broker does</option>
-                    </select>
                 </label>
                 <label className="block">
                     Broker earns by
