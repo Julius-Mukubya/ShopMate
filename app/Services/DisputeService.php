@@ -187,8 +187,8 @@ class DisputeService
 
         BrokerNotice::ofOrder($dispute->order, 'disputes', "Dispute on {$dispute->order->order_number} resolved", self::RESOLUTIONS[$resolution].'. '.$note);
 
-        foreach ([$dispute->order->buyer, $dispute->order->seller] as $party) {
-            $party->notify(new AppNotice('disputes', "Dispute on {$dispute->order->order_number} resolved", self::RESOLUTIONS[$resolution].'. '.$note, '/orders'));
+        foreach ([[$dispute->order->buyer, '/orders'], [$dispute->order->seller, '/seller/dashboard?view=orders']] as [$party, $url]) {
+            $party->notify(new AppNotice('disputes', "Dispute on {$dispute->order->order_number} resolved", self::RESOLUTIONS[$resolution].'. '.$note, $url));
         }
     }
 

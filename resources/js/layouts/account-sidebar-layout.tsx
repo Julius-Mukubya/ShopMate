@@ -42,7 +42,7 @@ export default function AccountSidebarLayout({
 }: Props) {
     const page = usePage<{
         auth?: { user?: { role?: string } | null };
-        workspace?: 'customer' | 'seller' | 'broker';
+        workspace?: 'customer' | 'seller' | 'broker' | 'admin';
         cartCount?: number;
         wishlistCount?: number;
     }>();
@@ -208,6 +208,66 @@ export default function AccountSidebarLayout({
                 <SettingsTabs active={active} />
                 <div className="mx-auto max-w-3xl space-y-6">{children}</div>
             </SellerShell>
+        );
+    }
+
+    if (
+        page.props.workspace === 'admin' &&
+        currentPath.startsWith('/settings/')
+    ) {
+        const tabs = [
+            ['Personal profile', '/settings/profile'],
+            ['Notifications', '/settings/notifications'],
+            ['Security and password', '/settings/security'],
+            ['Appearance', '/settings/appearance'],
+        ] as const;
+        const home =
+            role === 'operations'
+                ? '/admin/operations'
+                : role === 'support'
+                  ? '/admin/support'
+                  : role === 'finance'
+                    ? '/admin/finance'
+                    : '/admin/dashboard';
+
+        return (
+            <div className="min-h-screen bg-gray-50">
+                <header className="border-b border-gray-200 bg-white">
+                    <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
+                        <Link
+                            href={home}
+                            className="text-sm font-semibold text-primary"
+                        >
+                            ← Back to Admin Centre
+                        </Link>
+                        <span className="text-sm font-medium text-gray-600">
+                            Account settings
+                        </span>
+                    </div>
+                </header>
+                <main className="mx-auto max-w-3xl px-4 py-5">
+                    <nav
+                        aria-label="Settings"
+                        className="-mx-4 mb-5 flex gap-1 overflow-x-auto border-b border-gray-200 px-4"
+                    >
+                        {tabs.map(([label, href]) => (
+                            <Link
+                                key={href}
+                                href={href}
+                                aria-current={
+                                    currentPath.startsWith(href)
+                                        ? 'page'
+                                        : undefined
+                                }
+                                className={`-mb-px flex min-h-11 shrink-0 items-center border-b-2 px-3.5 text-sm font-semibold whitespace-nowrap ${currentPath.startsWith(href) ? 'border-primary text-primary' : 'border-transparent text-gray-600 hover:text-gray-900'}`}
+                            >
+                                {label}
+                            </Link>
+                        ))}
+                    </nav>
+                    <div className="space-y-6">{children}</div>
+                </main>
+            </div>
         );
     }
 

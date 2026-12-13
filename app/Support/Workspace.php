@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\SourcingRequest;
 use App\Models\User;
 use Illuminate\Http\Request;
 
@@ -16,6 +17,8 @@ class Workspace
     public const SELLER = 'seller';
 
     public const BROKER = 'broker';
+
+    public const ADMIN = 'admin';
 
     /** The workspace a route belongs to, set where the route is declared with `->defaults('workspace', ...)`. */
     public static function of(Request $request): string
@@ -32,7 +35,12 @@ class Workspace
      */
     public static function current(Request $request, ?User $user): string
     {
-        $named = $request->is('seller', 'seller/*') ? self::SELLER : ($request->is('broker', 'broker/*') ? self::BROKER : self::of($request));
+        $named = match (true) {
+            $request->is('seller', 'seller/*') => self::SELLER,
+            $request->is('broker', 'broker/*') => self::BROKER,
+            $request->is('admin', 'admin/*') => self::ADMIN,
+            default => self::of($request),
+        };
 
         // The password and passkey confirmation steps belong to whichever page asked for them.
         if ($request->is('settings', 'settings/*', 'user/confirm-password', 'two-factor-challenge', 'passkeys/*')) {
@@ -41,9 +49,41 @@ class Workspace
             $request->session()->put('workspace_area', $named);
         }
 
-        $allowed = $user !== null && (($named === self::SELLER && $user->canSell()) || ($named === self::BROKER && $user->canBroker()));
+        $allowed = $user !== null && (($named === self::SELLER && $user->canSell()) || ($named === self::BROKER && $user->canBroker()) || ($named === self::ADMIN && $user->isStaff()));
 
         return $allowed ? $named : self::CUSTOMER;
+    }
+
+    /**
+     * Where a stored notification should open for this person. A notice written for the shop-front address of a request,
+     * a conversation or the support desk opens inside the person's own centre instead, so nobody is taken out of their
+     * dashboard by a notice, including those written before the centres had their own pages.
+     */
+    public static function localise(User $user, ?string $url): ?string
+    {
+        if ($url === null || $url === '') {
+            return $url;
+        }
+
+        $path = parse_url($url, PHP_URL_PATH) ?: '';
+
+        if (preg_match('#^/requests/(\d+)$#', $path, $found) === 1) {
+            $buyerId = SourcingRequest::query()->whereKey((int) $found[1])->value('buyer_id');
+
+            return self::requestUrl($user, (int) $found[1], $buyerId === $user->id);
+        }
+
+        if (preg_match('#^/messages(?:/(\d+))?$#', $path, $found) === 1) {
+            $base = $user->canSell() ? '/seller/messages' : ($user->canBroker() ? '/broker/messages' : null);
+
+            return $base === null ? $url : $base.(isset($found[1]) ? "/{$found[1]}" : '');
+        }
+
+        if ($path === '/support' && $user->isStaff()) {
+            return '/admin/support';
+        }
+
+        return $url;
     }
 
     /** The address of a conversation for one person: a supplier reads it inside the Supplier Centre. */

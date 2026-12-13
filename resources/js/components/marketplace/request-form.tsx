@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import { Camera, ChevronDown, ImagePlus, Minus, Plus, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Category } from '@/lib/shop';
 
@@ -74,15 +74,17 @@ export default function RequestForm({
     );
     const total = kept.length + form.data.photos.length;
 
-    const previews = useMemo(
-        () => form.data.photos.map((file) => URL.createObjectURL(file)),
-        [form.data.photos],
-    );
+    // Each chosen photo is shown from a temporary address that lives as long as the photo is on the form.
+    // The addresses are made and released together in one effect, so they stay valid while they are shown.
+    const [previews, setPreviews] = useState<string[]>([]);
 
-    useEffect(
-        () => () => previews.forEach((url) => URL.revokeObjectURL(url)),
-        [previews],
-    );
+    useEffect(() => {
+        const urls = form.data.photos.map((file) => URL.createObjectURL(file));
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setPreviews(urls);
+
+        return () => urls.forEach((url) => URL.revokeObjectURL(url));
+    }, [form.data.photos]);
 
     const subcategories =
         categories.find((category) => category.id === form.data.category)
@@ -110,6 +112,36 @@ export default function RequestForm({
         form.setData('photos', [...form.data.photos, ...accepted]);
     };
 
+    const [summary, setSummary] = useState<string | null>(null);
+    const formRef = useRef<HTMLFormElement>(null);
+
+    /** Brings the first problem into view, so a failed tap never looks like nothing happened. */
+    const showProblem = (message: string) => {
+        setSummary(message);
+        window.setTimeout(() => {
+            const first = formRef.current?.querySelector<HTMLElement>(
+                '[data-problem], [role="alert"]',
+            );
+            first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 50);
+    };
+
+    const sendOptions = {
+        forceFormData: true,
+        preserveScroll: true,
+        onStart: () => setSummary(null),
+        onError: () =>
+            showProblem('Please check the highlighted fields and try again.'),
+        onHttpException: () =>
+            showProblem(
+                'The request could not be sent. Check your connection and try again.',
+            ),
+        onNetworkError: () =>
+            showProblem(
+                'The request could not be sent. Check your connection and try again.',
+            ),
+    };
+
     const submit = (event: FormEvent) => {
         event.preventDefault();
 
@@ -117,6 +149,9 @@ export default function RequestForm({
 
         if (total < limits.minPhotos) {
             setPhotoError(
+                `Add at least ${limits.minPhotos} photo${limits.minPhotos === 1 ? '' : 's'} of what you need.`,
+            );
+            showProblem(
                 `Add at least ${limits.minPhotos} photo${limits.minPhotos === 1 ? '' : 's'} of what you need.`,
             );
 
@@ -129,13 +164,13 @@ export default function RequestForm({
                 _method: 'put',
                 ...(budgetOpen ? {} : { budget_min: '', budget_max: '' }),
             }));
-            form.post(`/requests/${initial.id}`, { forceFormData: true });
+            form.post(`/requests/${initial.id}`, sendOptions);
         } else {
             form.transform((data) => ({
                 ...data,
                 ...(budgetOpen ? {} : { budget_min: '', budget_max: '' }),
             }));
-            form.post('/requests', { forceFormData: true });
+            form.post('/requests', sendOptions);
         }
     };
 
@@ -181,7 +216,7 @@ export default function RequestForm({
     );
 
     return (
-        <form onSubmit={submit} className="space-y-4" noValidate={false}>
+        <form ref={formRef} onSubmit={submit} className="space-y-4" noValidate>
             <div>
                 <label htmlFor="rq-title" className={labelClass}>
                     What product are you looking for?
@@ -200,7 +235,7 @@ export default function RequestForm({
                 {bad('title')}
             </div>
 
-            <div className="grid grid-cols-[65fr_35fr] gap-3">
+            <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-3">
                 <div>
                     <label htmlFor="rq-category" className={labelClass}>
                         Category
@@ -238,7 +273,7 @@ export default function RequestForm({
                             onClick={() =>
                                 form.setData('quantity', quantity - 1)
                             }
-                            className="flex h-full w-9 shrink-0 items-center justify-center text-gray-700 disabled:text-gray-300"
+                            className="flex h-full w-8 shrink-0 items-center justify-center text-gray-700 disabled:text-gray-300"
                         >
                             <Minus className="size-4" />
                         </button>
@@ -262,7 +297,7 @@ export default function RequestForm({
                             onClick={() =>
                                 form.setData('quantity', quantity + 1)
                             }
-                            className="flex h-full w-9 shrink-0 items-center justify-center text-gray-700"
+                            className="flex h-full w-8 shrink-0 items-center justify-center text-gray-700"
                         >
                             <Plus className="size-4" />
                         </button>
@@ -461,6 +496,15 @@ export default function RequestForm({
                     </div>
                 )}
             </div>
+
+            {summary && (
+                <p
+                    role="alert"
+                    className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700"
+                >
+                    {summary}
+                </p>
+            )}
 
             <button
                 type="submit"

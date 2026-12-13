@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\Workspace;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
@@ -22,7 +23,7 @@ class NotificationController extends Controller
                     'id' => $notification->id,
                     'title' => (string) ($notification->data['title'] ?? 'Update'),
                     'message' => (string) ($notification->data['message'] ?? ''),
-                    'url' => (string) ($notification->data['url'] ?? '/'),
+                    'url' => (string) (Workspace::localise($user, $notification->data['url'] ?? null) ?? '/'),
                     'read' => $notification->read_at !== null,
                     'at' => $notification->created_at?->toIso8601String(),
                 ])->values()->all(),
@@ -46,7 +47,7 @@ class NotificationController extends Controller
                 'kind' => (string) ($notification->data['kind'] ?? 'update'),
                 'title' => (string) ($notification->data['title'] ?? 'Update'),
                 'message' => (string) ($notification->data['message'] ?? ''),
-                'url' => $notification->data['url'] ?? null,
+                'url' => Workspace::localise($user, $notification->data['url'] ?? null),
                 'read' => $notification->read_at !== null,
                 'at' => $notification->created_at?->toIso8601String(),
             ])->values()->all(),

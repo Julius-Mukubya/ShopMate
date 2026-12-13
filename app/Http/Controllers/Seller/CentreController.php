@@ -27,6 +27,7 @@ use App\Services\CodCancellationService;
 use App\Services\LedgerService;
 use App\Services\RequestMatchingService;
 use App\Support\MoneyPolicy;
+use App\Support\Workspace;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -490,7 +491,7 @@ class CentreController extends Controller
                     'kind' => (string) ($notification->data['kind'] ?? 'update'),
                     'title' => (string) ($notification->data['title'] ?? 'Update'),
                     'message' => (string) ($notification->data['message'] ?? ''),
-                    'url' => $notification->data['url'] ?? null,
+                    'url' => Workspace::localise($seller, $notification->data['url'] ?? null),
                     'read' => $notification->read_at !== null,
                     'at' => $notification->created_at?->toIso8601String(),
                 ])->values(),

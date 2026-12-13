@@ -8,6 +8,7 @@ use App\Enums\ProductStatus;
 use App\Enums\SupplierApplicationStatus;
 use App\Enums\UserRole;
 use App\Models\Order;
+use App\Models\SourcingRequest;
 use App\Models\SupplierApplication;
 use App\Models\User;
 use App\Notifications\AppNotice;
@@ -147,5 +148,31 @@ class BrokerNotificationsTest extends TestCase
         // A supplier's remembered workspace is not honoured for a broker.
         $this->withSession(['workspace_area' => 'seller']);
         $this->assertSame('customer', $workspace('/settings/profile'));
+    }
+
+    public function test_old_notices_with_shop_addresses_open_inside_each_persons_centre(): void
+    {
+        $buyer = User::factory()->create(['role' => UserRole::Customer]);
+        $request = SourcingRequest::query()->create([
+            'buyer_id' => $buyer->id, 'title' => 'Chairs', 'category' => 'furniture', 'subcategory' => null,
+            'description' => 'Ten ergonomic chairs', 'quantity' => 10, 'budget_min' => 0, 'budget_max' => 0,
+            'status' => 'open', 'expires_at' => now()->addDays(10),
+        ]);
+        $seller = User::factory()->create(['role' => UserRole::Seller]);
+        $staff = User::factory()->create(['role' => UserRole::Support]);
+
+        foreach ([$this->broker, $seller, $buyer, $staff] as $user) {
+            $user->notify(new AppNotice('requests', 'A', 'B', "/requests/{$request->id}"));
+            $user->notify(new AppNotice('messages', 'C', 'D', '/messages/7'));
+            $user->notify(new AppNotice('messages', 'E', 'F', '/support'));
+        }
+
+        $urls = fn (User $user): array => collect($this->actingAs($user)->getJson('/notifications/feed')->json('items'))->pluck('url')->sort()->values()->all();
+
+        $this->assertSame(['/broker/messages/7', "/broker/requests/{$request->id}", '/support'], $urls($this->broker));
+        $this->assertSame(['/seller/messages/7', "/seller/requests/{$request->id}", '/support'], $urls($seller));
+        $this->assertSame(['/admin/support', '/messages/7', "/requests/{$request->id}"], $urls($staff));
+        // The person who owns the request, and shops, stays in the shop.
+        $this->assertSame(['/messages/7', "/requests/{$request->id}", '/support'], $urls($buyer));
     }
 }
