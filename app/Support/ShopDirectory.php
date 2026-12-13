@@ -6,6 +6,7 @@ use App\Enums\ProductStatus;
 use App\Models\Product;
 use App\Models\ProductReview;
 use App\Models\SellerProfile;
+use App\Services\ContentService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -131,16 +132,31 @@ class ShopDirectory
      */
     public static function featured(int $limit = 3): array
     {
-        return array_values(self::query()
+        // Shops staff chose come first, in their order (only open shops with something to show); the best reviewed fill the rest.
+        $chosen = app(ContentService::class)->featuredShopIds($limit);
+        $picked = $chosen === [] ? collect() : self::query()->whereIn('seller_profiles.id', $chosen)->get()->keyBy('id');
+        $cards = array_values(array_filter(array_map(
+            fn (int $id): ?array => $picked->has($id) ? self::card($picked->get($id)) : null,
+            $chosen,
+        )));
+
+        if (count($cards) >= $limit) {
+            return $cards;
+        }
+
+        $rest = self::query()
             ->where('seller_profiles.is_verified', true)
+            ->whereNotIn('seller_profiles.id', $chosen === [] ? [0] : $chosen)
             ->whereRaw("(select count(*) from products where products.seller_id = seller_profiles.user_id and products.status = ? and products.visibility = 'public' and products.archived_at is null) >= ?", [ProductStatus::Approved->value, self::FULL_SHOP])
             ->orderByRaw('rating_avg IS NULL')
             ->orderByDesc('rating_avg')
             ->orderByDesc('review_count')
-            ->limit($limit)
+            ->limit($limit - count($cards))
             ->get()
             ->map(fn (SellerProfile $profile): array => self::card($profile))
-            ->all());
+            ->all();
+
+        return [...$cards, ...$rest];
     }
 
     /**

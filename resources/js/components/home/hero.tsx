@@ -7,13 +7,40 @@ import {
     Play,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { bannersAt } from '@/data/home/hero-content';
-import type { HeroOverrides, PromoBanner } from '@/data/home/hero-content';
 
-/** Pictures and wording staff set in the Admin Centre. */
-const useHeroOverrides = (): HeroOverrides =>
-    (usePage<{ heroSlides?: HeroOverrides }>().props.heroSlides ??
-        {}) as HeroOverrides;
+/** One banner staff scheduled for the homepage, as the server sends it. */
+export type HomeBanner = {
+    id: number;
+    /** A custom banner is built here; an image banner is one finished advertisement shown whole. */
+    kind: 'custom' | 'image';
+    heading: string;
+    description: string | null;
+    /** What a screen reader says about an image banner. */
+    alt: string;
+    /** The button text; there is no button without it and a link. */
+    action: string | null;
+    href: string | null;
+    image: string | null;
+    /** An image banner's own picture for phones, when there is one. */
+    mobileImage: string | null;
+    /** A CSS background chosen from the Aire themes. */
+    background: string;
+    /** Whether the banner is dark (white text) or light (dark text). */
+    tone: 'dark' | 'light';
+};
+
+export type HomeBanners = {
+    carousel: HomeBanner[];
+    top: HomeBanner | null;
+    bottom: HomeBanner | null;
+};
+
+const useBanners = (): HomeBanners =>
+    usePage<{ banners?: HomeBanners }>().props.banners ?? {
+        carousel: [],
+        top: null,
+        bottom: null,
+    };
 
 /** The sweeping curves of the Aire mark, kept faint behind the pictures. */
 function Curves() {
@@ -38,20 +65,114 @@ function Curves() {
     );
 }
 
-function Slide({
-    banner,
-    priority,
-    focusable,
+/** A banner's face. Live pages link it; the admin preview shows it without a link. */
+function Face({
+    href,
+    ...rest
 }: {
-    banner: PromoBanner;
-    priority: boolean;
-    focusable: boolean;
+    href: string | null;
+    tabIndex?: number;
+    style: React.CSSProperties;
+    className: string;
+    children: React.ReactNode;
+}) {
+    return href === null ? (
+        <div style={rest.style} className={rest.className}>
+            {rest.children}
+        </div>
+    ) : (
+        <Link href={href} {...rest}>
+            {rest.children}
+        </Link>
+    );
+}
+
+/**
+ * A complete-image banner: the uploaded advertisement fills its whole box, with nothing drawn over it and no colour
+ * behind it. It is scaled to cover the box without distortion, so only a little at the edges can be trimmed when the box
+ * is a different shape (the admin screen says which part is always kept). The whole banner is the link, when there is one.
+ */
+function ImageBanner({
+    banner,
+    href,
+    tabIndex,
+    priority = false,
+    device,
+    className = 'relative block h-full w-full overflow-hidden',
+    phoneUntil,
+}: {
+    banner: HomeBanner;
+    href: string | null;
+    tabIndex?: number;
+    priority?: boolean;
+    device?: 'mobile' | 'desktop';
+    className?: string;
+    phoneUntil: string;
+}) {
+    const picture = (
+        <picture className="block h-full w-full">
+            {banner.mobileImage && device !== 'desktop' && (
+                <source
+                    srcSet={banner.mobileImage}
+                    media={device === 'mobile' ? 'all' : `(${phoneUntil})`}
+                />
+            )}
+            <img
+                src={banner.image ?? ''}
+                alt={banner.alt}
+                loading={priority ? 'eager' : 'lazy'}
+                decoding="async"
+                className="block h-full w-full object-cover object-center"
+            />
+        </picture>
+    );
+
+    return href === null ? (
+        <div className={className}>{picture}</div>
+    ) : (
+        <Link
+            href={href}
+            tabIndex={tabIndex}
+            className={className}
+            aria-label={banner.alt || banner.heading}
+        >
+            {picture}
+        </Link>
+    );
+}
+
+export function Slide({
+    banner,
+    priority = false,
+    focusable = true,
+    preview = false,
+    device,
+}: {
+    banner: HomeBanner;
+    priority?: boolean;
+    focusable?: boolean;
+    preview?: boolean;
+    /** The admin preview shows one device at a time; the live page decides by the screen. */
+    device?: 'mobile' | 'desktop';
 }) {
     const dark = banner.tone === 'dark';
 
+    if (banner.kind === 'image') {
+        return (
+            <ImageBanner
+                banner={banner}
+                href={preview ? null : banner.href}
+                tabIndex={focusable ? 0 : -1}
+                priority={priority}
+                device={device}
+                phoneUntil="max-width: 479px"
+            />
+        );
+    }
+
     return (
-        <Link
-            href={banner.href}
+        <Face
+            href={preview ? null : banner.href}
             // Off-screen slides are skipped by the keyboard.
             tabIndex={focusable ? 0 : -1}
             style={{ background: banner.background }}
@@ -64,27 +185,33 @@ function Slide({
                 <span className="block text-[21px] leading-[1.15] font-bold tracking-tight md:text-4xl lg:text-[40px]">
                     {banner.heading}
                 </span>
-                <span
-                    className={`mt-1 line-clamp-2 text-[13px] leading-snug md:mt-3 md:text-base ${dark ? 'text-sky-100' : 'text-slate-600'}`}
-                >
-                    {banner.description}
-                </span>
-                <span
-                    className={`mt-2.5 inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold md:mt-5 md:h-11 md:px-5 md:text-sm ${dark ? 'bg-white text-brand' : 'bg-brand text-white'}`}
-                >
-                    {banner.action}
-                    <ArrowRight aria-hidden="true" className="h-4 w-4" />
-                </span>
+                {banner.description && (
+                    <span
+                        className={`mt-1 line-clamp-2 text-[13px] leading-snug md:mt-3 md:text-base ${dark ? 'text-sky-100' : 'text-slate-600'}`}
+                    >
+                        {banner.description}
+                    </span>
+                )}
+                {banner.action && (banner.href || preview) && (
+                    <span
+                        className={`mt-2.5 inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold md:mt-5 md:h-11 md:px-5 md:text-sm ${dark ? 'bg-white text-brand' : 'bg-brand text-white'}`}
+                    >
+                        {banner.action}
+                        <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                    </span>
+                )}
             </span>
-            <img
-                src={banner.mobileImage ?? banner.image}
-                alt=""
-                width={640}
-                height={400}
-                loading={priority ? 'eager' : 'lazy'}
-                className="absolute right-0 bottom-0 h-full w-[46%] object-contain object-right-bottom md:w-[56%]"
-            />
-        </Link>
+            {banner.image && (
+                <img
+                    src={banner.image}
+                    alt=""
+                    width={640}
+                    height={400}
+                    loading={priority ? 'eager' : 'lazy'}
+                    className="absolute right-0 bottom-0 h-full w-[46%] object-contain object-right-bottom md:w-[56%]"
+                />
+            )}
+        </Face>
     );
 }
 
@@ -97,8 +224,8 @@ const RESUME_MS = 8000;
  * or focus is on it, after a swipe or tap, when the tab is hidden, and when the
  * visitor pauses it. With reduced motion it does not move by itself.
  */
-function HeroCarousel() {
-    const slides = bannersAt('carousel', useHeroOverrides());
+function HeroCarousel({ slides }: { slides: HomeBanner[] }) {
+    const several = slides.length > 1;
     const track = useRef<HTMLUListElement>(null);
     const [index, setIndex] = useState(0);
     const [paused, setPaused] = useState(false);
@@ -107,7 +234,7 @@ function HeroCarousel() {
     const [hidden, setHidden] = useState(false);
     const [still, setStill] = useState(false);
     const resume = useRef<number>(0);
-    const playing = !paused && !held && !hidden && !still;
+    const playing = several && !paused && !held && !hidden && !still;
 
     useEffect(() => {
         const query = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -205,102 +332,141 @@ function HeroCarousel() {
                     </li>
                 ))}
             </ul>
-            <button
-                type="button"
-                aria-label="Previous slide"
-                onClick={() => {
-                    touched();
-                    show(index - 1);
-                }}
-                className={`${arrow} left-3`}
-            >
-                <ChevronLeft aria-hidden="true" className="h-5 w-5" />
-            </button>
-            <button
-                type="button"
-                aria-label="Next slide"
-                onClick={() => {
-                    touched();
-                    show(index + 1);
-                }}
-                className={`${arrow} right-3`}
-            >
-                <ChevronRight aria-hidden="true" className="h-5 w-5" />
-            </button>
-            <div className="absolute right-2 bottom-1.5 z-20 flex rounded-full bg-black/25 px-1 md:right-auto md:left-1/2 md:-translate-x-1/2">
-                {!still && (
+            {several && (
+                <>
                     <button
                         type="button"
-                        aria-label={
-                            paused ? 'Play slideshow' : 'Pause slideshow'
-                        }
-                        aria-pressed={paused}
-                        onClick={() => setPaused((value) => !value)}
-                        className="flex h-5 w-5 items-center justify-center text-white"
-                    >
-                        {paused ? (
-                            <Play
-                                aria-hidden="true"
-                                className="h-3 w-3 fill-current"
-                            />
-                        ) : (
-                            <Pause
-                                aria-hidden="true"
-                                className="h-3 w-3 fill-current"
-                            />
-                        )}
-                    </button>
-                )}
-                {slides.map((banner, i) => (
-                    <button
-                        key={banner.id}
-                        type="button"
-                        aria-label={`Show slide ${i + 1}`}
-                        aria-current={i === index}
+                        aria-label="Previous slide"
                         onClick={() => {
                             touched();
-                            show(i);
+                            show(index - 1);
                         }}
-                        className="flex h-5 w-5 items-center justify-center"
+                        className={`${arrow} left-3`}
                     >
-                        <span
-                            className={`h-1.5 rounded-full motion-safe:transition-all ${i === index ? 'w-4 bg-white' : 'w-1.5 bg-white/55'}`}
-                        />
+                        <ChevronLeft aria-hidden="true" className="h-5 w-5" />
                     </button>
-                ))}
-            </div>
+                    <button
+                        type="button"
+                        aria-label="Next slide"
+                        onClick={() => {
+                            touched();
+                            show(index + 1);
+                        }}
+                        className={`${arrow} right-3`}
+                    >
+                        <ChevronRight aria-hidden="true" className="h-5 w-5" />
+                    </button>
+                    <div className="absolute right-2 bottom-1.5 z-20 flex rounded-full bg-black/25 px-1 md:right-auto md:left-1/2 md:-translate-x-1/2">
+                        {!still && (
+                            <button
+                                type="button"
+                                aria-label={
+                                    paused
+                                        ? 'Play slideshow'
+                                        : 'Pause slideshow'
+                                }
+                                aria-pressed={paused}
+                                onClick={() => setPaused((value) => !value)}
+                                className="flex h-5 w-5 items-center justify-center text-white"
+                            >
+                                {paused ? (
+                                    <Play
+                                        aria-hidden="true"
+                                        className="h-3 w-3 fill-current"
+                                    />
+                                ) : (
+                                    <Pause
+                                        aria-hidden="true"
+                                        className="h-3 w-3 fill-current"
+                                    />
+                                )}
+                            </button>
+                        )}
+                        {slides.map((banner, i) => (
+                            <button
+                                key={banner.id}
+                                type="button"
+                                aria-label={`Show slide ${i + 1}`}
+                                aria-current={i === index}
+                                onClick={() => {
+                                    touched();
+                                    show(i);
+                                }}
+                                className="flex h-5 w-5 items-center justify-center"
+                            >
+                                <span
+                                    className={`h-1.5 rounded-full motion-safe:transition-all ${i === index ? 'w-4 bg-white' : 'w-1.5 bg-white/55'}`}
+                                />
+                            </button>
+                        ))}
+                    </div>
+                </>
+            )}
         </section>
     );
 }
 
-function SecondaryBanner({ banner }: { banner: PromoBanner }) {
+export function SecondaryBanner({
+    banner,
+    preview = false,
+    fill = false,
+}: {
+    banner: HomeBanner;
+    preview?: boolean;
+    /** The admin preview gives the banner a box of the real size to fill. */
+    fill?: boolean;
+}) {
+    const size = fill
+        ? 'h-full w-full'
+        : 'h-24 w-[78%] shrink-0 snap-start sm:w-[48%] lg:h-auto lg:min-h-36 lg:w-auto';
+
+    if (banner.kind === 'image') {
+        return (
+            <ImageBanner
+                banner={banner}
+                href={preview ? null : banner.href}
+                className={`relative flex overflow-hidden rounded-xl ${size}`}
+                phoneUntil="max-width: 0px"
+            />
+        );
+    }
+
     return (
-        <Link
-            href={banner.href}
+        <Face
+            href={preview ? null : banner.href}
             style={{ background: banner.background }}
-            className="relative flex h-24 w-[78%] shrink-0 snap-start items-center overflow-hidden rounded-xl border border-line/60 sm:w-[48%] lg:h-auto lg:w-auto"
+            className={`relative flex items-center overflow-hidden rounded-xl border border-line/60 ${size}`}
         >
             <span className="relative z-10 w-[62%] py-2 pl-3.5 text-ink lg:pl-5">
                 <span className="block text-[15px] leading-tight font-bold lg:text-xl">
                     {banner.heading}
                 </span>
-                <span className="mt-0.5 line-clamp-2 hidden text-[13px] leading-snug text-slate-600 lg:block">
-                    {banner.description}
-                </span>
-                <span className="mt-1 inline-flex items-center gap-1 text-[13px] font-semibold text-brand lg:mt-2 lg:text-sm">
-                    {banner.action}
-                    <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-                </span>
+                {banner.description && (
+                    <span className="mt-0.5 line-clamp-2 hidden text-[13px] leading-snug text-slate-600 lg:block">
+                        {banner.description}
+                    </span>
+                )}
+                {banner.action && (banner.href || preview) && (
+                    <span className="mt-1 inline-flex items-center gap-1 text-[13px] font-semibold text-brand lg:mt-2 lg:text-sm">
+                        {banner.action}
+                        <ArrowRight
+                            aria-hidden="true"
+                            className="h-3.5 w-3.5"
+                        />
+                    </span>
+                )}
             </span>
-            <img
-                src={banner.image}
-                alt=""
-                width={480}
-                height={360}
-                loading="lazy"
-                className="absolute right-0 bottom-0 h-full w-[48%] object-contain object-right-bottom"
-            />
-        </Link>
+            {banner.image && (
+                <img
+                    src={banner.image}
+                    alt=""
+                    width={480}
+                    height={360}
+                    loading="lazy"
+                    className="absolute right-0 bottom-0 h-full w-[48%] object-contain object-right-bottom"
+                />
+            )}
+        </Face>
     );
 }
 
@@ -309,20 +475,36 @@ function SecondaryBanner({ banner }: { banner: PromoBanner }) {
  * Desktop: the carousel takes about two thirds, the promotions stack beside it.
  */
 export default function Hero() {
-    const overrides = useHeroOverrides();
-    const secondary = [
-        ...bannersAt('secondary-top', overrides),
-        ...bannersAt('secondary-bottom', overrides),
-    ];
+    const { carousel, top, bottom } = useBanners();
+    const secondary = [top, bottom].filter(
+        (banner): banner is HomeBanner => banner !== null,
+    );
+
+    // Nothing scheduled: no empty band; search and the shortcuts below stay.
+    if (carousel.length === 0 && secondary.length === 0) {
+        return null;
+    }
+
+    const both = carousel.length > 0 && secondary.length > 0;
 
     return (
-        <div className="grid min-w-0 gap-2.5 md:gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-3">
-            <HeroCarousel />
-            <div className="flex snap-x [scrollbar-width:none] gap-2.5 overflow-x-auto sm:gap-3 lg:grid lg:h-75 lg:grid-rows-2 lg:overflow-visible [&::-webkit-scrollbar]:hidden">
-                {secondary.map((banner) => (
-                    <SecondaryBanner key={banner.id} banner={banner} />
-                ))}
-            </div>
+        <div
+            className={`grid min-w-0 gap-2.5 md:gap-3 ${both ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}`}
+        >
+            {carousel.length > 0 && <HeroCarousel slides={carousel} />}
+            {secondary.length > 0 && (
+                <div
+                    className={`flex snap-x [scrollbar-width:none] gap-2.5 overflow-x-auto sm:gap-3 lg:overflow-visible [&::-webkit-scrollbar]:hidden ${
+                        both
+                            ? `lg:grid lg:h-75 ${secondary.length > 1 ? 'lg:grid-rows-2' : 'lg:grid-rows-1'}`
+                            : 'lg:grid lg:grid-cols-2'
+                    }`}
+                >
+                    {secondary.map((banner) => (
+                        <SecondaryBanner key={banner.id} banner={banner} />
+                    ))}
+                </div>
+            )}
         </div>
     );
 }

@@ -2,136 +2,236 @@
 
 namespace App\Services;
 
+use App\Enums\ProductStatus;
 use App\Enums\UserRole;
 use App\Models\AdminAction;
 use App\Models\Announcement;
 use App\Models\Banner;
+use App\Models\Campaign;
 use App\Models\FeaturedPlacement;
 use App\Models\Product;
 use App\Models\SellerProfile;
 use App\Models\User;
 use App\Notifications\AppNotice;
+use App\Support\HomepageBanners;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
-/** Homepage banners, featured placements and announcements, managed by staff. */
+/** Homepage banners, featured placements, campaigns and announcements, managed by staff. */
 class ContentService
 {
     public const AUDIENCES = ['everyone' => 'Everyone', 'customers' => 'Customers', 'suppliers' => 'Suppliers', 'brokers' => 'Brokers', 'staff' => 'Staff'];
 
-    /** @param  array<string, mixed>  $data */
-    public function saveBanner(User $actor, array $data, ?Banner $banner = null): Banner
-    {
-        $banner ??= new Banner(['created_by' => $actor->id]);
-        $banner->fill($data)->save();
-        AdminAction::record($actor, 'banner_changed', null, ['title' => $banner->title, 'active' => $banner->is_active], $banner);
-
-        return $banner;
-    }
-
-    /** The built-in homepage hero pictures staff may replace. Keep in step with resources/js/data/home/hero-content.ts. */
-    public const HERO_SLOTS = ['everything-within-reach', 'big-choices', 'favourite-shop', 'request-a-product', 'fashion', 'electronics'];
-
-    private const HERO_PLACEMENT = 'hero:';
-
     /**
-     * What staff changed on the built-in hero, by slot. A slot with no entry
-     * (or switched off) shows the built-in design.
+     * Creates or changes a banner. A new picture replaces the old one; the old file is removed only when no other banner uses it.
      *
-     * @return array<string, array{heading: string|null, description: string|null, href: string|null, image: string|null, active: bool}>
+     * @param  array<string, mixed>  $data
      */
-    public function heroSlides(bool $activeOnly = true): array
+    public function saveBanner(User $actor, array $data, ?Banner $banner = null, ?UploadedFile $image = null, bool $removeImage = false, ?UploadedFile $mobileImage = null, bool $removeMobileImage = false): Banner
     {
-        $rows = Banner::query()->where('placement', 'like', self::HERO_PLACEMENT.'%')
-            ->when($activeOnly, fn ($q) => $q->where('is_active', true))->get();
-        $slides = [];
+        return DB::transaction(function () use ($actor, $data, $banner, $image, $removeImage, $mobileImage, $removeMobileImage): Banner {
+            $banner ??= new Banner(['created_by' => $actor->id]);
+            $old = [$banner->image_path, $banner->mobile_image_path];
 
-        foreach ($rows as $row) {
-            $slot = substr($row->placement, strlen(self::HERO_PLACEMENT));
-
-            if (in_array($slot, self::HERO_SLOTS, true)) {
-                $slides[$slot] = [
-                    'heading' => $row->title !== '' ? $row->title : null,
-                    'description' => $row->subtitle,
-                    'href' => $row->link_url,
-                    'image' => $row->image_path === null ? null : Storage::disk((string) config('catalog.images.disk', 'public'))->url($row->image_path),
-                    'active' => $row->is_active,
-                ];
+            if (! $banner->exists && ! isset($data['position']) && isset($data['placement'])) {
+                $data['position'] = (int) Banner::query()->where('placement', $data['placement'])->max('position') + 1;
             }
-        }
 
-        return $slides;
-    }
-
-    /**
-     * Changes one built-in hero slot. Anything left empty keeps the built-in
-     * text or picture. A new picture replaces (and removes) the previous one.
-     *
-     * @param  array{heading?: string|null, description?: string|null, href?: string|null, active?: bool}  $data
-     */
-    public function saveHeroSlot(User $actor, string $slot, array $data, ?UploadedFile $image = null): void
-    {
-        if (! in_array($slot, self::HERO_SLOTS, true)) {
-            throw ValidationException::withMessages(['slot' => 'This banner does not exist.']);
-        }
-
-        DB::transaction(function () use ($actor, $slot, $data, $image): void {
-            $banner = Banner::query()->where('placement', self::HERO_PLACEMENT.$slot)->lockForUpdate()->first()
-                ?? new Banner(['placement' => self::HERO_PLACEMENT.$slot, 'created_by' => $actor->id]);
-            $old = $banner->image_path;
-
-            $banner->fill([
-                'title' => (string) ($data['heading'] ?? ''),
-                'subtitle' => $data['description'] ?? null,
-                'link_url' => $data['href'] ?? null,
-                'is_active' => (bool) ($data['active'] ?? true),
-            ]);
+            $banner->fill($data);
+            $images = app(ProductImageService::class);
+            $complete = $banner->isImageBanner();
 
             if ($image !== null) {
-                $banner->image_path = app(ProductImageService::class)->storeBanner($image);
+                // A finished advertisement is kept large and sharp so its small lettering stays legible.
+                $banner->image_path = $complete ? $images->storeBanner($image, 2400, 'banners', 96) : $images->storeBanner($image);
+            } elseif ($removeImage) {
+                $banner->image_path = null;
+            }
+
+            // The phone picture belongs to complete-image banners only.
+            if (! $complete || $removeMobileImage) {
+                $banner->mobile_image_path = null;
+            }
+
+            if ($complete && $mobileImage !== null) {
+                $banner->mobile_image_path = $images->storeBanner($mobileImage, 1600, 'banners', 96);
+            }
+
+            // A complete image replaces the built-in art, which belongs to the custom design.
+            if ($complete) {
+                $banner->art = null;
             }
 
             $banner->save();
 
-            if ($image !== null && $old !== null) {
-                Storage::disk((string) config('catalog.images.disk', 'public'))->delete($old);
+            foreach ($old as $path) {
+                $this->releasePicture($path, $banner);
             }
 
-            AdminAction::record($actor, 'banner_changed', null, ['slot' => $slot, 'active' => $banner->is_active, 'picture' => $image !== null], $banner);
+            AdminAction::record($actor, 'banner_changed', null, ['title' => $banner->title, 'kind' => $banner->kind, 'placement' => $banner->placement, 'active' => $banner->is_active, 'picture' => $image !== null], $banner);
+
+            return $banner;
         });
     }
 
-    /** Puts one slot back to the built-in design. */
-    public function resetHeroSlot(User $actor, string $slot): void
+    public function deleteBanner(User $actor, Banner $banner): void
     {
-        $banner = Banner::query()->where('placement', self::HERO_PLACEMENT.$slot)->first();
+        DB::transaction(function () use ($actor, $banner): void {
+            $paths = [$banner->image_path, $banner->mobile_image_path];
+            AdminAction::record($actor, 'banner_changed', null, ['title' => $banner->title, 'change' => 'deleted'], $banner);
+            $banner->delete();
 
-        if ($banner === null) {
-            return;
-        }
-
-        if ($banner->image_path !== null) {
-            Storage::disk((string) config('catalog.images.disk', 'public'))->delete($banner->image_path);
-        }
-
-        AdminAction::record($actor, 'banner_changed', null, ['slot' => $slot, 'change' => 'reset to built-in'], $banner);
-        $banner->delete();
+            foreach ($paths as $path) {
+                $this->releasePicture($path, null);
+            }
+        });
     }
 
     /**
-     * Banners showing today, in order.
+     * Puts the banners of one placement in the order given; banners not listed keep their place after them.
      *
-     * @return list<Banner>
+     * @param  array<int, mixed>  $ids
      */
-    public function liveBanners(string $placement = 'home_hero'): array
+    public function reorderBanners(User $actor, string $placement, array $ids): void
     {
-        return array_values(Banner::query()->where('placement', $placement)->where('is_active', true)
-            ->where(fn ($q) => $q->whereNull('starts_on')->orWhere('starts_on', '<=', today()))
-            ->where(fn ($q) => $q->whereNull('ends_on')->orWhere('ends_on', '>=', today()))
-            ->orderBy('position')->get()->all());
+        DB::transaction(function () use ($actor, $placement, $ids): void {
+            $rows = Banner::query()->where('placement', $placement)->orderBy('position')->orderBy('id')->get()->keyBy('id');
+            $ordered = collect($ids)->map(fn ($id) => (int) $id)->filter(fn (int $id) => $rows->has($id))->unique()->values();
+            $rest = $rows->keys()->diff($ordered)->values();
+
+            foreach ($ordered->concat($rest)->values() as $index => $id) {
+                Banner::query()->whereKey($id)->update(['position' => $index + 1]);
+            }
+
+            AdminAction::record($actor, 'banner_changed', null, ['placement' => $placement, 'change' => 'reordered']);
+        });
+    }
+
+    /** Removes an uploaded file once nothing refers to it. */
+    private function releasePicture(?string $path, ?Banner $keeping): void
+    {
+        if ($path === null || ($keeping !== null && in_array($path, [$keeping->image_path, $keeping->mobile_image_path], true))) {
+            return;
+        }
+
+        if (! Banner::query()->where(fn ($q) => $q->where('image_path', $path)->orWhere('mobile_image_path', $path))->exists()) {
+            Storage::disk((string) config('catalog.images.disk', 'public'))->delete($path);
+        }
+    }
+
+    /**
+     * What the homepage shows today: every eligible carousel banner in order, and the first eligible banner of each
+     * promotional placement. An empty placement is simply empty; nothing built in takes its place.
+     *
+     * @return array{carousel: array<int, array<string, mixed>>, top: array<string, mixed>|null, bottom: array<string, mixed>|null}
+     */
+    public function homeBanners(): array
+    {
+        $live = Banner::query()->live()->whereIn('placement', array_keys(HomepageBanners::PLACEMENTS))
+            ->orderBy('position')->orderBy('id')->get()
+            ->filter(fn (Banner $banner): bool => $banner->whyNotShowing() === null);
+        $of = fn (string $placement) => $live->where('placement', $placement);
+
+        return [
+            'carousel' => $of(HomepageBanners::CAROUSEL)->map(fn (Banner $banner): array => $banner->toCard())->values()->all(),
+            'top' => $of(HomepageBanners::SECONDARY_TOP)->first()?->toCard(),
+            'bottom' => $of(HomepageBanners::SECONDARY_BOTTOM)->first()?->toCard(),
+        ];
+    }
+
+    /**
+     * Products staff chose for the homepage, in their order, that may be shown now: published, public, with a picture,
+     * from a shop that may sell. A choice never overrides moderation, suspension, privacy or request-only products.
+     *
+     * @return list<int>
+     */
+    public function featuredProductIds(int $limit = 10): array
+    {
+        $ids = $this->placements('product')->pluck('subject_id')->map(fn ($id): int => (int) $id)->all();
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $eligible = Product::query()->published()->whereHas('primaryImage')->whereIn('products.id', $ids)->pluck('products.id')->map(fn ($id): int => (int) $id)->all();
+
+        return array_slice(array_values(array_filter($ids, fn (int $id): bool => in_array($id, $eligible, true))), 0, $limit);
+    }
+
+    /**
+     * Shops staff chose, in their order, that are open (not paused or suspended) and have something published to show.
+     *
+     * @return list<int> seller profile ids
+     */
+    public function featuredShopIds(int $limit = 8): array
+    {
+        $ids = $this->placements('shop')->pluck('subject_id')->map(fn ($id): int => (int) $id)->all();
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $owners = SellerProfile::query()->open()->whereIn('seller_profiles.id', $ids)->pluck('seller_profiles.user_id', 'seller_profiles.id');
+        $selling = Product::query()->published()->whereIn('products.seller_id', $owners->values())->distinct()->pluck('products.seller_id')->all();
+        $eligible = $owners->filter(fn ($owner): bool => in_array($owner, $selling, true))->keys()->map(fn ($id): int => (int) $id)->all();
+
+        return array_slice(array_values(array_filter($ids, fn (int $id): bool => in_array($id, $eligible, true))), 0, $limit);
+    }
+
+    /** @return Collection<int, FeaturedPlacement> the staff's picks of one kind that are within their dates, in order */
+    public function placements(string $type): Collection
+    {
+        $today = today()->toDateString();
+
+        return FeaturedPlacement::query()->where('subject_type', $type)->where('slot', 'home')
+            ->where(fn ($q) => $q->whereNull('starts_on')->orWhereDate('starts_on', '<=', $today))
+            ->where(fn ($q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', $today))
+            ->orderBy('position')->orderBy('id')->get();
+    }
+
+    /** @param  array<int, mixed>  $ids */
+    public function reorderFeatured(User $actor, string $type, array $ids): void
+    {
+        DB::transaction(function () use ($actor, $type, $ids): void {
+            $rows = FeaturedPlacement::query()->where('subject_type', $type)->where('slot', 'home')->orderBy('position')->orderBy('id')->get()->keyBy('id');
+            $ordered = collect($ids)->map(fn ($id) => (int) $id)->filter(fn (int $id) => $rows->has($id))->unique()->values();
+
+            foreach ($ordered->concat($rows->keys()->diff($ordered))->values() as $index => $id) {
+                FeaturedPlacement::query()->whereKey($id)->update(['position' => $index + 1]);
+            }
+
+            AdminAction::record($actor, 'featured_changed', null, ['change' => 'reordered', 'kind' => $type]);
+        });
+    }
+
+    /** Features or un-features an approved campaign, and keeps their order. */
+    public function setCampaignFeatured(User $actor, Campaign $campaign, bool $featured): void
+    {
+        if ($featured && $campaign->status !== ProductStatus::Approved) {
+            throw ValidationException::withMessages(['campaign' => 'Only an approved campaign can be featured.']);
+        }
+
+        $campaign->forceFill(['featured_position' => $featured ? ((int) Campaign::query()->max('featured_position') + 1) : null])->save();
+        AdminAction::record($actor, 'featured_changed', null, ['change' => $featured ? 'campaign featured' : 'campaign removed', 'campaign' => $campaign->title], $campaign);
+    }
+
+    /** @param  array<int, mixed>  $ids */
+    public function reorderCampaigns(User $actor, array $ids): void
+    {
+        DB::transaction(function () use ($actor, $ids): void {
+            $rows = Campaign::query()->whereNotNull('featured_position')->orderBy('featured_position')->get()->keyBy('id');
+            $ordered = collect($ids)->map(fn ($id) => (int) $id)->filter(fn (int $id) => $rows->has($id))->unique()->values();
+
+            foreach ($ordered->concat($rows->keys()->diff($ordered))->values() as $index => $id) {
+                Campaign::query()->whereKey($id)->update(['featured_position' => $index + 1]);
+            }
+
+            AdminAction::record($actor, 'featured_changed', null, ['change' => 'campaigns reordered']);
+        });
     }
 
     public function feature(User $actor, string $subjectType, int $subjectId, string $slot = 'home'): FeaturedPlacement

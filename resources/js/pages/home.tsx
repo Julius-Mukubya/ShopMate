@@ -16,6 +16,11 @@ import RecentlyViewed from '@/components/home/recently-viewed';
 import { MarketplaceShortcuts } from '@/components/home/shopping-actions';
 import { MarketplaceEmptyState } from '@/components/home/supporting';
 import Carousel from '@/components/marketplace/carousel';
+import {
+    assignCovers,
+    FeaturedShopCard,
+} from '@/components/marketplace/shop-cards';
+import type { DirectoryShop } from '@/components/marketplace/shop-cards';
 import ProductCard from '@/components/marketplace/product-card';
 import StorefrontFooter from '@/components/storefront-footer';
 import StorefrontHeader from '@/components/storefront-header';
@@ -26,6 +31,9 @@ import type { ProductCardData, RequestData } from '@/lib/shop';
 type Props = {
     /** New arrivals. */
     products: ProductCardData[];
+    /** Products and shops staff chose to feature. */
+    featured: ProductCardData[];
+    featuredShops: DirectoryShop[];
     deals: ProductCardData[];
     madeInUganda: ProductCardData[];
     /** Every product in the rows above, so no row repeats one. */
@@ -41,6 +49,8 @@ const sample =
 
 export default function Home({
     products,
+    featured,
+    featuredShops,
     deals,
     madeInUganda,
     shownIds,
@@ -60,6 +70,8 @@ export default function Home({
                 <ProductCard key={product.key} product={product} />
             )),
         );
+
+    const shopCovers = assignCovers(featuredShops);
 
     const arrivals = sample
         ? slides(
@@ -100,6 +112,14 @@ export default function Home({
 
                     {!preview && (
                         <RecentlyViewed exclude={shownIds} minimum={4} />
+                    )}
+
+                    {!preview && featured.length > 0 && (
+                        <HomeSection title="Featured">
+                            <Carousel label="Featured" size="products">
+                                {realCards(featured)}
+                            </Carousel>
+                        </HomeSection>
                     )}
 
                     {!preview && campaigns.length > 0 && (
@@ -143,6 +163,24 @@ export default function Home({
                         >
                             <Carousel label="Made in Uganda" size="products">
                                 {realCards(madeInUganda)}
+                            </Carousel>
+                        </HomeSection>
+                    )}
+
+                    {!preview && featuredShops.length > 0 && (
+                        <HomeSection title="Featured shops" href="/suppliers">
+                            <Carousel label="Featured shops" size="cards">
+                                {featuredShops.map((shop) => (
+                                    <li key={shop.id}>
+                                        <FeaturedShopCard
+                                            shop={shop}
+                                            cover={
+                                                shopCovers.get(shop.id) ?? null
+                                            }
+                                            showTagline={false}
+                                        />
+                                    </li>
+                                ))}
                             </Carousel>
                         </HomeSection>
                     )}

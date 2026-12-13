@@ -24,7 +24,6 @@ import {
     Settings,
     ShieldAlert,
     ShoppingBag,
-    Sparkles,
     Star,
     Store,
     Truck,
@@ -68,7 +67,6 @@ export type SectionId =
     | 'reconciliation'
     | 'analytics'
     | 'campaigns'
-    | 'featured'
     | 'homepage'
     | 'moderation'
     | 'reviews'
@@ -296,17 +294,11 @@ export const navGroups: NavGroup[] = [
                 description: 'Campaigns, codes and who pays for discounts.',
             },
             {
-                id: 'featured',
-                label: 'Featured Listings',
-                icon: Sparkles,
-                description:
-                    'Featured shops and products, and how search ranks.',
-            },
-            {
                 id: 'homepage',
                 label: 'Homepage Management',
                 icon: Home,
-                description: 'Banners and homepage sections.',
+                description:
+                    'Banners, featured products and shops, and featured campaigns.',
             },
             {
                 id: 'moderation',

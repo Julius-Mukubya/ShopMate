@@ -1,7 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\CentreController;
-use App\Http\Controllers\Admin\HomepageHeroController;
+use App\Http\Controllers\Admin\HomepageController;
 use App\Http\Controllers\Admin\OperationsModerationController;
 use App\Http\Controllers\Admin\PayoutController as AdminPayoutController;
 use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
@@ -266,9 +266,19 @@ Route::middleware(['auth'])->group(function () {
                     ->name('dashboard.products.approve');
                 Route::post('dashboard/products/{product}/reject', [OperationsModerationController::class, 'reject'])
                     ->name('dashboard.products.reject');
-                Route::get('hero', [HomepageHeroController::class, 'index'])->name('hero.index');
-                Route::post('hero/{slot}', [HomepageHeroController::class, 'update'])->name('hero.update');
-                Route::delete('hero/{slot}', [HomepageHeroController::class, 'reset'])->name('hero.reset');
+                Route::prefix('homepage')->name('homepage.')->group(function () {
+                    Route::get('/', [HomepageController::class, 'index'])->name('index');
+                    Route::post('banners', [HomepageController::class, 'storeBanner'])->name('banners.store');
+                    Route::post('banners/order', [HomepageController::class, 'reorderBanners'])->name('banners.order');
+                    Route::post('banners/{banner}', [HomepageController::class, 'updateBanner'])->whereNumber('banner')->name('banners.update');
+                    Route::delete('banners/{banner}', [HomepageController::class, 'destroyBanner'])->whereNumber('banner')->name('banners.destroy');
+                    Route::get('search', [HomepageController::class, 'search'])->name('search');
+                    Route::post('featured', [HomepageController::class, 'feature'])->name('featured.store');
+                    Route::post('featured/order', [HomepageController::class, 'reorderFeatured'])->name('featured.order');
+                    Route::post('featured/{placement}/remove', [HomepageController::class, 'unfeature'])->whereNumber('placement')->name('featured.remove');
+                    Route::post('campaigns/order', [HomepageController::class, 'reorderCampaigns'])->name('campaigns.order');
+                    Route::post('campaigns/{campaign}/feature', [HomepageController::class, 'featureCampaign'])->whereNumber('campaign')->name('campaigns.feature');
+                });
             });
 
         Route::middleware('role:superadmin,support')

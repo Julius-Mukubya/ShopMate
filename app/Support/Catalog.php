@@ -131,6 +131,9 @@ class Catalog
         $campaigns = Campaign::query()
             ->running()
             ->with(['seller.sellerProfile', 'products' => fn ($query) => $query->published()->with('primaryImage')])
+            // Campaigns staff chose to feature come first, in their order.
+            ->orderByRaw('featured_position IS NULL')
+            ->orderBy('featured_position')
             ->orderBy('ends_on')
             ->orderBy('id')
             ->get();

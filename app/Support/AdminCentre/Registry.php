@@ -16,7 +16,6 @@ use App\Support\AdminCentre\Sections\CampaignsSection;
 use App\Support\AdminCentre\Sections\CategoriesSection;
 use App\Support\AdminCentre\Sections\DeliveriesSection;
 use App\Support\AdminCentre\Sections\DisputesSection;
-use App\Support\AdminCentre\Sections\FeaturedSection;
 use App\Support\AdminCentre\Sections\FinanceOverviewSection;
 use App\Support\AdminCentre\Sections\HealthSection;
 use App\Support\AdminCentre\Sections\InventorySection;
@@ -77,7 +76,6 @@ final class Registry
             'reconciliation' => fn () => new ReconciliationSection,
             'analytics' => fn () => new AnalyticsSection,
             'campaigns' => fn () => new CampaignsSection,
-            'featured' => fn () => new FeaturedSection,
             'homepage' => fn () => new BannersSection,
             'moderation' => fn () => new ModerationSection,
             'reviews' => fn () => new ReviewsSection,
