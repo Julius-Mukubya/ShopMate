@@ -13,7 +13,7 @@ class SalesReport extends Report
         return [
             'id' => 'sales', 'label' => 'Sales Intelligence', 'description' => 'Orders, units and merchandise value, by every dimension.',
             'filters' => ['category', 'subcategory', 'product', 'supplier', 'broker', 'city', 'district', 'order_status', 'payment_status', 'payment_method', 'channel', 'device', 'price_range', 'customer_type', 'business_type'],
-            'views' => ['category' => 'By category', 'subcategory' => 'By subcategory', 'product' => 'By product', 'supplier' => 'By supplier', 'broker' => 'By broker', 'area' => 'By delivery area', 'channel' => 'By marketing channel', 'payment' => 'By payment method', 'price' => 'By price range'],
+            'views' => ['overview' => 'Overview', 'trends' => 'Trends over time', 'orders' => 'Order outcomes', 'category' => 'By category', 'subcategory' => 'By subcategory', 'product' => 'By product', 'supplier' => 'By supplier', 'broker' => 'By broker', 'area' => 'By delivery area', 'channel' => 'By marketing channel', 'payment' => 'By payment method', 'price' => 'By price range'],
             'basis' => true, 'granularity' => true,
         ];
     }
@@ -67,25 +67,42 @@ class SalesReport extends Report
         $orderSeries = $this->series($this->ordersByDay('count(*)', $f->basis), $cmp ? $this->ordersByDay('count(*)', $f->basis, true) : null);
 
         $view = $this->view();
-        $rows = Breakdown::run($view, $p, $f, $f->basis);
+        $own = ['overview', 'trends', 'orders'];
+        // The overview, trends and outcomes pages are summaries: each one picks a breakdown that suits it. Every other view is a breakdown itself.
+        $dimension = match ($view) {
+            'overview' => 'category',
+            'orders' => 'status',
+            'trends' => null,
+            default => $view,
+        };
+        $title = in_array($view, $own, true) ? ['category' => 'category', 'status' => 'order status'][$dimension ?? ''] ?? '' : mb_strtolower(self::meta()['views'][$view] ?? $view);
+        $rows = $dimension !== null ? Breakdown::run($dimension, $p, $f, $dimension === 'status' ? null : $f->basis) : [];
 
-        $table = $this->table(
-            'Sales '.mb_strtolower(self::meta()['views'][$view] ?? $view),
-            [$this->col('label', Breakdown::DIMENSIONS[$view] ?? 'Group'), $this->col('orders', 'Orders', 'count'), $this->col('units', 'Units', 'count'), $this->col('value', 'Value', 'money'), $this->col('aov', 'Avg order', 'money'), $this->col('share', 'Share', 'percent'), $this->col('growth', 'Change', 'delta')],
-            $rows,
-            'Basis: '.Filters::BASES[$f->basis].'. Each order is in exactly one row, so the rows add up to the total. Category and subcategory are the ones recorded when the order was placed.',
-        );
+        $valueBlock = $this->seriesBlock('Sales value ('.Filters::BASES[$f->basis].')', 'money', $valueSeries);
+        $ordersBlock = $this->seriesBlock('Orders ('.Filters::BASES[$f->basis].')', 'count', $orderSeries);
+        $blocks = [$valueBlock, $ordersBlock];
 
-        $blocks = [
-            $this->seriesBlock('Sales value ('.Filters::BASES[$f->basis].')', 'money', $valueSeries),
-            $this->seriesBlock('Orders ('.Filters::BASES[$f->basis].')', 'count', $orderSeries),
-            $this->distribution('Sales '.mb_strtolower(self::meta()['views'][$view] ?? $view), [
+        if ($view === 'trends') {
+            $points = [];
+
+            foreach ($valueSeries as $i => $point) {
+                $points[] = ['label' => $point['label'], 'value' => $point['value'], 'orders' => $orderSeries[$i]['value'] ?? 0, 'aov' => $this->ratio($point['value'], $orderSeries[$i]['value'] ?? 0)];
+            }
+
+            $blocks[] = $this->table('Sales by '.$f->granularity, [$this->col('label', 'Period'), $this->col('orders', 'Orders', 'count'), $this->col('value', 'Sales value', 'money'), $this->col('aov', 'Avg order', 'money')], array_reverse($points), 'Basis: '.Filters::BASES[$f->basis].'. Change the grouping above the chart to see weeks, months, quarters or years.', 400, 'label');
+        } else {
+            $blocks[] = $this->distribution('Sales by '.$title, [
                 'value' => ['label' => 'Sales value', 'kind' => 'money', 'measure' => 'sales value', 'items' => array_values(array_filter(array_map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['value']], $rows), fn (array $i): bool => $i['value'] > 0))],
                 'orders' => ['label' => 'Orders', 'kind' => 'count', 'measure' => 'orders', 'items' => array_values(array_filter(array_map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['orders']], $rows), fn (array $i): bool => $i['value'] > 0))],
                 'units' => ['label' => 'Units', 'kind' => 'count', 'measure' => 'units sold', 'items' => array_values(array_filter(array_map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['units']], $rows), fn (array $i): bool => $i['value'] > 0))],
-            ], 'Basis: '.Filters::BASES[$f->basis].'. Each order is in exactly one part, so the parts add up to the total.'),
-            $table,
-        ];
+            ], 'Basis: '.($dimension === 'status' ? 'every order placed' : Filters::BASES[$f->basis]).'. Each order is in exactly one part, so the parts add up to the total.');
+            $blocks[] = $this->table(
+                'Sales by '.$title,
+                [$this->col('label', Breakdown::DIMENSIONS[$dimension] ?? 'Group'), $this->col('orders', 'Orders', 'count'), $this->col('units', 'Units', 'count'), $this->col('value', 'Value', 'money'), $this->col('aov', 'Avg order', 'money'), $this->col('share', 'Share', 'percent'), $this->col('growth', 'Change', 'delta')],
+                $rows,
+                'Basis: '.($dimension === 'status' ? 'every order placed' : Filters::BASES[$f->basis]).'. Each order is in exactly one row, so the rows add up to the total. Category and subcategory are the ones recorded when the order was placed.',
+            );
+        }
 
         if ($f->basis === 'placed') {
             array_unshift($blocks, $this->note('"Orders placed" includes unpaid and cancelled orders. It measures demand at checkout, not completed sales. Switch the basis to Confirmed or Delivered for sales.', 'warn'));

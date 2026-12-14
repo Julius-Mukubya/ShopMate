@@ -1,3 +1,5 @@
+import { LineChart } from 'lucide-react';
+import { biPage, BI_PAGES } from '@/components/admin-centre/modules/bi/pages';
 import type { Go } from '@/components/admin-centre/kit';
 import { allItems } from '@/components/admin-centre/nav';
 import type { SectionId } from '@/components/admin-centre/nav';
@@ -15,12 +17,25 @@ export function recordLabel(section: SectionId, id: string): string {
         );
     }
 
+    if (section === 'bi') {
+        return biPage(id)?.label ?? id;
+    }
+
     return /^\d+$/.test(id) ? `#${id}` : id.replace(/_/g, ' ');
 }
 
 /** Every page the global search can open. Records are searched on their pages. */
 export function searchIndex(go: Go): SearchHit[] {
-    return allItems.map((item) => ({
+    const pages: SearchHit[] = BI_PAGES.map((entry) => ({
+        id: `bi-${entry.slug}`,
+        label: entry.label,
+        hint: entry.description,
+        group: 'Aire BI',
+        icon: LineChart,
+        run: () => go('bi', entry.slug),
+    }));
+
+    const items = allItems.map((item) => ({
         id: item.id,
         label: item.label,
         hint: item.description,
@@ -28,4 +43,6 @@ export function searchIndex(go: Go): SearchHit[] {
         icon: item.icon,
         run: () => go(item.id),
     }));
+
+    return [...items, ...pages];
 }

@@ -18,7 +18,8 @@ final class Retention
     public static function prune(bool $dry = true): array
     {
         $now = CarbonImmutable::now('UTC');
-        $summarisedTo = DB::table('analytics_runs')->where('kind', 'aggregate')->where('status', 'done')->where('dry_run', false)->max('to_day');
+        // Contiguous coverage only: a gap in the summary stops pruning at the gap.
+        $summarisedTo = Aggregator::summarisedThrough();
         $eventCut = $now->subDays(Settings::int('raw_event_days'));
 
         // Never drop raw events for a day that has not been summarised.

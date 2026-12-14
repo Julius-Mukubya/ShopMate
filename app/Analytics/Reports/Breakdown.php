@@ -40,6 +40,7 @@ final class Breakdown
                 'payment' => Filters::PAYMENT_METHODS[$key] ?? $key,
                 'price' => Filters::PRICE_RANGES[$key][0] ?? $key,
                 'status' => ucfirst(str_replace('_', ' ', $key)),
+                'area' => $key === '' ? 'Not recorded' : mb_convert_case($key, MB_CASE_TITLE),
                 default => $row['label'] !== '' ? $row['label'] : ($key === '' ? 'Not recorded' : $key),
             };
 
@@ -74,7 +75,7 @@ final class Breakdown
             'product' => ['orders.product_id', 'max(orders.product_name)'],
             'supplier' => ['orders.seller_id', 'max(orders.shop_name)'],
             'broker' => ['orders.broker_id', 'max(orders.broker_name)'],
-            'area' => ['orders.shipping_city', "''"],
+            'area' => ["lower(trim(coalesce(orders.shipping_city, '')))", "''"],
             'channel' => ['aa.last_source', "''"],
             'campaign' => ['aa.last_campaign', "''"],
             'payment' => ['orders.payment_method', "''"],

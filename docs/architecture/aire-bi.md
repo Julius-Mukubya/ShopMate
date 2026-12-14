@@ -115,7 +115,7 @@ Stock availability: the inventory workflows already write every stock change to 
 
 ## Dashboard layout
 
-Every section opens straight into its dashboard with a sensible default period and view; nothing has to be chosen first. The sixteen sections sit behind six menus (Overview, Commerce, Customers and market, Businesses, Marketing and usage, Reports and settings).
+Every page opens straight into its dashboard with a sensible default period and view; nothing has to be chosen first. Navigation is described under "Sidebar navigation"; there is no second menu inside the page.
 
 A dashboard has a heading and purpose, the shared controls (reporting and comparison period, the section's analysis dropdown and its three or four most relevant filters, with the rest behind "More filters"), at most four headline figures (the rest under "More figures"), then charts, then the detailed tables under "Detailed figures".
 
@@ -127,3 +127,38 @@ A dashboard has a heading and purpose, the shared controls (reporting and compar
 - **Readings** under each chart (`describe.ts`) are written in the browser from the figures drawn, so they change with every dropdown. They state what the figures show (totals, shares, highest and lowest, change against the comparison period) and never a cause. A chart with no data says so.
 
 The report services still return the same blocks; additions are the `distribution` block, a `shape` on bars and a `headline` flag on tiles. No financial rule, calculation or filter changed.
+
+## Sidebar navigation
+
+The dark-blue Super Admin sidebar is the only primary navigation. "Aire BI" is an expandable parent with twelve expandable groups and 48 destinations (the registry is `resources/js/components/admin-centre/modules/bi/pages.ts`; the menu is `bi-nav.tsx`):
+
+- Executive Overview; Geographic Intelligence; Sales Intelligence; Product and Category; Customer Intelligence; Business Intelligence; Time and Seasonal; Marketing Intelligence; Market Demand; Financial Intelligence; Platform and Operations; Insights and Reports.
+- Each destination has its own address, `?section=bi&record=<page>`, and opens its default dashboard. Period, comparison and counting basis carry across pages; filters carry where the next report offers them.
+- The group holding the open page expands and the page is highlighted. The collapsed sidebar shows only the Aire BI icon (it opens the first page); the mobile drawer shows the same menu. The open or folded state is remembered in the browser.
+- A page chooses a report module, a starting view and, for some, preset filters (supplier, broker and shop performance are the business report filtered by type). Its "Analysis" dropdown offers the other views that belong with it, so every view of every report is reachable from some page. `AireBiTest` checks that the registry names real reports and views and that none is orphaned.
+- Old addresses (`?section=bi&m=sales`) open the page that now holds that report. Global search lists every page.
+
+New views added for these pages reuse the existing report services: executive growth; sales overview, trends and order outcomes; regional product demand; days of the week and month; customer acquisition; revenue and platform charges; earnings and settlements; platform visits and devices.
+
+## Geographic data
+
+Four places are never mixed, and each page says which it uses:
+
+- **Delivery areas** (Regional Performance): the city typed on each order. Capital letters and surrounding spaces are ignored, so "kampala" and "Kampala " are one area (also in the Delivery area filter); different spellings stay separate and are never merged by guesswork. Orders with no city are kept as "Not recorded".
+- **Customer locations**: the default saved address (district). A customer without one is shown as unknown.
+- **Business locations**: the district the supplier or broker registered.
+- **Visitor location**: not collected. Visits and searches carry no location.
+
+Orders record only a city, so district, division, town, region and local-area figures for deliveries are not available and are not inferred. No map service is used. Regional comparison is the Delivery area multi-select; Regional Product Demand shows the categories and products ordered in the chosen areas, and requests grouped by the requester's district (labelled as such).
+
+## Behavioural history after pruning
+
+Raw events are pruned after the retention period (180 days by default). Counts per day survive in `analytics_daily`, and `App\Analytics\Behaviour::eventsByDay` reads each day from its summary when there is one and from raw events otherwise, so a day is never counted twice and a pruned day is not lost. Platform Usage page views use it.
+
+- Daily unique visitors are for that day only and are never added together into monthly or yearly uniques.
+- Other behavioural reports (searches by term, funnels, sources, products viewed) still read raw events and sessions; their detail before the raw cut-off is not available. Sessions are kept 365 days by default.
+- `Aggregator::summarisedThrough()` gives the last day summarised without a gap. `bi:prune` removes raw events only up to it, so a skipped or failed run in the middle stops pruning at the gap instead of losing history. Data health shows the day, and the first day whose raw events were removed.
+
+## Insights
+
+Each insight shows the observation, the figures, the period and the comparison period, the limitations of that kind of observation (`InsightEngine::LIMITS`), areas to investigate, and a link to the supporting page. Nothing is changed automatically.

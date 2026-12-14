@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { BiSidebarNav } from '@/components/admin-centre/bi-nav';
 import { Initials, useCentre } from '@/components/admin-centre/kit';
 import {
     accountItem,
@@ -215,13 +216,24 @@ export default function AdminShell({
                                 <ul className="space-y-0.5 pb-1">
                                     {group.items.map((item) => (
                                         <li key={item.id}>
-                                            <NavButton
-                                                item={item}
-                                                current={item.id === section}
-                                                compact={compact}
-                                                badge={badges[item.id]}
-                                                onClick={() => open(item)}
-                                            />
+                                            {item.id === 'bi' ? (
+                                                <BiSidebarNav
+                                                    compact={compact}
+                                                    onNavigate={() =>
+                                                        setMenuOpen(false)
+                                                    }
+                                                />
+                                            ) : (
+                                                <NavButton
+                                                    item={item}
+                                                    current={
+                                                        item.id === section
+                                                    }
+                                                    compact={compact}
+                                                    badge={badges[item.id]}
+                                                    onClick={() => open(item)}
+                                                />
+                                            )}
                                         </li>
                                     ))}
                                 </ul>

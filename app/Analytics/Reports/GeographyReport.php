@@ -19,7 +19,7 @@ class GeographyReport extends Report
         return [
             'id' => 'geography', 'label' => 'Geographic Intelligence', 'description' => 'Delivery areas, customers, businesses and unmet demand across Uganda.',
             'filters' => ['category', 'supplier', 'broker', 'payment_method', 'city', 'district', 'business_type'],
-            'views' => ['delivery' => 'Delivery areas (orders)', 'people' => 'Customers and requests (registered)', 'businesses' => 'Businesses (registered locations)', 'signals' => 'Where to act'],
+            'views' => ['delivery' => 'Delivery areas (orders)', 'people' => 'Customers and requests (registered)', 'businesses' => 'Businesses (registered locations)', 'demand' => 'Regional product demand', 'signals' => 'Where to act'],
             'basis' => false, 'granularity' => true,
         ];
     }
@@ -30,6 +30,7 @@ class GeographyReport extends Report
             'people' => $this->people(),
             'businesses' => $this->businesses(),
             'signals' => $this->signals(),
+            'demand' => $this->demand(),
             default => $this->delivery(),
         };
     }
@@ -40,7 +41,7 @@ class GeographyReport extends Report
         $p = $this->period;
         $f = $this->filters;
         $group = function (bool $compare) use ($p, $f) {
-            return OrderQuery::make($p, $f, $compare, 'placed')->selectRaw("coalesce(orders.shipping_city, '') as city,
+            return OrderQuery::make($p, $f, $compare, 'placed')->selectRaw("lower(trim(coalesce(orders.shipping_city, ''))) as city,
                 count(*) as placed,
                 sum(case when orders.status not in ('pending_payment','cancelled') then 1 else 0 end) as orders,
                 sum(case when orders.status not in ('pending_payment','cancelled') then orders.quantity else 0 end) as units,
@@ -48,27 +49,27 @@ class GeographyReport extends Report
                 sum(case when orders.status = 'delivered' then 1 else 0 end) as delivered,
                 sum(case when orders.status = 'cancelled' then 1 else 0 end) as cancelled,
                 count(distinct case when orders.status not in ('pending_payment','cancelled') then orders.seller_id end) as suppliers,
-                count(distinct case when orders.status not in ('pending_payment','cancelled') then orders.buyer_id end) as buyers")->groupBy('orders.shipping_city')->get()->keyBy('city');
+                count(distinct case when orders.status not in ('pending_payment','cancelled') then orders.buyer_id end) as buyers")->groupBy(Sql::raw('city'))->get()->keyBy('city');
         };
         $cur = $group(false);
         $prev = $p->hasCompare() ? $group(true) : collect();
 
-        $topCat = OrderQuery::make($p, $f, false, 'confirmed')->addSelect(Sql::raw("coalesce(orders.shipping_city, '') as city, ".Sql::orderCategory().' as c, sum(orders.gross_amount) as v'))
-            ->groupBy('orders.shipping_city', Sql::raw('c'))->get()->groupBy('city')->map(fn ($g) => $g->sortByDesc('v')->first()->c);
+        $topCat = OrderQuery::make($p, $f, false, 'confirmed')->addSelect(Sql::raw("lower(trim(coalesce(orders.shipping_city, ''))) as city, ".Sql::orderCategory().' as c, sum(orders.gross_amount) as v'))
+            ->groupBy(Sql::raw('city'), Sql::raw('c'))->get()->groupBy('city')->map(fn ($g) => $g->sortByDesc('v')->first()->c);
 
         $times = DB::table('deliveries as d')->join('orders', 'orders.id', '=', 'd.order_id')->whereNotNull('d.delivered_at')->whereNotNull('d.dispatched_at')
             ->where('orders.created_at', '>=', $p->utcFrom())->where('orders.created_at', '<', $p->utcTo())->limit(20000)->get(['orders.shipping_city as city', 'd.dispatched_at as a', 'd.delivered_at as b'])
-            ->groupBy(fn ($r) => (string) $r->city)->map(fn ($g) => round($g->avg(fn ($r) => max(0, strtotime((string) $r->b) - strtotime((string) $r->a)) / 3600), 1));
+            ->groupBy(fn ($r) => mb_strtolower(trim((string) $r->city)))->map(fn ($g) => round($g->avg(fn ($r) => max(0, strtotime((string) $r->b) - strtotime((string) $r->a)) / 3600), 1));
 
         $returns = DB::table('return_requests as r')->join('orders', 'orders.id', '=', 'r.order_id')->whereIn('r.status', ['approved', 'completed'])->where('orders.created_at', '>=', $p->utcFrom())->where('orders.created_at', '<', $p->utcTo())
-            ->selectRaw("coalesce(orders.shipping_city, '') as city, count(distinct r.order_id) as n")->groupBy('orders.shipping_city')->pluck('n', 'city');
+            ->selectRaw("lower(trim(coalesce(orders.shipping_city, ''))) as city, count(distinct r.order_id) as n")->groupBy(Sql::raw('city'))->pluck('n', 'city');
 
         return $cur->map(function ($r, $city) use ($prev, $topCat, $times, $returns): array {
             $pv = $prev->get($city);
             $value = (float) $r->value;
 
             return $this->shape([
-                'label' => $city !== '' ? $city : 'Not recorded', 'orders' => (int) $r->orders, 'units' => (int) $r->units, 'value' => $value, 'buyers' => (int) $r->buyers, 'suppliers' => (int) $r->suppliers,
+                'label' => $city !== '' ? mb_convert_case((string) $city, MB_CASE_TITLE) : 'Not recorded', 'orders' => (int) $r->orders, 'units' => (int) $r->units, 'value' => $value, 'buyers' => (int) $r->buyers, 'suppliers' => (int) $r->suppliers,
                 'category' => $this->categoryName($topCat->get($city)),
                 'delivered_rate' => (int) $r->orders > 0 ? round($r->delivered / $r->orders, 4) : null, 'hours' => $times->get($city),
                 'cancel_rate' => (int) $r->placed > 0 ? round($r->cancelled / $r->placed, 4) : null,
@@ -89,7 +90,7 @@ class GeographyReport extends Report
             $this->tile('Units', $areas->sum('units'), 'count'),
             $this->tile('Sales value', $areas->sum('value'), 'money', null, ['metric' => 'gmv']),
         ], 'blocks' => [
-            $this->note('Areas are the delivery city typed on each order, so spellings can split one place in two. Marketplace totals are unaffected.', 'info', 'Actual delivery locations'),
+            $this->note('Areas are the delivery city typed on each order. Capital letters and spaces are ignored, so "kampala" and "Kampala" are one area; different spellings of a name are still separate, and orders with no city are kept as Not recorded. Only the city is recorded at delivery, so district, division and town figures are not available for orders.', 'info', 'Actual delivery locations'),
             $this->bars('Sales value by delivery area', 'money', $areas->take(12)->map(fn ($r): array => ['label' => $r['label'], 'value' => $r['value'], 'note' => $r['orders'].' orders'])->all()),
             $this->table('Delivery areas', [
                 $this->col('label', 'Delivery area'), $this->col('orders', 'Orders', 'count'), $this->col('units', 'Units', 'count'), $this->col('value', 'Value', 'money'), $this->col('buyers', 'Buyers', 'count'), $this->col('suppliers', 'Suppliers', 'count'),
@@ -140,6 +141,41 @@ class GeographyReport extends Report
             $this->table('Businesses by district', [$this->col('label', 'District'), $this->col('suppliers', 'Shops', 'count'), $this->col('brokers', 'Brokers', 'count'), $this->col('categories', 'Registered categories')], $rows->all()),
             ['type' => 'points', 'title' => 'Shops with a recorded position', 'points' => $points->map(fn ($r): array => ['label' => $r->business_name, 'lat' => (float) $r->latitude, 'lng' => (float) $r->longitude, 'note' => $r->district])->all(), 'note' => 'Drawn on a plain outline grid of Uganda; no map service is used. Positions are those the shops entered.'],
         ]];
+    }
+
+    /**
+     * What customers in the chosen delivery areas buy, and what they ask for. Choose one area or several to compare; with none
+     * chosen, the whole marketplace is shown. Products and categories are the ones ordered; requests are by the district on the
+     * requesting customer's saved address, which is a different place and is labelled as such.
+     *
+     * @return array{tiles: array<int, array<string, mixed>>, blocks: array<int, array<string, mixed>>}
+     */
+    private function demand(): array
+    {
+        $p = $this->period;
+        $f = $this->filters;
+        $areas = $this->areas();
+        $categories = Breakdown::run('category', $p, $f, 'confirmed');
+        $products = array_slice(Breakdown::run('product', $p, $f, 'confirmed'), 0, 15);
+        $chosen = $f->has('city') ? implode(', ', $f->get('city')) : 'all delivery areas';
+        $asked = DB::table('sourcing_requests as r')->leftJoin('user_addresses as a', fn ($j) => $j->on('a.user_id', '=', 'r.buyer_id')->where('a.is_default', true))
+            ->where('r.created_at', '>=', $p->utcFrom())->where('r.created_at', '<', $p->utcTo())
+            ->selectRaw("coalesce(a.district, 'Not stated') as d, count(*) as n, sum(case when not exists (select 1 from request_offers o where o.sourcing_request_id = r.id) then 1 else 0 end) as none")
+            ->groupBy(Sql::raw('d'))->orderByDesc('n')->get();
+
+        $blocks = [
+            $this->note('Orders are placed by delivery area ('.$chosen.'). Use the Delivery area filter to pick one area or compare several. Product requests are grouped by the district saved on the customer\'s address, so they describe where customers live, not where goods went.', 'info', 'Where this comes from'),
+            $this->bars('Categories ordered in '.$chosen, 'money', array_map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['value'], 'note' => $r['orders'].' orders'], array_slice($categories, 0, 12))),
+            $this->bars('Products ordered in '.$chosen, 'money', array_map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['value'], 'note' => $r['orders'].' orders'], $products)),
+            $this->table('Delivery areas compared', [$this->col('label', 'Delivery area'), $this->col('orders', 'Orders', 'count'), $this->col('value', 'Value', 'money'), $this->col('category', 'Leading category'), $this->col('suppliers', 'Suppliers', 'count'), $this->col('growth', 'Change', 'delta')], $areas->all(), 'Each area is its own row; choose several in the filter to compare them side by side.'),
+            $this->table('Product requests by customer district', [$this->col('label', 'District (saved address)'), $this->col('n', 'Requests', 'count'), $this->col('none', 'With no offer', 'count')], $asked->map(fn ($r): array => ['label' => (string) $r->d, 'n' => (int) $r->n, 'none' => (int) $r->none])->all(), 'Requests with no offer are demand the marketplace has not yet met.'),
+        ];
+
+        return ['tiles' => [
+            $this->tile('Delivery areas with orders', $areas->where('orders', '>', 0)->count(), 'count'),
+            $this->tile('Orders', $areas->sum('orders'), 'count'),
+            $this->tile('Sales value', $areas->sum('value'), 'money', null, ['metric' => 'gmv']),
+        ], 'blocks' => $blocks];
     }
 
     /** @return array{tiles: array<int, array<string, mixed>>, blocks: array<int, array<string, mixed>>} */

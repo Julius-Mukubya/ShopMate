@@ -15,7 +15,7 @@ class MarketingReport extends Report
         return [
             'id' => 'marketing', 'label' => 'Marketing and Traffic Intelligence', 'description' => 'Where visitors and customers come from, and what each source and campaign brings in.',
             'filters' => ['channel', 'campaign', 'device', 'referrer'],
-            'views' => ['sources' => 'Traffic sources', 'campaigns' => 'Campaigns and spend', 'traders' => 'Trader referral links', 'homepage' => 'Banners, campaigns and homepage', 'rules' => 'Attribution rules'],
+            'views' => ['sources' => 'Traffic sources', 'acquisition' => 'Customer acquisition', 'campaigns' => 'Campaigns and spend', 'traders' => 'Trader referral links', 'homepage' => 'Banners, campaigns and homepage', 'rules' => 'Attribution rules'],
             'basis' => false, 'granularity' => true,
         ];
     }
@@ -30,6 +30,7 @@ class MarketingReport extends Report
 
         return match ($this->view()) {
             'campaigns' => $this->campaigns(),
+            'acquisition' => $this->acquisition(),
             'traders' => $this->traders(),
             'homepage' => $this->homepage(),
             'rules' => $this->rules(),
@@ -115,6 +116,43 @@ class MarketingReport extends Report
                 $this->col('orders_first', 'Orders (first touch)', 'count'), $this->col('orders_last', 'Orders (last touch)', 'count'), $this->col('delivered', 'Delivered (last touch)', 'count'), $this->col('new_customers', 'New customers (last touch)', 'count'),
                 $this->col('value', 'Sales value (last touch)', 'money'), $this->col('rate', 'Orders per visit', 'percent'),
             ], $rows->all(), 'Visits and visitors are counted per source; a visitor who arrived from two sources appears in both rows, so these columns are not added to make a total. Orders carry both a first-touch and a last-touch source. Direct visits never replace a known earlier source. See Attribution rules.'),
+        ]];
+    }
+
+    /**
+     * Which sources bring customers who place their first order, and what they cost. A cost per new customer appears only for a
+     * source with recorded spend; no spend is estimated.
+     *
+     * @return array{tiles: array<int, array<string, mixed>>, blocks: array<int, array<string, mixed>>}
+     */
+    private function acquisition(): array
+    {
+        $p = $this->period;
+        $attr = fn () => DB::table('analytics_attributions as a')->where('a.placed_at', '>=', $p->utcFrom())->where('a.placed_at', '<', $p->utcTo())
+            ->when($this->filters->has('channel'), fn ($q) => $q->whereIn('a.first_source', $this->filters->get('channel')))
+            ->when($this->filters->has('device'), fn ($q) => $q->whereIn('a.device', $this->filters->get('device')));
+        $first = $attr()->where('a.is_new_customer', true)->selectRaw('a.first_source as k, count(*) as n')->groupBy('a.first_source')->pluck('n', 'k');
+        $repeat = $attr()->where('a.is_new_customer', false)->selectRaw('a.last_source as k, count(*) as n')->groupBy('a.last_source')->pluck('n', 'k');
+        $registered = DB::table('analytics_events as e')->joinSub($this->sessions()->select('s.session_id', 's.source'), 's', 's.session_id', '=', 'e.session_id')->where('e.name', 'registration')->where('e.is_internal', false)
+            ->selectRaw('s.source as k, count(*) as n')->groupBy('s.source')->pluck('n', 'k');
+        $spend = DB::table('analytics_marketing_spend')->where('spent_on', '>=', $p->from->toDateString())->where('spent_on', '<=', $p->to->toDateString())->selectRaw('source, sum(amount) as amount')->groupBy('source')->pluck('amount', 'source');
+
+        $rows = $first->keys()->merge($registered->keys())->merge($repeat->keys())->unique()->map(function (string $k) use ($first, $repeat, $registered, $spend): array {
+            $new = (int) ($first[$k] ?? 0);
+            $amount = $spend->get($k);
+
+            return ['label' => Identity::label($k), 'new_customers' => $new, 'registrations' => (int) ($registered[$k] ?? 0), 'returning' => (int) ($repeat[$k] ?? 0), 'spend' => $amount !== null ? (float) $amount : null, 'cac' => $amount !== null && $new > 0 ? round((float) $amount / $new, 0) : null];
+        })->sortByDesc('new_customers')->values();
+
+        return ['tiles' => [
+            $this->tile('New customers (first order)', (int) $first->sum(), 'count', null, ['headline' => true, 'hint' => 'Customers whose first purchase fell in the period, by the source that first brought them.']),
+            $this->tile('Registrations from tracked visits', (int) $registered->sum(), 'count'),
+            $this->tile('Returning-customer orders', (int) $repeat->sum(), 'count'),
+            $this->tile('Spend recorded', $spend->isEmpty() ? null : (float) $spend->sum(), 'money', null, ['note' => $spend->isEmpty() ? 'none entered' : null]),
+        ], 'blocks' => [
+            $this->bars('New customers by first source', 'count', $rows->filter(fn ($r) => $r['new_customers'] > 0)->take(10)->map(fn ($r): array => ['label' => $r['label'], 'value' => $r['new_customers']])->values()->all(), 'First-touch attribution. Orders placed before tracking began have no source and are not counted.'),
+            $this->table('Customer acquisition by source', [$this->col('label', 'Source'), $this->col('new_customers', 'New customers', 'count'), $this->col('registrations', 'Registrations', 'count'), $this->col('returning', 'Returning-customer orders (last touch)', 'count'), $this->col('spend', 'Spend recorded', 'money'), $this->col('cac', 'Cost per new customer', 'money')], $rows->all(),
+                'Cost per new customer appears only where spend was recorded for that source. Spend is entered by staff; ad platforms are not connected. Registrations and first orders are different events and are not added together.'),
         ]];
     }
 

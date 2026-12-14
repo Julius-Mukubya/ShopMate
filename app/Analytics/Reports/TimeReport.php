@@ -18,7 +18,7 @@ class TimeReport extends Report
         return [
             'id' => 'time', 'label' => 'Seasonal and Time-Based Intelligence', 'description' => 'When customers buy, search and request, and how periods compare.',
             'filters' => ['category', 'subcategory', 'supplier', 'broker', 'city', 'payment_method', 'device'],
-            'views' => ['patterns' => 'Hours, days and heatmaps', 'trends' => 'Trends and year on year', 'seasons' => 'Seasonal periods', 'campaigns' => 'Campaign timing'],
+            'views' => ['patterns' => 'Hours, days and heatmaps', 'days' => 'Days of the week and month', 'trends' => 'Trends and year on year', 'seasons' => 'Seasonal periods', 'campaigns' => 'Campaign timing'],
             'basis' => false, 'granularity' => true,
         ];
     }
@@ -26,6 +26,7 @@ class TimeReport extends Report
     protected function build(): array
     {
         return match ($this->view()) {
+            'days' => $this->days(),
             'trends' => $this->trends(),
             'seasons' => $this->seasons(),
             'campaigns' => $this->campaignTiming(),
@@ -125,6 +126,57 @@ class TimeReport extends Report
             $this->tile('Busiest hour', $total > 0 ? (int) array_search(max($byHour), $byHour, true) : null, 'hour'),
             $this->tile('Busiest weekday', $total > 0 ? self::DAYS[(int) array_search(max($byDay), $byDay, true)] : null, 'text'),
         ], 'blocks' => $blocks];
+    }
+
+    /**
+     * Which days are busiest. Weekdays are averaged over how many of each weekday the period actually contains, so a period with
+     * five Saturdays and four Mondays is not unfairly tilted toward Saturday.
+     *
+     * @return array{tiles: array<int, array<string, mixed>>, blocks: array<int, array<string, mixed>>}
+     */
+    private function days(): array
+    {
+        $p = $this->period;
+        $q = OrderQuery::make($p, $this->filters, false, 'confirmed');
+        $grammar = DB::connection()->getQueryGrammar();
+        $rows = $q->addSelect(Sql::raw(Sql::day('orders.created_at')->getValue($grammar).' as d, count(*) as n, sum(orders.gross_amount) as v'))->groupBy(Sql::raw('d'))->get();
+        $occurrences = array_fill(0, 7, 0);
+
+        for ($day = $p->from; $day->lte($p->to); $day = $day->addDay()) {
+            $occurrences[$day->dayOfWeek]++;
+        }
+
+        $orders = array_fill(0, 7, 0);
+        $value = array_fill(0, 7, 0.0);
+        $monthDay = array_fill(1, 31, 0);
+
+        foreach ($rows as $r) {
+            $date = CarbonImmutable::parse((string) $r->d);
+            $orders[$date->dayOfWeek] += (int) $r->n;
+            $value[$date->dayOfWeek] += (float) $r->v;
+            $monthDay[$date->day] += (int) $r->n;
+        }
+
+        $average = fn (int $d): float => $occurrences[$d] > 0 ? round($orders[$d] / $occurrences[$d], 2) : 0.0;
+        $weekendOrders = $orders[0] + $orders[6];
+        $weekendDays = $occurrences[0] + $occurrences[6];
+        $weekdayOrders = array_sum($orders) - $weekendOrders;
+        $weekdayDays = array_sum($occurrences) - $weekendDays;
+        $total = array_sum($orders);
+        $table = array_map(fn (int $d): array => ['label' => self::DAYS[$d], 'days' => $occurrences[$d], 'orders' => $orders[$d], 'average' => $average($d), 'value' => $value[$d]], range(0, 6));
+        $best = (int) (collect(range(0, 6))->filter(fn (int $d): bool => $occurrences[$d] > 0)->sortByDesc($average)->first() ?? 0);
+
+        return ['tiles' => [
+            $this->tile('Confirmed orders', $total, 'count', null, ['metric' => 'orders_confirmed']),
+            $this->tile('Busiest weekday (average)', $total > 0 ? self::DAYS[$best] : null, 'text'),
+            $this->tile('Weekday orders per day', $weekdayDays > 0 ? round($weekdayOrders / $weekdayDays, 2) : null, 'decimal', null, ['hint' => 'Monday to Friday, per day in the period.']),
+            $this->tile('Weekend orders per day', $weekendDays > 0 ? round($weekendOrders / $weekendDays, 2) : null, 'decimal', null, ['hint' => 'Saturday and Sunday, per day in the period.']),
+        ], 'blocks' => [
+            $total === 0 ? $this->note('No confirmed orders in this period, so there is no pattern to show.', 'info') : $this->note('Busiest weekday by average: '.self::DAYS[$best].' ('.$average($best).' orders a day). Averages divide by how many of that weekday fall in the period. Why a day is busier is a hypothesis, not a finding.', 'info', 'Observed'),
+            $this->bars('Average orders per day, by weekday', 'decimal', array_map(fn (int $d): array => ['label' => self::DAYS[$d], 'value' => $average($d), 'note' => $orders[$d].' orders over '.$occurrences[$d].' days'], range(0, 6)), 'Weekday totals divided by the number of times that weekday occurs in the period.', 'sequence'),
+            $this->bars('Orders by day of month', 'count', array_map(fn (int $d): array => ['label' => (string) $d, 'value' => $monthDay[$d]], range(1, 31)), 'Add up over every month in the period; days 29 to 31 occur less often.', 'sequence'),
+            $this->table('Weekdays compared', [$this->col('label', 'Weekday'), $this->col('days', 'Days in period', 'count'), $this->col('orders', 'Orders', 'count'), $this->col('average', 'Orders per day', 'decimal'), $this->col('value', 'Sales value', 'money')], $table, 'Confirmed orders in Kampala time.', 7, 'average'),
+        ]];
     }
 
     /** @return array{tiles: array<int, array<string, mixed>>, blocks: array<int, array<string, mixed>>} */

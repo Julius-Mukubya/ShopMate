@@ -14,6 +14,23 @@ use Illuminate\Support\Facades\DB;
 final class InsightEngine
 {
     /** @var list<array{type: string, label: string, rule: string}> */
+    /**
+     * What each kind of observation cannot tell you. Shown with every insight, so a pattern is never read as a cause.
+     *
+     * @var array<string, string>
+     */
+    public const LIMITS = [
+        'sales_change' => 'Compares two periods of different length of activity; seasonal effects, promotions and one large order can move it. It does not say why sales changed.',
+        'category_change' => 'Counts confirmed orders only. A category with few orders swings widely, and a rename or move of products can look like growth.',
+        'views_no_orders' => 'Views are recorded only since tracking began, and a view does not show intent. Price, stock and photos are possible reasons, not findings.',
+        'unmet_search' => 'Search terms are cleaned and grouped, so spelling variants may be split. A search with no result may have been answered by a differently worded listing.',
+        'unmet_request' => 'Requests are posted by customers who may also have been served another way. Counts show asking, not the size of the market.',
+        'supplier_cancellations' => 'Cancellations can be caused by the customer, payment or stock. The rule cannot tell which, and small samples are noisy.',
+        'stockout_demand' => 'Stock levels are as last recorded; views do not mean the product would have sold.',
+        'source_no_orders' => 'Attribution covers only orders placed after tracking began and uses the recorded source; visits blocked by privacy settings are absent.',
+        'area_without_suppliers' => 'Delivery areas are typed by customers and supplier districts are registered ones, so names may not match exactly.',
+    ];
+
     public const RULES = [
         ['type' => 'sales_change', 'label' => 'Sales change', 'rule' => 'Confirmed value moved by at least the growth threshold against the previous period, with enough orders in either period.'],
         ['type' => 'category_change', 'label' => 'Category change', 'rule' => 'A category\'s confirmed orders rose or fell by at least the growth threshold, with enough orders in either period.'],

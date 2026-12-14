@@ -118,17 +118,28 @@ export function Insights({
                                         {i.body}
                                     </p>
                                     <p className="mt-1 text-sm">
-                                        <strong>What to do:</strong> {i.action}
+                                        <strong>Areas to investigate:</strong>{' '}
+                                        {i.action}
                                     </p>
                                     <details className="mt-1 text-xs text-muted-ink">
                                         <summary className="cursor-pointer font-semibold text-brand">
                                             Evidence
                                         </summary>
                                         <p className="mt-1">
-                                            Period {i.period}. Based on{' '}
+                                            Period {i.period}
+                                            {i.compare
+                                                ? `, compared with ${i.compare}`
+                                                : ''}
+                                            . Based on{' '}
                                             {i.sample.toLocaleString('en-UG')}{' '}
                                             observations.
                                         </p>
+                                        {i.limits && (
+                                            <p className="mt-1">
+                                                <strong>Limitations:</strong>{' '}
+                                                {i.limits}
+                                            </p>
+                                        )}
                                         {i.figures && (
                                             <ul className="mt-1 list-disc pl-5">
                                                 {Object.entries(i.figures).map(
@@ -159,7 +170,7 @@ export function Insights({
                                         className={outlineButton}
                                         onClick={() => go({ module: i.module })}
                                     >
-                                        Open {i.module}
+                                        Open supporting page
                                     </button>
                                     {i.status !== 'acknowledged' && (
                                         <button

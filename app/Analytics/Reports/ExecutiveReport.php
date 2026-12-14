@@ -12,7 +12,7 @@ class ExecutiveReport extends Report
 {
     public static function meta(): array
     {
-        return ['id' => 'executive', 'label' => 'Executive Overview', 'description' => 'How the marketplace is doing, compared with the period you choose.', 'filters' => [], 'views' => [], 'basis' => false, 'granularity' => true];
+        return ['id' => 'executive', 'label' => 'Executive Overview', 'description' => 'How the marketplace is doing, compared with the period you choose.', 'filters' => [], 'views' => ['overview' => 'Overview', 'growth' => 'Growth and performance'], 'basis' => false, 'granularity' => true];
     }
 
     protected function build(): array
@@ -93,20 +93,29 @@ class ExecutiveReport extends Report
         $blocks[] = $this->summary($tiles);
         $blocks[] = $this->seriesBlock('Gross merchandise value', 'money', $growth, 'Confirmed orders by order date.');
         $blocks[] = $this->seriesBlock('Orders placed', 'count', $orders);
-        $blocks[] = $this->seriesBlock('Customer acquisition: new customer accounts', 'count', $newCustomers);
+
+        if ($this->view() === 'growth') {
+            $blocks[] = $this->seriesBlock('Customer acquisition: new customer accounts', 'count', $newCustomers);
+            $categories = array_slice(Breakdown::run('category', $p, $f, 'confirmed'), 0, 8);
+            $blocks[] = $this->bars('Fastest-growing categories (change in GMV)', 'delta', array_values(array_filter(array_map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['growth'], 'note' => $r['orders'].' orders'], $categories), fn (array $i): bool => $i['value'] !== null && $i['value'] > 0)), $p->hasCompare() ? 'Against the comparison period. Only categories that grew are shown.' : 'Choose a comparison period to see growth.');
+
+            if (! $tracked) {
+                $blocks[] = $this->unavailable('Visits', 'Behavioural tracking has not recorded any visits yet.');
+            }
+
+            return ['tiles' => $tiles, 'blocks' => $blocks];
+        }
 
         $categories = array_slice(Breakdown::run('category', $p, $f, 'confirmed'), 0, 8);
-        $blocks[] = $this->bars('Category performance (GMV)', 'money', array_map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['value'], 'note' => $r['orders'].' orders'], $categories), 'Click Category Intelligence for the full comparison.');
+        $blocks[] = $this->bars('Leading categories (GMV)', 'money', array_map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['value'], 'note' => $r['orders'].' orders'], $categories), 'Open Category Performance for the full comparison.');
 
-        $suppliers = array_slice(Breakdown::run('supplier', $p, $f, 'confirmed'), 0, 8);
-        $blocks[] = $this->bars('Business performance: suppliers fulfilling (GMV)', 'money', array_map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['value'], 'note' => $r['orders'].' orders'], $suppliers));
+        $areas = array_slice(Breakdown::run('area', $p, $f, 'confirmed'), 0, 8);
+        $blocks[] = $this->bars('Leading delivery areas (GMV)', 'money', array_map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['value'], 'note' => $r['orders'].' orders'], $areas), 'Where orders were delivered. Open Regional Performance for every area.');
 
         if ($tracked) {
             $blocks[] = ['type' => 'funnel', 'title' => 'Customer purchasing funnel (by session)', 'steps' => Stats::funnel($p, $f), 'note' => 'Strictly ordered within the conversion window. Sessions begin when tracking started.'];
-            $channels = array_slice(Breakdown::run('channel', $p, $f, 'confirmed'), 0, 8);
-            $blocks[] = $this->bars('Marketing channels: orders by last touch', 'money', array_map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['value'], 'note' => $r['orders'].' orders'], $channels), 'Orders placed before tracking began have no channel.');
         } else {
-            $blocks[] = $this->unavailable('Purchasing funnel and marketing channels', 'Behavioural tracking has not recorded any visits yet. These appear as customers browse the marketplace.');
+            $blocks[] = $this->unavailable('Purchasing funnel', 'Behavioural tracking has not recorded any visits yet. It appears as customers browse the marketplace.');
         }
 
         $blocks[] = $this->attention();

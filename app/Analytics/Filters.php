@@ -150,7 +150,8 @@ final class Filters
         }
 
         if ($this->has('city')) {
-            $query->whereIn('orders.shipping_city', $this->get('city'));
+            // Spelling and capitals differ between customers, so "kampala" and "Kampala " are one delivery area.
+            $query->whereIn(Sql::raw('lower(trim(orders.shipping_city))'), array_values(array_unique(array_map(fn (string $v): string => mb_strtolower(trim($v)), $this->get('city')))));
         }
 
         if ($this->has('district') || $this->has('business_category')) {

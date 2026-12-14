@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Analytics\Aggregator;
 use App\Analytics\Backfill;
+use App\Analytics\Behaviour;
 use App\Analytics\Exporter;
 use App\Analytics\Filters;
 use App\Analytics\InsightEngine;
@@ -531,5 +532,71 @@ class AireBiTest extends TestCase
         // Hours, weekdays and bands are marked as ordered sequences so they are drawn in order, not ranked.
         $time = $this->actingAs($admin)->getJson('/admin/bi/module/time?period=last30&compare=none&view=patterns')->assertOk()->json();
         $this->assertSame('sequence', collect($time['blocks'])->firstWhere('type', 'bars')['shape']);
+    }
+
+    public function test_sidebar_pages_open_real_reports_and_no_existing_view_is_left_without_a_page(): void
+    {
+        $source = (string) file_get_contents(base_path('resources/js/components/admin-centre/modules/bi/pages.ts'));
+        preg_match_all("/slug: '([a-z-]+)',.*?module: '(\\w+)',\\s*view: '(\\w*)',(?:\\s*views: \\[([^\\]]*)\\],)?/s", $source, $m, PREG_SET_ORDER);
+
+        $this->assertGreaterThanOrEqual(47, count($m), 'Every destination of the specification has a page.');
+        $this->assertSame(count($m), count(array_unique(array_column($m, 1))), 'Page slugs are unique.');
+
+        $reachable = [];
+
+        foreach ($m as $hit) {
+            [$module, $view, $views] = [$hit[2], $hit[3], $hit[4] ?? ''];
+            $this->assertArrayHasKey($module, Modules::ALL, "{$module} is a report");
+            $offered = array_filter(array_merge([$view], preg_split('/[^\\w]+/', $views) ?: []));
+            $known = array_keys(Modules::ALL[$module]::meta()['views']);
+
+            foreach ($offered as $v) {
+                $this->assertContains($v, $known, "{$module} has no view {$v}");
+                $reachable[$module][$v] = true;
+            }
+
+            if ($offered === []) {
+                $reachable[$module][''] = true;
+            }
+        }
+
+        foreach (Modules::ALL as $id => $class) {
+            foreach (array_keys($class::meta()['views']) as $view) {
+                $this->assertArrayHasKey($view, $reachable[$id] ?? [], "{$id}/{$view} must be reachable from a sidebar page");
+            }
+        }
+    }
+
+    public function test_pruning_stops_at_a_gap_in_the_daily_summary(): void
+    {
+        foreach ([900, 800, 700] as $ago) {
+            DB::table('analytics_events')->insert(['dedupe_key' => "e{$ago}", 'name' => 'page_view', 'schema_version' => 1, 'occurred_at' => now()->subDays($ago), 'received_at' => now(), 'is_internal' => false]);
+        }
+
+        $day = fn (int $ago): string => CarbonImmutable::now('Africa/Kampala')->subDays($ago)->toDateString();
+        DB::table('analytics_runs')->insert(['kind' => 'aggregate', 'status' => 'done', 'dry_run' => false, 'from_day' => $day(901), 'to_day' => $day(801), 'started_at' => now(), 'finished_at' => now()]);
+        DB::table('analytics_runs')->insert(['kind' => 'aggregate', 'status' => 'done', 'dry_run' => false, 'from_day' => $day(700), 'to_day' => $day(1), 'started_at' => now(), 'finished_at' => now()]);
+
+        $this->assertSame($day(801), Aggregator::summarisedThrough());
+        $this->assertSame(1, Retention::prune(true)['events'], 'Only the day before the gap may go.');
+        Retention::prune(false);
+        $this->assertSame(['e700', 'e800'], DB::table('analytics_events')->orderBy('dedupe_key')->pluck('dedupe_key')->all());
+    }
+
+    public function test_behaviour_history_reads_the_summary_for_pruned_days_without_counting_a_day_twice(): void
+    {
+        $today = CarbonImmutable::now('Africa/Kampala')->startOfDay();
+        DB::table('analytics_events')->insert(array_map(fn (int $i): array => ['dedupe_key' => "r{$i}", 'name' => 'page_view', 'schema_version' => 1, 'occurred_at' => $today->subDays(5)->addHours(10)->utc(), 'received_at' => now(), 'is_internal' => false, 'visitor_id' => "v{$i}"], [1, 2, 3]));
+        // A day long since pruned, kept only as a summary; and a recent day present in both places.
+        DB::table('analytics_daily')->insert(['day' => $today->subDays(300)->toDateString(), 'event' => 'page_view', 'dim' => 'all', 'dim_key' => '', 'events' => 40, 'visitors' => 9]);
+        DB::table('analytics_daily')->insert(['day' => $today->subDays(5)->toDateString(), 'event' => 'page_view', 'dim' => 'all', 'dim_key' => '', 'events' => 3, 'visitors' => 3]);
+
+        $period = new Period($today->subDays(400), $today, null, null, 'custom', 'none');
+        $result = Behaviour::eventsByDay(['page_view'], $period);
+
+        $this->assertSame(40, $result['days'][$today->subDays(300)->toDateString()]);
+        $this->assertSame(3, $result['days'][$today->subDays(5)->toDateString()], 'A day in both places counts once.');
+        $this->assertSame(43, array_sum($result['days']));
+        $this->assertSame($today->subDays(5)->toDateString(), Behaviour::prunedBefore());
     }
 }

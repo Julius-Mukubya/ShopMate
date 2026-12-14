@@ -2,6 +2,7 @@ import { AlertTriangle, Printer, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     PageIntro,
+    useCentre,
     fieldClass,
     outlineButton,
 } from '@/components/admin-centre/kit';
@@ -15,27 +16,30 @@ import {
 } from './api';
 import { SharedBlock } from './blocks';
 import { Dashboard } from './dashboard';
-import { SectionNav } from './nav';
 import { FilterBar, FILTER_LABELS } from './filters';
 import type { Labels } from './filters';
 import { Exports, Insights, SettingsForm, Spend, Templates } from './panels';
 import type { Block, Catalogue, Go, ModuleData, Query } from './types';
 import { dateText } from './format';
+import { DEFAULT_PAGE, biPage, groupOfPage, pageFor } from './pages';
+import type { BiPage } from './pages';
 
 const filterKeys = Object.keys(FILTER_LABELS);
 
 /** Writes the choices into the address bar (replacing, not adding history) so the view can be shared. */
 function syncUrl(query: Query) {
     const url = new URL(window.location.href);
-    const keep = url.searchParams.get('section');
+    const keep = ['section', 'record'].map(
+        (key) => [key, url.searchParams.get(key)] as const,
+    );
 
     url.search = '';
 
-    if (keep) {
-        url.searchParams.set('section', keep);
+    for (const [key, value] of keep) {
+        if (value) {
+            url.searchParams.set(key, value);
+        }
     }
-
-    url.searchParams.set('m', query.module);
 
     for (const [key, value] of params(query).entries()) {
         url.searchParams.set(key, value);
@@ -73,11 +77,41 @@ const VIEW_LABEL: Record<string, string> = {
     health: 'Show',
 };
 
+/** The query a page opens with: its report module, default view and preset filters. */
+function pageQuery(base: Query, entry: BiPage): Query {
+    return {
+        ...base,
+        module: entry.module,
+        view: entry.view,
+        filters: { ...entry.filters },
+    };
+}
+
 export function BiWorkspace() {
+    const { go: goCentre, record } = useCentre();
+    const entry = biPage(record) ?? DEFAULT_PAGE;
     const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
-    const [query, setQuery] = useState<Query>(() =>
-        readQuery(window.location.search, filterKeys),
-    );
+    const [query, setQuery] = useState<Query>(() => {
+        const read = readQuery(window.location.search, filterKeys);
+        const wanted = biPage(record);
+
+        if (!wanted) {
+            return read;
+        }
+
+        const view = read.view;
+        const known =
+            view === wanted.view || (wanted.views ?? []).includes(view);
+
+        return {
+            ...read,
+            module: wanted.module,
+            view: known ? view : wanted.view,
+            filters: { ...read.filters, ...wanted.filters },
+        };
+    });
+    const shown = useRef(entry.slug);
+    const pending = useRef<{ view: string } | null>(null);
     const [data, setData] = useState<ModuleData | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
@@ -90,6 +124,51 @@ export function BiWorkspace() {
             .then(setCatalogue)
             .catch((e: Error) => setError(e.message));
     }, []);
+
+    // An address from before the sidebar (?m=sales) opens the page that now holds that report.
+    useEffect(() => {
+        if (record) {
+            return;
+        }
+
+        const old = new URLSearchParams(window.location.search);
+        const target = pageFor(
+            old.get('m') ?? 'executive',
+            old.get('view') ?? undefined,
+        );
+
+        shown.current = '';
+        pending.current = { view: old.get('view') ?? target.view };
+        goCentre('bi', target.slug);
+    }, [record, goCentre]);
+
+    // Opening another page from the sidebar starts that page's report; period, comparison and basis carry over.
+    useEffect(() => {
+        if (!record || shown.current === entry.slug) {
+            return;
+        }
+
+        const previous = biPage(shown.current);
+        shown.current = entry.slug;
+        const view = pending.current?.view ?? entry.view;
+        pending.current = null;
+
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setQuery((q) => {
+            const kept = Object.fromEntries(
+                Object.entries(q.filters).filter(
+                    ([key]) => !(key in (previous?.filters ?? {})),
+                ),
+            );
+            const next = pageQuery(q, entry);
+
+            return {
+                ...next,
+                view,
+                filters: { ...kept, ...entry.filters },
+            };
+        });
+    }, [record, entry]);
 
     useEffect(() => {
         syncUrl(query);
@@ -126,20 +205,21 @@ export function BiWorkspace() {
 
     const go = useCallback(
         (target: Go) => {
-            const next = catalogue?.modules.find((m) => m.id === target.module);
-            // Filters that the other section does not offer are dropped, so nothing is silently applied.
-            update({
-                module: target.module,
-                view: target.view ?? '',
-                filters: Object.fromEntries(
-                    Object.entries(query.filters).filter(([k]) =>
-                        next?.filters.includes(k),
-                    ),
-                ),
-            });
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            const destination = pageFor(target.module, target.view);
+            const view = target.view ?? destination.view;
+
+            if (destination.slug === entry.slug) {
+                update({ view });
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+
+                return;
+            }
+
+            // Another page: the sidebar highlights it, and the page effect starts it at the requested view.
+            pending.current = { view };
+            goCentre('bi', destination.slug);
         },
-        [catalogue, query.filters, update],
+        [entry.slug, goCentre, update],
     );
 
     const remember = useCallback(
@@ -200,7 +280,7 @@ export function BiWorkspace() {
                         query={query}
                         go={go}
                         onQueued={() =>
-                            update({ module: 'reports', view: 'files' })
+                            go({ module: 'reports', view: 'files' })
                         }
                     />
                 );
@@ -211,7 +291,10 @@ export function BiWorkspace() {
         }
     };
 
-    const views = meta ? Object.entries(meta.views) : [];
+    const allowed = entry.views ?? [];
+    const views = meta
+        ? Object.entries(meta.views).filter(([id]) => allowed.includes(id))
+        : [];
     const activeView = data?.view ?? query.view;
     const custom = query.period === 'custom';
     const compare = query.compare === 'custom';
@@ -224,8 +307,8 @@ export function BiWorkspace() {
                 }
             </style>
             <PageIntro
-                title="Aire BI"
-                description="Business intelligence and market analytics for the whole marketplace."
+                title={entry.label}
+                description={entry.description}
                 actions={
                     <>
                         <button
@@ -254,24 +337,11 @@ export function BiWorkspace() {
             />
 
             <div data-bi-controls className="space-y-3">
-                {catalogue && (
-                    <SectionNav
-                        modules={catalogue.modules}
-                        current={query.module}
-                        onPick={(id) => go({ module: id })}
-                    />
-                )}
-
                 {meta && (
                     <div className="rounded-xl border border-line bg-white p-3">
-                        <div className="mb-2">
-                            <h2 className="text-lg font-semibold">
-                                {data?.title ?? meta.label}
-                            </h2>
-                            <p className="text-sm text-muted-ink">
-                                {meta.description}
-                            </p>
-                        </div>
+                        <p className="mb-2 text-xs font-medium text-muted-ink">
+                            {groupOfPage(entry.slug)?.title}
+                        </p>
                         <div className="flex flex-wrap items-end gap-2">
                             {catalogue && (
                                 <>

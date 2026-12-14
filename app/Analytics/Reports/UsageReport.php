@@ -2,6 +2,7 @@
 
 namespace App\Analytics\Reports;
 
+use App\Analytics\Behaviour;
 use App\Analytics\Catalogue;
 use App\Analytics\Sql;
 use Illuminate\Support\Facades\DB;
@@ -18,14 +19,67 @@ class UsageReport extends Report
         return [
             'id' => 'usage', 'label' => 'Platform Usage Intelligence', 'description' => 'Adoption of marketplace, supplier and broker features, and how often use leads to a result.',
             'filters' => ['device'],
-            'views' => ['customers' => 'Customer features', 'traders' => 'Supplier and broker features'],
+            'views' => ['platform' => 'Visits and devices', 'customers' => 'Customer features', 'traders' => 'Supplier and broker features'],
             'basis' => false, 'granularity' => false,
         ];
     }
 
     protected function build(): array
     {
-        return $this->view() === 'traders' ? $this->traders() : $this->customers();
+        return match ($this->view()) {
+            'traders' => $this->traders(),
+            'customers' => $this->customers(),
+            default => $this->platform(),
+        };
+    }
+
+    /**
+     * Visits and page views over time, and the devices they come from. Page views per day keep their history after raw events
+     * are pruned (read from the daily summary); sessions are kept for the session retention period.
+     *
+     * @return array{tiles: array<int, array<string, mixed>>, blocks: array<int, array<string, mixed>>}
+     */
+    private function platform(): array
+    {
+        if (! $this->hasBehaviour()) {
+            return ['tiles' => [], 'blocks' => [$this->unavailable('Platform usage', 'No visits have been recorded yet. Visits, page views and devices appear as customers use the marketplace.')]];
+        }
+
+        $p = $this->period;
+        $cmp = $p->hasCompare();
+        $sessions = fn ($compare = false) => DB::table('analytics_sessions')->where('is_internal', false)
+            ->where('started_at', '>=', $compare ? $p->compareUtcFrom() : $p->utcFrom())->where('started_at', '<', $compare ? $p->compareUtcTo() : $p->utcTo())
+            ->when($this->filters->has('device'), fn ($w) => $w->whereIn('device', $this->filters->get('device')));
+        $day = Sql::day('started_at')->getValue(DB::connection()->getQueryGrammar());
+        $byDay = fn ($compare = false) => $sessions($compare)->addSelect(Sql::raw("{$day} as d, count(*) as n"))->groupBy(Sql::raw('d'))->pluck('n', 'd')->map(fn ($n): int => (int) $n)->all();
+        $views = Behaviour::eventsByDay(['page_view'], $p, false, $this->filters->has('device') ? fn ($w) => $w->whereIn('device', $this->filters->get('device')) : null);
+        $viewsBefore = $cmp ? Behaviour::eventsByDay(['page_view'], $p, true, $this->filters->has('device') ? fn ($w) => $w->whereIn('device', $this->filters->get('device')) : null) : null;
+
+        $visits = (clone $sessions())->count();
+        $visitors = (int) (clone $sessions())->distinct()->count('visitor_id');
+        $newShare = $visits > 0 ? round((clone $sessions())->where('is_new_visitor', true)->count() / $visits, 4) : null;
+        $devices = (clone $sessions())->selectRaw("coalesce(device, 'unknown') as k, count(*) as n")->groupBy(Sql::raw('k'))->orderByDesc('n')->get();
+        $deviceNames = ['mobile' => 'Mobile', 'desktop' => 'Desktop', 'tablet' => 'Tablet', 'unknown' => 'Not recorded'];
+        $deviceItems = [];
+
+        foreach ($devices as $r) {
+            $deviceItems[] = ['label' => $deviceNames[$r->k] ?? ucfirst((string) $r->k), 'value' => (int) $r->n];
+        }
+
+        $tiles = [
+            $this->tile('Visits', $visits, 'count', $cmp ? (clone $sessions(true))->count() : null, ['headline' => true]),
+            $this->tile('Browsers', $visitors, 'count', $cmp ? (int) (clone $sessions(true))->distinct()->count('visitor_id') : null, ['metric' => 'unique_visitors', 'headline' => true, 'hint' => 'Distinct browsers in the whole period, not a sum of daily figures.']),
+            $this->tile('Page views', array_sum($views['days']), 'count', $viewsBefore !== null ? array_sum($viewsBefore['days']) : null),
+            $this->tile('Visits from new browsers', $newShare, 'percent'),
+        ];
+
+        $blocks = [
+            $this->seriesBlock('Visits', 'count', $this->series($byDay(), $cmp ? $byDay(true) : null)),
+            $this->seriesBlock('Page views', 'count', $this->series($views['days'], $viewsBefore['days'] ?? null), $views['summarised'] > 0 ? 'Days older than the raw-event retention are read from the daily summary.' : ''),
+            $this->distribution('Visits by device', ['visits' => ['label' => 'Visits', 'kind' => 'count', 'measure' => 'visits', 'items' => $deviceItems]], 'Each visit has one device, so the parts add up to all visits.'),
+        ];
+
+        return ['tiles' => $tiles, 'blocks' => $blocks];
     }
 
     /** @return array{0: int, 1: int, 2: int, 3: int} uses, visitors, signed-in users, repeat visitors */

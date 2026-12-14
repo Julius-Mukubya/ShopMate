@@ -32,7 +32,7 @@ class InsightsReport extends Report
 
         $rows = DB::table('analytics_insights')->where('status', $view)->orderByDesc('generated_at')->orderByDesc('id')->limit(200)->get()->map(fn ($r): array => [
             'id' => (int) $r->id, 'type' => $r->type, 'tone' => $r->tone, 'title' => $r->title, 'body' => $r->body, 'module' => $r->module, 'subject' => $r->subject,
-            'period' => $r->period_from.' to '.$r->period_to, 'figures' => json_decode((string) $r->figures, true), 'sample' => (int) $r->sample, 'action' => $r->action, 'status' => $r->status, 'generated_at' => $r->generated_at,
+            'period' => $r->period_from.' to '.$r->period_to, 'compare' => $r->compare_from !== null ? $r->compare_from.' to '.$r->compare_to : null, 'limits' => InsightEngine::LIMITS[$r->type] ?? null, 'figures' => json_decode((string) $r->figures, true), 'sample' => (int) $r->sample, 'action' => $r->action, 'status' => $r->status, 'generated_at' => $r->generated_at,
         ])->all();
 
         $counts = DB::table('analytics_insights')->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');

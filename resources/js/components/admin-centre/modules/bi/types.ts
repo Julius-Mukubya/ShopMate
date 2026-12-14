@@ -201,6 +201,8 @@ export type Insight = {
     module: string;
     subject: string | null;
     period: string;
+    compare?: string | null;
+    limits?: string | null;
     figures: Record<string, number | string> | null;
     sample: number;
     action: string;

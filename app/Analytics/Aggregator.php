@@ -50,6 +50,41 @@ final class Aggregator
     }
 
     /**
+     * The last day up to which every day since the first raw event has been summarised, with no gap. Raw events are only
+     * ever pruned up to this day, so a run that was skipped or failed in the middle blocks pruning past it.
+     */
+    public static function summarisedThrough(): ?string
+    {
+        $first = DB::table('analytics_events')->min('occurred_at');
+
+        if ($first === null) {
+            return DB::table('analytics_runs')->where('kind', 'aggregate')->where('status', 'done')->where('dry_run', false)->max('to_day');
+        }
+
+        $start = CarbonImmutable::parse($first, 'UTC')->setTimezone(Sql::TZ)->toDateString();
+        $through = null;
+
+        foreach (DB::table('analytics_runs')->where('kind', 'aggregate')->where('status', 'done')->where('dry_run', false)->orderBy('from_day')->get(['from_day', 'to_day']) as $run) {
+            $runFrom = substr((string) $run->from_day, 0, 10);
+            $runTo = substr((string) $run->to_day, 0, 10);
+
+            if ($through === null) {
+                if ($runFrom > $start) {
+                    return null;
+                }
+
+                $through = $runTo;
+            } elseif ($runFrom <= CarbonImmutable::parse($through)->addDay()->toDateString()) {
+                $through = max($through, $runTo);
+            } else {
+                break;
+            }
+        }
+
+        return $through;
+    }
+
+    /**
      * Rebuilds a range of days, recording the run. With no range it continues from the last finished day (plus the
      * day before it, which may have been incomplete) up to yesterday, so it catches up after any gap.
      */

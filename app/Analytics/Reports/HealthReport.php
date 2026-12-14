@@ -2,9 +2,13 @@
 
 namespace App\Analytics\Reports;
 
+use App\Analytics\Aggregator;
+use App\Analytics\Behaviour;
 use App\Analytics\Catalogue;
 use App\Analytics\Settings;
+use App\Analytics\Sql;
 use App\Models\AdminAction;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -49,6 +53,9 @@ class HealthReport extends Report
         $tables = ['analytics_events', 'analytics_sessions', 'analytics_attributions', 'analytics_daily', 'analytics_insights', 'analytics_runs', 'analytics_exports'];
         $rows = collect($tables)->map(fn (string $t): array => ['label' => $t, 'n' => (int) DB::table($t)->count()])->all();
         $bytes = $events * 650 + $sessions * 300;
+        $through = Aggregator::summarisedThrough();
+        $pruned = Behaviour::prunedBefore();
+        $unsummarised = $first !== null && ($through === null || $through < CarbonImmutable::parse($first, 'UTC')->setTimezone(Sql::TZ)->addDays(Settings::int('raw_event_days'))->toDateString());
 
         return ['tiles' => [
             $this->tile('Collection', Settings::enabled() ? 1 : 0, 'flag', null, ['note' => Settings::enabled() ? 'On' : 'Off']),
@@ -66,9 +73,12 @@ class HealthReport extends Report
                 ['label' => 'Last insight run', 'value' => $lastRun('insights') ?? 'Not yet run'],
                 ['label' => 'Last backfill', 'value' => $lastRun('backfill') ?? 'Not yet run'],
                 ['label' => 'Last prune', 'value' => $lastRun('prune') ?? 'Not yet run'],
+                ['label' => 'Summarised without gaps through', 'value' => $through ?? 'Nothing yet', 'tone' => $through === null && $events > 0 ? 'warn' : 'good'],
+                ['label' => 'Raw events removed before', 'value' => $pruned ?? 'None removed'],
                 ['label' => 'Estimated analytics storage', 'value' => number_format($bytes / 1048576, 1).' MB (estimate)'],
             ]],
             $this->note($stale ? 'Daily summaries have not been refreshed recently. Reports still read the underlying events, so figures are correct, but the scheduler may not be running. See the deployment notes.' : 'Daily summaries are up to date.', $stale ? 'warn' : 'good', 'Aggregation'),
+            $this->note($pruned !== null ? 'Raw events before '.$pruned.' have been removed. Daily counts for those days are kept in the summary and still feed trends; visitor and search detail for them is not available, and monthly or yearly unique visitors are not computed from daily figures.' : ($unsummarised ? 'Raw events are kept for '.Settings::int('raw_event_days').' days. Pruning removes only days already summarised without a gap, so an incomplete summary delays pruning rather than losing history.' : 'Nothing has been pruned. Raw events are kept for '.Settings::int('raw_event_days').' days, and only days already summarised are ever removed.'), 'info', 'History and retention'),
             $this->table('Stored rows', [$this->col('label', 'Table'), $this->col('n', 'Rows', 'count')], $rows),
             $this->note('Orders, payments, refunds and settlements are never stored here and are never changed or removed by analytics retention. Order attribution can be rebuilt for older orders from the order records with the backfill command; behaviour before tracking began cannot be reconstructed.', 'info', 'What is and is not covered'),
         ]];
