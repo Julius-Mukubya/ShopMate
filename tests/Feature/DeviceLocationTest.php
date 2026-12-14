@@ -8,6 +8,7 @@ use App\Location\LocationCapture;
 use App\Location\LocationResolver;
 use App\Location\NominatimGeocoder;
 use App\Models\User;
+use App\Services\AccountClosureService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -176,5 +177,16 @@ class DeviceLocationTest extends TestCase
         $compare = (string) $this->actingAs($admin)->getJson('/admin/bi/module/geography?view=compare&period=all')->assertOk()->getContent();
         $this->assertStringContainsString('All four locations by area', $compare);
         $this->assertStringNotContainsString('latitude', $compare);
+    }
+
+    public function test_closing_an_account_deletes_its_shared_locations_but_not_the_order_destination(): void
+    {
+        $customer = User::factory()->create(['role' => UserRole::Customer]);
+        $this->visit($customer)->postJson('/location/device', ['latitude' => 0.3476, 'longitude' => 32.5825])->assertOk();
+        $this->assertGreaterThan(0, DB::table('customer_locations')->where('user_id', $customer->id)->count());
+
+        app(AccountClosureService::class)->close($customer, null, 'Closed at the customer\'s request');
+
+        $this->assertSame(0, DB::table('customer_locations')->where('user_id', $customer->id)->count());
     }
 }

@@ -361,12 +361,18 @@ class CartCheckoutTest extends TestCase
         $this->assertNotSame($this->buyer->id, DB::table('product_views')->value('viewer_key'), 'The account id is never stored.');
     }
 
-    public function test_a_pinned_position_is_the_orders_own_delivery_snapshot(): void
+    /** @return array<string, mixed> */
+    private function pin(array $extra = []): array
+    {
+        return array_merge($this->form(), ['delivery_location_source' => 'gps', 'delivery_latitude' => '0.347612', 'delivery_longitude' => '32.582511', 'delivery_accuracy' => '40', 'delivery_confirmed' => '1'], $extra);
+    }
+
+    public function test_a_confirmed_pin_is_the_orders_own_delivery_snapshot(): void
     {
         $this->fillCart();
         DB::table('customer_locations')->insert(['user_id' => $this->buyer->id, 'kind' => 'registration', 'latitude' => 1.1, 'longitude' => 30.1, 'district' => 'Gulu', 'resolution' => 'resolved', 'captured_at' => now()]);
 
-        $this->actingAs($this->buyer)->post('/checkout', $this->form() + ['delivery_location_source' => 'gps', 'delivery_latitude' => '0.347612', 'delivery_longitude' => '32.582511', 'delivery_accuracy' => '40'])->assertRedirect();
+        $this->actingAs($this->buyer)->post('/checkout', $this->pin(['delivery_note' => 'Blue gate, opposite the chapel']))->assertRedirect();
 
         $orders = DB::table('orders')->get();
         $this->assertCount(2, $orders);
@@ -376,22 +382,39 @@ class CartCheckoutTest extends TestCase
             $this->assertEquals(0.34761, (float) $order->delivery_latitude);
             $this->assertEquals(32.58251, (float) $order->delivery_longitude);
             $this->assertSame(40, (int) $order->delivery_accuracy_m);
+            $this->assertSame('Blue gate, opposite the chapel', $order->delivery_note);
+            $this->assertNotNull($order->delivery_confirmed_at);
             // With no place-name service the district stays unknown: it is not borrowed from the registration snapshot.
             $this->assertNull($order->delivery_district);
         }
     }
 
-    public function test_a_typed_district_is_the_alternative_to_a_pin(): void
+    public function test_a_position_the_customer_did_not_confirm_is_refused_not_saved(): void
     {
         $this->fillCart();
-        $this->actingAs($this->buyer)->post('/checkout', $this->form() + ['delivery_location_source' => 'manual', 'delivery_district' => 'Wakiso'])->assertRedirect();
+        $this->actingAs($this->buyer)->post('/checkout', $this->pin(['delivery_confirmed' => '0']))->assertSessionHasErrors('delivery_confirmed');
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    public function test_typed_directions_are_kept_exactly_and_make_no_coordinates(): void
+    {
+        $this->fillCart();
+        $note = "Behind Shell, Ntinda\nSecond floor — ask for Mary";
+        $this->actingAs($this->buyer)->post('/checkout', $this->form() + ['delivery_location_source' => 'manual', 'delivery_note' => $note])->assertRedirect();
 
         foreach (DB::table('orders')->get() as $order) {
             $this->assertSame('manual', $order->delivery_location_source);
-            $this->assertSame('Wakiso', $order->delivery_district);
+            $this->assertSame($note, $order->delivery_note);
             $this->assertNull($order->delivery_latitude);
+            $this->assertNull($order->delivery_confirmed_at);
         }
+    }
 
+    public function test_typed_directions_must_not_be_empty(): void
+    {
+        $this->fillCart();
+        $this->actingAs($this->buyer)->post('/checkout', $this->form() + ['delivery_location_source' => 'manual', 'delivery_note' => ''])->assertSessionHasErrors('delivery_note');
+        $this->assertSame(0, Order::query()->count());
     }
 
     public function test_no_pin_records_no_delivery_location_and_borrows_nothing(): void
@@ -409,7 +432,75 @@ class CartCheckoutTest extends TestCase
     public function test_a_position_that_is_not_a_position_is_refused_before_anything_is_placed(): void
     {
         $this->fillCart();
-        $this->actingAs($this->buyer)->post('/checkout', $this->form() + ['delivery_location_source' => 'gps', 'delivery_latitude' => '95', 'delivery_longitude' => '32'])->assertSessionHasErrors('delivery_latitude');
+        $this->actingAs($this->buyer)->post('/checkout', $this->pin(['delivery_latitude' => '95']))->assertSessionHasErrors('delivery_latitude');
         $this->assertSame(0, Order::query()->count());
+    }
+
+    public function test_the_responsible_supplier_gets_a_map_link_and_whatsapp_link_and_others_get_nothing(): void
+    {
+        $this->fillCart();
+        $this->actingAs($this->buyer)->post('/checkout', $this->pin(['delivery_note' => 'Blue gate']))->assertRedirect();
+        $order = Order::query()->where('seller_id', $this->own->seller_id)->firstOrFail();
+
+        $supplier = User::query()->findOrFail($order->seller_id);
+        $this->actingAs($supplier)->get('/orders/'.$order->id)->assertInertia(fn (Assert $page) => $page
+            ->where('order.shipping.destination.kind', 'gps')
+            ->where('order.shipping.destination.mapUrl', 'https://www.google.com/maps?q=0.34761,32.58251')
+            ->where('order.shipping.destination.note', 'Blue gate')
+            ->where('order.shipping.destination.whatsappUrl', 'https://wa.me/?text='.rawurlencode('Delivery for order '.$order->order_number.': https://www.google.com/maps?q=0.34761,32.58251'."\n".'Blue gate')));
+        $this->actingAs($this->buyer)->get('/orders/'.$order->id)->assertInertia(fn (Assert $page) => $page->where('order.shipping.destination.kind', 'gps'));
+
+        // Another trader cannot open the order, and so cannot see where it is going.
+        $this->actingAs(User::query()->findOrFail($this->brokered->seller_id))->get('/orders/'.$order->id)->assertForbidden();
+    }
+
+    public function test_a_typed_destination_is_shared_as_text_only(): void
+    {
+        $this->fillCart();
+        $this->actingAs($this->buyer)->post('/checkout', $this->form() + ['delivery_location_source' => 'manual', 'delivery_note' => 'Near the market, red door'])->assertRedirect();
+        $order = Order::query()->where('seller_id', $this->own->seller_id)->firstOrFail();
+
+        $this->actingAs(User::query()->findOrFail($order->seller_id))->get('/orders/'.$order->id)->assertInertia(fn (Assert $page) => $page
+            ->where('order.shipping.destination.kind', 'manual')
+            ->where('order.shipping.destination.mapUrl', null)
+            ->where('order.shipping.destination.latitude', null)
+            ->where('order.shipping.destination.text', 'Delivery for order '.$order->order_number.': Near the market, red door'));
+    }
+
+    public function test_changing_the_customers_general_location_never_changes_an_order_destination(): void
+    {
+        $this->fillCart();
+        $this->actingAs($this->buyer)->post('/checkout', $this->pin())->assertRedirect();
+        $before = DB::table('orders')->orderBy('id')->get(['id', 'delivery_latitude', 'delivery_longitude', 'delivery_note', 'delivery_confirmed_at', 'shipping_city'])->all();
+
+        $this->actingAs($this->buyer)->withHeaders(['User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0'])->postJson('/location/device', ['latitude' => 2.5, 'longitude' => 31.5])->assertOk();
+        $this->actingAs($this->buyer)->patch('/location', ['city' => 'Gulu']);
+
+        $this->assertEquals($before, DB::table('orders')->orderBy('id')->get(['id', 'delivery_latitude', 'delivery_longitude', 'delivery_note', 'delivery_confirmed_at', 'shipping_city'])->all());
+    }
+
+    public function test_the_map_link_never_reaches_a_page_the_public_can_open(): void
+    {
+        $this->fillCart();
+        $this->actingAs($this->buyer)->post('/checkout', $this->pin())->assertRedirect();
+        $order = Order::query()->firstOrFail();
+
+        auth()->logout();
+        $this->get('/products/'.$order->product_id)->assertDontSee('google.com/maps');
+        $this->get('/orders/'.$order->id)->assertRedirect(route('login'));
+    }
+
+    public function test_the_suppliers_order_list_carries_the_destination_only_for_their_own_orders(): void
+    {
+        $this->fillCart();
+        $this->actingAs($this->buyer)->post('/checkout', $this->pin(['delivery_note' => 'Blue gate']))->assertRedirect();
+        $ownOrder = Order::query()->where('seller_id', $this->own->seller_id)->firstOrFail();
+
+        $mine = $this->actingAs(User::query()->findOrFail($this->own->seller_id))->getJson('/seller/centre/orders')->assertOk()->json();
+        $row = collect($mine['orders'] ?? $mine['data'] ?? $mine)->firstWhere('id', $ownOrder->id);
+        $this->assertSame('https://www.google.com/maps?q=0.34761,32.58251', $row['destination']['mapUrl']);
+
+        $theirs = $this->actingAs(User::query()->findOrFail($this->brokered->seller_id))->getJson('/seller/centre/orders')->assertOk()->json();
+        $this->assertNull(collect($theirs['orders'] ?? $theirs['data'] ?? $theirs)->firstWhere('id', $ownOrder->id));
     }
 }

@@ -80,7 +80,17 @@ final class Behaviour
             $rawFrom = $boundary->gt($from) ? $boundary : $from;
         }
 
-        if (isset($columns[$dim])) {
+        // The count of each kind of event, which the summary keeps under its "all" split.
+        $summaryDim = $dim === 'name' ? 'all' : $dim;
+
+        if ($dim === 'name') {
+            $rows = DB::table('analytics_events')->where('is_internal', false)->whereIn('name', $names)->where('occurred_at', '>=', $rawFrom)->where('occurred_at', '<', $to)
+                ->selectRaw('name as k, count(*) as n')->groupBy('name')->get();
+        } elseif (in_array($dim, ['hour', 'weekday'], true)) {
+            $expr = $dim === 'hour' ? Sql::hour('occurred_at') : Sql::weekday('occurred_at');
+            $rows = DB::table('analytics_events')->where('is_internal', false)->whereIn('name', $names)->where('occurred_at', '>=', $rawFrom)->where('occurred_at', '<', $to)
+                ->select(Sql::raw($expr->getValue(DB::connection()->getQueryGrammar()).' as k, count(*) as n'))->groupBy(Sql::raw('k'))->get();
+        } elseif (isset($columns[$dim])) {
             $column = $columns[$dim];
             $rows = DB::table('analytics_events')->where('is_internal', false)->whereIn('name', $names)->whereNotNull($column)->where($column, '!=', '')->where('occurred_at', '>=', $rawFrom)->where('occurred_at', '<', $to)
                 ->selectRaw("{$column} as k, count(*) as n")->groupBy($column)->get();
@@ -97,12 +107,18 @@ final class Behaviour
 
         if ($cutoff !== null && $rawFrom->gt($from)) {
             $lastSummarised = CarbonImmutable::parse($cutoff, Sql::TZ)->subDay()->toDateString();
-            $summary = DB::table('analytics_daily')->where('dim', $dim)->whereIn('event', $names)->where('day', '>=', $from->setTimezone(Sql::TZ)->toDateString())->where('day', '<=', $lastSummarised)
-                ->selectRaw('dim_key as k, sum(events) as n')->groupBy('dim_key')->get();
+            $summary = DB::table('analytics_daily')->where('dim', $summaryDim)->whereIn('event', $names)->where('day', '>=', $from->setTimezone(Sql::TZ)->toDateString())->where('day', '<=', $lastSummarised)
+                ->selectRaw($dim === 'name' ? 'event as k, sum(events) as n' : 'dim_key as k, sum(events) as n')->groupBy($dim === 'name' ? 'event' : 'dim_key')->get();
 
             foreach ($summary as $r) {
                 $out[(string) $r->k] = ($out[(string) $r->k] ?? 0) + (int) $r->n;
             }
+        }
+
+        if (in_array($dim, ['hour', 'weekday'], true)) {
+            ksort($out, SORT_NUMERIC);
+
+            return $out;
         }
 
         arsort($out);

@@ -1,3 +1,6 @@
+import DeliveryDestination, {
+    type Destination,
+} from '@/components/delivery-destination';
 import { router, useForm, usePage } from '@inertiajs/react';
 import { ArrowRight, Truck } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -57,6 +60,7 @@ type Order = {
     quantity: number;
     sellerNetAmount: number;
     delivery: string;
+    destination: Destination | null;
     status: string;
     paymentStatus: string;
     paymentMethod: string;
@@ -365,6 +369,9 @@ export default function SellerDashboard(props: Props) {
                         />
                         {order.delivery || 'No delivery details given'}
                     </p>
+                    {order.destination && (
+                        <DeliveryDestination destination={order.destination} />
+                    )}
                 </div>
                 <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
                     <p className="text-sm">

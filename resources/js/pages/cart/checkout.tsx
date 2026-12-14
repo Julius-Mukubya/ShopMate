@@ -1,5 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import DeliveryPin from '@/components/checkout/delivery-pin';
+import DeliveryPin, {
+    type DeliveryPinValue,
+} from '@/components/checkout/delivery-pin';
 import { LockKeyhole } from 'lucide-react';
 import { useMemo, useRef } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -79,7 +81,8 @@ export default function CheckoutPage({
         delivery_latitude: '',
         delivery_longitude: '',
         delivery_accuracy: '',
-        delivery_district: '',
+        delivery_confirmed: false,
+        delivery_note: '',
         idempotency_key: '',
     });
 
@@ -165,11 +168,19 @@ export default function CheckoutPage({
             shipping_city: data.shipping_city,
             shipping_phone: data.shipping_phone,
             save_address: data.save_address,
-            delivery_location_source: data.delivery_location_source,
+            // A pinned position counts only once confirmed, and typed directions only if there are some.
+            delivery_location_source:
+                (data.delivery_location_source === 'gps' &&
+                    data.delivery_confirmed) ||
+                (data.delivery_location_source === 'manual' &&
+                    data.delivery_note.trim() !== '')
+                    ? data.delivery_location_source
+                    : '',
             delivery_latitude: data.delivery_latitude,
             delivery_longitude: data.delivery_longitude,
             delivery_accuracy: data.delivery_accuracy,
-            delivery_district: data.delivery_district,
+            delivery_confirmed: data.delivery_confirmed,
+            delivery_note: data.delivery_note,
             idempotency_key: idempotencyKey,
         }));
         form.post('/checkout');
@@ -328,11 +339,13 @@ export default function CheckoutPage({
 
                         <DeliveryPin
                             value={{
-                                source: form.data.delivery_location_source,
+                                source: form.data
+                                    .delivery_location_source as DeliveryPinValue['source'],
                                 latitude: form.data.delivery_latitude,
                                 longitude: form.data.delivery_longitude,
                                 accuracy: form.data.delivery_accuracy,
-                                district: form.data.delivery_district,
+                                confirmed: form.data.delivery_confirmed,
+                                note: form.data.delivery_note,
                             }}
                             onChange={(next) =>
                                 form.setData((data) => ({
@@ -341,7 +354,8 @@ export default function CheckoutPage({
                                     delivery_latitude: next.latitude,
                                     delivery_longitude: next.longitude,
                                     delivery_accuracy: next.accuracy,
-                                    delivery_district: next.district,
+                                    delivery_confirmed: next.confirmed,
+                                    delivery_note: next.note,
                                 }))
                             }
                         />

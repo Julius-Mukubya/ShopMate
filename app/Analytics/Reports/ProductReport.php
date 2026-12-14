@@ -19,7 +19,7 @@ class ProductReport extends Report
                 'best_selling' => 'Best-selling', 'highest_value' => 'Highest-value', 'fastest_growing' => 'Fastest-growing', 'most_viewed' => 'Most viewed',
                 'most_wishlisted' => 'Most wishlisted', 'most_carted' => 'Most added to cart', 'highest_converting' => 'Highest converting',
                 'attention_no_purchase' => 'Much attention, few purchases', 'declining' => 'Declining sales', 'low_visibility' => 'Low visibility, strong conversion',
-                'stockouts' => 'Frequent stockouts', 'cancel_return' => 'High cancellations or returns', 'poor_feedback' => 'Poor customer feedback', 'no_sales' => 'No recorded sales',
+                'bought_together' => 'Bought together', 'stockouts' => 'Frequent stockouts', 'cancel_return' => 'High cancellations or returns', 'poor_feedback' => 'Poor customer feedback', 'no_sales' => 'No recorded sales',
             ],
             'basis' => false, 'granularity' => true,
         ];
@@ -150,8 +150,68 @@ class ProductReport extends Report
         });
     }
 
+    /**
+     * Products paid for in the same checkout. One checkout (a payment group) holds one order line per product, so two products
+     * are bought together when their lines share a payment group. Lines of the same underlying product (the supplier's own and
+     * any broker listing of it) are one product, so inventory is never counted twice; variants of a product are one product too.
+     * Only confirmed orders count (the same definition as every other confirmed figure), and each checkout counts once per pair.
+     *
+     * @return array{tiles: array<int, array<string, mixed>>, blocks: array<int, array<string, mixed>>}
+     */
+    private function boughtTogether(): array
+    {
+        $p = $this->period;
+        $statuses = $this->filters->statuses('confirmed') ?? [];
+        $chosen = $this->filters->ids('product');
+        $inPeriod = fn (string $alias) => fn ($q) => $q->whereNotNull("{$alias}.payment_group_id")->whereIn("{$alias}.status", $statuses)->where("{$alias}.created_at", '>=', $p->utcFrom())->where("{$alias}.created_at", '<', $p->utcTo());
+
+        $checkouts = (int) DB::table('orders as o')->tap($inPeriod('o'))->distinct()->count('o.payment_group_id');
+        $multi = (int) DB::query()->fromSub(DB::table('orders as o')->tap($inPeriod('o'))->groupBy('o.payment_group_id')->havingRaw('count(distinct o.product_id) >= 2')->select('o.payment_group_id'), 'multi')->count();
+
+        $pairs = DB::table('orders as a')->join('orders as b', fn ($j) => $j->on('a.payment_group_id', '=', 'b.payment_group_id')->whereColumn('a.product_id', '<', 'b.product_id'))
+            ->tap($inPeriod('a'))->tap($inPeriod('b'))
+            ->when($chosen !== [], fn ($q) => $q->where(fn ($w) => $w->whereIn('a.product_id', $chosen)->orWhereIn('b.product_id', $chosen)))
+            ->selectRaw('a.product_id as p1, b.product_id as p2, count(distinct a.payment_group_id) as n')->groupBy('a.product_id', 'b.product_id')->orderByDesc('n')->orderBy('a.product_id')->limit(100)->get();
+
+        $ids = $pairs->pluck('p1')->merge($pairs->pluck('p2'))->unique()->values()->all();
+        $names = DB::table('products')->whereIn('id', $ids)->pluck('name', 'id');
+        $alone = DB::table('orders as o')->tap($inPeriod('o'))->whereIn('o.product_id', $ids)->groupBy('o.product_id')->selectRaw('o.product_id as id, count(distinct o.payment_group_id) as n')->pluck('n', 'id');
+        $min = 5;
+
+        $rows = $pairs->map(function ($r) use ($names, $alone, $checkouts, $min): array {
+            $a = (int) ($alone[$r->p1] ?? 0);
+            $b = (int) ($alone[$r->p2] ?? 0);
+            $n = (int) $r->n;
+
+            return [
+                'label' => ($names[$r->p1] ?? 'Product #'.$r->p1).' + '.($names[$r->p2] ?? 'Product #'.$r->p2),
+                'n' => $n, 'first' => $a > 0 ? round($n / $a, 4) : null, 'second' => $b > 0 ? round($n / $b, 4) : null,
+                'lift' => $a > 0 && $b > 0 && $checkouts > 0 ? round($n * $checkouts / ($a * $b), 2) : null,
+                'sample' => $n >= $min ? 'Enough to note' : 'Too few to rely on',
+            ];
+        })->all();
+
+        return ['tiles' => [
+            $this->tile('Confirmed checkouts', $checkouts, 'count'),
+            $this->tile('Checkouts with two or more products', $multi, 'count'),
+            $this->tile('Share with two or more', $checkouts > 0 ? round($multi / $checkouts, 4) : null, 'percent'),
+            $this->tile('Product pairs seen', count($rows), 'count'),
+        ], 'blocks' => [
+            $this->bars('Most often bought together', 'count', array_map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['n']], array_slice($rows, 0, 10)), 'Checkouts that contained both products.'),
+            $this->table('Product pairs', [
+                $this->col('label', 'Products'), $this->col('n', 'Checkouts together', 'count'), $this->col('first', 'Share of first product’s checkouts', 'percent'), $this->col('second', 'Share of second product’s checkouts', 'percent'),
+                $this->col('lift', 'Lift', 'decimal'), $this->col('sample', 'Sample'),
+            ], $rows, 'Lift above 1 means the pair occurs more often than chance would give if the two sold independently. A pair seen fewer than '.$min.' times is shown as too few to rely on. It does not change what is recommended or how products are ranked. The supplier’s own listing and broker listings of one product count as that one product, and variants are combined. A cart with several lines of the same product is not a pair.'),
+            $multi === 0 ? $this->note('No confirmed checkout in this period contained two different products yet, so there is nothing to compare.', 'info', 'Not enough data') : $this->note('Based on '.$multi.' confirmed checkouts with two or more products.', 'info'),
+        ]];
+    }
+
     protected function build(): array
     {
+        if ($this->view() === 'bought_together') {
+            return $this->boughtTogether();
+        }
+
         $all = $this->productRows();
         $min = Settings::int('insight_min_sample');
         $view = $this->view();

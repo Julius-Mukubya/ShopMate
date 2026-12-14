@@ -146,7 +146,7 @@ Four places are never mixed, and each page says which it uses:
 
 - **Customer current location** (Customers now, Compare the four locations): where a person was when they chose to share their device location. See "Location capture" below.
 - **Registration location** (Customer Locations): the default saved address district, and a one-time snapshot taken at sign-up if the person shared their location within a day of creating the account.
-- **Delivery destination** (Regional Performance, Compare): kept on each order. The delivery city typed at checkout is on every order, and the optional pin (device position or a typed district) is stored as that order's own snapshot. It is never copied from the registration or the current location, and changing an address later does not change past orders. Capital letters and surrounding spaces are ignored, so "kampala" and "Kampala " are one area; different spellings stay separate and are never merged by guesswork.
+- **Delivery destination** (Regional Performance, Compare): kept on each order. The delivery city typed at checkout is on every order, and the optional destination (a confirmed device position, or directions typed in words) is stored as that order's own snapshot. It is never copied from the registration or the current location, and changing an address later does not change past orders. Capital letters and surrounding spaces are ignored, so "kampala" and "Kampala " are one area; different spellings stay separate and are never merged by guesswork.
 - **Business location**: the district the supplier or broker registered (shops may also have coordinates; they are drawn on a plain outline grid).
 
 Compare the four locations puts them side by side per area name. A delivery "city" and a "district" are different kinds of name, so rows match only where the text matches exactly. Nothing is invented: a place that could not be named is "Not resolved". No map service or map dependency is used. Delivery charges remain "not recorded".
@@ -160,15 +160,36 @@ Compare the four locations puts them side by side per area name. A delivery "cit
 - **Not claimed:** this is not a legal compliance statement. The wording of the prompt, the retention periods and the use of a place-name service should be reviewed against the applicable data protection requirements before launch.
 - **Limits:** no map is drawn at checkout, so a pinned position cannot be dragged; the typed district is the alternative. A signed-in person's captures are linked to their account for deletion and to the 24 hour registration snapshot only.
 
+## Delivery destination at checkout
+
+Checkout offers two ways to say where an order goes, both optional and both for that order only:
+
+- **Use my current location:** the browser's own permission dialog opens, the position and its accuracy are shown, and the customer must tick "This is where the order should be delivered". A position that is not confirmed is not saved (the page sends none, and the server refuses a position without confirmation). Directions for the rider may be added.
+- **Enter location manually:** the customer writes the place in words (street, landmark, nearby building). It is stored exactly as typed (up to 1,000 characters) and never turned into coordinates.
+
+The order keeps `delivery_latitude`, `delivery_longitude`, `delivery_accuracy_m`, `delivery_note`, `delivery_confirmed_at` and `delivery_location_source` (`gps` or `manual`). They are never taken from, or rewritten by, the customer's registration address or current location. Permission denied, location unavailable, timeout and a browser without geolocation each show a message and leave manual entry available; browsing is never blocked.
+
+**Who can see it and how it is shared:** only the customer and the supplier fulfilling that order (the same people who already see the delivery address) receive the destination, on the order page and in the Supplier Centre order list. A different supplier gets a 403 for the order. Each destination carries a standard map link (`https://www.google.com/maps?q=LATITUDE,LONGITUDE`, built from the saved position), an "Open in maps" button, a WhatsApp link (`https://wa.me/?text=...` with the order number, the map link and the directions), the native Web Share sheet where the browser supports it, and a copy button. Typed destinations are shared as text only. Coordinates are not in public pages, reports or exports; Aire BI reads districts.
+
 ## Behavioural history after pruning
 
-Raw events are pruned after the retention period (180 days by default). Counts per day survive in `analytics_daily`, and `App\Analytics\Behaviour::eventsByDay` reads each day from its summary when there is one and from raw events otherwise, so a day is never counted twice and a pruned day is not lost. Platform Usage page views use it.
+Raw events are pruned after the retention period (180 days by default). Counts per day survive in `analytics_daily`. Each page that reads raw events keeps its detailed tables for the retained days, and `App\Analytics\History` adds whole-period counts under them when the period reaches back past the cut-off. It reads raw events for the days that still have them and the daily summary for the days that do not, never both for one day, and says where the detail starts.
 
-- Daily unique visitors are for that day only and are never added together into monthly or yearly uniques.
-- The daily summary also keeps events by source, search term, product, seller, broker, banner, campaign, category, device, placement, feature, Kampala hour, Kampala weekday and the session's area. `Behaviour::byDimension` reads raw events for the days that still have them and the summary for pruned days, so a total does not change when raw events are pruned. Search history uses it (a note and a whole-period chart appear on the Search page when pruning has cut into the period). The other detailed tables and funnels still read raw events and sessions, so their detail before the raw cut-off is not available. Sessions are kept 365 days by default.
-- An event that arrives late for a day that has already been summarised is picked up when that day is summarised again (the run always rebuilds the previous day); once a day's raw events have been pruned, a very late event for it is not added to the summary.
-- Data health lists days in the last 60 days that have events but no summary.
-- `Aggregator::summarisedThrough()` gives the last day summarised without a gap. `bi:prune` removes raw events only up to it, so a skipped or failed run in the middle stops pruning at the gap instead of losing history. Data health shows the day, and the first day whose raw events were removed.
+- Pages with a history: platform usage (devices, hours, weekdays, features), traffic sources, banners and campaigns, time patterns, product views, carts and wishlists, business traffic, categories, customer funnel and overview steps, searches, product requests and shopper areas. The summary keeps event counts split by source, term, product, seller, broker, banner, campaign, category, device, placement, feature, Kampala hour, Kampala weekday and shopper area.
+- Daily unique visitors are for that day only and are never added together. People, conversion rates and funnel-by-session figures cannot be rebuilt for days that have only a summary, and the history blocks ignore filters; each says so.
+- "All available data" starts at the earliest order, raw event or summarised day.
+- Aggregation rebuilds a day whole in one transaction (idempotent) and every run rebuilds the previous day too, so a late event for yesterday is picked up. A very late event for a day whose raw events were already pruned is not added to its summary.
+- Data Health lists, for every kind of event, the first and last day of detail, the first and last day of summary, the days of each, the days that have detail but no summary, and a status (Complete, Partial, Detail only). Days that have no events are not listed, since a quiet day cannot be told from a gap.
+- `Aggregator::summarisedThrough()` gives the last day summarised without a gap. `bi:prune` removes raw events only up to it, so a skipped or failed run in the middle stops pruning at the gap instead of losing history.
+
+## Customer and product reports
+
+- **Customer filters:** segment (one-time, repeat, frequent buyers, counted on confirmed orders to date) and customer district (the district on the default saved address; a customer with none never matches). They narrow every purchase-based customer figure. Browsing, searching and funnel steps are recorded per visit, not per account, so those views say they are not narrowed. They also work on the geography pages and in Regional Performance, which also takes a product filter.
+- **Bought together** (Best-Selling Products): products with order lines in the same checkout (payment group), counting each checkout once per pair, confirmed orders only. A supplier's own listing and broker listings of one product are one product, variants are combined, and a pair seen fewer than five times is labelled "Too few to rely on". It does not drive ranking or recommendations.
+
+## Privacy review notes
+
+The existing principles are kept: permission first, no background tracking, no precise location in reports, coordinates of a current capture rounded and cleared after `location_precise_days`, Do Not Track and Global Privacy Control honoured, and `GEOCODER_URL` empty by default. Closing an account now deletes that person's saved locations; each order keeps its own delivery destination, like its address. **Proposals that need a business decision (none are applied):** how long delivery coordinates stay on finished orders (today: with the order, like the address, rather than the 30-day cap on browsing locations); whether the location prompt should wait until after first checkout; and whether to enable a place-name service.
 
 ## Insights
 

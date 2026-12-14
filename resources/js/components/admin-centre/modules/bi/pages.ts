@@ -53,7 +53,7 @@ export const BI_GROUPS: BiGroup[] = [
                 label: 'Regional Performance',
                 description:
                     'How Kampala, Mukono, Nansana and every other delivery area compare on orders, sales and growth.',
-                primary: ['city', 'category', 'supplier'],
+                primary: ['city', 'product', 'category'],
                 module: 'geography',
                 view: 'delivery',
             },
@@ -143,7 +143,12 @@ export const BI_GROUPS: BiGroup[] = [
                     'Which products sell the most, by units, value and growth.',
                 module: 'products',
                 view: 'best_selling',
-                views: ['best_selling', 'highest_value', 'fastest_growing'],
+                views: [
+                    'best_selling',
+                    'highest_value',
+                    'fastest_growing',
+                    'bought_together',
+                ],
             },
             {
                 slug: 'product-performance',
@@ -203,7 +208,7 @@ export const BI_GROUPS: BiGroup[] = [
                 slug: 'customer-growth',
                 label: 'Customer Growth',
                 description: 'New, active, first-time and returning customers.',
-                primary: ['channel', 'device', 'category'],
+                primary: ['segment', 'customer_district', 'channel'],
                 module: 'customers',
                 view: 'overview',
                 views: ['overview', 'segments'],

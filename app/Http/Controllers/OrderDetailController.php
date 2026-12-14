@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Location\DeliveryLocation;
 use App\Models\Dispute;
 use App\Models\DisputeEvidence;
 use App\Models\Order;
@@ -74,6 +75,8 @@ class OrderDetailController extends Controller
                     'phone' => $order->shipping_phone,
                     'address' => $order->shipping_address,
                     'city' => $order->shipping_city,
+                    // Precise coordinates and directions go only to the customer and the supplier fulfilling this order.
+                    'destination' => DeliveryLocation::destination($order),
                 ] : null,
                 // The supplier and broker see their own share.
                 'earning' => $isSeller ? (float) $order->seller_net_amount : ($user->id === $order->broker_id ? (float) $order->broker_earning_amount : null),

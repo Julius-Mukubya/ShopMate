@@ -145,6 +145,8 @@ class AccountClosureService
         ])->save();
 
         DB::table('user_addresses')->where('user_id', $user->id)->delete();
+        // Where the person's device was is theirs to take back; what each order recorded for delivery stays with that order.
+        DB::table('customer_locations')->where('user_id', $user->id)->delete();
         DB::table('payout_accounts')->where('user_id', $user->id)
             ->whereNotExists(fn ($q) => $q->from('payouts')->whereColumn('payouts.payout_account_id', 'payout_accounts.id'))
             ->delete();

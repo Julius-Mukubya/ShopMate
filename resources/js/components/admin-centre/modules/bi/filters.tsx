@@ -13,6 +13,8 @@ export const FILTER_LABELS: Record<string, string> = {
     business_category: 'Business category',
     business_type: 'Business type',
     district: 'District',
+    customer_district: 'Customer district',
+    segment: 'Customer segment',
     city: 'Delivery city',
     order_status: 'Order status',
     payment_status: 'Payment status',

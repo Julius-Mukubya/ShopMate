@@ -7,6 +7,7 @@ use App\Enums\OfferStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
+use App\Location\DeliveryLocation;
 use App\Models\BrokerListing;
 use App\Models\Conversation;
 use App\Models\InventoryMovement;
@@ -64,6 +65,7 @@ class CentreController extends Controller
                 $order->getAttribute('shipping_city'),
                 $order->getAttribute('shipping_phone'),
             ])),
+            'destination' => DeliveryLocation::destination($order),
             'status' => $order->status->value,
             'paymentStatus' => $order->payment_status->value,
             'paymentMethod' => $order->payment_method,

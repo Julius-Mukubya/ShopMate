@@ -6,6 +6,8 @@ use App\Analytics\Aggregator;
 use App\Analytics\Behaviour;
 use App\Analytics\Period;
 use App\Analytics\Retention;
+use App\Enums\UserRole;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -65,5 +67,57 @@ class AireBiHistoryTest extends TestCase
 
         Aggregator::run(CarbonImmutable::now('UTC')->subDays(6), CarbonImmutable::now('UTC')->subDay());
         $this->assertSame([], Aggregator::coverage(CarbonImmutable::now('UTC')->subDays(6)->startOfDay(), CarbonImmutable::now('UTC')->subDay()->startOfDay())['raw_only']);
+    }
+
+    public function test_a_report_after_pruning_adds_the_whole_period_history_and_says_where_detail_starts(): void
+    {
+        foreach ([[200, 'a', 'solar lamp', 'google', 'v1'], [200, 'b', 'solar lamp', 'direct', 'v2'], [10, 'd', 'solar lamp', 'google', 'v3']] as [$ago, $key, $term, $source, $visitor]) {
+            DB::table('analytics_events')->insert(['dedupe_key' => $key, 'name' => 'page_view', 'schema_version' => 1, 'occurred_at' => now()->subDays($ago)->setTime(10, 0), 'received_at' => now(), 'is_internal' => false, 'source' => $source, 'device' => 'mobile', 'visitor_id' => $visitor, 'session_id' => 's'.$key]);
+        }
+
+        Aggregator::run(CarbonImmutable::now('UTC')->subDays(210), CarbonImmutable::now('UTC')->subDay());
+        Retention::prune(false);
+        $admin = User::factory()->create(['role' => UserRole::Superadmin]);
+        $from = now()->subDays(210)->toDateString();
+        $to = now()->toDateString();
+
+        $body = $this->actingAs($admin)->getJson("/admin/bi/module/usage?view=platform&period=custom&from={$from}&to={$to}")->assertOk()->json();
+        $titles = array_column($body['blocks'], 'title');
+        $this->assertContains('Page views by device, whole period', $titles);
+        $this->assertNotNull($body['coverage']['detailed_from']);
+        $device = collect($body['blocks'])->firstWhere('title', 'Page views by device, whole period');
+        $this->assertSame(3, $device['items'][0]['value']);
+
+        // Within the retained days nothing is added.
+        $recent = $this->actingAs($admin)->getJson('/admin/bi/module/usage?view=platform&period=custom&from='.now()->subDays(5)->toDateString()."&to={$to}")->assertOk()->json();
+        $this->assertNotContains('Page views by device, whole period', array_column($recent['blocks'], 'title'));
+    }
+
+    public function test_metric_coverage_comes_from_the_stored_rows(): void
+    {
+        $this->search('a', 4, 'solar lamp', 'google', 'v1');
+        $this->search('b', 3, 'solar lamp', 'google', 'v1');
+        Aggregator::day(CarbonImmutable::now('UTC')->subDays(4));
+
+        $row = collect(Aggregator::metricCoverage())->firstWhere('label', 'Search made');
+
+        $this->assertSame(2, $row['raw_days']);
+        $this->assertSame(1, $row['summary_days']);
+        $this->assertSame(1, $row['missing']);
+        $this->assertSame('Partial', $row['status']);
+    }
+
+    public function test_an_event_that_arrives_late_is_picked_up_by_the_next_run_on_its_own_date(): void
+    {
+        $this->search('a', 1, 'solar lamp', 'google', 'v1');
+        Aggregator::run(CarbonImmutable::now('UTC')->subDays(3), CarbonImmutable::now('UTC')->subDay());
+        $this->assertSame(1, (int) DB::table('analytics_daily')->where('dim', 'term')->where('dim_key', 'solar lamp')->sum('events'));
+
+        // Recorded after the run, but it happened yesterday.
+        $this->search('late', 1, 'solar lamp', 'google', 'v2');
+        Aggregator::run();
+
+        $this->assertSame(2, (int) DB::table('analytics_daily')->where('dim', 'term')->where('dim_key', 'solar lamp')->sum('events'));
+        $this->assertSame(1, DB::table('analytics_daily')->where('dim', 'term')->where('dim_key', 'solar lamp')->count());
     }
 }

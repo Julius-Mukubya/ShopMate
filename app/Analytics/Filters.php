@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class Filters
 {
-    public const KEYS = ['category', 'subcategory', 'product', 'variant', 'supplier', 'broker', 'business_category', 'business_type', 'segment', 'district', 'city', 'order_status', 'payment_status', 'payment_method', 'channel', 'campaign', 'referrer', 'device', 'price_range', 'availability', 'customer_type'];
+    public const KEYS = ['category', 'subcategory', 'product', 'variant', 'supplier', 'broker', 'business_category', 'business_type', 'segment', 'customer_district', 'district', 'city', 'order_status', 'payment_status', 'payment_method', 'channel', 'campaign', 'referrer', 'device', 'price_range', 'availability', 'customer_type'];
 
     public const PRICE_RANGES = [
         'under_10k' => ['Under UGX 10,000', 0, 10000],
@@ -28,6 +28,9 @@ final class Filters
     public const PAYMENT_STATUSES = ['pending' => 'Pending', 'successful' => 'Successful', 'failed' => 'Failed'];
 
     public const DEVICES = ['mobile' => 'Mobile', 'desktop' => 'Desktop', 'tablet' => 'Tablet'];
+
+    /** Customers grouped by how often they have bought (confirmed orders, all time up to now). */
+    public const SEGMENTS = ['one_time' => 'One-time buyers', 'repeat' => 'Repeat buyers (2 or more orders)', 'frequent' => 'Frequent buyers'];
 
     public const CUSTOMER_TYPES = ['new' => 'New customers', 'returning' => 'Returning customers'];
 
@@ -208,6 +211,12 @@ final class Filters
             }
         }
 
+        $buyers = $this->customerScope();
+
+        if ($buyers !== null) {
+            $query->whereIn('orders.buyer_id', $buyers);
+        }
+
         if ($this->has('customer_type')) {
             $types = $this->get('customer_type');
             $before = "exists (select 1 from orders o2 where o2.buyer_id = orders.buyer_id and o2.created_at < orders.created_at and o2.status not in ('pending_payment','cancelled'))";
@@ -238,6 +247,48 @@ final class Filters
         }
 
         return $query;
+    }
+
+    /**
+     * The customers that the customer filters (segment, customer district) allow, as a query of their ids, or null when no
+     * customer filter is chosen. Segments count confirmed orders to date; the district is the one on the default saved address,
+     * so a customer without one never matches a district.
+     */
+    public function customerScope(): ?Builder
+    {
+        if (! $this->has('segment') && ! $this->has('customer_district')) {
+            return null;
+        }
+
+        $scope = DB::table('users')->select('users.id')->where('users.role', 'customer');
+
+        if ($this->has('segment')) {
+            $segments = array_values(array_intersect($this->get('segment'), array_keys(self::SEGMENTS)));
+            $frequent = Settings::int('frequent_buyer_orders');
+            $conditions = [];
+            $bindings = [];
+
+            foreach ($segments as $segment) {
+                if ($segment === 'frequent') {
+                    $conditions[] = 'count(*) >= ?';
+                    $bindings[] = $frequent;
+                } else {
+                    $conditions[] = $segment === 'one_time' ? 'count(*) = 1' : 'count(*) >= 2';
+                }
+            }
+
+            if ($conditions === []) {
+                $scope->whereRaw('1 = 0');
+            } else {
+                $scope->whereIn('users.id', DB::table('orders as sg')->select('sg.buyer_id')->whereIn('sg.status', self::CONFIRMED)->groupBy('sg.buyer_id')->havingRaw('('.implode(' or ', $conditions).')', $bindings));
+            }
+        }
+
+        if ($this->has('customer_district')) {
+            $scope->whereIn('users.id', DB::table('user_addresses')->select('user_id')->where('is_default', true)->whereIn(Sql::raw('lower(trim(district))'), array_values(array_unique(array_map(fn (string $v): string => mb_strtolower(trim($v)), $this->get('customer_district'))))));
+        }
+
+        return $scope;
     }
 
     public function needsAttribution(): bool

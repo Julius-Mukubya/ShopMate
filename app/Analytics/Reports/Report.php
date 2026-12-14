@@ -4,6 +4,7 @@ namespace App\Analytics\Reports;
 
 use App\Analytics\Catalogue;
 use App\Analytics\Filters;
+use App\Analytics\History;
 use App\Analytics\Period;
 use App\Analytics\Settings;
 use App\Analytics\Sql;
@@ -52,6 +53,8 @@ abstract class Report
     {
         $meta = static::meta();
         $built = $this->build();
+        $history = History::blocks($meta['id'], $this->view(), $this->period, $this->filters);
+        $built['blocks'] = array_merge($built['blocks'], $history['blocks']);
 
         return [
             'id' => $meta['id'],
@@ -61,7 +64,7 @@ abstract class Report
             'view' => $this->view(),
             'tiles' => $built['tiles'],
             'blocks' => $built['blocks'],
-            'coverage' => $this->coverage(),
+            'coverage' => $this->coverage() + ['detailed_from' => $history['detailed_from']],
             'generated_at' => now()->toIso8601String(),
         ];
     }

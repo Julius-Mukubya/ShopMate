@@ -6,6 +6,7 @@ use App\Analytics\Identity;
 use App\Analytics\Settings;
 use App\Analytics\Sql;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -17,7 +18,7 @@ class CustomerReport extends Report
     {
         return [
             'id' => 'customers', 'label' => 'Customer Intelligence', 'description' => 'Who buys, how often, what they want, and where they drop out. Aggregated: no individual customers are shown.',
-            'filters' => ['category', 'product', 'channel', 'device'],
+            'filters' => ['segment', 'customer_district', 'category', 'product', 'channel', 'device'],
             'views' => ['overview' => 'Behaviour and loyalty', 'segments' => 'Segments', 'funnel' => 'Purchasing funnel', 'cohorts' => 'Cohorts', 'rfm' => 'Recency, frequency, spend', 'interests' => 'Interests and searches'],
             'basis' => false, 'granularity' => true,
         ];
@@ -28,20 +29,29 @@ class CustomerReport extends Report
      *
      * @return Collection<int|string, array<string, mixed>>
      */
+    /** Orders, limited to the customers the customer filters allow (a segment, a district), when any is chosen. */
+    private function orders(): Builder
+    {
+        $scope = $this->filters->customerScope();
+
+        return DB::table('orders')->when($scope !== null, fn ($q) => $q->whereIn('orders.buyer_id', $scope));
+    }
+
+    /** @return Collection<int|string, array<string, mixed>> */
     private function buyers(bool $compare = false): Collection
     {
         $from = $compare ? $this->period->compareUtcFrom() : $this->period->utcFrom();
         $to = $compare ? $this->period->compareUtcTo() : $this->period->utcTo();
         $ok = self::OK;
 
-        $inPeriod = DB::table('orders')->where('created_at', '>=', $from)->where('created_at', '<', $to)->whereRaw("status not in {$ok}")
+        $inPeriod = $this->orders()->where('created_at', '>=', $from)->where('created_at', '<', $to)->whereRaw("status not in {$ok}")
             ->selectRaw('buyer_id, count(distinct coalesce(payment_group_id, -id)) as occasions, sum(gross_amount) as spend, count(*) as n_lines')->groupBy('buyer_id')->limit(50000)->get()->keyBy('buyer_id');
 
         if ($inPeriod->isEmpty()) {
             return collect();
         }
 
-        $history = DB::table('orders')->whereIn('buyer_id', $inPeriod->keys()->all())->whereRaw("status not in {$ok}")
+        $history = $this->orders()->whereIn('buyer_id', $inPeriod->keys()->all())->whereRaw("status not in {$ok}")
             ->selectRaw('buyer_id, min(created_at) as first, max(case when created_at < ? then created_at end) as last_before, count(distinct coalesce(payment_group_id, -id)) as lifetime_occasions, sum(gross_amount) as lifetime_spend', [$from])
             ->groupBy('buyer_id')->get()->keyBy('buyer_id');
 
@@ -58,7 +68,7 @@ class CustomerReport extends Report
 
     protected function build(): array
     {
-        return match ($this->view()) {
+        $built = match ($this->view()) {
             'segments' => $this->segments(),
             'funnel' => $this->funnelView(),
             'cohorts' => $this->cohorts(),
@@ -66,6 +76,13 @@ class CustomerReport extends Report
             'interests' => $this->interests(),
             default => $this->overview(),
         };
+
+        // Browsing is recorded per visit, not per account, so a customer filter cannot narrow it.
+        if ($this->filters->customerScope() !== null && in_array($this->view(), ['funnel', 'interests'], true)) {
+            array_unshift($built['blocks'], $this->note('The customer segment and district you chose apply to purchases. Browsing, searching and funnel steps are recorded per visit, not per account, so this page is not narrowed by them.', 'warn', 'Filter not applied to browsing'));
+        }
+
+        return $built;
     }
 
     /** @return array{tiles: array<int, array<string, mixed>>, blocks: array<int, array<string, mixed>>} */
@@ -80,17 +97,17 @@ class CustomerReport extends Report
         $cutoff = $p->utcTo()->subDays($inactive);
         $ok = self::OK;
 
-        $newUsers = Stats::newCustomers($p);
+        $newUsers = Stats::newCustomers($p, false, $this->filters->customerScope());
         $activeUsers = (int) DB::query()->fromSub(
             DB::table('analytics_events')->select('user_id as u')->whereNotNull('user_id')->where('is_internal', false)->where('occurred_at', '>=', $p->utcFrom())->where('occurred_at', '<', $p->utcTo())
-                ->union(DB::table('orders')->select('buyer_id as u')->where('created_at', '>=', $p->utcFrom())->where('created_at', '<', $p->utcTo())->whereRaw("status not in {$ok}")),
+                ->union($this->orders()->select('buyer_id as u')->where('created_at', '>=', $p->utcFrom())->where('created_at', '<', $p->utcTo())->whereRaw("status not in {$ok}")),
             'x'
         )->distinct()->count('u');
         $returningUsers = (int) DB::table('analytics_events')->where('is_internal', false)->whereNotNull('user_id')->where('occurred_at', '>=', $p->utcFrom())->where('occurred_at', '<', $p->utcTo())
             ->whereIn('user_id', DB::table('users')->select('id')->where('created_at', '<', $p->utcFrom()))->distinct()->count('user_id');
         $never = DB::table('users')->where('role', 'customer')->where('created_at', '<', $p->utcTo())
             ->whereNotExists(fn ($q) => $q->addSelect(Sql::raw('1'))->from('orders')->whereColumn('orders.buyer_id', 'users.id')->whereRaw("orders.status not in {$ok}"))->count();
-        $inactiveNow = DB::query()->fromSub(DB::table('orders')->whereRaw("status not in {$ok}")->where('created_at', '<', $p->utcTo())->selectRaw('buyer_id, max(created_at) as last')->groupBy('buyer_id'), 'x')->where('last', '<', $cutoff)->count();
+        $inactiveNow = DB::query()->fromSub($this->orders()->whereRaw("status not in {$ok}")->where('created_at', '<', $p->utcTo())->selectRaw('buyer_id, max(created_at) as last')->groupBy('buyer_id'), 'x')->where('last', '<', $cutoff)->count();
 
         $count = $buyers->count();
         $firstTime = $buyers->where('first_time', true)->count();
@@ -99,12 +116,12 @@ class CustomerReport extends Report
         $occasions = $buyers->sum('occasions');
         $spend = $buyers->sum('spend');
         $gap = $this->averageGapDays($buyers->keys()->values()->all());
-        $keep = Stats::retention($p);
-        $keepPrev = $cmp ? Stats::retention($p, true) : null;
+        $keep = Stats::retention($p, false, $this->filters->customerScope());
+        $keepPrev = $cmp ? Stats::retention($p, true, $this->filters->customerScope()) : null;
         $lifetime = $buyers->avg('lifetime_spend');
 
         $tiles = [
-            $this->tile('New customers', $newUsers, 'count', $cmp ? Stats::newCustomers($p, true) : null),
+            $this->tile('New customers', $newUsers, 'count', $cmp ? Stats::newCustomers($p, true, $this->filters->customerScope()) : null),
             $this->tile('Returning users', $tracked ? $returningUsers : null, 'count', null, ['hint' => 'Signed-in customers recorded browsing who registered before the period.', 'note' => $tracked ? null : 'tracking not started']),
             $this->tile('Active users', $tracked || $count > 0 ? $activeUsers : null, 'count'),
             $this->tile('Active buyers', $count, 'count', $cmp ? $prevBuyers->count() : null),
@@ -115,6 +132,7 @@ class CustomerReport extends Report
             $this->tile('Purchases per buyer', $count === 0 ? null : round($occasions / $count, 2), 'decimal', null, ['hint' => 'A purchase is one checkout (a cart paid together counts once).']),
             $this->tile('Average spend per buyer', $count === 0 ? null : round($spend / $count, 2), 'money'),
             $this->tile('Average order value', $buyers->sum('lines') > 0 ? round($spend / $buyers->sum('lines'), 2) : null, 'money', null, ['metric' => 'aov']),
+            $this->tile('Delivered sales value', (float) $this->orders()->where('status', 'delivered')->where('created_at', '>=', $p->utcFrom())->where('created_at', '<', $p->utcTo())->sum('gross_amount'), 'money', null, ['metric' => 'delivered_value', 'hint' => 'Orders placed in the period that have been delivered.']),
             $this->tile('Days between purchases', $gap, 'decimal', null, ['hint' => 'Average gap between a buyer\'s consecutive purchases, over buyers with more than one.']),
             $this->tile('Retention', $this->rate($keep['kept'], $keep['prior']), 'percent', $keepPrev ? $this->rate($keepPrev['kept'], $keepPrev['prior']) : null, ['metric' => 'retention']),
             $this->tile('Reactivated', $reactivated, 'count', null, ['hint' => "Bought after at least {$inactive} days without a purchase."]),
@@ -141,7 +159,7 @@ class CustomerReport extends Report
     private function buyersSeries(): array
     {
         $p = $this->period;
-        $rows = DB::table('orders')->where('created_at', '>=', $p->utcFrom())->where('created_at', '<', $p->utcTo())->whereRaw('status not in '.self::OK)
+        $rows = $this->orders()->where('created_at', '>=', $p->utcFrom())->where('created_at', '<', $p->utcTo())->whereRaw('status not in '.self::OK)
             ->get([Sql::raw(Sql::day('created_at')->getValue(DB::connection()->getQueryGrammar()).' as d'), 'buyer_id']);
         $sets = [];
         $labels = [];
@@ -167,7 +185,7 @@ class CustomerReport extends Report
             return null;
         }
 
-        $rows = DB::table('orders')->whereIn('buyer_id', array_slice($buyerIds, 0, 5000))->whereRaw('status not in '.self::OK)
+        $rows = $this->orders()->whereIn('buyer_id', array_slice($buyerIds, 0, 5000))->whereRaw('status not in '.self::OK)
             ->selectRaw('buyer_id, coalesce(payment_group_id, -id) as occasion, min(created_at) as at')->groupBy('buyer_id', Sql::raw('coalesce(payment_group_id, -id)'))->orderBy('buyer_id')->limit(100000)->get();
         $gaps = [];
 
@@ -201,10 +219,10 @@ class CustomerReport extends Report
             ->whereNotIn('user_id', $exclude)->count() : null;
         $abandon = $tracked ? DB::query()->fromSub(DB::table('analytics_events')->where('is_internal', false)->where('name', 'cart_add')->whereNotNull('user_id')->where('occurred_at', '>=', $p->utcFrom())->where('occurred_at', '<', $p->utcTo())->selectRaw('user_id, count(distinct session_id) as s')->groupBy('user_id')->havingRaw('count(distinct session_id) >= 2'), 'a')
             ->whereNotIn('user_id', $exclude)->count() : null;
-        $inactiveNow = DB::query()->fromSub(DB::table('orders')->whereRaw('status not in '.self::OK)->where('created_at', '<', $p->utcTo())->selectRaw('buyer_id, max(created_at) as last')->groupBy('buyer_id'), 'x')->where('last', '<', $cutoff)->count();
+        $inactiveNow = DB::query()->fromSub($this->orders()->whereRaw('status not in '.self::OK)->where('created_at', '<', $p->utcTo())->selectRaw('buyer_id, max(created_at) as last')->groupBy('buyer_id'), 'x')->where('last', '<', $cutoff)->count();
 
         $rows = [
-            ['segment' => 'New customers', 'size' => Stats::newCustomers($p), 'rule' => 'Customer accounts created in the period.'],
+            ['segment' => 'New customers', 'size' => Stats::newCustomers($p, false, $this->filters->customerScope()), 'rule' => 'Customer accounts created in the period.'],
             ['segment' => 'Returning customers', 'size' => $buyers->filter(fn ($b) => ! $b['first_time'])->count(), 'rule' => 'Bought in the period and had bought before it.'],
             ['segment' => 'First-time buyers', 'size' => $buyers->where('first_time', true)->count(), 'rule' => 'Their first ever confirmed order is in the period.'],
             ['segment' => 'Repeat buyers', 'size' => $buyers->filter(fn ($b) => ! $b['first_time'] || $b['occasions'] >= 2)->count(), 'rule' => 'Bought before the period, or more than once in it.'],
@@ -267,15 +285,15 @@ class CustomerReport extends Report
     private function cohorts(): array
     {
         $ok = self::OK;
-        $first = DB::table('orders')->whereRaw("status not in {$ok}")->min('created_at');
+        $first = $this->orders()->whereRaw("status not in {$ok}")->min('created_at');
 
         if ($first === null) {
             return ['tiles' => [], 'blocks' => [$this->unavailable('Customer cohorts', 'No confirmed orders yet.')]];
         }
 
-        $rows = DB::table('orders')->whereRaw("status not in {$ok}")->where('created_at', '>=', $this->period->utcTo()->subMonths(12))->where('created_at', '<', $this->period->utcTo())
+        $rows = $this->orders()->whereRaw("status not in {$ok}")->where('created_at', '>=', $this->period->utcTo()->subMonths(12))->where('created_at', '<', $this->period->utcTo())
             ->get(['buyer_id', Sql::raw(Sql::day('created_at')->getValue(DB::connection()->getQueryGrammar()).' as d')]);
-        $firstEver = DB::table('orders')->whereRaw("status not in {$ok}")->selectRaw('buyer_id, min(created_at) as f')->groupBy('buyer_id')->pluck('f', 'buyer_id');
+        $firstEver = $this->orders()->whereRaw("status not in {$ok}")->selectRaw('buyer_id, min(created_at) as f')->groupBy('buyer_id')->pluck('f', 'buyer_id');
 
         $active = [];
 
@@ -337,7 +355,7 @@ class CustomerReport extends Report
     private function rfm(): array
     {
         $end = $this->period->utcTo();
-        $rows = DB::table('orders')->whereRaw('status not in '.self::OK)->where('created_at', '<', $end)
+        $rows = $this->orders()->whereRaw('status not in '.self::OK)->where('created_at', '<', $end)
             ->selectRaw('buyer_id, max(created_at) as last, count(distinct coalesce(payment_group_id, -id)) as freq, sum(gross_amount) as spend')->groupBy('buyer_id')->limit(100000)->get();
 
         if ($rows->isEmpty()) {

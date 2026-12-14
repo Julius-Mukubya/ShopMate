@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react';
 import { MapPin, X } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 import {
@@ -20,10 +21,17 @@ export default function LocationPrompt() {
         readPreference,
         () => 'granted' as const,
     );
+    const { user } = usePage<{ auth: { user: { role?: string } | null } }>()
+        .props.auth;
     const [busy, setBusy] = useState(false);
     const [note, setNote] = useState<string | null>(null);
 
-    if (preference !== 'unset' || !locationSupported()) {
+    // Only shoppers are asked: sellers, brokers and staff are using Aire for work.
+    if (
+        preference !== 'unset' ||
+        !locationSupported() ||
+        (user?.role && user.role !== 'customer')
+    ) {
         return null;
     }
 

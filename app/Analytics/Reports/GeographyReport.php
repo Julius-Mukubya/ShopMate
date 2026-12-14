@@ -18,7 +18,7 @@ class GeographyReport extends Report
     {
         return [
             'id' => 'geography', 'label' => 'Geographic Intelligence', 'description' => 'Delivery areas, customers, businesses and unmet demand across Uganda.',
-            'filters' => ['category', 'supplier', 'broker', 'payment_method', 'city', 'district', 'business_type'],
+            'filters' => ['product', 'category', 'subcategory', 'supplier', 'broker', 'payment_method', 'city', 'district', 'business_type', 'segment', 'customer_district'],
             'views' => ['delivery' => 'Delivery areas (orders)', 'current' => 'Customers now (shared location)', 'compare' => 'Compare the four locations', 'people' => 'Customers and requests (registered)', 'businesses' => 'Businesses (registered locations)', 'demand' => 'Regional product demand', 'signals' => 'Where to act'],
             'basis' => false, 'granularity' => true,
         ];
@@ -60,10 +60,10 @@ class GeographyReport extends Report
             ->groupBy(Sql::raw('city'), Sql::raw('c'))->get()->groupBy('city')->map(fn ($g) => $g->sortByDesc('v')->first()->c);
 
         $times = DB::table('deliveries as d')->join('orders', 'orders.id', '=', 'd.order_id')->whereNotNull('d.delivered_at')->whereNotNull('d.dispatched_at')
-            ->where('orders.created_at', '>=', $p->utcFrom())->where('orders.created_at', '<', $p->utcTo())->limit(20000)->get(['orders.shipping_city as city', 'd.dispatched_at as a', 'd.delivered_at as b'])
+            ->whereIn('orders.id', OrderQuery::make($p, $f, false, 'placed')->select('orders.id'))->limit(20000)->get(['orders.shipping_city as city', 'd.dispatched_at as a', 'd.delivered_at as b'])
             ->groupBy(fn ($r) => mb_strtolower(trim((string) $r->city)))->map(fn ($g) => round($g->avg(fn ($r) => max(0, strtotime((string) $r->b) - strtotime((string) $r->a)) / 3600), 1));
 
-        $returns = DB::table('return_requests as r')->join('orders', 'orders.id', '=', 'r.order_id')->whereIn('r.status', ['approved', 'completed'])->where('orders.created_at', '>=', $p->utcFrom())->where('orders.created_at', '<', $p->utcTo())
+        $returns = DB::table('return_requests as r')->join('orders', 'orders.id', '=', 'r.order_id')->whereIn('r.status', ['approved', 'completed'])->whereIn('orders.id', OrderQuery::make($p, $f, false, 'placed')->select('orders.id'))
             ->selectRaw("lower(trim(coalesce(orders.shipping_city, ''))) as city, count(distinct r.order_id) as n")->groupBy(Sql::raw('city'))->pluck('n', 'city');
 
         return $cur->map(function ($r, $city) use ($prev, $topCat, $times, $returns): array {

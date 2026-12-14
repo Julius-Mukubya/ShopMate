@@ -51,7 +51,16 @@ export function readPosition(): Promise<DeviceFix> {
                         ? Math.round(p.coords.accuracy)
                         : null,
                 }),
-            (e) => reject(new Error(e.code === 1 ? 'denied' : 'unavailable')),
+            (e) =>
+                reject(
+                    new Error(
+                        e.code === 1
+                            ? 'denied'
+                            : e.code === 3
+                              ? 'timeout'
+                              : 'unavailable',
+                    ),
+                ),
             { enableHighAccuracy: false, timeout: 15_000, maximumAge: 300_000 },
         );
     });

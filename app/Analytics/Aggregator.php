@@ -100,6 +100,50 @@ final class Aggregator
     }
 
     /**
+     * What is actually held for each kind of event: the days with detailed (raw) events, the days with a daily summary, and the
+     * days that have detail but no summary yet (which pruning would lose). Worked out from the stored rows only.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function metricCoverage(): array
+    {
+        $day = self::text(Sql::day('occurred_at'));
+        $raw = [];
+
+        foreach (DB::table('analytics_events')->where('is_internal', false)->select(Sql::raw("name, {$day} as d"))->distinct()->get() as $r) {
+            $raw[$r->name][] = substr((string) $r->d, 0, 10);
+        }
+
+        $summary = [];
+
+        foreach (DB::table('analytics_daily')->where('dim', 'all')->select('event', 'day')->distinct()->get() as $r) {
+            $summary[$r->event][] = substr((string) $r->day, 0, 10);
+        }
+
+        $rows = [];
+
+        foreach (array_unique(array_merge(array_keys($raw), array_keys($summary))) as $name) {
+            $r = $raw[$name] ?? [];
+            $s = $summary[$name] ?? [];
+            sort($r);
+            sort($s);
+            $missing = count(array_diff($r, $s));
+            $rows[] = [
+                'label' => Catalogue::EVENTS[$name]['label'] ?? $name,
+                'raw_from' => $r[0] ?? null, 'raw_to' => $r === [] ? null : $r[count($r) - 1], 'raw_days' => count($r),
+                'summary_from' => $s[0] ?? null, 'summary_to' => $s === [] ? null : $s[count($s) - 1], 'summary_days' => count($s),
+                'missing' => $missing,
+                // Detail alone is complete while it is kept; a summary makes the history last. Missing summary days are lost at pruning.
+                'status' => $r === [] && $s === [] ? 'Unavailable' : ($missing > 0 ? 'Partial' : ($s === [] ? 'Detail only' : 'Complete')),
+            ];
+        }
+
+        usort($rows, fn (array $a, array $b): int => strcmp((string) $a['label'], (string) $b['label']));
+
+        return $rows;
+    }
+
+    /**
      * The last day up to which every day since the first raw event has been summarised, with no gap. Raw events are only
      * ever pruned up to this day, so a run that was skipped or failed in the middle blocks pruning past it.
      */

@@ -66,10 +66,12 @@ final class Modules
             return null;
         }
 
-        $first = DB::table('orders')->min('created_at');
+        // "All available data" starts at the earliest thing held: an order, a raw event, or a day that survives only as a summary.
+        $first = collect([DB::table('orders')->min('created_at'), DB::table('analytics_events')->min('occurred_at'), DB::table('analytics_daily')->min('day')])
+            ->filter()->map(fn ($d) => CarbonImmutable::parse((string) $d, 'UTC'))->sort()->first();
 
         return new $class(
-            Period::from($request->query(), $first === null ? null : CarbonImmutable::parse($first, 'UTC')),
+            Period::from($request->query(), $first),
             Filters::fromRequest($request),
         );
     }

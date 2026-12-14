@@ -1,29 +1,43 @@
-import { LocateFixed } from 'lucide-react';
+import { LocateFixed, PenLine } from 'lucide-react';
 import { useState } from 'react';
 import { readPosition } from '@/lib/device-location';
 
 export type DeliveryPinValue = {
-    source: string;
+    source: '' | 'gps' | 'manual';
     latitude: string;
     longitude: string;
     accuracy: string;
-    district: string;
+    confirmed: boolean;
+    note: string;
 };
 
-const EMPTY: DeliveryPinValue = {
+export const EMPTY_PIN: DeliveryPinValue = {
     source: '',
     latitude: '',
     longitude: '',
     accuracy: '',
-    district: '',
+    confirmed: false,
+    note: '',
+};
+
+type Problem = 'denied' | 'unavailable' | 'timeout' | 'unsupported';
+
+const MESSAGES: Record<Problem, string> = {
+    denied: 'Your browser is blocking location for this site. You can allow it in the browser’s site settings, or describe the place instead.',
+    unavailable:
+        'Your location could not be read. Check that location is on for this device, or describe the place instead.',
+    timeout:
+        'Finding your location took too long. Try again, or describe the place instead.',
+    unsupported:
+        'This browser cannot share a location. Describe the place instead.',
 };
 
 /**
- * Where this order is going, confirmed for this order only. It is never taken
- * from the saved address or from where the device was earlier: the customer
- * either shares their position now, types a district, or gives nothing. There
- * is no map, so the position cannot be dragged; the district choice is the
- * alternative when the position is wrong or unavailable.
+ * Where this order goes, confirmed for this order only. Two ways: use the
+ * position this device reports right now (and say it is the right place), or
+ * describe the place in words. It is never taken from the saved address or
+ * from where the device was earlier, and never assumed: a customer may be
+ * ordering from one place for delivery to another.
  */
 export default function DeliveryPin({
     value,
@@ -33,119 +47,150 @@ export default function DeliveryPin({
     onChange: (next: DeliveryPinValue) => void;
 }) {
     const [busy, setBusy] = useState(false);
-    const [note, setNote] = useState<string | null>(null);
-    const [typing, setTyping] = useState(value.source === 'manual');
+    const [problem, setProblem] = useState<Problem | null>(null);
 
-    const useDevice = async () => {
+    const locate = async () => {
         setBusy(true);
-        setNote(null);
+        setProblem(null);
 
         try {
             const fix = await readPosition();
-            setTyping(false);
             onChange({
+                ...EMPTY_PIN,
                 source: 'gps',
                 latitude: String(fix.latitude),
                 longitude: String(fix.longitude),
                 accuracy: fix.accuracy === null ? '' : String(fix.accuracy),
-                district: '',
+                note: value.note,
             });
         } catch (e) {
-            setNote(
-                e instanceof Error && e.message === 'denied'
-                    ? 'Location is blocked in your browser. Type a district instead.'
-                    : 'Your location could not be read. Type a district instead.',
+            const code = e instanceof Error ? e.message : 'unavailable';
+            setProblem(
+                code === 'denied' ||
+                    code === 'timeout' ||
+                    code === 'unsupported'
+                    ? code
+                    : 'unavailable',
             );
-            setTyping(true);
         } finally {
             setBusy(false);
         }
     };
 
-    const clear = () => {
-        setTyping(false);
-        setNote(null);
-        onChange(EMPTY);
+    const choose = (source: 'gps' | 'manual' | '') => {
+        setProblem(null);
+        onChange({ ...EMPTY_PIN, source, note: value.note });
     };
 
     return (
-        <div className="mt-4 rounded-xl border border-line bg-white p-3">
-            <p className="text-sm font-medium">Pin this delivery (optional)</p>
-            <p className="mt-0.5 text-xs text-muted-ink">
-                Helps the rider find you. It applies to this order only and does
-                not change your saved addresses.
+        <fieldset className="mt-4 rounded-xl border border-line bg-white p-3">
+            <legend className="px-1 text-sm font-medium">
+                Where should this order be delivered?
+            </legend>
+            <p className="text-xs text-muted-ink">
+                Optional. It applies to this order only and does not change your
+                saved addresses. The supplier sees it and can share it with the
+                rider.
             </p>
 
-            {value.source === 'gps' ? (
-                <p className="mt-2 text-sm text-ink">
-                    Your current position will be used for this order
-                    {value.accuracy !== ''
-                        ? ` (accurate to about ${value.accuracy} m)`
-                        : ''}
-                    .
-                </p>
-            ) : null}
-
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 <button
                     type="button"
-                    onClick={useDevice}
+                    onClick={locate}
                     disabled={busy}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-line px-3 text-xs font-semibold disabled:opacity-60"
+                    aria-pressed={value.source === 'gps'}
+                    className={`flex min-h-12 items-center gap-2 rounded-lg border px-3 text-left text-sm font-semibold disabled:opacity-60 ${value.source === 'gps' ? 'border-brand bg-brand-light' : 'border-line'}`}
                 >
-                    <LocateFixed className="size-4" aria-hidden />
+                    <LocateFixed className="size-5 shrink-0" aria-hidden />
                     {busy
-                        ? 'Locating…'
-                        : value.source === 'gps'
-                          ? 'Use my position again'
-                          : 'Use my current position'}
+                        ? 'Finding your location…'
+                        : 'Use my current location'}
                 </button>
                 <button
                     type="button"
-                    onClick={() => {
-                        setTyping(true);
-                        onChange(EMPTY);
-                    }}
-                    className="min-h-9 rounded-md border border-line px-3 text-xs font-semibold"
+                    onClick={() => choose('manual')}
+                    aria-pressed={value.source === 'manual'}
+                    className={`flex min-h-12 items-center gap-2 rounded-lg border px-3 text-left text-sm font-semibold ${value.source === 'manual' ? 'border-brand bg-brand-light' : 'border-line'}`}
                 >
-                    Choose a district
+                    <PenLine className="size-5 shrink-0" aria-hidden />
+                    Enter location manually
                 </button>
-                {value.source !== '' && (
-                    <button
-                        type="button"
-                        onClick={clear}
-                        className="min-h-9 px-2 text-xs text-muted-ink underline"
-                    >
-                        Don’t pin
-                    </button>
-                )}
             </div>
 
-            {typing && (
-                <div className="mt-2">
+            {problem && (
+                <p role="alert" className="mt-2 text-xs text-red-600">
+                    {MESSAGES[problem]}
+                </p>
+            )}
+
+            {value.source === 'gps' && (
+                <div
+                    className="mt-3 rounded-lg bg-slate-50 p-3 text-sm"
+                    data-testid="captured-location"
+                >
+                    <p className="font-medium">Location found</p>
+                    <p className="mt-0.5 text-xs text-muted-ink">
+                        {Number(value.latitude).toFixed(5)},{' '}
+                        {Number(value.longitude).toFixed(5)}
+                        {value.accuracy !== ''
+                            ? ` · accurate to about ${value.accuracy} m`
+                            : ''}
+                    </p>
+                    <label className="mt-2 flex items-start gap-2 text-sm">
+                        <input
+                            type="checkbox"
+                            checked={value.confirmed}
+                            onChange={(e) =>
+                                onChange({
+                                    ...value,
+                                    confirmed: e.target.checked,
+                                })
+                            }
+                            className="mt-0.5 size-5"
+                        />
+                        This is where the order should be delivered
+                    </label>
+                    {!value.confirmed && (
+                        <p className="mt-1 text-xs text-muted-ink">
+                            Tick the box to use this position. Without it, no
+                            position is saved with the order.
+                        </p>
+                    )}
+                </div>
+            )}
+
+            {value.source !== '' && (
+                <div className="mt-3">
                     <label
-                        htmlFor="delivery_district"
+                        htmlFor="delivery_note"
                         className="mb-1 block text-xs font-medium"
                     >
-                        District where this order should be delivered
+                        {value.source === 'manual'
+                            ? 'Describe where to deliver (street, landmark, nearby building)'
+                            : 'Directions for the rider (optional)'}
                     </label>
-                    <input
-                        id="delivery_district"
-                        value={value.district}
-                        maxLength={100}
+                    <textarea
+                        id="delivery_note"
+                        rows={3}
+                        maxLength={1000}
+                        value={value.note}
                         onChange={(e) =>
-                            onChange({
-                                ...EMPTY,
-                                source: e.target.value === '' ? '' : 'manual',
-                                district: e.target.value,
-                            })
+                            onChange({ ...value, note: e.target.value })
                         }
-                        className="h-10 w-full rounded-lg border border-line px-3 text-sm"
+                        className="w-full rounded-lg border border-line px-3 py-2 text-sm"
                     />
                 </div>
             )}
 
-            {note && <p className="mt-2 text-xs text-red-600">{note}</p>}
-        </div>
+            {value.source !== '' && (
+                <button
+                    type="button"
+                    onClick={() => choose('')}
+                    className="mt-2 min-h-9 px-1 text-xs text-muted-ink underline"
+                >
+                    Don’t add a delivery location
+                </button>
+            )}
+        </fieldset>
     );
 }

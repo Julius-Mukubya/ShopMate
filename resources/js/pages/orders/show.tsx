@@ -1,3 +1,6 @@
+import DeliveryDestination, {
+    type Destination,
+} from '@/components/delivery-destination';
 import { Form, Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -30,6 +33,7 @@ type Props = {
             phone: string | null;
             address: string | null;
             city: string | null;
+            destination: Destination | null;
         } | null;
         earning: number | null;
     };
@@ -198,6 +202,13 @@ export default function OrderShow({
                                         {order.shipping.phone
                                             ? ` · ${order.shipping.phone}`
                                             : ''}
+                                        {order.shipping.destination && (
+                                            <DeliveryDestination
+                                                destination={
+                                                    order.shipping.destination
+                                                }
+                                            />
+                                        )}
                                     </dd>
                                 </div>
                             )}

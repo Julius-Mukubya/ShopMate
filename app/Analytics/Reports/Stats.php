@@ -10,6 +10,7 @@ use App\Analytics\Sql;
 use App\Models\LedgerEntry;
 use App\Services\LedgerService;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -26,19 +27,19 @@ final class Stats
 
     /** Orders by confirmed buyers in a span (unfiltered by marketplace filters: customers are people, not products). */
     /** @return Collection<int|string, object> */
-    public static function buyers(Period $p, bool $compare = false): Collection
+    public static function buyers(Period $p, bool $compare = false, ?Builder $scope = null): Collection
     {
         [$from, $to] = self::span($p, $compare);
 
-        return DB::table('orders')->where('created_at', '>=', $from)->where('created_at', '<', $to)
+        return DB::table('orders')->when($scope !== null, fn ($q) => $q->whereIn('buyer_id', $scope))->where('created_at', '>=', $from)->where('created_at', '<', $to)
             ->whereNotIn('status', self::NOT_COUNTED)->distinct()->pluck('buyer_id');
     }
 
-    public static function newCustomers(Period $p, bool $compare = false): int
+    public static function newCustomers(Period $p, bool $compare = false, ?Builder $scope = null): int
     {
         [$from, $to] = self::span($p, $compare);
 
-        return DB::table('users')->where('role', 'customer')->where('created_at', '>=', $from)->where('created_at', '<', $to)->count();
+        return DB::table('users')->when($scope !== null, fn ($q) => $q->whereIn('users.id', $scope))->where('role', 'customer')->where('created_at', '>=', $from)->where('created_at', '<', $to)->count();
     }
 
     /**
@@ -46,13 +47,13 @@ final class Stats
      *
      * @return array{prior: int, kept: int}
      */
-    public static function retention(Period $p, bool $compare = false): array
+    public static function retention(Period $p, bool $compare = false, ?Builder $scope = null): array
     {
         [$from, $to] = self::span($p, $compare);
         $length = $from->diffInSeconds($to);
         $priorFrom = $from->subSeconds($length);
 
-        $prior = DB::table('orders')->where('created_at', '>=', $priorFrom)->where('created_at', '<', $from)
+        $prior = DB::table('orders')->when($scope !== null, fn ($q) => $q->whereIn('buyer_id', $scope))->where('created_at', '>=', $priorFrom)->where('created_at', '<', $from)
             ->whereNotIn('status', self::NOT_COUNTED)->distinct()->pluck('buyer_id');
 
         if ($prior->isEmpty()) {

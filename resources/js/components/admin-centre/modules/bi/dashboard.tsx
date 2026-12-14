@@ -365,10 +365,17 @@ function Entities({
 }) {
     const [chosen, setChosen] = useState<string[]>([]);
     const sorted = useMemo(
-        () => [...items].sort((a, b) => b.value - a.value),
+        // A label can arrive as a number (a year, an id); the picker works on text.
+        () =>
+            items
+                .map((i) => ({
+                    ...i,
+                    label: String(i.label ?? 'Not recorded'),
+                }))
+                .sort((a, b) => b.value - a.value),
         [items],
     );
-    const present = chosen.filter((c) => items.some((i) => i.label === c));
+    const present = chosen.filter((c) => sorted.some((i) => i.label === c));
     const shown = present.length
         ? sorted.filter((i) => present.includes(i.label))
         : sorted.filter((i) => i.value > 0).slice(0, 10);

@@ -66,6 +66,8 @@ class BiController extends Controller
             'business_category' => DB::table('seller_profiles')->whereNotNull('category')->where('category', 'like', $like)->distinct()->orderBy('category')->limit(40)->pluck('category')->map(fn ($d): array => $opt($d, $d))->all(),
             'district' => DB::table('seller_profiles')->whereNotNull('district')->where('district', 'like', $like)->distinct()->orderBy('district')->limit(40)->pluck('district')->map(fn ($d): array => $opt($d, $d))->all(),
             'city' => DB::table('orders')->whereNotNull('shipping_city')->where('shipping_city', 'like', $like)->distinct()->orderBy('shipping_city')->limit(40)->pluck('shipping_city')->map(fn ($d): array => $opt($d, $d))->all(),
+            'segment' => $fixed(Filters::SEGMENTS),
+            'customer_district' => DB::table('user_addresses')->where('is_default', true)->whereNotNull('district')->where('district', '!=', '')->where('district', 'like', $like)->distinct()->orderBy('district')->limit(40)->pluck('district')->map(fn ($d): array => $opt($d, $d))->all(),
             'campaign' => DB::table('analytics_sessions')->whereNotNull('campaign')->where('campaign', 'like', $like)->distinct()->orderBy('campaign')->limit(40)->pluck('campaign')->map(fn ($d): array => $opt($d, $d))->all(),
             'channel' => $filter(array_map(fn (string $c): array => $opt($c, Identity::label($c)), ['direct', 'google', 'facebook', 'instagram', 'whatsapp', 'tiktok', 'trader_referral', 'search_other', 'other', 'unknown'])),
             'payment_method' => $fixed(Filters::PAYMENT_METHODS),
