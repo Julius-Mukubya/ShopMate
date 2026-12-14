@@ -2,6 +2,7 @@
 
 namespace App\Analytics\Reports;
 
+use App\Analytics\Behaviour;
 use App\Analytics\Settings;
 use App\Analytics\Sql;
 use Illuminate\Database\Query\Builder;
@@ -160,6 +161,7 @@ class DemandReport extends Report
             $this->tile('Few results (1–2)', $limited, 'count'),
             $this->tile('Repeated searches', $repeat, 'count', null, ['hint' => 'The same browser searching the same term twice or more.']),
         ], 'blocks' => [
+            ...$this->searchHistory(),
             $this->table('Most searched', $cols, $rows->sortByDesc('n')->take(50)->values()->all(), 'Conversion is the share of searches followed, in the same session, by that step. Many searches stop at the product list, which is normal.'),
             $this->table('Searches that found nothing, repeated at least '.$min.' times', [$this->col('term', 'Search'), $this->col('none', 'Times with no result', 'count'), $this->col('people', 'Browsers', 'count')], $rows->filter(fn ($r) => $r['none'] >= $min)->sortByDesc('none')->values()->all(), 'Possible unmet demand: a lack of results can also mean a spelling or wording difference.'),
             $this->table('Searched often but rarely led to a view', $cols, $rows->filter(fn ($r) => $r['n'] >= max($min, 5) && ($r['view'] ?? 0) < 0.2 && $r['none'] < $r['n'])->sortByDesc('n')->values()->all(), 'At least 5 searches and fewer than one in five followed by a product view.'),
@@ -167,6 +169,28 @@ class DemandReport extends Report
             $this->table('Declining search interests', $cols, $rows->filter(fn ($r) => ($r['change'] ?? 0) <= -Settings::int('growth_threshold') && $r['n'] >= $min)->sortBy('change')->values()->all(), 'Searches down by more than the growth threshold, with at least '.$min.' now.'),
             $this->bars('Searches made on a category page', 'count', $category->map(fn ($r): array => ['label' => $this->categoryName($r->category), 'value' => (int) $r->n])->all(), 'A search typed on the main search box is not tied to a category.'),
         ]];
+    }
+
+    /**
+     * Search terms for the whole period including days whose raw events have been pruned, which the detailed tables cannot see.
+     * Shown only when pruning has cut into the chosen period.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function searchHistory(): array
+    {
+        $cut = Behaviour::prunedBefore();
+
+        if ($cut === null || $cut <= $this->period->utcFrom()->setTimezone(Sql::TZ)->toDateString()) {
+            return [];
+        }
+
+        $terms = Behaviour::byDimension('term', ['search'], $this->period, 25);
+
+        return [
+            $this->note('Raw searches before '.$cut.' have been removed. The table below counts every search in the period, including those days, from raw events where they exist and from the daily summary where they do not. The detailed tables on this page, and their conversion rates, cover only '.$cut.' onward.', 'info', 'Search history'),
+            $this->bars('Most searched, whole period', 'count', array_map(fn (string $t, int $n): array => ['label' => $t, 'value' => $n], array_keys($terms), array_values($terms))),
+        ];
     }
 
     /** @return array{tiles: array<int, array<string, mixed>>, blocks: array<int, array<string, mixed>>} */

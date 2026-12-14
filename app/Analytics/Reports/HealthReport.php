@@ -5,6 +5,7 @@ namespace App\Analytics\Reports;
 use App\Analytics\Aggregator;
 use App\Analytics\Behaviour;
 use App\Analytics\Catalogue;
+use App\Analytics\Period;
 use App\Analytics\Settings;
 use App\Analytics\Sql;
 use App\Models\AdminAction;
@@ -57,6 +58,11 @@ class HealthReport extends Report
         $pruned = Behaviour::prunedBefore();
         $unsummarised = $first !== null && ($through === null || $through < CarbonImmutable::parse($first, 'UTC')->setTimezone(Sql::TZ)->addDays(Settings::int('raw_event_days'))->toDateString());
 
+        $coverageDays = 60;
+        $coverage = Aggregator::coverage(Period::today()->subDays($coverageDays), Period::today()->subDay());
+        $missing = array_merge(array_map(fn (string $d): array => ['label' => $d, 'state' => 'Events exist, no summary yet'], $coverage['raw_only']), $first !== null ? array_map(fn (string $d): array => ['label' => $d, 'state' => 'No events and no summary'], array_values(array_filter($coverage['empty'], fn (string $d): bool => $d >= CarbonImmutable::parse($first, 'UTC')->setTimezone(Sql::TZ)->toDateString()))) : []);
+        usort($missing, fn (array $a, array $b): int => strcmp($b['label'], $a['label']));
+
         return ['tiles' => [
             $this->tile('Collection', Settings::enabled() ? 1 : 0, 'flag', null, ['note' => Settings::enabled() ? 'On' : 'Off']),
             $this->tile('Events recorded', $events, 'count'),
@@ -79,6 +85,7 @@ class HealthReport extends Report
             ]],
             $this->note($stale ? 'Daily summaries have not been refreshed recently. Reports still read the underlying events, so figures are correct, but the scheduler may not be running. See the deployment notes.' : 'Daily summaries are up to date.', $stale ? 'warn' : 'good', 'Aggregation'),
             $this->note($pruned !== null ? 'Raw events before '.$pruned.' have been removed. Daily counts for those days are kept in the summary and still feed trends; visitor and search detail for them is not available, and monthly or yearly unique visitors are not computed from daily figures.' : ($unsummarised ? 'Raw events are kept for '.Settings::int('raw_event_days').' days. Pruning removes only days already summarised without a gap, so an incomplete summary delays pruning rather than losing history.' : 'Nothing has been pruned. Raw events are kept for '.Settings::int('raw_event_days').' days, and only days already summarised are ever removed.'), 'info', 'History and retention'),
+            $this->table('Daily summary coverage, last '.$coverageDays.' days', [$this->col('label', 'Day'), $this->col('state', 'State')], $missing, count($missing) === 0 ? 'Every day since the first event has a summary.' : 'Days listed here are missing from the summary. A day with events is rebuilt by the next aggregation run; a day with none had no traffic, or collection was off.'),
             $this->table('Stored rows', [$this->col('label', 'Table'), $this->col('n', 'Rows', 'count')], $rows),
             $this->note('Orders, payments, refunds and settlements are never stored here and are never changed or removed by analytics retention. Order attribution can be rebuilt for older orders from the order records with the backfill command; behaviour before tracking began cannot be reconstructed.', 'info', 'What is and is not covered'),
         ]];

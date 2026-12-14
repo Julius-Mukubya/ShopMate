@@ -19,7 +19,7 @@ class GeographyReport extends Report
         return [
             'id' => 'geography', 'label' => 'Geographic Intelligence', 'description' => 'Delivery areas, customers, businesses and unmet demand across Uganda.',
             'filters' => ['category', 'supplier', 'broker', 'payment_method', 'city', 'district', 'business_type'],
-            'views' => ['delivery' => 'Delivery areas (orders)', 'people' => 'Customers and requests (registered)', 'businesses' => 'Businesses (registered locations)', 'demand' => 'Regional product demand', 'signals' => 'Where to act'],
+            'views' => ['delivery' => 'Delivery areas (orders)', 'current' => 'Customers now (shared location)', 'compare' => 'Compare the four locations', 'people' => 'Customers and requests (registered)', 'businesses' => 'Businesses (registered locations)', 'demand' => 'Regional product demand', 'signals' => 'Where to act'],
             'basis' => false, 'granularity' => true,
         ];
     }
@@ -27,6 +27,8 @@ class GeographyReport extends Report
     protected function build(): array
     {
         return match ($this->view()) {
+            'current' => $this->current(),
+            'compare' => $this->compare(),
             'people' => $this->people(),
             'businesses' => $this->businesses(),
             'signals' => $this->signals(),
@@ -90,12 +92,92 @@ class GeographyReport extends Report
             $this->tile('Units', $areas->sum('units'), 'count'),
             $this->tile('Sales value', $areas->sum('value'), 'money', null, ['metric' => 'gmv']),
         ], 'blocks' => [
-            $this->note('Areas are the delivery city typed on each order. Capital letters and spaces are ignored, so "kampala" and "Kampala" are one area; different spellings of a name are still separate, and orders with no city are kept as Not recorded. Only the city is recorded at delivery, so district, division and town figures are not available for orders.', 'info', 'Actual delivery locations'),
+            $this->note('Areas are the delivery city typed on each order. Capital letters and spaces are ignored, so "kampala" and "Kampala" are one area; different spellings of a name are still separate, and orders with no city are kept as Not recorded. The district a customer pinned at checkout is a separate, optional record and is shown under Compare the four locations.', 'info', 'Actual delivery locations'),
             $this->bars('Sales value by delivery area', 'money', $areas->take(12)->map(fn ($r): array => ['label' => $r['label'], 'value' => $r['value'], 'note' => $r['orders'].' orders'])->all()),
             $this->table('Delivery areas', [
                 $this->col('label', 'Delivery area'), $this->col('orders', 'Orders', 'count'), $this->col('units', 'Units', 'count'), $this->col('value', 'Value', 'money'), $this->col('buyers', 'Buyers', 'count'), $this->col('suppliers', 'Suppliers', 'count'),
                 $this->col('category', 'Leading category'), $this->col('delivered_rate', 'Delivered', 'percent'), $this->col('hours', 'Hours to deliver', 'decimal'), $this->col('cancel_rate', 'Cancelled', 'percent'), $this->col('return_rate', 'Returned', 'percent'), $this->col('growth', 'Change', 'delta'),
             ], $areas->all(), 'Hours to deliver run from dispatch to delivery where both were recorded.'),
+        ]];
+    }
+
+    /**
+     * Where customers were when they chose to share their device location, and where their browsing sessions were. Areas only:
+     * coordinates are never read here. A capture the place name could not be found for stays "Not resolved".
+     *
+     * @return array<string, array<string, int|string>>
+     */
+    private function placeRows(): array
+    {
+        $p = $this->period;
+        $key = fn (string $col): string => "lower(trim(coalesce({$col}, '')))";
+        $rows = [];
+        $add = function (string $metric, $result) use (&$rows): void {
+            foreach ($result as $r) {
+                $k = (string) $r->k;
+                $rows[$k] ??= ['label' => $k !== '' ? mb_convert_case($k, MB_CASE_TITLE) : 'Not resolved', 'people' => 0, 'captures' => 0, 'sessions' => 0, 'visitors' => 0, 'pins' => 0, 'orders' => 0, 'customers' => 0, 'shops' => 0];
+                $rows[$k][$metric] = (int) $r->n;
+            }
+        };
+
+        $captures = DB::table('customer_locations')->where('kind', 'current')->where('captured_at', '>=', $p->utcFrom())->where('captured_at', '<', $p->utcTo())
+            ->select(Sql::raw($key('district').' as k, count(*) as n, count(distinct visitor_id) as v'))->groupBy(Sql::raw('k'))->get();
+        $add('captures', $captures);
+        foreach ($captures as $r) {
+            $rows[(string) $r->k]['people'] = (int) $r->v;
+        }
+
+        $sessions = DB::table('analytics_sessions')->where('is_internal', false)->where('started_at', '>=', $p->utcFrom())->where('started_at', '<', $p->utcTo())
+            ->select(Sql::raw($key('district').' as k, count(*) as n, count(distinct visitor_id) as v'))->groupBy(Sql::raw('k'))->get();
+        $add('sessions', $sessions);
+        foreach ($sessions as $r) {
+            $rows[(string) $r->k]['visitors'] = (int) $r->v;
+        }
+
+        $add('pins', DB::table('orders')->whereNotNull('delivery_location_source')->where('created_at', '>=', $p->utcFrom())->where('created_at', '<', $p->utcTo())->whereNotIn('status', ['pending_payment', 'cancelled'])
+            ->select(Sql::raw($key('delivery_district').' as k, count(*) as n'))->groupBy(Sql::raw('k'))->get());
+        $add('orders', DB::table('orders')->where('created_at', '>=', $p->utcFrom())->where('created_at', '<', $p->utcTo())->whereNotIn('status', ['pending_payment', 'cancelled'])
+            ->select(Sql::raw($key('shipping_city').' as k, count(*) as n'))->groupBy(Sql::raw('k'))->get());
+        $add('customers', DB::table('user_addresses as a')->join('users as u', 'u.id', '=', 'a.user_id')->where('a.is_default', true)->where('u.role', 'customer')
+            ->select(Sql::raw($key('a.district').' as k, count(*) as n'))->groupBy(Sql::raw('k'))->get());
+        $add('shops', DB::table('seller_profiles')->select(Sql::raw($key('district').' as k, count(*) as n'))->groupBy(Sql::raw('k'))->get());
+
+        return $rows;
+    }
+
+    /** @return array{tiles: array<int, array<string, mixed>>, blocks: array<int, array<string, mixed>>} */
+    private function current(): array
+    {
+        $rows = collect($this->placeRows())->filter(fn (array $r): bool => $r['people'] > 0 || $r['visitors'] > 0)->sortByDesc(fn (array $r): int => (int) $r['visitors'] + (int) $r['people'])->values();
+        $named = $rows->filter(fn (array $r): bool => $r['label'] !== 'Not resolved');
+        $captured = (int) DB::table('customer_locations')->where('kind', 'current')->where('captured_at', '>=', $this->period->utcFrom())->where('captured_at', '<', $this->period->utcTo())->distinct()->count('visitor_id');
+        $sessions = (int) DB::table('analytics_sessions')->where('is_internal', false)->where('started_at', '>=', $this->period->utcFrom())->where('started_at', '<', $this->period->utcTo())->count();
+        $located = (int) $rows->sum('sessions') - (int) ($rows->firstWhere('label', 'Not resolved')['sessions'] ?? 0);
+
+        return ['tiles' => [
+            $this->tile('People who shared their location', $captured, 'count', null, ['hint' => 'Only people who chose to. It is a sample, not every visitor.']),
+            $this->tile('Areas named', $named->count(), 'count'),
+            $this->tile('Sessions with a known area', $sessions > 0 ? round($located / $sessions, 4) : null, 'percent', null, ['hint' => 'Share of sessions in the period whose area is known.']),
+        ], 'blocks' => [
+            $this->note('This is where customers were when they allowed Aire to read their device location, shown as areas only. Exact coordinates are not shown anywhere in Aire BI and are deleted after the retention period. It is not the delivery destination, and not the address a customer registered. People who did not share are not counted, so a district with no row may simply have no one who shared. "Not resolved" means a location was shared but no place name could be found; the place is never guessed.', 'info', 'Customer current location'),
+            $this->bars('People who shared, by area', 'count', $named->take(12)->map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['people'], 'note' => $r['sessions'].' sessions'])->all()),
+            $this->table('Current location by area', [$this->col('label', 'Area'), $this->col('people', 'People who shared', 'count'), $this->col('captures', 'Captures', 'count'), $this->col('visitors', 'Visitors in those sessions', 'count'), $this->col('sessions', 'Sessions', 'count')], $rows->all(), 'Visitors and sessions are counted in the area where the location was shared during that session.'),
+        ]];
+    }
+
+    /** @return array{tiles: array<int, array<string, mixed>>, blocks: array<int, array<string, mixed>>} */
+    private function compare(): array
+    {
+        $rows = collect($this->placeRows())->sortByDesc(fn (array $r): int => (int) $r['orders'] + (int) $r['customers'] + (int) $r['visitors'] + (int) $r['shops'] + (int) $r['pins'])->values();
+
+        return ['tiles' => [
+            $this->tile('Areas across all four', $rows->count(), 'count'),
+        ], 'blocks' => [
+            $this->note('The four kinds of place are separate and are shown side by side, never merged. Current location is where a customer chose to share their device position. Registered location is the default address a customer saved. Delivery is where an order was sent: the pinned district where the customer pinned one, and the delivery city typed on every order. Business is where a shop registered. Spellings differ between kinds (a delivery "city" is not a "district"), so rows match only where the names match exactly.', 'info', 'How to read this'),
+            $this->table('All four locations by area', [
+                $this->col('label', 'Area'), $this->col('people', 'Shared location (people)', 'count'), $this->col('customers', 'Registered customers', 'count'),
+                $this->col('pins', 'Orders pinned there', 'count'), $this->col('orders', 'Orders by delivery city', 'count'), $this->col('shops', 'Registered shops', 'count'),
+            ], $rows->all()),
         ]];
     }
 

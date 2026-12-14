@@ -407,6 +407,8 @@ class FinancialRecordProtectionTest extends TestCase
             'admin/operations/homepage/banners/{banner}',
             // A marketing spend figure typed into Aire BI (an analytics input only); no order, payment, payout or account record, and each removal is audit-logged.
             'admin/bi/spend/{spend}',
+            // A person removing their own shared device location (customer_locations only); no order, payment, payout or account record. A delivery pin stays on its order.
+            'location/device',
         ];
 
         $found = collect(Route::getRoutes()->getRoutes())

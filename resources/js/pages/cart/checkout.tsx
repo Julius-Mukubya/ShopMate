@@ -1,4 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import DeliveryPin from '@/components/checkout/delivery-pin';
 import { LockKeyhole } from 'lucide-react';
 import { useMemo, useRef } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -73,6 +74,12 @@ export default function CheckoutPage({
         shipping_city: first ? first.city : defaults.city,
         shipping_phone: first ? first.phone : defaults.phone,
         save_address: false,
+        // Where this order goes, as pinned for this order only. Empty means none was given.
+        delivery_location_source: '',
+        delivery_latitude: '',
+        delivery_longitude: '',
+        delivery_accuracy: '',
+        delivery_district: '',
         idempotency_key: '',
     });
 
@@ -158,6 +165,11 @@ export default function CheckoutPage({
             shipping_city: data.shipping_city,
             shipping_phone: data.shipping_phone,
             save_address: data.save_address,
+            delivery_location_source: data.delivery_location_source,
+            delivery_latitude: data.delivery_latitude,
+            delivery_longitude: data.delivery_longitude,
+            delivery_accuracy: data.delivery_accuracy,
+            delivery_district: data.delivery_district,
             idempotency_key: idempotencyKey,
         }));
         form.post('/checkout');
@@ -313,6 +325,26 @@ export default function CheckoutPage({
                                 </Choice>
                             )}
                         </div>
+
+                        <DeliveryPin
+                            value={{
+                                source: form.data.delivery_location_source,
+                                latitude: form.data.delivery_latitude,
+                                longitude: form.data.delivery_longitude,
+                                accuracy: form.data.delivery_accuracy,
+                                district: form.data.delivery_district,
+                            }}
+                            onChange={(next) =>
+                                form.setData((data) => ({
+                                    ...data,
+                                    delivery_location_source: next.source,
+                                    delivery_latitude: next.latitude,
+                                    delivery_longitude: next.longitude,
+                                    delivery_accuracy: next.accuracy,
+                                    delivery_district: next.district,
+                                }))
+                            }
+                        />
 
                         {form.data.address_choice === NEW_ADDRESS && (
                             <div className="mt-3 space-y-3">

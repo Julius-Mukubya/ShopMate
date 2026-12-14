@@ -2,6 +2,7 @@
 
 namespace App\Analytics;
 
+use App\Location\LocationCapture;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -40,11 +41,14 @@ final class Retention
         $exports = DB::table('analytics_exports')->whereNotNull('expires_at')->where('expires_at', '<', $exportCut);
         $runs = DB::table('analytics_runs')->where('started_at', '<', $now->subDays(365));
 
-        $result = ['events' => (clone $events)->count(), 'sessions' => (clone $sessions)->count(), 'insights' => (clone $insights)->count(), 'exports' => (clone $exports)->count(), 'runs' => (clone $runs)->count()];
+        $coords = DB::table('customer_locations')->whereNotNull('latitude')->where('captured_at', '<', $now->subDays(Settings::int('location_precise_days')))->count();
+        $result = ['coordinates' => $coords, 'events' => (clone $events)->count(), 'sessions' => (clone $sessions)->count(), 'insights' => (clone $insights)->count(), 'exports' => (clone $exports)->count(), 'runs' => (clone $runs)->count()];
 
         $id = DB::table('analytics_runs')->insertGetId(['kind' => 'prune', 'status' => 'running', 'dry_run' => $dry, 'started_at' => $now]);
 
         if (! $dry) {
+            LocationCapture::pruneCoordinates(Settings::int('location_precise_days'));
+
             foreach ($exports->get(['id', 'path']) as $e) {
                 if ($e->path !== null) {
                     Storage::disk('local')->delete($e->path);

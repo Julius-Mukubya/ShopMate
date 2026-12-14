@@ -500,7 +500,7 @@ class AireBiTest extends TestCase
         $done = DB::table('analytics_runs')->where('kind', 'aggregate')->first();
         $this->assertSame(Aggregator::MAX_DAYS_PER_RUN, (int) CarbonImmutable::parse($done->from_day)->diffInDays(CarbonImmutable::parse($done->to_day)) + 1);
 
-        $this->assertSame(['events' => 0, 'sessions' => 0, 'insights' => 0, 'exports' => 0, 'runs' => 0], Retention::prune(true));
+        $this->assertSame(['coordinates' => 0, 'events' => 0, 'sessions' => 0, 'insights' => 0, 'exports' => 0, 'runs' => 0], Retention::prune(true));
     }
 
     public function test_dashboards_carry_chart_data_whose_parts_add_up_to_the_whole(): void

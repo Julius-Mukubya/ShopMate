@@ -360,4 +360,56 @@ class CartCheckoutTest extends TestCase
         $this->assertSame(1, DB::table('product_views')->count());
         $this->assertNotSame($this->buyer->id, DB::table('product_views')->value('viewer_key'), 'The account id is never stored.');
     }
+
+    public function test_a_pinned_position_is_the_orders_own_delivery_snapshot(): void
+    {
+        $this->fillCart();
+        DB::table('customer_locations')->insert(['user_id' => $this->buyer->id, 'kind' => 'registration', 'latitude' => 1.1, 'longitude' => 30.1, 'district' => 'Gulu', 'resolution' => 'resolved', 'captured_at' => now()]);
+
+        $this->actingAs($this->buyer)->post('/checkout', $this->form() + ['delivery_location_source' => 'gps', 'delivery_latitude' => '0.347612', 'delivery_longitude' => '32.582511', 'delivery_accuracy' => '40'])->assertRedirect();
+
+        $orders = DB::table('orders')->get();
+        $this->assertCount(2, $orders);
+
+        foreach ($orders as $order) {
+            $this->assertSame('gps', $order->delivery_location_source);
+            $this->assertEquals(0.34761, (float) $order->delivery_latitude);
+            $this->assertEquals(32.58251, (float) $order->delivery_longitude);
+            $this->assertSame(40, (int) $order->delivery_accuracy_m);
+            // With no place-name service the district stays unknown: it is not borrowed from the registration snapshot.
+            $this->assertNull($order->delivery_district);
+        }
+    }
+
+    public function test_a_typed_district_is_the_alternative_to_a_pin(): void
+    {
+        $this->fillCart();
+        $this->actingAs($this->buyer)->post('/checkout', $this->form() + ['delivery_location_source' => 'manual', 'delivery_district' => 'Wakiso'])->assertRedirect();
+
+        foreach (DB::table('orders')->get() as $order) {
+            $this->assertSame('manual', $order->delivery_location_source);
+            $this->assertSame('Wakiso', $order->delivery_district);
+            $this->assertNull($order->delivery_latitude);
+        }
+
+    }
+
+    public function test_no_pin_records_no_delivery_location_and_borrows_nothing(): void
+    {
+        $this->fillCart();
+        DB::table('customer_locations')->insert(['user_id' => $this->buyer->id, 'kind' => 'current', 'district' => 'Gulu', 'resolution' => 'resolved', 'captured_at' => now()]);
+        $this->actingAs($this->buyer)->post('/checkout', $this->form())->assertRedirect();
+
+        foreach (DB::table('orders')->get() as $order) {
+            $this->assertNull($order->delivery_location_source);
+            $this->assertNull($order->delivery_district);
+        }
+    }
+
+    public function test_a_position_that_is_not_a_position_is_refused_before_anything_is_placed(): void
+    {
+        $this->fillCart();
+        $this->actingAs($this->buyer)->post('/checkout', $this->form() + ['delivery_location_source' => 'gps', 'delivery_latitude' => '95', 'delivery_longitude' => '32'])->assertSessionHasErrors('delivery_latitude');
+        $this->assertSame(0, Order::query()->count());
+    }
 }

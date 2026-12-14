@@ -32,6 +32,7 @@ final class Settings
         'insight_min_sample' => ['default' => 30, 'label' => 'Insights: minimum sample', 'type' => 'int', 'min' => 5, 'max' => 5000, 'help' => 'An insight needs at least this many observations (views, orders, searches…).'],
         'growth_threshold' => ['default' => 25, 'label' => 'Growth alert threshold (%)', 'type' => 'int', 'min' => 5, 'max' => 500, 'help' => 'Change between periods that is worth pointing out.'],
         'unmet_demand_min' => ['default' => 3, 'label' => 'Unmet demand: minimum searches or requests', 'type' => 'int', 'min' => 2, 'max' => 500, 'help' => 'A search with no results, or a request with no offer, must repeat this often.'],
+        'location_precise_days' => ['default' => 30, 'label' => 'Keep captured coordinates (days)', 'type' => 'int', 'min' => 1, 'max' => 365, 'help' => 'Coordinates of a shared device location are removed after this; the derived area stays.'],
         'min_history_days' => ['default' => 28, 'label' => 'Seasonality: minimum days of history', 'type' => 'int', 'min' => 14, 'max' => 730, 'help' => 'Below this, no seasonal claim is made.'],
     ];
 

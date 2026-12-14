@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import InstallBanner from '@/components/navigation/install-banner';
+import LocationPrompt from '@/components/navigation/location-prompt';
 import DesktopHeader from '@/components/navigation/desktop-header';
 import MobileHeader from '@/components/navigation/mobile-header';
 import MiniCart from '@/components/cart/mini-cart';
@@ -22,6 +23,7 @@ export default function StorefrontHeader({
         <>
             {mobileBar ?? <MobileHeader searchQuery={searchQuery} />}
             <InstallBanner />
+            <LocationPrompt />
             <DesktopHeader searchQuery={searchQuery} />
             <MiniCart />
         </>

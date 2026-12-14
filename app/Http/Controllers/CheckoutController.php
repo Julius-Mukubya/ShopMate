@@ -6,6 +6,7 @@ use App\Analytics\Recorder;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Http\Requests\CheckoutRequest;
+use App\Location\DeliveryLocation;
 use App\Models\BrokerListing;
 use App\Models\CartItem;
 use App\Models\Order;
@@ -105,6 +106,8 @@ class CheckoutController extends Controller
             'quantity' => (int) $validated['quantity'],
             'cart_item_id' => isset($validated['cart_item_id']) ? (int) $validated['cart_item_id'] : null,
         ], $delivery, CartCheckoutService::DELIVERY_BY_SELLER, $validated['idempotency_key'] ?? null, route('payments.flutterwave.callback'), Order::PAY_ON_DELIVERY);
+
+        DeliveryLocation::snapshot(Order::query()->where('payment_group_id', $group->id), $validated);
 
         $buyer->update([
             'shipping_address' => $delivery['shipping_address'],
@@ -247,6 +250,7 @@ class CheckoutController extends Controller
         }
 
         $order->update(['payment_link' => $paymentLink]);
+        DeliveryLocation::snapshot(Order::query()->whereKey($order->id), $validated);
 
         return Inertia::location($paymentLink);
     }

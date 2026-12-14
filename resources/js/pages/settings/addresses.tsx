@@ -2,6 +2,7 @@ import { Form, Head, router } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
 import { useState } from 'react';
 import Heading from '@/components/heading';
+import LocationPreferences from '@/components/location-preferences';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -214,6 +215,8 @@ export default function Addresses({
                             </li>
                         ))}
                     </ul>
+
+                    <LocationPreferences />
 
                     {editing === 'new' ? (
                         <AddressForm

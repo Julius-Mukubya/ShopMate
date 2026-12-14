@@ -52,4 +52,14 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI', '/auth/google/callback'),
     ],
 
+    /*
+     * Reverse geocoding for device locations. Empty (the default) means no outside service is contacted and captured
+     * locations stay unresolved. Set GEOCODER_URL to a Nominatim-compatible endpoint only after the business has
+     * approved sharing rounded coordinates with that service.
+     */
+    'geocoder' => [
+        'url' => env('GEOCODER_URL', ''),
+        'agent' => env('GEOCODER_AGENT', 'Aire-Marketplace'),
+    ],
+
 ];

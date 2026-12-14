@@ -57,6 +57,59 @@ final class Behaviour
         return ['days' => $out, 'summarised' => $fromSummary, 'raw' => count($raw)];
     }
 
+    /**
+     * Events by one dimension (a source, a search term, a district, an hour...) over a period, from the raw events for the days
+     * that still have them and from the daily summary for the days that do not. A day is never counted from both, so pruning
+     * does not change a total. Daily unique visitors are not added together across days, so only event counts are returned.
+     *
+     * @param  list<string>  $names
+     * @return array<string, int> key => events, most first
+     */
+    public static function byDimension(string $dim, array $names, Period $period, int $limit = 25): array
+    {
+        $columns = ['source' => 'source', 'term' => 'term', 'product' => 'product_id', 'category' => 'category', 'device' => 'device', 'seller' => 'seller_id', 'broker' => 'broker_id', 'banner' => 'banner_id', 'campaign' => 'campaign_id', 'feature' => 'feature', 'placement' => 'placement'];
+        $cutoff = self::prunedBefore();
+        $from = $period->utcFrom();
+        $to = $period->utcTo();
+        $out = [];
+
+        $rawFrom = $from;
+
+        if ($cutoff !== null) {
+            $boundary = CarbonImmutable::parse($cutoff, Sql::TZ)->startOfDay()->utc();
+            $rawFrom = $boundary->gt($from) ? $boundary : $from;
+        }
+
+        if (isset($columns[$dim])) {
+            $column = $columns[$dim];
+            $rows = DB::table('analytics_events')->where('is_internal', false)->whereIn('name', $names)->whereNotNull($column)->where($column, '!=', '')->where('occurred_at', '>=', $rawFrom)->where('occurred_at', '<', $to)
+                ->selectRaw("{$column} as k, count(*) as n")->groupBy($column)->get();
+        } elseif ($dim === 'district') {
+            $rows = DB::table('analytics_events as e')->join('analytics_sessions as s', 's.session_id', '=', 'e.session_id')->where('e.is_internal', false)->whereIn('e.name', $names)->whereNotNull('s.district')->where('s.district', '!=', '')
+                ->where('e.occurred_at', '>=', $rawFrom)->where('e.occurred_at', '<', $to)->selectRaw('lower(trim(s.district)) as k, count(*) as n')->groupBy(Sql::raw('k'))->get();
+        } else {
+            $rows = collect();
+        }
+
+        foreach ($rows as $r) {
+            $out[(string) $r->k] = ($out[(string) $r->k] ?? 0) + (int) $r->n;
+        }
+
+        if ($cutoff !== null && $rawFrom->gt($from)) {
+            $lastSummarised = CarbonImmutable::parse($cutoff, Sql::TZ)->subDay()->toDateString();
+            $summary = DB::table('analytics_daily')->where('dim', $dim)->whereIn('event', $names)->where('day', '>=', $from->setTimezone(Sql::TZ)->toDateString())->where('day', '<=', $lastSummarised)
+                ->selectRaw('dim_key as k, sum(events) as n')->groupBy('dim_key')->get();
+
+            foreach ($summary as $r) {
+                $out[(string) $r->k] = ($out[(string) $r->k] ?? 0) + (int) $r->n;
+            }
+        }
+
+        arsort($out);
+
+        return array_slice($out, 0, $limit, true);
+    }
+
     /** The first day whose raw events have been removed, or null when nothing has been pruned. */
     public static function prunedBefore(): ?string
     {

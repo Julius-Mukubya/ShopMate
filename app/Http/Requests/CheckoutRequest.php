@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Location\DeliveryLocation;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CheckoutRequest extends FormRequest
@@ -48,6 +49,8 @@ class CheckoutRequest extends FormRequest
             'shipping_city' => ['required', 'string', 'max:100'],
             // 9 to 15 digits, optionally written with +, spaces, dashes or brackets.
             'shipping_phone' => ['required', 'string', 'max:50', 'regex:/^\\+?(?:[\\s()-]*\\d){9,15}[\\s()-]*$/'],
+            // Where this order goes, as confirmed at checkout (device position or a chosen district). Optional.
+            ...DeliveryLocation::rules(),
         ];
     }
 

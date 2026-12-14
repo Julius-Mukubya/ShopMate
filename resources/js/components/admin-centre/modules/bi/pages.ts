@@ -64,6 +64,7 @@ export const BI_GROUPS: BiGroup[] = [
                     'Where customers registered an address. Delivery destinations are a different thing and are kept apart.',
                 module: 'geography',
                 view: 'people',
+                views: ['people', 'current', 'compare'],
             },
             {
                 slug: 'business-distribution',

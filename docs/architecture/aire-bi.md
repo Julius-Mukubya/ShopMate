@@ -144,21 +144,36 @@ New views added for these pages reuse the existing report services: executive gr
 
 Four places are never mixed, and each page says which it uses:
 
-- **Delivery areas** (Regional Performance): the city typed on each order. Capital letters and surrounding spaces are ignored, so "kampala" and "Kampala " are one area (also in the Delivery area filter); different spellings stay separate and are never merged by guesswork. Orders with no city are kept as "Not recorded".
-- **Customer locations**: the default saved address (district). A customer without one is shown as unknown.
-- **Business locations**: the district the supplier or broker registered.
-- **Visitor location**: not collected. Visits and searches carry no location.
+- **Customer current location** (Customers now, Compare the four locations): where a person was when they chose to share their device location. See "Location capture" below.
+- **Registration location** (Customer Locations): the default saved address district, and a one-time snapshot taken at sign-up if the person shared their location within a day of creating the account.
+- **Delivery destination** (Regional Performance, Compare): kept on each order. The delivery city typed at checkout is on every order, and the optional pin (device position or a typed district) is stored as that order's own snapshot. It is never copied from the registration or the current location, and changing an address later does not change past orders. Capital letters and surrounding spaces are ignored, so "kampala" and "Kampala " are one area; different spellings stay separate and are never merged by guesswork.
+- **Business location**: the district the supplier or broker registered (shops may also have coordinates; they are drawn on a plain outline grid).
 
-Orders record only a city, so district, division, town, region and local-area figures for deliveries are not available and are not inferred. No map service is used. Regional comparison is the Delivery area multi-select; Regional Product Demand shows the categories and products ordered in the chosen areas, and requests grouped by the requester's district (labelled as such).
+Compare the four locations puts them side by side per area name. A delivery "city" and a "district" are different kinds of name, so rows match only where the text matches exactly. Nothing is invented: a place that could not be named is "Not resolved". No map service or map dependency is used. Delivery charges remain "not recorded".
+
+## Location capture
+
+- **Consent:** a dismissible "Enable location" banner (shown under the storefront header; "Not now" is remembered for 30 days) and a panel in Settings > Addresses to enable later, review the saved area and delete it. Only the button opens the browser's own permission dialog. Browsing is never blocked, and it is never requested continuously: one reading per request, at most one saved capture every six hours per person.
+- **Endpoint:** `GET/POST/DELETE /location/device`. Replies carry the area only, never coordinates. Do Not Track and Global Privacy Control are honoured when the Aire BI setting for privacy signals is on.
+- **Storage:** `customer_locations` (kind `current` or `registration`). Coordinates are rounded to about 100 m and are set to null after `location_precise_days` (default 30, set in Aire BI settings) by `bi:prune`; the derived area is kept. Analytics, reports and exports read areas only. The delivery pin on an order keeps its coordinates (rounded to about 1 m) with the order for delivery operations; they are not read by any report.
+- **Place names:** by default **no outside service is called**, so a capture is stored as `unresolved` and no name is invented. Setting `GEOCODER_URL` (for example a self-hosted Nominatim) makes the server send the rounded coordinates to that service to name the district, town and division. **That shares location data with the service's operator and needs a business decision first; leave it empty until it is made.** The browser never calls a mapping service.
+- **Not claimed:** this is not a legal compliance statement. The wording of the prompt, the retention periods and the use of a place-name service should be reviewed against the applicable data protection requirements before launch.
+- **Limits:** no map is drawn at checkout, so a pinned position cannot be dragged; the typed district is the alternative. A signed-in person's captures are linked to their account for deletion and to the 24 hour registration snapshot only.
 
 ## Behavioural history after pruning
 
 Raw events are pruned after the retention period (180 days by default). Counts per day survive in `analytics_daily`, and `App\Analytics\Behaviour::eventsByDay` reads each day from its summary when there is one and from raw events otherwise, so a day is never counted twice and a pruned day is not lost. Platform Usage page views use it.
 
 - Daily unique visitors are for that day only and are never added together into monthly or yearly uniques.
-- Other behavioural reports (searches by term, funnels, sources, products viewed) still read raw events and sessions; their detail before the raw cut-off is not available. Sessions are kept 365 days by default.
+- The daily summary also keeps events by source, search term, product, seller, broker, banner, campaign, category, device, placement, feature, Kampala hour, Kampala weekday and the session's area. `Behaviour::byDimension` reads raw events for the days that still have them and the summary for pruned days, so a total does not change when raw events are pruned. Search history uses it (a note and a whole-period chart appear on the Search page when pruning has cut into the period). The other detailed tables and funnels still read raw events and sessions, so their detail before the raw cut-off is not available. Sessions are kept 365 days by default.
+- An event that arrives late for a day that has already been summarised is picked up when that day is summarised again (the run always rebuilds the previous day); once a day's raw events have been pruned, a very late event for it is not added to the summary.
+- Data health lists days in the last 60 days that have events but no summary.
 - `Aggregator::summarisedThrough()` gives the last day summarised without a gap. `bi:prune` removes raw events only up to it, so a skipped or failed run in the middle stops pruning at the gap instead of losing history. Data health shows the day, and the first day whose raw events were removed.
 
 ## Insights
 
 Each insight shows the observation, the figures, the period and the comparison period, the limitations of that kind of observation (`InsightEngine::LIMITS`), areas to investigate, and a link to the supporting page. Nothing is changed automatically.
+
+## Queue timing
+
+The export job can run for up to 300 seconds. The database queue releases a job back to the queue after `retry_after` seconds, which would run a slow job twice, so `DB_QUEUE_RETRY_AFTER` must be larger than the longest job timeout. The default is now 360. The server's `.env` may set its own value: **check it is above 300 and restart the queue worker after deploying** (not done by this change).

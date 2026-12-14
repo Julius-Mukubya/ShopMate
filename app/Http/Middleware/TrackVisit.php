@@ -33,6 +33,11 @@ class TrackVisit
             return $request->is('a/*') && $request->isMethod('POST');
         }
 
+        // A shared device location belongs to the browser that shared it.
+        if ($request->is('location/device')) {
+            return true;
+        }
+
         // Pages, and the collector. Not JSON helper calls such as search suggestions.
         return $request->isMethod('GET') && ! $request->expectsJson() || $request->header('X-Inertia') !== null;
     }

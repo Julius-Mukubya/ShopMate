@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Analytics\Recorder;
 use App\Http\Requests\CartCheckoutRequest;
+use App\Location\DeliveryLocation;
 use App\Models\Order;
 use App\Models\PaymentGroup;
 use App\Models\User;
@@ -117,6 +118,8 @@ class CartCheckoutController extends Controller
 
             $method = $validated['payment_method'] === Order::PAY_ON_DELIVERY ? Order::PAY_ON_DELIVERY : Order::PAY_ONLINE;
             $group = $checkout->place($buyer, $delivery, $validated['delivery_option'], $validated['idempotency_key'] ?? null, route('payments.flutterwave.callback'), $method);
+
+            DeliveryLocation::snapshot(Order::query()->where('payment_group_id', $group->id), $validated);
 
             // The address book changes only when the customer asks for it.
             if (! empty($validated['save_address'])) {

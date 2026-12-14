@@ -25,6 +25,7 @@ use App\Http\Controllers\CartCheckoutController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DeviceLocationController;
 use App\Http\Controllers\FlutterwaveController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocationController;
@@ -332,6 +333,11 @@ Route::middleware(['auth'])->group(function () {
 
 // Behavioural events from the storefront (batched, validated against the event catalogue).
 Route::post('a/e', CollectController::class)->middleware('throttle:180,1')->name('analytics.collect');
+
+// Device location: browser permission first, derived areas only in replies.
+Route::get('location/device', [DeviceLocationController::class, 'show'])->middleware('throttle:60,1')->name('location.device.show');
+Route::post('location/device', [DeviceLocationController::class, 'store'])->middleware('throttle:20,1')->name('location.device.store');
+Route::delete('location/device', [DeviceLocationController::class, 'destroy'])->middleware('throttle:20,1')->name('location.device.destroy');
 Route::post('webhooks/flutterwave', [FlutterwaveController::class, 'webhook'])->name('webhooks.flutterwave');
 
 // A read-only JSON view of the same records, for signed-in sessions.
