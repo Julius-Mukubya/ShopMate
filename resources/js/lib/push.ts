@@ -131,8 +131,8 @@ export async function enablePush(publicKey: string): Promise<void> {
                 userVisibleOnly: true,
                 applicationServerKey: keyBytes(publicKey),
             }),
-            20000,
-            'Your browser could not reach its notification service. Check your connection and try again.',
+            45000,
+            'Your browser is taking too long to reach its notification service. Wait a moment and press the button again.',
         ));
     const json = subscription.toJSON();
 

@@ -340,6 +340,7 @@ class BrokerStorefrontTest extends TestCase
         $this->actingAs($buyer)->post("{$url}/reviews", ['rating' => 9])->assertSessionHasErrors('rating');
 
         $this->assertSame(1, BrokerReview::query()->count());
+        $this->assertSame($url, $listing->broker->notifications()->where('data->kind', 'reviews')->firstOrFail()->data['url'], 'The notice opens the shop page, where the review is shown.');
         $this->get($url)->assertInertia(fn (Assert $page) => $page
             ->where('shop.rating', 4)->where('shop.reviewCount', 1)->has('reviews', 1)->where('reviews.0.comment', 'Arrived well packed.'));
         $this->get('/brokers')->assertInertia(fn (Assert $page) => $page->where('brokers.data.0.rating', 4));

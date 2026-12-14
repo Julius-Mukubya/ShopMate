@@ -125,6 +125,11 @@ class DisputeService
 
             BrokerNotice::ofOrder($order, 'disputes', "Dispute opened on order {$order->order_number}", $reason);
 
+            $sellerId = $order->seller_id;
+            $number = $order->order_number;
+            $label = self::REASONS[$reason];
+            DB::afterCommit(fn () => User::query()->find($sellerId)?->notify(new AppNotice('disputes', "Dispute opened on order {$number}", $label, '/seller/dashboard?view=orders')));
+
             return $dispute;
         });
     }

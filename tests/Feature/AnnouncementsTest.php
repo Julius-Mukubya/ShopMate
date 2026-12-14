@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Enums\UserRole;
 use App\Models\Announcement;
 use App\Services\AnnouncementService;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Concerns\MakesCommunicationRecords;
 use Tests\TestCase;
@@ -251,5 +253,81 @@ class AnnouncementsTest extends TestCase
 
         $this->assertTrue(Announcement::query()->visibleTo($customer)->whereKey($id)->exists());
         $this->assertFalse(Announcement::query()->visibleTo($this->person(UserRole::Seller))->whereKey($id)->exists());
+    }
+
+    /** @return array<string, list<UserRole>> */
+    public static function audienceMatrix(): array
+    {
+        return [
+            'customers' => ['customers', [UserRole::Customer]],
+            'suppliers' => ['suppliers', [UserRole::Seller]],
+            'brokers' => ['brokers', [UserRole::Broker]],
+            'operations' => ['operations', [UserRole::Operations]],
+            'support' => ['support', [UserRole::Support]],
+            'finance' => ['finance', [UserRole::Finance]],
+            'superadmin' => ['superadmin', [UserRole::Superadmin]],
+            'everyone' => ['everyone', UserRole::cases()],
+        ];
+    }
+
+    #[DataProvider('audienceMatrix')]
+    public function test_every_audience_reaches_exactly_its_application_roles(string $audience, array $expected): void
+    {
+        $people = [];
+
+        foreach (UserRole::cases() as $role) {
+            $people[$role->value] = $this->person($role);
+        }
+
+        $announcement = $this->make(['audiences' => [$audience]]);
+        $this->publish($announcement);
+
+        foreach (UserRole::cases() as $role) {
+            $should = in_array($role, $expected, true);
+            $this->assertSame($should ? 1 : 0, $people[$role->value]->notifications()->where('data->kind', 'announcements')->count(), "{$audience} / {$role->value} notice");
+            $this->assertSame($should, Announcement::query()->visibleTo($people[$role->value])->whereKey($announcement->id)->exists(), "{$audience} / {$role->value} visibility");
+            $this->actingAs($people[$role->value])->get("/announcements/{$announcement->id}")->assertStatus($should ? 200 : 404);
+        }
+    }
+
+    public function test_the_release_command_is_on_the_every_minute_schedule(): void
+    {
+        $events = collect(app(Schedule::class)->events());
+
+        $this->assertTrue($events->contains(fn ($e) => str_contains((string) $e->command, 'shopmate:release-announcements') && $e->expression === '* * * * *' && $e->withoutOverlapping));
+    }
+
+    public function test_running_the_scheduler_again_and_again_never_repeats_a_release(): void
+    {
+        $customer = $this->person();
+        $announcement = $this->make(['audiences' => ['customers'], 'starts_at' => now()->addMinute()->toDateTimeString()]);
+        $this->publish($announcement);
+
+        $this->travel(2)->minutes();
+
+        foreach (range(1, 4) as $run) {
+            $this->artisan('shopmate:release-announcements')->assertSuccessful();
+        }
+
+        $this->assertSame(1, $customer->notifications()->count());
+        $this->assertSame(1, $announcement->fresh()->recipients_count);
+    }
+
+    public function test_an_announcement_that_has_expired_stops_being_a_card_but_its_history_stays(): void
+    {
+        $customer = $this->person();
+        $announcement = $this->make(['audiences' => ['customers'], 'ends_at' => now()->addHour()->toDateTimeString()]);
+        $this->publish($announcement);
+
+        $shared = fn () => $this->actingAs($customer)->get('/announcements')->viewData('page')['props']['announcements'];
+        $this->assertSame(1, $shared()['unread']);
+
+        $this->travel(2)->hours();
+
+        $this->assertSame(0, $shared()['unread']);
+        $this->assertSame([], $shared()['cards']);
+        $this->actingAs($customer)->get("/announcements/{$announcement->id}")->assertNotFound();
+        $this->assertSame(1, $customer->notifications()->count(), 'The earlier notice stays in their history.');
+        $this->assertNotNull(Announcement::query()->find($announcement->id), 'The announcement itself is kept.');
     }
 }

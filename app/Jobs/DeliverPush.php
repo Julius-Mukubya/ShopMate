@@ -36,8 +36,10 @@ class DeliverPush implements ShouldQueue
         }
 
         $retry = 0;
+        // A device is only blamed when the last try fails; a retry that is still to come may well succeed.
+        $final = $this->job === null || $this->attempts() >= $this->tries;
 
-        PushSubscription::query()->active()->where('user_id', $this->userId)->get()->each(function (PushSubscription $subscription) use ($gateway, &$retry): void {
+        PushSubscription::query()->active()->where('user_id', $this->userId)->get()->each(function (PushSubscription $subscription) use ($gateway, &$retry, $final): void {
             $key = "push:{$this->noticeId}:{$subscription->id}";
 
             if (Cache::has($key)) {
@@ -60,12 +62,12 @@ class DeliverPush implements ShouldQueue
                 return;
             }
 
-            $failures = $subscription->failures + 1;
+            $failures = $final ? $subscription->failures + 1 : $subscription->failures;
             $subscription->forceFill([
                 'failures' => $failures,
                 'last_failure_at' => now(),
                 'last_failure' => mb_substr(($result->status !== null ? "HTTP {$result->status}: " : '').(string) $result->reason, 0, 250),
-                'disabled_at' => $failures >= (int) config('push.max_failures') ? now() : null,
+                'disabled_at' => $final && $failures >= (int) config('push.max_failures') ? now() : null,
             ])->save();
             Log::warning('Push delivery failed.', ['subscription' => $subscription->id, 'status' => $result->status, 'reason' => $result->reason, 'failures' => $failures]);
             $retry++;

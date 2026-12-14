@@ -321,4 +321,57 @@ class SupportTicketsTest extends TestCase
         $this->assertSame('awaiting_customer', $case->fresh()->status);
         $this->assertNull($case->fresh()->due_at);
     }
+
+    public function test_every_status_change_is_recorded_notified_and_keeps_the_ticket_timestamps_right(): void
+    {
+        $customer = $this->person();
+        $agent = $this->person(UserRole::Support);
+        $case = $this->open($customer);
+        $support = app(SupportService::class);
+        $expected = ['investigating' => 'in progress', 'awaiting_customer' => 'awaiting your reply', 'resolved' => 'resolved', 'closed' => 'closed'];
+
+        foreach ($expected as $status => $word) {
+            $before = $customer->notifications()->count();
+            $support->update($case->fresh(), $agent, $status, null, null);
+            $case->refresh();
+
+            $this->assertSame($status, $case->status);
+            $this->assertSame($before + 1, $customer->notifications()->count(), "{$status} tells the customer once");
+            $this->assertStringContainsString($word, strtolower($customer->notifications()->get()->pluck('data.title')->implode('|')));
+            $this->assertSame(in_array($status, ['resolved', 'closed'], true), $case->resolved_at !== null);
+            $this->assertSame($status === 'closed', $case->closed_at !== null);
+            $status === 'investigating' ? $this->assertNotNull($case->due_at, 'Staff have not answered yet.') : $this->assertNull($case->due_at, 'A ticket not waiting for staff has no answer-due time.');
+            $this->assertDatabaseHas('admin_actions', ['action' => 'support_case_updated']);
+        }
+
+        // Repeating the same status is not a change.
+        $count = $customer->notifications()->count();
+        $support->update($case->fresh(), $agent, 'closed', null, null);
+        $this->assertSame($count, $customer->notifications()->count());
+    }
+
+    public function test_the_staff_screen_says_which_text_the_customer_sees_and_which_is_private(): void
+    {
+        $agent = $this->person(UserRole::Support);
+        $case = $this->open($this->person());
+
+        $actions = collect($this->actingAs($agent)->getJson("/admin/centre/support/{$case->id}")->assertOk()->json('actions'))->keyBy('id');
+
+        $this->assertStringContainsString('customer sees', strtolower($actions['reply']['note']));
+        $this->assertStringContainsString('cannot see', strtolower($actions['note']['note']));
+    }
+
+    public function test_a_customer_gets_no_staff_fields_in_the_ticket_page(): void
+    {
+        $customer = $this->person();
+        $agent = $this->person(UserRole::Support);
+        $case = $this->open($customer);
+        app(SupportService::class)->update($case, $agent, 'investigating', $agent->id, 'Private routing note');
+
+        $json = json_encode($this->actingAs($customer)->get("/support/{$case->id}")->viewData('page')['props']);
+
+        $this->assertStringNotContainsString('Private routing note', $json);
+        $this->assertStringNotContainsString($agent->email, $json);
+        $this->assertStringNotContainsString('assigned_to', $json);
+    }
 }

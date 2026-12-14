@@ -309,4 +309,82 @@ class ReviewsAndReportsTest extends TestCase
         $this->expectException(ValidationException::class);
         $service->resolve($report->fresh(), $agent, 'actioned', 'Again');
     }
+
+    public function test_the_report_screen_tells_staff_what_the_reporter_will_see(): void
+    {
+        $agent = $this->person(UserRole::Support);
+        $report = app(ModerationService::class)->report($this->person(), 'platform', 0, 'technical', 'The orders page shows an error every time.');
+
+        $json = $this->actingAs($agent)->getJson("/admin/centre/reported/{$report->id}")->assertOk()->json();
+        $actions = collect($json['actions'])->keyBy('id');
+
+        $this->assertStringContainsString('never sees', $actions['note']['note']);
+        $this->assertStringContainsString('sent to the person who reported', $actions['dismiss']['note']);
+        $this->assertStringContainsString('sent to the person who reported', $actions['actioned']['note']);
+    }
+
+    public function test_staff_actions_on_a_report_work_through_the_admin_centre_and_notify_the_reporter(): void
+    {
+        $reporter = $this->person();
+        $agent = $this->person(UserRole::Support);
+        $report = app(ModerationService::class)->report($reporter, 'platform', 0, 'wrong_info', 'The price shown on the product page is wrong.');
+
+        $this->actingAs($agent)->postJson("/admin/centre/reported/{$report->id}/review")->assertOk();
+        $this->actingAs($agent)->postJson("/admin/centre/reported/{$report->id}/note", ['fields' => ['body' => 'Checked with the seller']])->assertOk();
+        $this->actingAs($agent)->postJson("/admin/centre/reported/{$report->id}/actioned", ['reason' => 'The price was corrected.'])->assertOk();
+
+        $this->assertSame('actioned', $report->fresh()->status);
+        foreach (['created', 'note', 'status', 'resolution'] as $kind) {
+            $this->assertContains($kind, $report->events()->pluck('kind')->all());
+        }
+        $this->assertSame(2, $reporter->notifications()->count());
+    }
+
+    public function test_moderating_reviews_back_and_forth_keeps_the_summary_and_distribution_exact(): void
+    {
+        $product = $this->productFor();
+        $admin = $this->person(UserRole::Operations);
+        $service = app(ReviewService::class);
+        $reviews = [];
+
+        foreach ([5, 3, 1, 4] as $rating) {
+            $buyer = $this->person();
+            $this->orderFor($buyer, $product);
+            $reviews[$rating] = $this->review($buyer, $product, $rating);
+        }
+
+        $service->hide($reviews[1], $admin, 'Abuse');
+        $service->hide($reviews[5], $admin, 'Spam');
+        $this->assertSame(['count' => 2, 'average' => 3.5, 'distribution' => [5 => 0, 4 => 1, 3 => 1, 2 => 0, 1 => 0]], $service->summary($product));
+
+        $service->restore($reviews[5], $admin, 'Appeal accepted');
+        $this->assertSame(['count' => 3, 'average' => 4.0, 'distribution' => [5 => 1, 4 => 1, 3 => 1, 2 => 0, 1 => 0]], $service->summary($product));
+        $this->assertSame(3, $this->get("/product/{$product->id}")->viewData('page')['props']['product']['reviewSummary']['count']);
+        $this->assertSame(3, ModerationAction::query()->where('subject_type', 'review')->count());
+    }
+
+    public function test_a_cash_order_only_unlocks_reviewing_after_real_delivery(): void
+    {
+        $product = $this->productFor();
+        $buyer = $this->person();
+        $order = $this->orderFor($buyer, $product, OrderStatus::Processing, PaymentStatus::Pending, Order::PAY_ON_DELIVERY);
+
+        foreach ([OrderStatus::Processing, OrderStatus::Shipped] as $status) {
+            $order->update(['status' => $status]);
+            $this->actingAs($buyer)->post("/products/{$product->id}/reviews", ['rating' => 5])->assertSessionHasErrors('rating');
+        }
+
+        $order->update(['status' => OrderStatus::Delivered]);
+        $this->actingAs($buyer)->post("/products/{$product->id}/reviews", ['rating' => 5])->assertSessionHasNoErrors();
+        $this->assertSame(1, ProductReview::query()->count());
+    }
+
+    public function test_a_cancelled_or_refunded_order_does_not_unlock_a_review(): void
+    {
+        $product = $this->productFor();
+        $buyer = $this->person();
+        $this->orderFor($buyer, $product, OrderStatus::Cancelled, PaymentStatus::Failed);
+
+        $this->actingAs($buyer)->post("/products/{$product->id}/reviews", ['rating' => 5])->assertSessionHasErrors('rating');
+    }
 }

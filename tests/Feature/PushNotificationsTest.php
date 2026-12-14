@@ -8,6 +8,7 @@ use App\Models\NotificationPreference;
 use App\Models\PushSubscription;
 use App\Notifications\AppNotice;
 use App\Push\PushGateway;
+use Illuminate\Contracts\Queue\Job;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\MakesCommunicationRecords;
 use Tests\TestCase;
@@ -195,6 +196,33 @@ class PushNotificationsTest extends TestCase
         $this->assertSame(2, $device->failures);
         $this->assertNotNull($device->disabled_at);
         $this->assertStringContainsString('500', (string) $device->last_failure);
+    }
+
+    public function test_a_failed_try_asks_for_a_retry_and_only_the_last_try_counts_against_the_device(): void
+    {
+        $this->fakePush('failed');
+        $user = $this->person();
+        $device = $this->subscribe($user);
+        $payload = ['title' => 'T', 'body' => 'B', 'url' => '/', 'tag' => 't', 'topic' => 'requests'];
+
+        foreach ([1, 2, 3] as $attempt) {
+            $job = new DeliverPush($user->id, 'notice-retry', $payload);
+            $queued = \Mockery::mock(Job::class);
+            $queued->shouldReceive('attempts')->andReturn($attempt);
+            $job->setJob($queued);
+            $asked = false;
+
+            try {
+                $job->handle(app(PushGateway::class));
+            } catch (\RuntimeException) {
+                $asked = true;
+            }
+
+            $this->assertSame($attempt < 3, $asked, "Attempt {$attempt}: a retry is asked for until the last try.");
+            $this->assertSame($attempt < 3 ? 0 : 1, $device->fresh()->failures);
+        }
+
+        $this->assertNotNull($device->fresh()->last_failure);
     }
 
     public function test_a_retried_job_does_not_send_a_second_copy_to_a_device_that_already_received_it(): void

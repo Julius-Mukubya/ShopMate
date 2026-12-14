@@ -158,8 +158,8 @@ class SupportSection extends Section
         $agents = User::query()->whereIn('role', [UserRole::Support, UserRole::Superadmin])->whereNull('closed_at')->orderBy('name')->pluck('name', 'id')->all();
 
         return [
-            self::action('reply', 'Reply', false, [self::field('body', 'Reply to the user', 'textarea')]),
-            self::action('note', 'Internal note', false, [self::field('body', 'Note for staff only', 'textarea')]),
+            self::action('reply', 'Reply', false, [self::field('body', 'Reply to the user', 'textarea')], false, 'The customer sees this reply and is notified. Use an internal note for anything private.'),
+            self::action('note', 'Internal note', false, [self::field('body', 'Note for staff only', 'textarea')], false, 'Private to staff. The customer cannot see this note and is not notified.'),
             self::action('status', 'Change status', false, [self::field('status', 'Status', 'select', self::options(SupportService::STATUSES))]),
             self::action('assign', 'Assign', false, [self::field('agent', 'Support agent', 'select', self::options(array_combine(array_map('strval', array_keys($agents)), array_values($agents))))]),
             self::action('take', 'Take this ticket', false),

@@ -180,7 +180,7 @@ class BrokerStorefrontController extends Controller
             'comment' => isset($data['comment']) && trim($data['comment']) !== '' ? trim($data['comment']) : null,
         ]);
 
-        User::query()->find($profile->user_id)?->notify(new AppNotice('reviews', 'New review of your shop', $data['rating'].'-star review from a customer. Open your shop to read it.', '/broker/dashboard?section=reviews'));
+        User::query()->find($profile->user_id)?->notify(new AppNotice('reviews', 'New review of your shop', $data['rating'].'-star review from a customer. Open your shop to read it.', $profile->url()));
 
         return back()->with('success', 'Thank you for your review.');
     }

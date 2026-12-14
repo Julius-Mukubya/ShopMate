@@ -71,18 +71,28 @@ class OrderObserver
             $payment ? $toPayment->value : null,
         );
 
+        // The payment notice already says the order is confirmed and being prepared, so the status change that
+        // comes with it must not tell the customer the same thing a second time.
+        $buyerTold = false;
+
         if ($payment && $toPayment === PaymentStatus::Successful) {
             app(LedgerService::class)->recordSale($order);
 
             // Cash on delivery was announced when it was placed; only online payments say "paid" now.
             if (! $order->isCashOnDelivery()) {
                 $this->notifySupplier($order);
-                $this->notifyConfirmed($order);
+                $buyerTold = $this->notifyConfirmed($order);
             }
         }
 
         if ($status) {
-            $this->notify($order, $toStatus);
+            // Leaving a dispute puts the order back where it was; the dispute's own notice says what happened,
+            // so the customer is not told "delivered" a second time.
+            $leavesDispute = (string) $order->getRawOriginal('status') === OrderStatus::Disputed->value;
+
+            if (! $leavesDispute) {
+                $this->notify($order, $toStatus, $buyerTold && $toStatus === OrderStatus::Processing);
+            }
 
             // An order bought from a request's offer keeps that request in step with it.
             if ($toStatus === OrderStatus::Cancelled) {
@@ -150,22 +160,24 @@ class OrderObserver
     }
 
     /** The customer is told their payment went through, and who sold and who delivers. */
-    private function notifyConfirmed(Order $order): void
+    private function notifyConfirmed(Order $order): bool
     {
         $buyerId = $order->buyer_id;
         $number = $order->order_number;
         $message = $order->confirmationMessage();
 
         if ($message === null) {
-            return;
+            return false;
         }
 
         DB::afterCommit(function () use ($buyerId, $number, $message): void {
             User::query()->find($buyerId)?->notify(new AppNotice('orders', "Order {$number} confirmed", $message, '/orders'));
         });
+
+        return true;
     }
 
-    private function notify(Order $order, OrderStatus $status): void
+    private function notify(Order $order, OrderStatus $status, bool $skipBuyer = false): void
     {
         $words = [
             OrderStatus::Processing->value => 'is being prepared',
@@ -184,6 +196,10 @@ class OrderObserver
 
         // The broker whose listing or offer the order came from follows it too: dispatch, delivery and cancellation.
         BrokerNotice::ofOrder($order, 'orders', "Order {$number} {$words[$status->value]}", "Delivery is fulfilled by {$fulfilment}. Open your orders to see the details.");
+
+        if ($skipBuyer) {
+            return;
+        }
 
         DB::afterCommit(function () use ($buyerId, $number, $words, $status, $fulfilment): void {
             User::query()->find($buyerId)?->notify(new AppNotice(

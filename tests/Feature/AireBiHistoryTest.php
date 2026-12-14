@@ -18,6 +18,15 @@ class AireBiHistoryTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // The events are placed on UTC days and summarised by Kampala days (three hours ahead). Fixing the time of day
+        // to midday keeps both views on the same calendar day, so the test does not fail between 21:00 and midnight UTC.
+        $this->travelTo(now()->utc()->setTime(9, 0));
+    }
+
     private function search(string $key, int $daysAgo, string $term, string $source, string $visitor): void
     {
         DB::table('analytics_events')->insert(['dedupe_key' => $key, 'name' => 'search', 'schema_version' => 1, 'occurred_at' => now()->subDays($daysAgo)->setTime(10, 0), 'received_at' => now(), 'is_internal' => false, 'term' => $term, 'source' => $source, 'visitor_id' => $visitor, 'session_id' => 's'.$key, 'results' => 2]);

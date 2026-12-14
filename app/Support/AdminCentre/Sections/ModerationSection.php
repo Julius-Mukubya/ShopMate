@@ -116,7 +116,7 @@ class ModerationSection extends Section
     {
         $section = ['product' => 'products', 'review' => 'reviews', 'shop' => 'shops', 'user' => 'users', 'request' => 'requests'][$record->subject_type] ?? null;
         $actions = ModerationAction::query()->with('actor:id,name')->where('content_report_id', $record->id)->orderBy('id')->get();
-        $eventLabels = ['created' => 'Report received', 'note' => 'Internal note (staff only)', 'status' => 'Status changed', 'assignment' => 'Assignment', 'resolution' => 'Resolution recorded'];
+        $eventLabels = ['created' => 'Report received', 'note' => 'Internal note (staff only)', 'status' => 'Status changed', 'assignment' => 'Assignment', 'resolution' => 'Resolution (shown to the reporter)'];
 
         return [
             'title' => ($record->isPlatform() ? 'Platform problem' : ucfirst($record->subject_type).' #'.$record->subject_id.' reported').($record->reference ? ' · '.$record->reference : ''),
@@ -127,7 +127,7 @@ class ModerationSection extends Section
                 ['Reported by', $record->reporter->name ?? 'Visitor', 'text'],
                 ['Handled by', $record->assignee->name ?? 'Unassigned', 'text'],
                 $record->page_url === null ? null : ['Page', $record->page_url, 'text'],
-                ['Resolution', $record->resolution_note ?? '—', 'text'],
+                ['Resolution (shown to the reporter)', $record->resolution_note ?? '—', 'text'],
             ])),
             'links' => array_merge(
                 $section === null ? [] : [['label' => 'Open what was reported', 'section' => $section, 'record' => (string) $record->subject_id]],
@@ -146,7 +146,7 @@ class ModerationSection extends Section
         }
 
         $staff = User::query()->whereIn('role', [UserRole::Support, UserRole::Operations, UserRole::Superadmin])->whereNull('closed_at')->orderBy('name')->pluck('name', 'id')->all();
-        $actions = [self::action('note', 'Internal note', false, [self::field('body', 'Note for staff only', 'textarea')])];
+        $actions = [self::action('note', 'Internal note', false, [self::field('body', 'Note for staff only', 'textarea')], false, 'Private to staff. The person who reported this never sees it, and neither does anyone else outside the team.')];
 
         if (in_array($record->status, ['open', 'reviewing'], true)) {
             if ($record->status === 'open') {
@@ -154,11 +154,11 @@ class ModerationSection extends Section
             }
 
             $actions[] = self::action('assign', 'Assign', false, [self::field('staff', 'Staff member', 'select', self::options(array_combine(array_map('strval', array_keys($staff)), array_values($staff))))]);
-            $actions[] = self::action('dismiss', 'Dismiss');
-            $actions[] = self::action('actioned', 'Mark as dealt with');
+            $actions[] = self::action('dismiss', 'Dismiss', true, [], false, 'The reason you write is sent to the person who reported this and shown on their report page. Do not include private staff details.');
+            $actions[] = self::action('actioned', 'Mark as dealt with', true, [], false, 'The reason you write is sent to the person who reported this and shown on their report page. Do not include private staff details.');
 
             if ($record->subject_type === 'review') {
-                $actions[] = self::action('hide_review', 'Hide the review', true, [], true);
+                $actions[] = self::action('hide_review', 'Hide the review', true, [], true, 'The reason is sent to the review’s author, who sees it. Use an internal note for anything private.');
             }
         }
 

@@ -342,7 +342,7 @@ Never run backfills, pruning or seeders against production without approval.
 ### Known limitations and open decisions
 
 - Settlement, payout, refund-window and retention settings have no value until a superadmin enters them; the system refuses the action meanwhile.
-- No email or SMS notices exist; notifications are in-app plus optional browser push. Push on iOS needs the Home Screen app. Background push was verified end to end only on Windows Edge (real Windows push service, page closed); Android Chrome, Firefox, Safari and iPhone were not tested, and tapping a notice was not exercised in a browser.
+- No email or SMS notices exist; notifications are in-app plus optional browser push. Push on iOS needs the Home Screen app. Background push was verified end to end on desktop Edge (Windows push service) and desktop Chrome (Google's push service) with the page closed: subscribe, deliver, show, expire in the browser, turn off. Tapping a notice is checked only against a fake service worker scope (`tests/js/service-worker.mjs`), because a browser cannot be made to open a window without a real tap. Android Chrome, Firefox, Safari and iPhone were not tested. A device the browser dropped silently stays listed until the push service reports it gone, and can be removed by hand in Settings.
 - The delivery pin is a GPS fix the customer confirms; there is no draggable map.
 - History blocks after pruning ignore filters and give event counts only.
 - Customer segment and district filters do not narrow browsing views.
