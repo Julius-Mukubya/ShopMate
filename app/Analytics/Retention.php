@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Storage;
  */
 final class Retention
 {
+    private const BATCH = 5000;
+
     /** @return array<string, int> what was (or, in a dry run, would be) removed */
     public static function prune(bool $dry = true): array
     {
@@ -48,13 +50,13 @@ final class Retention
                 }
             }
 
-            DB::transaction(function () use ($events, $sessions, $insights, $exports, $runs): void {
-                $events->delete();
-                $sessions->delete();
-                $insights->delete();
-                $exports->delete();
-                $runs->delete();
-            });
+            // Removed in small batches so a large backlog never holds one long lock or a huge transaction.
+            foreach ([['analytics_events', $events], ['analytics_sessions', $sessions], ['analytics_insights', $insights], ['analytics_exports', $exports], ['analytics_runs', $runs]] as [$table, $query]) {
+                do {
+                    $ids = (clone $query)->orderBy('id')->limit(self::BATCH)->pluck('id');
+                    DB::table($table)->whereIn('id', $ids->all())->delete();
+                } while ($ids->count() === self::BATCH);
+            }
         }
 
         DB::table('analytics_runs')->where('id', $id)->update(['status' => 'done', 'rows' => array_sum($result), 'note' => ($dry ? 'Would remove ' : 'Removed ').json_encode($result), 'finished_at' => now('UTC')]);

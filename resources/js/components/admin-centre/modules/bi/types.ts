@@ -126,6 +126,13 @@ export type Block =
           note: string;
           fields: SettingField[];
           seasons: Season[];
+          groups: {
+              key: string;
+              label: string;
+              help: string;
+              toggle: boolean;
+              enabled: boolean;
+          }[];
       }
     | {
           type: 'exports';

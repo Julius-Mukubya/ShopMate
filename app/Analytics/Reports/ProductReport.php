@@ -108,9 +108,20 @@ class ProductReport extends Report
             ->where('c.created_at', '>=', $from)->where('c.created_at', '<', $to)->selectRaw('o.product_id, count(*) as n')->groupBy('o.product_id')->pluck('n', 'product_id');
         $stockouts = DB::table('inventory_movements')->whereIn('product_id', $ids)->where('balance_after', '<=', 0)->where('quantity', '<', 0)
             ->where('created_at', '>=', $from)->where('created_at', '<', $to)->selectRaw('product_id, count(*) as n')->groupBy('product_id')->pluck('n', 'product_id');
+        // How long each stockout lasted: from the movement that took stock to zero to the next movement that
+        // brought it back. Only stockouts whose start was recorded can be measured; nothing is estimated.
+        $outHours = [];
+
+        foreach (DB::table('inventory_movements as m')->whereIn('m.product_id', $ids)->where('m.balance_after', '<=', 0)->where('m.quantity', '<', 0)
+            ->where('m.created_at', '>=', $from)->where('m.created_at', '<', $to)->limit(5000)
+            ->selectRaw('m.product_id, m.created_at as started, (select min(r.created_at) from inventory_movements r where r.product_id = m.product_id and r.id > m.id and r.quantity > 0 and r.balance_after > 0) as ended')->get() as $out) {
+            $end = $out->ended !== null ? strtotime((string) $out->ended) : time();
+            $outHours[$out->product_id] = ($outHours[$out->product_id] ?? 0) + max(0, $end - strtotime((string) $out->started)) / 3600;
+        }
+
         $ratings = DB::table('product_reviews')->whereIn('product_id', $ids)->where('status', 'published')->selectRaw('product_id, avg(rating) as r, count(*) as n')->groupBy('product_id')->get()->keyBy('product_id');
 
-        return $products->map(function ($pr) use ($e, $repeat, $o, $oPrev, $returns, $refunds, $complaints, $stockouts, $ratings): array {
+        return $products->map(function ($pr) use ($e, $repeat, $o, $oPrev, $returns, $refunds, $complaints, $stockouts, $outHours, $ratings): array {
             $ev = $e->get($pr->id);
             $or = $o->get($pr->id);
             $op = $oPrev->get($pr->id);
@@ -131,7 +142,7 @@ class ProductReport extends Report
                 'asp' => (int) ($or->units ?? 0) > 0 ? round($value / (int) $or->units, 2) : null,
                 'cancel_rate' => $placed > 0 ? round(((int) ($or->cancelled ?? 0)) / $placed, 4) : null,
                 'return_rate' => (int) ($or->delivered ?? 0) > 0 ? round(((int) ($returns[$pr->id] ?? 0)) / (int) $or->delivered, 4) : null,
-                'refund_orders' => (int) ($refunds[$pr->id] ?? 0), 'complaints' => (int) ($complaints[$pr->id] ?? 0), 'stockouts' => (int) ($stockouts[$pr->id] ?? 0),
+                'refund_orders' => (int) ($refunds[$pr->id] ?? 0), 'complaints' => (int) ($complaints[$pr->id] ?? 0), 'stockouts' => (int) ($stockouts[$pr->id] ?? 0), 'stockout_hours' => isset($outHours[$pr->id]) ? round($outHours[$pr->id], 1) : null,
                 'rating' => $rating !== null ? round((float) $rating->r, 2) : null, 'reviews' => (int) ($rating->n ?? 0),
                 'growth' => $prevValue !== null && $prevValue > 0 ? round(($value - $prevValue) / $prevValue * 100, 1) : null,
                 'prev_value' => $prevValue,
@@ -167,7 +178,7 @@ class ProductReport extends Report
             $this->col('views', 'Views', 'count'), $this->col('viewers', 'Viewers', 'count'), $this->col('wishlist', 'Wishlist', 'count'), $this->col('cart', 'Cart adds', 'count'),
             $this->col('orders', 'Orders', 'count'), $this->col('units', 'Units', 'count'), $this->col('value', 'Value', 'money'), $this->col('conversion', 'View→order', 'percent'),
             $this->col('asp', 'Avg price', 'money'), $this->col('cancel_rate', 'Cancelled', 'percent'), $this->col('return_rate', 'Returned', 'percent'),
-            $this->col('stock', 'Stock', 'count'), $this->col('stockouts', 'Stockouts', 'count'), $this->col('rating', 'Rating', 'decimal'), $this->col('growth', 'Change', 'delta'),
+            $this->col('stock', 'Stock', 'count'), $this->col('stockouts', 'Stockouts', 'count'), $this->col('stockout_hours', 'Hours out of stock', 'decimal'), $this->col('rating', 'Rating', 'decimal'), $this->col('growth', 'Change', 'delta'),
         ];
 
         $blocks = [];
@@ -218,7 +229,7 @@ class ProductReport extends Report
             'attention_no_purchase' => [$all->filter(fn ($r) => $r['views'] >= $min && ($r['conversion'] ?? 0) < (($avg ?? 0) / 3))->sortByDesc('views'), "At least {$min} views and a view-to-order rate under a third of the marketplace average. Check price, photos, stock and delivery before drawing a conclusion."],
             'declining' => [$all->filter(fn ($r) => $r['growth'] !== null && $r['growth'] < 0 && ($r['prev_value'] ?? 0) > 0)->sortBy('growth'), 'Value change against the comparison period; needs sales in both periods.'],
             'low_visibility' => [$all->filter(fn ($r) => $r['orders'] >= 2 && $r['views'] > 0 && $r['views'] < max(1, $all->median('views')) && ($r['conversion'] ?? 0) > ($avg ?? 0) * 2)->sortByDesc('conversion'), 'Fewer views than the typical product, but a view-to-order rate over twice the marketplace average, with at least two orders. Candidates for more exposure.'],
-            'stockouts' => [$all->where('stockouts', '>', 0)->sortByDesc('stockouts'), 'Times stock reached zero in the period (from stock movements). How long a product stayed unavailable was not recorded, so it is not shown.'],
+            'stockouts' => [$all->where('stockouts', '>', 0)->sortByDesc('stockouts'), 'Times stock reached zero in the period (from stock movements). Hours out of stock are measured from the stock movements recorded for them (a stockout still open counts until now); stockouts before movements were recorded cannot be measured.'],
             'cancel_return' => [$all->filter(fn ($r) => $r['placed'] >= 3 && (($r['cancel_rate'] ?? 0) >= 0.3 || ($r['return_rate'] ?? 0) >= 0.2))->sortByDesc('cancel_rate'), 'At least three orders, and 30% or more cancelled or 20% or more of delivered orders returned.'],
             'poor_feedback' => [$all->filter(fn ($r) => $r['reviews'] >= 3 && ($r['rating'] ?? 5) < 3)->sortBy('rating'), 'Average rating under 3 from at least three published reviews. Complaints are counted from support cases on its orders.'],
             'no_sales' => [$all->where('orders', 0)->sortByDesc('views'), 'Products with no confirmed order in the period.'],

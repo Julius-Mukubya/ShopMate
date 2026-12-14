@@ -60,6 +60,8 @@ final class Settings
             $out[$key] = array_key_exists($key, $stored) ? $stored[$key] : $field['default'];
         }
 
+        $groups = $stored['disabled_groups'] ?? [];
+        $out['disabled_groups'] = is_array($groups) ? array_values(array_filter($groups, fn ($g): bool => is_string($g) && (Catalogue::GROUPS[$g]['toggle'] ?? false))) : [];
         $out['seasons'] = isset($stored['seasons']) && is_array($stored['seasons']) ? $stored['seasons'] : self::DEFAULT_SEASONS;
 
         return $out;
@@ -78,6 +80,12 @@ final class Settings
     public static function enabled(): bool
     {
         return (bool) self::get('collect');
+    }
+
+    /** Whether events of this group are recorded: collection is on and the group has not been switched off. */
+    public static function groupEnabled(string $group): bool
+    {
+        return self::enabled() && ! in_array($group, (array) self::get('disabled_groups'), true);
     }
 
     /**
@@ -118,6 +126,27 @@ final class Settings
             }
 
             $next[$key] = $value;
+        }
+
+        if (array_key_exists('disabled_groups', $input)) {
+            $groups = $input['disabled_groups'];
+
+            if (! is_array($groups)) {
+                $errors['disabled_groups'] = 'Choose event groups from the list.';
+            } else {
+                foreach ($groups as $group) {
+                    if (! is_string($group) || ! (Catalogue::GROUPS[$group]['toggle'] ?? false)) {
+                        $errors['disabled_groups'] = 'Only behavioural event groups can be switched off.';
+
+                        break;
+                    }
+                }
+
+                if (! isset($errors['disabled_groups'])) {
+                    $next['disabled_groups'] = array_values(array_unique($groups));
+                    sort($next['disabled_groups']);
+                }
+            }
         }
 
         if (isset($input['seasons'])) {

@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class Aggregator
 {
+    /** The most days one run rebuilds. */
+    public const MAX_DAYS_PER_RUN = 31;
+
     /** @return int rows written */
     public static function day(CarbonImmutable $day): int
     {
@@ -55,6 +58,8 @@ final class Aggregator
         $today = Period::today();
         $to ??= $today->subDay();
 
+        $catchUp = $from === null;
+
         if ($from === null) {
             $last = DB::table('analytics_runs')->where('kind', 'aggregate')->where('status', 'done')->where('dry_run', false)->max('to_day');
             $first = DB::table('analytics_events')->min('occurred_at');
@@ -63,6 +68,14 @@ final class Aggregator
 
         if ($from->gt($to)) {
             return 0;
+        }
+
+        // Catching up after a long gap (no explicit range) is done in slices, so one run never rebuilds months at once. The next
+        // scheduled run continues from where this one stopped.
+        $slice = $from->addDays(self::MAX_DAYS_PER_RUN - 1);
+
+        if ($catchUp && $slice->lt($to)) {
+            $to = $slice;
         }
 
         $id = DB::table('analytics_runs')->insertGetId(['kind' => 'aggregate', 'status' => 'running', 'from_day' => $from->toDateString(), 'to_day' => $to->toDateString(), 'started_at' => now('UTC')]);

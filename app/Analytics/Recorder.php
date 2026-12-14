@@ -26,7 +26,7 @@ final class Recorder
     public static function record(string $name, array $attrs = [], ?string $natural = null, ?CarbonInterface $at = null, ?Request $request = null, bool $afterCommit = true): void
     {
         try {
-            if (! isset(Catalogue::EVENTS[$name]) || ! Settings::enabled()) {
+            if (! isset(Catalogue::EVENTS[$name]) || ! Settings::groupEnabled(Catalogue::EVENTS[$name]['group'])) {
                 return;
             }
 
@@ -66,7 +66,7 @@ final class Recorder
             $name = (string) ($event['name'] ?? '');
             $spec = Catalogue::EVENTS[$name] ?? null;
 
-            if ($spec === null || $spec['source'] !== 'client') {
+            if ($spec === null || $spec['source'] !== 'client' || ! Settings::groupEnabled($spec['group'])) {
                 continue;
             }
 

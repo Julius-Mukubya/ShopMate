@@ -121,10 +121,27 @@ class BiController extends Controller
 
     public function destroySpend(Request $request, int $spend): JsonResponse
     {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
         $row = DB::table('analytics_marketing_spend')->where('id', $spend)->first();
         abort_if($row === null, 404);
-        DB::table('analytics_marketing_spend')->where('id', $spend)->delete();
-        AdminAction::record($this->actor($request), 'analytics_spend_removed', null, ['source' => $row->source, 'campaign' => $row->campaign, 'amount' => (float) $row->amount, 'spent_on' => $row->spent_on]);
+        $actor = $this->actor($request);
+
+        // Only this analytics input row is removed. The full previous entry is kept in the activity log.
+        DB::transaction(function () use ($row, $spend, $actor, $data): void {
+            AdminAction::record($actor, 'analytics_spend_removed', null, [
+                'id' => $spend,
+                'source' => $row->source,
+                'campaign' => $row->campaign,
+                'amount' => (float) $row->amount,
+                'currency' => $row->currency,
+                'spent_on' => $row->spent_on,
+                'note' => $row->note,
+                'entered_by' => $row->created_by,
+                'entered_at' => $row->created_at,
+                'removed_at' => now('UTC')->toDateTimeString(),
+            ], null, $data['reason']);
+            DB::table('analytics_marketing_spend')->where('id', $spend)->delete();
+        });
 
         return response()->json(['ok' => true]);
     }
@@ -148,7 +165,16 @@ class BiController extends Controller
         $actor = $this->actor($request);
         $id = DB::table('analytics_exports')->insertGetId(['user_id' => $actor->id, 'report' => $data['report'], 'format' => $data['format'], 'params' => json_encode($params), 'status' => 'queued', 'created_at' => now('UTC'), 'updated_at' => now('UTC')]);
         AdminAction::record($actor, 'analytics_export_requested', null, ['report' => $data['report'], 'format' => $data['format'], 'id' => $id]);
-        GenerateExport::dispatchAfterResponse($id);
+
+        // A short period is small enough to build now. Anything longer goes to the database queue so a web
+        // process is never held for it; the Reports page shows it as queued until a worker has built it.
+        $period = Period::from($params);
+
+        if ($period->key !== 'all' && $period->days() <= GenerateExport::SMALL_DAYS) {
+            GenerateExport::dispatchSync($id);
+        } else {
+            GenerateExport::dispatch($id);
+        }
 
         return response()->json(['id' => $id]);
     }

@@ -215,6 +215,17 @@ class BusinessReport extends Report
         $f1 = [$p->utcFrom(), $p->utcTo()];
         $f2 = $cmp ? [$p->compareUtcFrom(), $p->compareUtcTo()] : null;
         $decided = fn ($from, $to) => DB::table('supplier_applications')->where('status', 'approved')->where('decided_at', '>=', $from)->where('decided_at', '<', $to)->count();
+        $rejected = fn ($from, $to) => DB::table('supplier_applications')->where('status', 'rejected')->where('decided_at', '>=', $from)->where('decided_at', '<', $to)->count();
+        $approvalRate = function ($from, $to) use ($decided, $rejected): ?float {
+            $total = $decided($from, $to) + $rejected($from, $to);
+
+            return $total > 0 ? round($decided($from, $to) / $total, 4) : null;
+        };
+        $decisionDays = function ($from, $to): ?float {
+            $rows = DB::table('supplier_applications')->whereIn('status', ['approved', 'rejected'])->whereNotNull('submitted_at')->where('decided_at', '>=', $from)->where('decided_at', '<', $to)->limit(5000)->get(['submitted_at', 'decided_at']);
+
+            return $rows->isEmpty() ? null : round($rows->avg(fn ($r): float => max(0, strtotime((string) $r->decided_at) - strtotime((string) $r->submitted_at)) / 86400), 1);
+        };
         $newShops = fn ($from, $to) => DB::table('seller_profiles')->where('created_at', '>=', $from)->where('created_at', '<', $to)->count();
         $newBrokers = fn ($from, $to) => DB::table('broker_profiles')->where('created_at', '>=', $from)->where('created_at', '<', $to)->count();
         $activeSince = $p->utcTo()->subDays(30);
@@ -227,6 +238,9 @@ class BusinessReport extends Report
             $this->tile('Supplier applications', (clone $apps(...$f1))->where('kind', 'supplier')->count(), 'count'),
             $this->tile('Broker applications', (clone $apps(...$f1))->where('kind', 'broker')->count(), 'count'),
             $this->tile('Approved', $decided(...$f1), 'count', $f2 ? $decided(...$f2) : null),
+            $this->tile('Rejected', $rejected(...$f1), 'count', $f2 ? $rejected(...$f2) : null),
+            $this->tile('Approval rate', $approvalRate(...$f1), 'percent', $f2 ? $approvalRate(...$f2) : null, ['hint' => 'Approved as a share of the applications decided (approved or rejected) in the period. Applications still waiting are not counted.']),
+            $this->tile('Average days to decision', $decisionDays(...$f1), 'decimal', $f2 ? $decisionDays(...$f2) : null, ['hint' => 'From submission to the approval or rejection, for applications decided in the period.']),
             $this->tile('New shops', $newShops(...$f1), 'count', $f2 ? $newShops(...$f2) : null),
             $this->tile('New broker profiles', $newBrokers(...$f1), 'count', $f2 ? $newBrokers(...$f2) : null),
             $this->tile('Active suppliers (30 days)', $activeSuppliers, 'count', null, ['hint' => 'Suppliers with a confirmed order in the 30 days up to the end of the period.']),
@@ -234,9 +248,11 @@ class BusinessReport extends Report
         ];
 
         $byDay = DB::table('seller_profiles')->where('created_at', '>=', $p->utcFrom())->where('created_at', '<', $p->utcTo())->addSelect(Sql::raw(Sql::day('created_at')->getValue(DB::connection()->getQueryGrammar()).' as d, count(*) as v'))->groupBy('d')->pluck('v', 'd')->map(fn ($v): float => (float) $v)->all();
+        $submittedByDay = DB::table('supplier_applications')->where('status', '!=', 'draft')->where('submitted_at', '>=', $p->utcFrom())->where('submitted_at', '<', $p->utcTo())->addSelect(Sql::raw(Sql::day('submitted_at')->getValue(DB::connection()->getQueryGrammar()).' as d, count(*) as v'))->groupBy('d')->pluck('v', 'd')->map(fn ($v): float => (float) $v)->all();
         $status = DB::table('supplier_applications')->where('status', '!=', 'draft')->where('submitted_at', '>=', $p->utcFrom())->where('submitted_at', '<', $p->utcTo())->selectRaw('kind, status, count(*) as n')->groupBy('kind', 'status')->get();
 
         return ['tiles' => $tiles, 'blocks' => [
+            $this->seriesBlock('Applications submitted', 'count', $this->series($submittedByDay)),
             $this->seriesBlock('New shops', 'count', $this->series($byDay)),
             $this->table('Applications by outcome', [$this->col('label', 'Type'), $this->col('status', 'Status'), $this->col('n', 'Applications', 'count')], $status->map(fn ($r): array => ['label' => ucfirst((string) $r->kind), 'status' => ucfirst(str_replace('_', ' ', (string) $r->status)), 'n' => (int) $r->n])->all()),
         ]];

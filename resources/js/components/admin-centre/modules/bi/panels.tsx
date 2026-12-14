@@ -222,6 +222,9 @@ export function SettingsForm({
         Record<string, number | boolean | string>
     >(Object.fromEntries(block.fields.map((f) => [f.key, f.value])));
     const [seasons, setSeasons] = useState(block.seasons);
+    const [off, setOff] = useState<string[]>(
+        block.groups.filter((g) => !g.enabled).map((g) => g.key),
+    );
     const [reason, setReason] = useState('');
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
@@ -234,7 +237,7 @@ export function SettingsForm({
         try {
             await send('settings', 'PUT', {
                 reason,
-                values: { ...values, seasons },
+                values: { ...values, seasons, disabled_groups: off },
             });
             toast.success('Analytics settings saved.');
             setReason('');
@@ -297,6 +300,46 @@ export function SettingsForm({
                         </label>
                     ))}
                 </div>
+                <fieldset className="rounded-lg border border-line p-3">
+                    <legend className="px-1 text-sm font-medium">
+                        What is recorded
+                    </legend>
+                    <p className="mb-2 text-xs text-muted-ink">
+                        Switch off a group to stop recording its events. Orders
+                        and money are never affected. Past events are kept until
+                        they expire.
+                    </p>
+                    <div className="grid gap-2 md:grid-cols-2">
+                        {block.groups.map((g) => (
+                            <label
+                                key={g.key}
+                                className="flex items-start gap-3 rounded-lg border border-line p-3 text-sm"
+                            >
+                                <input
+                                    type="checkbox"
+                                    disabled={!g.toggle}
+                                    checked={!off.includes(g.key)}
+                                    onChange={(e) =>
+                                        setOff(
+                                            e.target.checked
+                                                ? off.filter((k) => k !== g.key)
+                                                : [...off, g.key],
+                                        )
+                                    }
+                                    className="mt-0.5 h-5 w-5"
+                                />
+                                <span>
+                                    <span className="font-medium">
+                                        {g.label}
+                                    </span>
+                                    <span className="block text-xs text-muted-ink">
+                                        {g.help}
+                                    </span>
+                                </span>
+                            </label>
+                        ))}
+                    </div>
+                </fieldset>
                 <fieldset className="rounded-lg border border-line p-3">
                     <legend className="px-1 text-sm font-medium">
                         Commercial periods (month-day, e.g. 12-15)
@@ -611,7 +654,21 @@ export function Spend({
 
     const remove = async (id: number) => {
         try {
-            await send(`spend/${id}`, 'DELETE');
+            const reason = window.prompt(
+                'Why is this spend figure being removed? (kept in the activity log)',
+            );
+
+            if (reason === null) {
+                return;
+            }
+
+            if (reason.trim().length < 5) {
+                toast.error('Give a reason of at least 5 characters.');
+
+                return;
+            }
+
+            await send(`spend/${id}`, 'DELETE', { reason });
             reload();
         } catch (err) {
             toast.error(

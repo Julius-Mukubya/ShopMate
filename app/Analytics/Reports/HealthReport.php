@@ -84,7 +84,7 @@ class HealthReport extends Report
         }
 
         return ['tiles' => [], 'blocks' => [
-            ['type' => 'settings', 'title' => 'Analytics settings', 'fields' => $fields, 'seasons' => Settings::get('seasons'), 'note' => 'Changes apply to new data and to future reports. Each change is recorded with your reason in the activity log. They never alter orders, money or marketplace behaviour.'],
+            ['type' => 'settings', 'title' => 'Analytics settings', 'fields' => $fields, 'seasons' => Settings::get('seasons'), 'groups' => collect(Catalogue::GROUPS)->map(fn (array $g, string $key): array => ['key' => $key, 'label' => $g['label'], 'help' => $g['help'], 'toggle' => $g['toggle'], 'enabled' => ! in_array($key, (array) Settings::get('disabled_groups'), true)])->values()->all(), 'note' => 'Changes apply to new data and to future reports. Each change is recorded with your reason in the activity log. They never alter orders, money or marketplace behaviour.'],
         ]];
     }
 

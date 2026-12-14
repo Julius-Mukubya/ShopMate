@@ -14,6 +14,24 @@ final class Catalogue
     public const SCHEMA_VERSION = 1;
 
     /**
+     * Event groups. Behavioural groups can be switched off one by one in the settings; the order and account
+     * groups come from authoritative records (orders, sign-ups) and cannot be switched off here.
+     *
+     * @var array<string, array{label: string, help: string, toggle: bool}>
+     */
+    public const GROUPS = [
+        'traffic' => ['label' => 'Page visits', 'help' => 'Which pages are viewed, and where visitors came from.', 'toggle' => true],
+        'catalogue' => ['label' => 'Products and shops', 'help' => 'Product and shop views, product impressions and clicks.', 'toggle' => true],
+        'homepage' => ['label' => 'Homepage', 'help' => 'Banner and campaign views and clicks.', 'toggle' => true],
+        'search' => ['label' => 'Searches', 'help' => 'What visitors search for, and whether anything was found.', 'toggle' => true],
+        'shopping' => ['label' => 'Wishlist, cart and checkout', 'help' => 'Wishlist and cart actions, and checkouts started.', 'toggle' => true],
+        'usage' => ['label' => 'Feature usage', 'help' => 'Which platform features are opened.', 'toggle' => true],
+        'requests' => ['label' => 'Product requests', 'help' => 'That a product request was posted (never its private details).', 'toggle' => true],
+        'orders' => ['label' => 'Orders', 'help' => 'Order events, written from the order records. Always on.', 'toggle' => false],
+        'accounts' => ['label' => 'Sign-ups', 'help' => 'New customer accounts. Always on.', 'toggle' => false],
+    ];
+
+    /**
      * name => group, label, source (client|server), attributes a client may send.
      *
      * @var array<string, array{group: string, label: string, source: string, attrs: list<string>}>

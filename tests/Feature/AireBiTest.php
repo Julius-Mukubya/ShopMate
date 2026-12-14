@@ -372,8 +372,22 @@ class AireBiTest extends TestCase
         $this->assertDatabaseHas('analytics_marketing_spend', ['id' => $id, 'source' => 'facebook']);
         $this->actingAs($admin)->postJson('/admin/bi/spend', ['source' => 'Bad Source!', 'spent_on' => '2026-01-01', 'amount' => 1])->assertUnprocessable();
 
-        $this->actingAs($admin)->deleteJson("/admin/bi/spend/{$id}")->assertOk();
+        $this->actingAs($admin)->deleteJson("/admin/bi/spend/{$id}")->assertUnprocessable();
+        $this->assertDatabaseHas('analytics_marketing_spend', ['id' => $id]);
+        $this->actingAs(User::factory()->create(['role' => UserRole::Finance]))->deleteJson("/admin/bi/spend/{$id}", ['reason' => 'Entered twice by mistake'])->assertForbidden();
+
+        $this->actingAs($admin)->deleteJson("/admin/bi/spend/{$id}", ['reason' => 'Entered twice by mistake'])->assertOk();
+        $this->assertDatabaseMissing('analytics_marketing_spend', ['id' => $id]);
         $this->assertSame(2, AdminAction::query()->whereIn('action', ['analytics_spend_recorded', 'analytics_spend_removed'])->count());
+
+        // The removal keeps what was removed, who removed it, when, and why.
+        $removed = AdminAction::query()->where('action', 'analytics_spend_removed')->firstOrFail();
+        $this->assertSame($admin->id, $removed->actor_id);
+        $this->assertSame('Entered twice by mistake', $removed->reason);
+        $this->assertSame('facebook', $removed->details['source']);
+        $this->assertSame(5000.0, (float) $removed->details['amount']);
+        $this->assertSame('2026-01-01', substr((string) $removed->details['spent_on'], 0, 10));
+        $this->assertNotEmpty($removed->details['removed_at']);
     }
 
     public function test_the_aggregate_is_rebuilt_identically_when_run_twice(): void
@@ -387,5 +401,104 @@ class AireBiTest extends TestCase
 
         $this->assertNotEmpty($first);
         $this->assertEquals($first, DB::table('analytics_daily')->orderBy('id')->get(['day', 'event', 'dim', 'dim_key', 'events', 'visitors'])->toArray());
+    }
+
+    public function test_behavioural_event_groups_can_be_switched_off_one_by_one_and_orders_cannot(): void
+    {
+        $admin = $this->admin();
+        $send = fn (string $id, string $name, array $extra = []) => $this->withHeaders(['User-Agent' => self::BROWSER])->postJson('/a/e', ['events' => [['id' => $id, 'name' => $name] + $extra]]);
+
+        $this->actingAs($admin)->putJson('/admin/bi/settings', ['reason' => 'Stop homepage tracking', 'values' => ['disabled_groups' => ['homepage']]])->assertOk();
+        $this->assertSame(['homepage'], Settings::get('disabled_groups'));
+        $this->assertDatabaseHas('admin_actions', ['action' => 'analytics_settings_changed', 'reason' => 'Stop homepage tracking']);
+
+        $this->app['auth']->forgetGuards();
+        $send('abcdef123401', 'banner_impression', ['banner_id' => 1, 'placement' => 'home']);
+        $this->assertSame(0, DB::table('analytics_events')->where('name', 'banner_impression')->count());
+        $send('abcdef123402', 'page_view', ['feature' => 'home']);
+        $this->assertSame(1, DB::table('analytics_events')->where('name', 'page_view')->count());
+
+        // Orders and sign-ups come from authoritative records and cannot be switched off; unknown groups are refused.
+        $this->actingAs($admin)->putJson('/admin/bi/settings', ['reason' => 'Try to stop orders', 'values' => ['disabled_groups' => ['orders']]])->assertUnprocessable()->assertJsonPath('errors.disabled_groups.0', 'Only behavioural event groups can be switched off.');
+        $this->actingAs($admin)->putJson('/admin/bi/settings', ['reason' => 'Try an unknown one', 'values' => ['disabled_groups' => ['nonsense']]])->assertUnprocessable();
+        $this->assertSame(['homepage'], Settings::get('disabled_groups'));
+
+        // Switching a group off never touches the order itself, and the group can be switched back on.
+        $this->actingAs($admin)->putJson('/admin/bi/settings', ['reason' => 'Stop cart tracking', 'values' => ['disabled_groups' => ['shopping', 'search']]])->assertOk();
+        $seller = User::factory()->create(['role' => UserRole::Seller]);
+        $this->order(User::factory()->create(), $seller, $this->product($seller));
+        $this->assertSame(1, DB::table('orders')->count());
+        $this->assertTrue(Settings::groupEnabled('orders'));
+        $this->assertFalse(Settings::groupEnabled('shopping'));
+        $this->actingAs($admin)->putJson('/admin/bi/settings', ['reason' => 'Back on again', 'values' => ['disabled_groups' => []]])->assertOk();
+        $this->assertTrue(Settings::groupEnabled('shopping'));
+    }
+
+    public function test_long_exports_go_to_the_queue_and_short_ones_are_built_at_once(): void
+    {
+        Storage::fake('local');
+        config(['queue.default' => 'database']);
+        $admin = $this->admin();
+        $seller = User::factory()->create(['role' => UserRole::Seller]);
+        $this->order(User::factory()->create(), $seller, $this->product($seller));
+
+        $this->actingAs($admin)->postJson('/admin/bi/exports', ['report' => 'sales', 'format' => 'csv', 'params' => ['period' => 'last30', 'view' => 'category']])->assertOk();
+        $this->assertSame('ready', DB::table('analytics_exports')->first()->status, (string) DB::table('analytics_exports')->first()->error);
+        $this->assertSame(0, DB::table('jobs')->count());
+
+        $this->actingAs($admin)->postJson('/admin/bi/exports', ['report' => 'sales', 'format' => 'csv', 'params' => ['period' => 'all']])->assertOk();
+        $this->actingAs($admin)->postJson('/admin/bi/exports', ['report' => 'sales', 'format' => 'xlsx', 'params' => ['period' => 'custom', 'from' => '2025-01-01', 'to' => '2025-12-31']])->assertOk();
+        $this->assertSame(2, DB::table('jobs')->where('payload', 'like', '%GenerateExport%')->count());
+        $this->assertSame(3, DB::table('analytics_exports')->count());
+        $this->assertSame(2, DB::table('analytics_exports')->where('status', 'queued')->count());
+    }
+
+    public function test_onboarding_shows_applications_approvals_rejections_and_the_rate(): void
+    {
+        $admin = $this->admin();
+        $row = fn (string $status, string $kind, string $decided) => DB::table('supplier_applications')->insert([
+            'reference' => strtoupper(substr(md5($status.$kind.$decided.random_int(1, 99999)), 0, 12)), 'user_id' => User::factory()->create()->id, 'kind' => $kind, 'status' => $status,
+            'submitted_at' => now()->subDays(5), 'decided_at' => $status === 'submitted' ? null : now()->subDays((int) $decided), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $row('approved', 'supplier', '2');
+        $row('approved', 'broker', '3');
+        $row('rejected', 'supplier', '1');
+        $row('submitted', 'supplier', '0');
+
+        $tiles = collect($this->actingAs($admin)->getJson('/admin/bi/module/businesses?period=last30&compare=none&view=onboarding')->assertOk()->json('tiles'))->keyBy('label');
+        $this->assertSame(4, $tiles['Applications submitted']['value']);
+        $this->assertSame(2, $tiles['Approved']['value']);
+        $this->assertSame(1, $tiles['Rejected']['value']);
+        $this->assertEqualsWithDelta(0.6667, (float) $tiles['Approval rate']['value'], 0.001);
+        $this->assertEqualsWithDelta(3.0, (float) $tiles['Average days to decision']['value'], 0.5);
+    }
+
+    public function test_stock_outs_are_measured_from_recorded_movements_only(): void
+    {
+        $admin = $this->admin();
+        $seller = User::factory()->create(['role' => UserRole::Seller]);
+        $product = $this->product($seller);
+        $at = fn (int $hours) => now()->subHours($hours);
+        DB::table('inventory_movements')->insert([
+            ['product_id' => $product->id, 'type' => 'sale', 'quantity' => -3, 'balance_after' => 0, 'created_at' => $at(30)],
+            ['product_id' => $product->id, 'type' => 'restock', 'quantity' => 10, 'balance_after' => 10, 'created_at' => $at(20)],
+        ]);
+
+        $json = $this->actingAs($admin)->getJson('/admin/bi/module/products?period=last30&compare=none&view=stockouts')->assertOk()->json();
+        $table = collect($json['blocks'])->firstWhere('type', 'table');
+        $this->assertNotNull($table);
+        $this->assertEqualsWithDelta(10.0, (float) $table['rows'][0]['stockout_hours'], 0.2);
+    }
+
+    public function test_catching_up_is_done_in_slices_and_pruning_works_in_batches(): void
+    {
+        $first = CarbonImmutable::now('Africa/Kampala')->subDays(100);
+        DB::table('analytics_events')->insert(['dedupe_key' => 'old1', 'name' => 'page_view', 'occurred_at' => $first->utc(), 'received_at' => now()]);
+
+        Aggregator::run();
+        $done = DB::table('analytics_runs')->where('kind', 'aggregate')->first();
+        $this->assertSame(Aggregator::MAX_DAYS_PER_RUN, (int) CarbonImmutable::parse($done->from_day)->diffInDays(CarbonImmutable::parse($done->to_day)) + 1);
+
+        $this->assertSame(['events' => 0, 'sessions' => 0, 'insights' => 0, 'exports' => 0, 'runs' => 0], Retention::prune(true));
     }
 }

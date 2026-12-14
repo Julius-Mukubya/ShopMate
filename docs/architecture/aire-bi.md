@@ -56,14 +56,59 @@ php artisan bi:prune --dry-run
 php artisan queue:restart
 ```
 
-The scheduler (`php artisan schedule:run` every minute) runs `bi:aggregate` hourly, `bi:insights` daily and `bi:prune` weekly. Exports are built after the response and need no queue worker; see [scheduler-gap.md](scheduler-gap.md).
+The scheduler (`php artisan schedule:run` every minute) runs `bi:aggregate` hourly, `bi:insights` daily and `bi:prune` weekly. Exports for a long period run on the database queue and need a queue worker (see Exports and [scheduler-gap.md](scheduler-gap.md)).
 
 ## Exports
 
-CSV, Excel (.xlsx) and a print view. Any cell starting with `=`, `+`, `-`, `@`, tab or return is written as text with a leading apostrophe. Files are stored privately, are downloadable only by the Super Admin, and expire after the configured number of days.
+CSV, Excel (.xlsx) and a print view. An export for a period of 31 days or less is built during the request. A longer period (or "all time") is put on the Laravel database queue (`GenerateExport`, one at a time through `WithoutOverlapping`, 5 minute timeout), so it never holds a web process; it shows as queued on the Reports page until a worker builds it. Any cell starting with `=`, `+`, `-`, `@`, tab or return is written as text with a leading apostrophe. Files are stored privately, are downloadable only by the Super Admin, and expire after the configured number of days.
 
 ## Limits
 
-- Delivery charges, stock-out duration and customer geography below district level are not recorded, and the reports say so instead of estimating.
+- Delivery charges are not recorded on orders or deliveries (an order holds the merchandise value only), so the reports show merchandise value and say that delivery charges are unavailable. No delivery pricing was added.
+- Stock-out duration is measured from the stock movements the inventory workflows already record (a movement to zero, then the next restock). Stockouts before movements were recorded cannot be measured and are not estimated.
+- Customer geography below the delivery city is not recorded.
 - Behavioural figures start when tracking started. Orders placed earlier have an unknown source.
 - Map views are a plain outline grid; no map service is used.
+
+## Collection controls
+
+Settings, Collection controls lets the Super Admin switch the whole collection off, and switch off these behavioural groups one by one: page visits, products and shops, homepage, searches, wishlist/cart/checkout, feature usage and product requests (`disabled_groups`). Order and sign-up events come from authoritative records and cannot be switched off. Every change is validated, saved and written to the activity log with the reason. Switching a group off only stops recording it: orders, money and marketplace behaviour are unaffected, and existing events expire under retention. Do Not Track and Global Privacy Control are still respected.
+
+## Removing a marketing spend figure
+
+Marketing spend is an analytics input typed by the Super Admin; it is not a financial record. Removing one needs a reason, deletes only that row, and writes the full previous entry (source, campaign, amount, date, note, who entered it and when), the administrator, the time and the reason to the activity log.
+
+## Business acquisition
+
+The Business view "Onboarding and growth" reads `supplier_applications` (suppliers and brokers share it, told apart by `kind`): applications submitted, approved, rejected, approval rate, average days from submission to decision, new shops and new broker profiles, and daily submissions. It does not use registration events, so nothing is counted twice.
+
+## Resources and operating limits
+
+Measured on MariaDB 11.4 with synthetic events (about 32-character visitor and session ids, six secondary indexes):
+
+| Raw events | Data    | Indexes | Total       |
+| ---------- | ------- | ------- | ----------- |
+| 10,000     | 2.5 MB  | 6.3 MB  | about 9 MB  |
+| 100,000    | 20.6 MB | 57.8 MB | about 78 MB |
+
+Plan on about 0.8 KB per event including indexes. Search terms and `meta` add a little. A shop with 5,000 events a day keeps about 0.9 million raw events in the default 180 days (about 700 MB). Sessions are about 0.3 KB each; daily summaries are a few hundred rows a day.
+
+| Item                        | Default                                                                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Raw events kept             | 180 days (30 to 730), and only for days already summarised                                                                                                               |
+| Sessions                    | 365 days                                                                                                                                                                 |
+| Daily summaries             | Kept (small); never pruned                                                                                                                                               |
+| Dismissed insights, exports | 365 days, 7 days                                                                                                                                                         |
+| Run history                 | 365 days                                                                                                                                                                 |
+| Browser ingestion           | 16 KB and 30 events per request, 180 requests a minute per client                                                                                                        |
+| Super Admin requests        | Reports 90, searches 20, exports 10 and downloads 30 a minute                                                                                                            |
+| Aggregation                 | Hourly; catches up at most 31 days per run, so a long gap is cleared over several hours. Reports read events directly, so a dashboard request never triggers aggregation |
+| Insights                    | Daily at 06:00                                                                                                                                                           |
+| Pruning                     | Weekly, deleting 5,000 rows at a time per table. Always run `bi:prune --dry-run` first                                                                                   |
+| Backfill                    | Reads orders 500 at a time and only adds missing attribution rows; safe to repeat                                                                                        |
+| Scheduled tasks             | All three use `withoutOverlapping`, so a slow run is never started twice                                                                                                 |
+| Queue                       | One worker (`php artisan queue:work`) on the database queue. Only long-period exports use it; one export runs at a time and the job times out after 5 minutes            |
+
+Memory: report queries aggregate in the database and keep at most a few thousand rows in PHP (lists are capped, for example 50,000 buyers and 5,000 stockout rows). A 512 MB PHP limit is enough. If exports and marketplace jobs ever compete, start a second worker; nothing else needs to change.
+
+Stock availability: the inventory workflows already write every stock change to `inventory_movements` with the balance after it, so stockout counts and durations need no extra event collection.
