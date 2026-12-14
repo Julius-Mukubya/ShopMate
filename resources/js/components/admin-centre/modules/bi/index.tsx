@@ -13,7 +13,9 @@ import {
     params,
     readQuery,
 } from './api';
-import { SharedBlock, Tiles } from './blocks';
+import { SharedBlock } from './blocks';
+import { Dashboard } from './dashboard';
+import { SectionNav } from './nav';
 import { FilterBar, FILTER_LABELS } from './filters';
 import type { Labels } from './filters';
 import { Exports, Insights, SettingsForm, Spend, Templates } from './panels';
@@ -43,6 +45,33 @@ function syncUrl(query: Query) {
 }
 
 const select = `${fieldClass} !min-h-9 !w-auto text-sm`;
+
+/** The filters worth showing beside the period for each section; the rest wait behind "More filters". */
+const PRIMARY: Record<string, string[]> = {
+    sales: ['category', 'supplier', 'payment_method'],
+    products: ['category', 'supplier', 'availability'],
+    categories: ['category', 'city', 'channel'],
+    businesses: ['business_type', 'business_category', 'district'],
+    customers: ['category', 'channel', 'device'],
+    demand: ['category', 'subcategory', 'district'],
+    marketing: ['channel', 'campaign', 'device'],
+    geography: ['city', 'category', 'payment_method'],
+    time: ['category', 'supplier', 'city'],
+    usage: ['device'],
+    financial: ['category', 'supplier', 'payment_method', 'city'],
+    operations: ['category', 'supplier', 'city'],
+};
+
+/** What the view dropdown means in each section. */
+const VIEW_LABEL: Record<string, string> = {
+    sales: 'Break down by',
+    financial: 'Financial breakdown',
+    products: 'Rank products by',
+    businesses: 'Rank businesses by',
+    insights: 'Status',
+    reports: 'Show',
+    health: 'Show',
+};
 
 export function BiWorkspace() {
     const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
@@ -196,10 +225,7 @@ export function BiWorkspace() {
             </style>
             <PageIntro
                 title="Aire BI"
-                description={
-                    meta?.description ??
-                    'Business intelligence and market analytics for the whole marketplace.'
-                }
+                description="Business intelligence and market analytics for the whole marketplace."
                 actions={
                     <>
                         <button
@@ -228,219 +254,194 @@ export function BiWorkspace() {
             />
 
             <div data-bi-controls className="space-y-3">
-                {/* Sections: a menu on phones, tabs on larger screens. */}
-                <div className="md:hidden">
-                    <label className="block text-xs font-medium">
-                        Section
-                        <select
-                            value={query.module}
-                            onChange={(e) => go({ module: e.target.value })}
-                            className={`${fieldClass} mt-1`}
-                        >
-                            {catalogue?.modules.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                    {m.label}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-                </div>
-                <nav
-                    aria-label="Aire BI sections"
-                    className="hidden flex-wrap gap-1 md:flex"
-                >
-                    {catalogue?.modules.map((m) => (
-                        <button
-                            key={m.id}
-                            type="button"
-                            aria-current={
-                                m.id === query.module ? 'page' : undefined
-                            }
-                            onClick={() => go({ module: m.id })}
-                            className={`min-h-8 rounded-full px-3 text-xs font-semibold whitespace-nowrap ${m.id === query.module ? 'bg-navy text-white' : 'bg-white text-slate-700 ring-1 ring-line hover:bg-page'}`}
-                        >
-                            {m.label.replace(' Intelligence', '')}
-                        </button>
-                    ))}
-                </nav>
-
-                {catalogue && meta && (
-                    <div className="flex flex-wrap items-end gap-2 rounded-xl border border-line bg-white p-2.5">
-                        <label className="text-xs font-medium">
-                            Period
-                            <select
-                                value={query.period}
-                                onChange={(e) =>
-                                    update({ period: e.target.value })
-                                }
-                                className={`${select} mt-1 block`}
-                            >
-                                {Object.entries(catalogue.periods).map(
-                                    ([k, v]) => (
-                                        <option key={k} value={k}>
-                                            {v}
-                                        </option>
-                                    ),
-                                )}
-                            </select>
-                        </label>
-                        {custom && (
-                            <>
-                                <label className="text-xs font-medium">
-                                    From
-                                    <input
-                                        type="date"
-                                        value={query.from}
-                                        onChange={(e) =>
-                                            update({ from: e.target.value })
-                                        }
-                                        className={`${select} mt-1 block`}
-                                    />
-                                </label>
-                                <label className="text-xs font-medium">
-                                    To
-                                    <input
-                                        type="date"
-                                        value={query.to}
-                                        onChange={(e) =>
-                                            update({ to: e.target.value })
-                                        }
-                                        className={`${select} mt-1 block`}
-                                    />
-                                </label>
-                            </>
-                        )}
-                        <label className="text-xs font-medium">
-                            Compare with
-                            <select
-                                value={query.compare}
-                                onChange={(e) =>
-                                    update({ compare: e.target.value })
-                                }
-                                className={`${select} mt-1 block`}
-                            >
-                                {Object.entries(catalogue.compares).map(
-                                    ([k, v]) => (
-                                        <option key={k} value={k}>
-                                            {v}
-                                        </option>
-                                    ),
-                                )}
-                            </select>
-                        </label>
-                        {compare && (
-                            <>
-                                <label className="text-xs font-medium">
-                                    Compare from
-                                    <input
-                                        type="date"
-                                        value={query.compare_from}
-                                        onChange={(e) =>
-                                            update({
-                                                compare_from: e.target.value,
-                                            })
-                                        }
-                                        className={`${select} mt-1 block`}
-                                    />
-                                </label>
-                                <label className="text-xs font-medium">
-                                    Compare to
-                                    <input
-                                        type="date"
-                                        value={query.compare_to}
-                                        onChange={(e) =>
-                                            update({
-                                                compare_to: e.target.value,
-                                            })
-                                        }
-                                        className={`${select} mt-1 block`}
-                                    />
-                                </label>
-                            </>
-                        )}
-                        {meta.granularity && (
-                            <label className="text-xs font-medium">
-                                Group by
-                                <select
-                                    value={query.granularity}
-                                    onChange={(e) =>
-                                        update({ granularity: e.target.value })
-                                    }
-                                    className={`${select} mt-1 block`}
-                                >
-                                    {Object.entries(
-                                        catalogue.granularities,
-                                    ).map(([k, v]) => (
-                                        <option key={k} value={k}>
-                                            {v}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                        )}
-                        {meta.basis && (
-                            <label className="text-xs font-medium">
-                                Count
-                                <select
-                                    value={query.basis}
-                                    onChange={(e) =>
-                                        update({ basis: e.target.value })
-                                    }
-                                    className={`${select} mt-1 block`}
-                                >
-                                    {Object.entries(catalogue.bases).map(
-                                        ([k, v]) => (
-                                            <option key={k} value={k}>
-                                                {v}
-                                            </option>
-                                        ),
-                                    )}
-                                </select>
-                            </label>
-                        )}
-                        <p className="ml-auto text-xs text-muted-ink">
-                            {data
-                                ? `${dateText(data.period.from)} to ${dateText(data.period.to)}`
-                                : ''}
-                            {data?.period.compare?.from
-                                ? ` against ${dateText(data.period.compare.from)} to ${dateText(data.period.compare.to)}`
-                                : ''}
-                            <br />
-                            Uganda time ({catalogue.timezone})
-                        </p>
-                    </div>
-                )}
-
-                {views.length > 1 && (
-                    <div
-                        role="tablist"
-                        aria-label="Views"
-                        className="flex max-w-full gap-1 overflow-x-auto"
-                    >
-                        {views.map(([id, label]) => (
-                            <button
-                                key={id}
-                                type="button"
-                                role="tab"
-                                aria-selected={id === activeView}
-                                onClick={() => update({ view: id })}
-                                className={`min-h-9 shrink-0 rounded-lg px-3 text-sm font-semibold ${id === activeView ? 'bg-brand-light text-brand' : 'text-slate-600 hover:bg-white'}`}
-                            >
-                                {label}
-                            </button>
-                        ))}
-                    </div>
+                {catalogue && (
+                    <SectionNav
+                        modules={catalogue.modules}
+                        current={query.module}
+                        onPick={(id) => go({ module: id })}
+                    />
                 )}
 
                 {meta && (
-                    <FilterBar
-                        available={meta.filters}
-                        query={query}
-                        labels={labels}
-                        remember={remember}
-                        setFilter={setFilter}
-                        clear={() => update({ filters: {} })}
-                    />
+                    <div className="rounded-xl border border-line bg-white p-3">
+                        <div className="mb-2">
+                            <h2 className="text-lg font-semibold">
+                                {data?.title ?? meta.label}
+                            </h2>
+                            <p className="text-sm text-muted-ink">
+                                {meta.description}
+                            </p>
+                        </div>
+                        <div className="flex flex-wrap items-end gap-2">
+                            {catalogue && (
+                                <>
+                                    <label className="text-xs font-medium">
+                                        Reporting period
+                                        <select
+                                            value={query.period}
+                                            onChange={(e) =>
+                                                update({
+                                                    period: e.target.value,
+                                                })
+                                            }
+                                            className={`${select} mt-1 block`}
+                                        >
+                                            {Object.entries(
+                                                catalogue.periods,
+                                            ).map(([k, v]) => (
+                                                <option key={k} value={k}>
+                                                    {v}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                    {custom && (
+                                        <>
+                                            <label className="text-xs font-medium">
+                                                From
+                                                <input
+                                                    type="date"
+                                                    value={query.from}
+                                                    onChange={(e) =>
+                                                        update({
+                                                            from: e.target
+                                                                .value,
+                                                        })
+                                                    }
+                                                    className={`${select} mt-1 block`}
+                                                />
+                                            </label>
+                                            <label className="text-xs font-medium">
+                                                To
+                                                <input
+                                                    type="date"
+                                                    value={query.to}
+                                                    onChange={(e) =>
+                                                        update({
+                                                            to: e.target.value,
+                                                        })
+                                                    }
+                                                    className={`${select} mt-1 block`}
+                                                />
+                                            </label>
+                                        </>
+                                    )}
+                                    <label className="text-xs font-medium">
+                                        Comparison period
+                                        <select
+                                            value={query.compare}
+                                            onChange={(e) =>
+                                                update({
+                                                    compare: e.target.value,
+                                                })
+                                            }
+                                            className={`${select} mt-1 block`}
+                                        >
+                                            {Object.entries(
+                                                catalogue.compares,
+                                            ).map(([k, v]) => (
+                                                <option key={k} value={k}>
+                                                    {v}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                    {compare && (
+                                        <>
+                                            <label className="text-xs font-medium">
+                                                Compare from
+                                                <input
+                                                    type="date"
+                                                    value={query.compare_from}
+                                                    onChange={(e) =>
+                                                        update({
+                                                            compare_from:
+                                                                e.target.value,
+                                                        })
+                                                    }
+                                                    className={`${select} mt-1 block`}
+                                                />
+                                            </label>
+                                            <label className="text-xs font-medium">
+                                                Compare to
+                                                <input
+                                                    type="date"
+                                                    value={query.compare_to}
+                                                    onChange={(e) =>
+                                                        update({
+                                                            compare_to:
+                                                                e.target.value,
+                                                        })
+                                                    }
+                                                    className={`${select} mt-1 block`}
+                                                />
+                                            </label>
+                                        </>
+                                    )}
+                                    {meta.basis && (
+                                        <label className="text-xs font-medium">
+                                            Count orders
+                                            <select
+                                                value={query.basis}
+                                                onChange={(e) =>
+                                                    update({
+                                                        basis: e.target.value,
+                                                    })
+                                                }
+                                                className={`${select} mt-1 block`}
+                                            >
+                                                {Object.entries(
+                                                    catalogue.bases,
+                                                ).map(([k, v]) => (
+                                                    <option key={k} value={k}>
+                                                        {v}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                    )}
+                                </>
+                            )}
+                            {views.length > 1 && (
+                                <label className="text-xs font-medium">
+                                    {VIEW_LABEL[meta.id] ?? 'Analysis'}
+                                    <select
+                                        value={activeView}
+                                        onChange={(e) =>
+                                            update({ view: e.target.value })
+                                        }
+                                        className={`${select} mt-1 block`}
+                                    >
+                                        {views.map(([id, label]) => (
+                                            <option key={id} value={id}>
+                                                {label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                            )}
+                            <FilterBar
+                                available={meta.filters}
+                                primary={PRIMARY[meta.id]}
+                                query={query}
+                                labels={labels}
+                                remember={remember}
+                                setFilter={setFilter}
+                                clear={() => update({ filters: {} })}
+                            />
+                        </div>
+                        {catalogue && (
+                            <p className="mt-2 text-xs text-muted-ink">
+                                {data
+                                    ? `${dateText(data.period.from)} to ${dateText(data.period.to)}`
+                                    : ''}
+                                {data?.period.compare?.from
+                                    ? ` against ${dateText(data.period.compare.from)} to ${dateText(data.period.compare.to)}`
+                                    : ''}
+                                {' · '}Uganda time ({catalogue.timezone})
+                            </p>
+                        )}
+                    </div>
                 )}
             </div>
 
@@ -474,11 +475,20 @@ export function BiWorkspace() {
                 }
                 aria-busy={loading}
             >
-                {data ? (
+                {data && catalogue ? (
                     <div className="space-y-3">
-                        <h2 className="sr-only">{data.title}</h2>
-                        <Tiles tiles={data.tiles} go={go} />
-                        {data.blocks.map(renderBlock)}
+                        <Dashboard
+                            key={`${data.id}:${data.view}`}
+                            data={data}
+                            catalogue={catalogue}
+                            granularity={query.granularity}
+                            onGranularity={(value) =>
+                                update({ granularity: value })
+                            }
+                            showGranularity={meta?.granularity ?? false}
+                            go={go}
+                            renderOther={renderBlock}
+                        />
                         <p className="text-xs text-muted-ink">
                             {data.coverage.orders_since &&
                                 `Orders since ${dateText(data.coverage.orders_since)}. `}

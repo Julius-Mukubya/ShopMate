@@ -112,3 +112,18 @@ Plan on about 0.8 KB per event including indexes. Search terms and `meta` add a 
 Memory: report queries aggregate in the database and keep at most a few thousand rows in PHP (lists are capped, for example 50,000 buyers and 5,000 stockout rows). A 512 MB PHP limit is enough. If exports and marketplace jobs ever compete, start a second worker; nothing else needs to change.
 
 Stock availability: the inventory workflows already write every stock change to `inventory_movements` with the balance after it, so stockout counts and durations need no extra event collection.
+
+## Dashboard layout
+
+Every section opens straight into its dashboard with a sensible default period and view; nothing has to be chosen first. The sixteen sections sit behind six menus (Overview, Commerce, Customers and market, Businesses, Marketing and usage, Reports and settings).
+
+A dashboard has a heading and purpose, the shared controls (reporting and comparison period, the section's analysis dropdown and its three or four most relevant filters, with the rest behind "More filters"), at most four headline figures (the rest under "More figures"), then charts, then the detailed tables under "Detailed figures".
+
+- **Trends** are line charts with the comparison period as a dashed line. Sections with several series share one chart with a Metric dropdown, and the Time grouping dropdown sits in the chart.
+- **Comparisons** of entities are bar charts with a value axis. "Compare items" is a searchable multi-select over the items in the chart; with nothing chosen the top ten are shown. Hours, weekdays and bands are columns drawn in their natural order (`shape: sequence`).
+- **Distributions** are doughnuts only where the parts add up to a whole (Financial: by category, payment method, order status, and the recorded allocation of order amounts; Sales: value, orders or units by the chosen dimension). A "Show as" dropdown switches to bars.
+- Tables with no other chart on the dashboard are charted too: any numeric column can be the measure, and rows can be picked for comparison.
+- Funnels and heatmaps keep their own charts.
+- **Readings** under each chart (`describe.ts`) are written in the browser from the figures drawn, so they change with every dropdown. They state what the figures show (totals, shares, highest and lowest, change against the comparison period) and never a cause. A chart with no data says so.
+
+The report services still return the same blocks; additions are the `distribution` block, a `shape` on bars and a `headline` flag on tiles. No financial rule, calculation or filter changed.

@@ -72,9 +72,9 @@ class TimeReport extends Report
             $blocks[] = $this->note('Busiest hours for orders: '.$top->map(fn ($n, $h) => sprintf('%02d:00 (%d)', $h, $n))->implode(', ').'. Busiest weekday: '.self::DAYS[(int) $topDay->keys()->first()].' ('.$topDay->first().' orders). These are patterns in this period; why they happen is a hypothesis, not a finding.', 'info', 'Observed');
         }
 
-        $blocks[] = $this->bars('Orders by hour of day (Kampala time)', 'count', array_map(fn ($h): array => ['label' => sprintf('%02d:00', $h), 'value' => $byHour[$h]], range(0, 23)));
-        $blocks[] = $this->bars('Orders by day of week', 'count', array_map(fn ($d): array => ['label' => self::DAYS[$d], 'value' => $byDay[$d]], range(0, 6)));
-        $blocks[] = $this->bars('Orders by day of month', 'count', array_map(fn ($d): array => ['label' => (string) $d, 'value' => $byMonthDay[$d]], range(1, 31)), 'Add up over every month in the period.');
+        $blocks[] = $this->bars('Orders by hour of day (Kampala time)', 'count', array_map(fn ($h): array => ['label' => sprintf('%02d:00', $h), 'value' => $byHour[$h]], range(0, 23)), '', 'sequence');
+        $blocks[] = $this->bars('Orders by day of week', 'count', array_map(fn ($d): array => ['label' => self::DAYS[$d], 'value' => $byDay[$d]], range(0, 6)), '', 'sequence');
+        $blocks[] = $this->bars('Orders by day of month', 'count', array_map(fn ($d): array => ['label' => (string) $d, 'value' => $byMonthDay[$d]], range(1, 31)), 'Add up over every month in the period.', 'sequence');
         $blocks[] = ['type' => 'heatmap', 'title' => 'Order activity: weekday by hour', 'rows' => self::DAYS, 'cols' => array_map(fn ($h): string => sprintf('%02d', $h), range(0, 23)), 'cells' => $grid, 'note' => 'Darker is busier. Each cell counts confirmed orders.'];
 
         if ($this->hasBehaviour()) {
@@ -99,7 +99,7 @@ class TimeReport extends Report
 
                 return array_map(fn ($h): array => ['label' => sprintf('%02d:00', $h), 'value' => $by[$h]], range(0, 23));
             };
-            $blocks[] = $this->bars('Searches by hour of day', 'count', $hours('search'));
+            $blocks[] = $this->bars('Searches by hour of day', 'count', $hours('search'), '', 'sequence');
         } else {
             $blocks[] = $this->unavailable('Activity and search patterns', 'Page views and searches have not been recorded yet.');
         }
@@ -110,7 +110,7 @@ class TimeReport extends Report
             $reqHour[(int) $r->h] = (int) $r->n;
         }
 
-        $blocks[] = $this->bars('Product requests by hour of day', 'count', array_map(fn ($h): array => ['label' => sprintf('%02d:00', $h), 'value' => $reqHour[$h]], range(0, 23)));
+        $blocks[] = $this->bars('Product requests by hour of day', 'count', array_map(fn ($h): array => ['label' => sprintf('%02d:00', $h), 'value' => $reqHour[$h]], range(0, 23)), '', 'sequence');
 
         $dispatch = array_fill(0, 24, 0);
 
@@ -118,7 +118,7 @@ class TimeReport extends Report
             $dispatch[(int) $r->h] = (int) $r->n;
         }
 
-        $blocks[] = $this->bars('Business activity: dispatches by hour of day', 'count', array_map(fn ($h): array => ['label' => sprintf('%02d:00', $h), 'value' => $dispatch[$h]], range(0, 23)));
+        $blocks[] = $this->bars('Business activity: dispatches by hour of day', 'count', array_map(fn ($h): array => ['label' => sprintf('%02d:00', $h), 'value' => $dispatch[$h]], range(0, 23)), '', 'sequence');
 
         return ['tiles' => [
             $this->tile('Orders in period', $total, 'count', null, ['metric' => 'orders_confirmed']),

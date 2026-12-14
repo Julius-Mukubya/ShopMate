@@ -501,4 +501,35 @@ class AireBiTest extends TestCase
 
         $this->assertSame(['events' => 0, 'sessions' => 0, 'insights' => 0, 'exports' => 0, 'runs' => 0], Retention::prune(true));
     }
+
+    public function test_dashboards_carry_chart_data_whose_parts_add_up_to_the_whole(): void
+    {
+        $admin = $this->admin();
+        $seller = User::factory()->create(['role' => UserRole::Seller]);
+        $this->order(User::factory()->create(), $seller, $this->product($seller));
+        $this->order(User::factory()->create(), $seller, $this->product($seller));
+
+        $finance = $this->actingAs($admin)->getJson('/admin/bi/module/financial?period=last30&compare=previous')->assertOk()->json();
+        $gmv = (float) collect($finance['tiles'])->firstWhere('label', 'Gross merchandise value')['value'];
+        $distribution = collect($finance['blocks'])->firstWhere('type', 'distribution');
+        $this->assertNotNull($distribution);
+        $this->assertGreaterThan(0, $gmv);
+
+        // Every way of splitting the merchandise value adds up to the same total.
+        foreach ($distribution['breakdowns'] as $name => $split) {
+            $this->assertEqualsWithDelta($gmv, array_sum(array_column($split['items'], 'value')), 1.0, "Breakdown {$name} does not add up");
+        }
+
+        $this->assertArrayHasKey('allocation', $distribution['breakdowns']);
+        $this->assertTrue((bool) collect($finance['tiles'])->firstWhere('label', 'Gross merchandise value')['headline']);
+        $this->assertLessThanOrEqual(4, collect($finance['tiles'])->where('headline', true)->count());
+
+        $sales = $this->actingAs($admin)->getJson('/admin/bi/module/sales?period=last30&compare=none&basis=confirmed')->assertOk()->json();
+        $split = collect($sales['blocks'])->firstWhere('type', 'distribution');
+        $this->assertSame(['value', 'orders', 'units'], array_keys($split['breakdowns']));
+
+        // Hours, weekdays and bands are marked as ordered sequences so they are drawn in order, not ranked.
+        $time = $this->actingAs($admin)->getJson('/admin/bi/module/time?period=last30&compare=none&view=patterns')->assertOk()->json();
+        $this->assertSame('sequence', collect($time['blocks'])->firstWhere('type', 'bars')['shape']);
+    }
 }

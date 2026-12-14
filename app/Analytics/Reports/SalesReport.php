@@ -44,8 +44,8 @@ class SalesReport extends Report
         $buyers = max(1, $now['buyers']);
 
         $tiles = [
-            $this->tile('Orders placed', $now['placed'], 'count', $prev('placed'), ['metric' => 'orders_placed']),
-            $this->tile('Confirmed', $now['confirmed'], 'count', $prev('confirmed'), ['metric' => 'orders_confirmed']),
+            $this->tile('Orders placed', $now['placed'], 'count', $prev('placed'), ['metric' => 'orders_placed', 'headline' => true]),
+            $this->tile('Confirmed', $now['confirmed'], 'count', $prev('confirmed'), ['metric' => 'orders_confirmed', 'headline' => true]),
             $this->tile('Dispatched', $dispatched, 'count', null, ['hint' => 'Orders with a recorded dispatch.']),
             $this->tile('Delivered', $now['delivered'], 'count', $prev('delivered'), ['metric' => 'orders_delivered']),
             $this->tile('Cancelled', $now['cancelled'], 'count', $prev('cancelled'), ['tone' => 'warn-up']),
@@ -54,8 +54,8 @@ class SalesReport extends Report
             $this->tile('Units ordered', $now['placed_units'], 'count', $prev('placed_units'), ['metric' => 'units']),
             $this->tile('Units delivered', $now['delivered_units'], 'count', $prev('delivered_units')),
             $this->tile('Net retained units', max(0, $now['delivered_units'] - $returnedUnits), 'count', null, ['hint' => 'Delivered units less units on approved returns.']),
-            $this->tile('Sales value ('.mb_strtolower(Filters::BASES[$f->basis]).')', $basisValue, 'money', $basisValuePrev, ['metric' => 'gmv']),
-            $this->tile('Average order value', $this->ratio($now['gmv'], $now['confirmed']), 'money', $cmp ? $this->ratio($was['gmv'] ?? 0, $was['confirmed'] ?? 0) : null, ['metric' => 'aov']),
+            $this->tile('Sales value ('.mb_strtolower(Filters::BASES[$f->basis]).')', $basisValue, 'money', $basisValuePrev, ['metric' => 'gmv', 'headline' => true]),
+            $this->tile('Average order value', $this->ratio($now['gmv'], $now['confirmed']), 'money', $cmp ? $this->ratio($was['gmv'] ?? 0, $was['confirmed'] ?? 0) : null, ['metric' => 'aov', 'headline' => true]),
             $this->tile('Average quantity', $this->ratio($now['units'], $now['confirmed']), 'decimal', $cmp ? $this->ratio($was['units'] ?? 0, $was['confirmed'] ?? 0) : null),
             $this->tile('Checkout groups', $groups + $singles, 'count', null, ['hint' => 'Carts paid together count once; each product line is still its own order.']),
             $this->tile('Orders per buyer', $this->ratio($now['confirmed'], $buyers), 'decimal', null, ['hint' => 'Purchase frequency in the period.']),
@@ -79,7 +79,11 @@ class SalesReport extends Report
         $blocks = [
             $this->seriesBlock('Sales value ('.Filters::BASES[$f->basis].')', 'money', $valueSeries),
             $this->seriesBlock('Orders ('.Filters::BASES[$f->basis].')', 'count', $orderSeries),
-            $this->bars('Top by value', 'money', array_map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['value'], 'note' => $r['orders'].' orders'], array_slice($rows, 0, 10))),
+            $this->distribution('Sales '.mb_strtolower(self::meta()['views'][$view] ?? $view), [
+                'value' => ['label' => 'Sales value', 'kind' => 'money', 'measure' => 'sales value', 'items' => array_values(array_filter(array_map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['value']], $rows), fn (array $i): bool => $i['value'] > 0))],
+                'orders' => ['label' => 'Orders', 'kind' => 'count', 'measure' => 'orders', 'items' => array_values(array_filter(array_map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['orders']], $rows), fn (array $i): bool => $i['value'] > 0))],
+                'units' => ['label' => 'Units', 'kind' => 'count', 'measure' => 'units sold', 'items' => array_values(array_filter(array_map(fn (array $r): array => ['label' => $r['label'], 'value' => $r['units']], $rows), fn (array $i): bool => $i['value'] > 0))],
+            ], 'Basis: '.Filters::BASES[$f->basis].'. Each order is in exactly one part, so the parts add up to the total.'),
             $table,
         ];
 

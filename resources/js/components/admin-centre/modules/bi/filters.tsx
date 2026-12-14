@@ -200,7 +200,10 @@ export function FilterBar({
     remember,
     setFilter,
     clear,
+    primary = [],
 }: {
+    /** Filters shown beside the period; the rest wait behind "More filters". */
+    primary?: string[];
     available: string[];
     query: Query;
     labels: Labels;
@@ -209,7 +212,14 @@ export function FilterBar({
     clear: () => void;
 }) {
     const [shown, setShown] = useState(false);
+    const [more, setMore] = useState(false);
     const usable = available.filter((k) => FILTER_LABELS[k] !== undefined);
+    const main =
+        primary.length > 0 ? usable.filter((k) => primary.includes(k)) : usable;
+    const rest = usable.filter((k) => !main.includes(k));
+    const restActive = rest.filter(
+        (k) => (query.filters[k] ?? []).length > 0,
+    ).length;
     const chips = Object.entries(query.filters).flatMap(([type, values]) =>
         values.map((v) => ({ type, value: v })),
     );
@@ -242,7 +252,7 @@ export function FilterBar({
                 role="group"
                 aria-label="Filters for this section"
             >
-                {usable.map((type) => (
+                {main.map((type) => (
                     <Picker
                         key={type}
                         type={type}
@@ -251,6 +261,35 @@ export function FilterBar({
                         onChange={(values) => setFilter(type, values)}
                     />
                 ))}
+                {rest.length > 0 && (
+                    <button
+                        type="button"
+                        aria-expanded={more}
+                        onClick={() => setMore(!more)}
+                        className="flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-brand hover:underline"
+                    >
+                        {more ? 'Fewer filters' : 'More filters'}
+                        {restActive > 0 && (
+                            <span className="rounded-full bg-brand px-1.5 text-xs text-white">
+                                {restActive}
+                            </span>
+                        )}
+                        <ChevronDown
+                            aria-hidden="true"
+                            className={`h-3.5 w-3.5 ${more ? 'rotate-180' : ''}`}
+                        />
+                    </button>
+                )}
+                {more &&
+                    rest.map((type) => (
+                        <Picker
+                            key={type}
+                            type={type}
+                            query={query}
+                            remember={remember}
+                            onChange={(values) => setFilter(type, values)}
+                        />
+                    ))}
             </div>
             {chips.length > 0 && (
                 <div

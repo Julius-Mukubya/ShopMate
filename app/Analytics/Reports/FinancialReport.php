@@ -2,7 +2,9 @@
 
 namespace App\Analytics\Reports;
 
+use App\Analytics\Filters;
 use App\Analytics\OrderQuery;
+use App\Analytics\Period;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -52,7 +54,7 @@ class FinancialReport extends Report
         $released = (float) $settle->whereIn('k', ['released', 'paid'])->sum('earnings');
 
         $tiles = [
-            $this->tile('Gross merchandise value', $now['gmv'], 'money', $prev('gmv'), ['metric' => 'gmv']),
+            $this->tile('Gross merchandise value', $now['gmv'], 'money', $prev('gmv'), ['metric' => 'gmv', 'headline' => true]),
             $this->tile('Ordered value', $now['placed_value'], 'money', $prev('placed_value'), ['metric' => 'ordered_value']),
             $this->tile('Delivered value', $now['delivered_value'], 'money', $prev('delivered_value'), ['metric' => 'delivered_value']),
             $this->tile('Cancelled value', $cancelledValue, 'money'),
@@ -62,12 +64,12 @@ class FinancialReport extends Report
             $this->tile('Average order value', $this->ratio($now['gmv'], $now['confirmed']), 'money', $cmp ? $this->ratio($was['gmv'] ?? 0, $was['confirmed'] ?? 0) : null, ['metric' => 'aov']),
             $this->tile('Cash-on-delivery orders', $codCount, 'count', null, ['note' => number_format($codValue).' UGX']),
             $this->tile('Cash collected (cash on delivery)', $cash['cod'], 'money', $cashPrev['cod'] ?? null, ['metric' => 'cash_collected', 'note' => 'held by the supplier, not Aire']),
-            $this->tile('Online payments verified', $cash['online'], 'money', $cashPrev['online'] ?? null, ['metric' => 'cash_collected']),
+            $this->tile('Online payments verified', $cash['online'], 'money', $cashPrev['online'] ?? null, ['metric' => 'cash_collected', 'headline' => true]),
             $this->tile('Platform charges recorded on orders', $fee, 'money', $feePrev, ['hint' => 'The platform charge snapshotted on confirmed orders. Not the same as revenue Aire has recognised.']),
-            $this->tile('Recognised platform revenue', $ledger['platform'], 'money', $ledgerPrev['platform'] ?? null, ['metric' => 'platform_revenue']),
+            $this->tile('Recognised platform revenue', $ledger['platform'], 'money', $ledgerPrev['platform'] ?? null, ['metric' => 'platform_revenue', 'headline' => true]),
             $this->tile('Supplier earnings (ledger)', $ledger['supplier'], 'money', $ledgerPrev['supplier'] ?? null),
             $this->tile('Broker earnings (ledger)', $ledger['broker'], 'money', $ledgerPrev['broker'] ?? null),
-            $this->tile('Earnings held in settlements', $held, 'money', null, ['hint' => 'Settlements still held: not available to suppliers or brokers.']),
+            $this->tile('Earnings held in settlements', $held, 'money', null, ['hint' => 'Settlements still held: not available to suppliers or brokers.', 'headline' => true]),
             $this->tile('Earnings released', $released, 'money'),
         ];
 
@@ -77,6 +79,9 @@ class FinancialReport extends Report
         if ($view === 'summary') {
             $blocks[] = $this->seriesBlock('Merchandise value (confirmed orders)', 'money', $this->series($this->ordersByDay('sum(orders.gross_amount)', 'confirmed'), $cmp ? $this->ordersByDay('sum(orders.gross_amount)', 'confirmed', true) : null));
             $blocks[] = $this->seriesBlock('Platform charges recorded on orders', 'money', $this->series($this->ordersByDay('sum(orders.platform_fee_amount)', 'confirmed')));
+            $blocks[] = $this->distribution('Where merchandise value comes from', $this->splits($p, $f, $now['gmv'], [
+                'category' => 'By category', 'payment' => 'By payment method', 'status' => 'By order status',
+            ]), 'Confirmed orders. Each order is in exactly one part, so the parts add up to the merchandise value.');
             $blocks[] = $this->table('Settlements for these orders', [$this->col('label', 'Status'), $this->col('n', 'Settlements', 'count'), $this->col('gross', 'Order value', 'money'), $this->col('earnings', 'Supplier and broker earnings', 'money')],
                 $settle->map(fn ($r): array => ['label' => ucfirst((string) $r->k), 'n' => (int) $r->n, 'gross' => (float) $r->gross, 'earnings' => (float) $r->earnings])->all(), 'Held settlements are not available earnings and are not counted as revenue. Cash-on-delivery commission policy is still pending, so it is excluded from recognised revenue.');
             $blocks[] = $this->table('Payout activity', [$this->col('label', 'Status'), $this->col('n', 'Payouts', 'count'), $this->col('amount', 'Amount', 'money')], $payouts->map(fn ($r): array => ['label' => ucfirst((string) $r->k), 'n' => (int) $r->n, 'amount' => (float) $r->amount])->all(), 'Payout requests created in the period. No payout is started or changed from here.');
@@ -91,5 +96,43 @@ class FinancialReport extends Report
         }
 
         return ['tiles' => $tiles, 'blocks' => $blocks];
+    }
+
+    /**
+     * Breakdowns of confirmed merchandise value for the distribution chart, plus how the order amounts were
+     * allocated (platform charge, broker earning, supplier receives) as recorded on each order.
+     *
+     * @param  array<string, string>  $dimensions
+     * @return array<string, array{label: string, kind: string, measure: string, items: list<array{label: string, value: float|int}>, note?: string}>
+     */
+    private function splits(Period $p, Filters $f, float $gmv, array $dimensions): array
+    {
+        $out = [];
+
+        foreach ($dimensions as $dimension => $label) {
+            $items = [];
+
+            foreach (Breakdown::run($dimension, $p, $f, 'confirmed') as $row) {
+                if ($row['value'] > 0) {
+                    $items[] = ['label' => $row['label'], 'value' => $row['value']];
+                }
+            }
+
+            $out[$dimension] = ['label' => $label, 'kind' => 'money', 'measure' => 'merchandise value', 'items' => $items];
+        }
+
+        $alloc = OrderQuery::make($p, $f, false, 'confirmed')->selectRaw('coalesce(sum(orders.platform_fee_amount),0) as fee, coalesce(sum(orders.broker_earning_amount),0) as broker, coalesce(sum(orders.seller_net_amount),0) as supplier')->first();
+        $parts = ['Platform charge' => (float) ($alloc->fee ?? 0), 'Broker earnings' => (float) ($alloc->broker ?? 0), 'Supplier receives' => (float) ($alloc->supplier ?? 0)];
+
+        // Only offered when the recorded parts really add up to the order amount.
+        if ($gmv > 0 && abs(array_sum($parts) - $gmv) < 1) {
+            $out['allocation'] = [
+                'label' => 'By recorded allocation', 'kind' => 'money', 'measure' => 'merchandise value',
+                'items' => array_values(array_filter(array_map(fn (string $k, float $v): array => ['label' => $k, 'value' => $v], array_keys($parts), $parts), fn (array $i): bool => $i['value'] > 0)),
+                'note' => 'How each order amount was split when it was placed. These are recorded allocations, not revenue Aire has recognised or cash that has moved.',
+            ];
+        }
+
+        return $out;
     }
 }

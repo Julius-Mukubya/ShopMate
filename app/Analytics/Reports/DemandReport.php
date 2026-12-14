@@ -104,7 +104,7 @@ class DemandReport extends Report
             $this->note('Only counts and categories are shown. What a customer asked for, and the offers made, stay private to the people on the request.', 'info', 'Privacy'),
             $this->seriesBlock('Product requests posted', 'count', $this->series($day)),
             $this->table('Requests by category', [$this->col('label', 'Category'), $this->col('n', 'Requests', 'count'), $this->col('qty', 'Units asked', 'count'), $this->col('none', 'No offers', 'count')], $byCategory->map(fn ($r): array => ['label' => $this->categoryName($r->c), 'n' => (int) $r->n, 'qty' => (int) $r->qty, 'none' => (int) $r->none])->all()),
-            $this->bars('Requested budget (highest figure supplied)', 'count', $budget->map(fn ($r): array => ['label' => $r->band, 'value' => (int) $r->n])->all(), 'Only requests that stated a budget.'),
+            $this->bars('Requested budget (highest figure supplied)', 'count', $budget->map(fn ($r): array => ['label' => $r->band, 'value' => (int) $r->n])->all(), 'Only requests that stated a budget.', 'sequence'),
         ]];
     }
 
@@ -209,7 +209,7 @@ class DemandReport extends Report
                 $this->col('cart', 'Cart adds', 'count'), $this->col('orders', 'Orders', 'count'), $this->col('suppliers', 'Suppliers', 'count'), $this->col('products', 'Products', 'count'), $this->col('availability', 'In stock', 'percent'), $this->col('flag', 'Flag'),
             ], $rows->all(), 'Flags: "Few suppliers" = two or fewer suppliers and demand; "Low availability" = under 60% in stock; "Requests unmet" = requests with no offers at or above the threshold.'),
             $this->table('Requests that received no offer, by category', [$this->col('label', 'Category'), $this->col('sub', 'Subcategory'), $this->col('n', 'Requests', 'count')], $repeatedUnfulfilled->map(fn ($r): array => ['label' => $this->categoryName($r->c), 'sub' => $r->s !== '' ? $r->s : '—', 'n' => (int) $r->n])->all(), 'Repeatedly unfulfilled: at least '.$min.' requests in the same category and subcategory. Only categories are shown, never the requests.'),
-            $this->bars('Common requested price ranges', 'count', $ranges->map(fn ($r): array => ['label' => $r->band, 'value' => (int) $r->n])->all()),
+            $this->bars('Common requested price ranges', 'count', $ranges->map(fn ($r): array => ['label' => $r->band, 'value' => (int) $r->n])->all(), '', 'sequence'),
             $this->table('Unmet requests by buyer\'s default delivery district', [$this->col('label', 'District'), $this->col('n', 'Requests with no offer', 'count')], $districts->map(fn ($r): array => ['label' => $r->d, 'n' => (int) $r->n])->all(), 'The district is the one on the requester\'s default address, and only for requesters who saved one.'),
         ];
 

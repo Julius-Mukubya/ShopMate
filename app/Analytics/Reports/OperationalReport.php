@@ -148,7 +148,7 @@ class OperationalReport extends Report
             $this->tile('Disputes', (int) $disputes->sum(), 'count', null, ['note' => (int) ($disputes['open'] ?? 0).' open']),
             $this->tile('Support cases', (int) $cases->sum(), 'count', null, ['hint' => 'Customer complaints and questions opened in the period.']),
         ], 'blocks' => [
-            $this->bars('When orders are cancelled after being placed', 'count', array_map(fn ($k, $v): array => ['label' => $k, 'value' => $v], array_keys($timing), $timing)),
+            $this->bars('When orders are cancelled after being placed', 'count', array_map(fn ($k, $v): array => ['label' => $k, 'value' => $v], array_keys($timing), $timing), '', 'sequence'),
             $this->table('Cancellation reasons', [$this->col('label', 'Reason (as written)'), $this->col('n', 'Orders', 'count')], $reasons->map(fn ($n, $k): array => ['label' => $k, 'n' => $n])->values()->all(), 'Reasons are free text, so similar wording may be counted separately.'),
             $this->table('Return reasons', [$this->col('label', 'Reason (as written)'), $this->col('n', 'Returns', 'count')], $returnReasons->map(fn ($n, $k): array => ['label' => $k, 'n' => $n])->values()->all()),
             $this->table('Dispute reasons', [$this->col('label', 'Reason (as written)'), $this->col('n', 'Disputes', 'count')], $disputeReasons->map(fn ($n, $k): array => ['label' => $k, 'n' => $n])->values()->all()),

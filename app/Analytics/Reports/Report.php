@@ -216,9 +216,23 @@ abstract class Report
      * @param  array<array<string, mixed>>  $items  each {label, value, note?}
      * @return array<string, mixed>
      */
-    protected function bars(string $title, string $kind, array $items, string $note = ''): array
+    protected function bars(string $title, string $kind, array $items, string $note = '', string $shape = 'ranking'): array
     {
-        return ['type' => 'bars', 'title' => $title, 'kind' => $kind, 'items' => $items, 'note' => $note];
+        // "sequence" items follow a natural order (hours, weekdays, bands) and are drawn in that order;
+        // "ranking" items are a list of entities, largest first.
+        return ['type' => 'bars', 'title' => $title, 'kind' => $kind, 'items' => $items, 'note' => $note, 'shape' => $shape];
+    }
+
+    /**
+     * Parts of one whole, in more than one way of splitting it. Each breakdown's items add up to the same total
+     * (for example merchandise value by category, by payment method, or by how the order amount was allocated).
+     *
+     * @param  array<string, array{label: string, kind: string, measure?: string, items: list<array{label: string, value: float|int}>, note?: string}>  $breakdowns
+     * @return array<string, mixed>
+     */
+    protected function distribution(string $title, array $breakdowns, string $note = ''): array
+    {
+        return ['type' => 'distribution', 'title' => $title, 'breakdowns' => $breakdowns, 'note' => $note];
     }
 
     /** @return array<string, mixed> */

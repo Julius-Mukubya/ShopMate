@@ -29,7 +29,7 @@ const noteTone: Record<string, string> = {
 
 /* ------------------------------------------------------------------ tiles */
 
-function deltaNote(tile: Tile): ReactNode {
+export function deltaNote(tile: Tile): ReactNode {
     if (tile.delta === null) {
         return tile.note ?? null;
     }

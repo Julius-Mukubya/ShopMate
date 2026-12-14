@@ -30,6 +30,7 @@ export type Tile = {
     note?: string | null;
     tone?: string | null;
     metric?: string;
+    headline?: boolean;
     go?: Go;
 };
 
@@ -57,7 +58,23 @@ export type Block =
           title: string;
           kind: string;
           note: string;
+          shape?: 'ranking' | 'sequence';
           items: { label: string; value: number; note?: string }[];
+      }
+    | {
+          type: 'distribution';
+          title: string;
+          note: string;
+          breakdowns: Record<
+              string,
+              {
+                  label: string;
+                  kind: string;
+                  measure?: string;
+                  note?: string;
+                  items: { label: string; value: number }[];
+              }
+          >;
       }
     | {
           type: 'series';
