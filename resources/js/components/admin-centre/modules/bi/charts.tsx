@@ -146,7 +146,7 @@ export function LineChart({
     const [ref, width] = useWidth();
     const [active, setActive] = useState<number | null>(null);
     const narrow = width < 480;
-    const height = narrow ? 220 : 280;
+    const height = narrow ? 200 : 240;
     const m = { top: 12, right: 12, bottom: 34, left: narrow ? 44 : 56 };
     const iw = Math.max(width - m.left - m.right, 10);
     const ih = height - m.top - m.bottom;
@@ -492,7 +492,7 @@ export function ColumnChart({
     const [ref, width] = useWidth();
     const [active, setActive] = useState<number | null>(null);
     const narrow = width < 480;
-    const height = narrow ? 210 : 270;
+    const height = narrow ? 190 : 230;
     const m = { top: 14, right: 10, bottom: 38, left: narrow ? 40 : 52 };
     const iw = Math.max(width - m.left - m.right, 10);
     const ih = height - m.top - m.bottom;

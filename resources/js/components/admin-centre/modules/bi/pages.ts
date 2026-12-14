@@ -15,6 +15,8 @@ export type BiPage = {
     view: string;
     /** The views offered in the page's own dropdown (when more than one). */
     views?: string[];
+    /** Filters shown beside the period; the rest wait behind "More filters". */
+    primary?: string[];
     /** Filters the page always applies. */
     filters?: Record<string, string[]>;
 };
@@ -51,6 +53,7 @@ export const BI_GROUPS: BiGroup[] = [
                 label: 'Regional Performance',
                 description:
                     'How Kampala, Mukono, Nansana and every other delivery area compare on orders, sales and growth.',
+                primary: ['city', 'category', 'supplier'],
                 module: 'geography',
                 view: 'delivery',
             },
@@ -146,6 +149,7 @@ export const BI_GROUPS: BiGroup[] = [
                 label: 'Product Performance',
                 description:
                     'Views, wishlists, carts, conversion, returns and feedback for each product.',
+                primary: ['category', 'supplier', 'product', 'availability'],
                 module: 'products',
                 view: 'highest_converting',
                 views: [
@@ -198,6 +202,7 @@ export const BI_GROUPS: BiGroup[] = [
                 slug: 'customer-growth',
                 label: 'Customer Growth',
                 description: 'New, active, first-time and returning customers.',
+                primary: ['channel', 'device', 'category'],
                 module: 'customers',
                 view: 'overview',
                 views: ['overview', 'segments'],
@@ -415,6 +420,13 @@ export const BI_GROUPS: BiGroup[] = [
                 label: 'Financial Overview',
                 description:
                     'Merchandise value, cash, recognised revenue and held settlements.',
+                primary: [
+                    'payment_method',
+                    'order_status',
+                    'supplier',
+                    'broker',
+                    'category',
+                ],
                 module: 'financial',
                 view: 'summary',
             },

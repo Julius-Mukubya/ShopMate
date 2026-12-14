@@ -108,13 +108,13 @@ function Picker({
         );
 
     return (
-        <div ref={box} className="relative">
+        <div ref={box} className="relative min-w-0">
             <button
                 type="button"
                 aria-expanded={open}
                 aria-haspopup="listbox"
                 onClick={() => setOpen(!open)}
-                className={`flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium ${selected.length > 0 ? 'border-brand bg-brand-light text-brand' : 'border-line bg-white'}`}
+                className={`flex min-h-9 w-full items-center justify-between gap-1.5 rounded-lg border px-3 text-sm font-medium ${selected.length > 0 ? 'border-brand bg-brand-light text-brand' : 'border-line bg-white'}`}
             >
                 {FILTER_LABELS[type] ?? type}
                 {selected.length > 0 && (
@@ -125,7 +125,7 @@ function Picker({
                 <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
             {open && (
-                <div className="absolute z-30 mt-1 w-64 max-w-[85vw] rounded-xl border border-line bg-white p-2 shadow-lg">
+                <div className="absolute z-30 mt-1 w-64 max-w-[85vw] rounded-xl border border-line bg-white p-2 shadow-lg max-sm:fixed max-sm:inset-x-3 max-sm:w-auto max-sm:max-w-none">
                     <label className="relative block">
                         <span className="sr-only">
                             Search {FILTER_LABELS[type]}
@@ -228,13 +228,15 @@ export function FilterBar({
         return null;
     }
 
+    const hide = shown ? '' : 'max-md:hidden';
+
     return (
-        <div className="space-y-2">
+        <>
             <button
                 type="button"
                 aria-expanded={shown}
                 onClick={() => setShown(!shown)}
-                className="flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-sm font-medium md:hidden"
+                className="col-span-2 flex min-h-9 items-center justify-between gap-1.5 rounded-lg border border-line bg-white px-3 text-sm font-medium md:hidden"
             >
                 Filters
                 {chips.length > 0 && (
@@ -247,53 +249,49 @@ export function FilterBar({
                     className={`h-3.5 w-3.5 ${shown ? 'rotate-180' : ''}`}
                 />
             </button>
-            <div
-                className={`${shown ? 'flex' : 'hidden md:flex'} flex-wrap items-center gap-2`}
-                role="group"
-                aria-label="Filters for this section"
-            >
-                {main.map((type) => (
+            {main.map((type) => (
+                <div key={type} className={`min-w-0 ${hide}`}>
                     <Picker
-                        key={type}
                         type={type}
                         query={query}
                         remember={remember}
                         onChange={(values) => setFilter(type, values)}
                     />
-                ))}
-                {rest.length > 0 && (
-                    <button
-                        type="button"
-                        aria-expanded={more}
-                        onClick={() => setMore(!more)}
-                        className="flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-brand hover:underline"
-                    >
-                        {more ? 'Fewer filters' : 'More filters'}
-                        {restActive > 0 && (
-                            <span className="rounded-full bg-brand px-1.5 text-xs text-white">
-                                {restActive}
-                            </span>
-                        )}
-                        <ChevronDown
-                            aria-hidden="true"
-                            className={`h-3.5 w-3.5 ${more ? 'rotate-180' : ''}`}
-                        />
-                    </button>
-                )}
-                {more &&
-                    rest.map((type) => (
+                </div>
+            ))}
+            {rest.length > 0 && (
+                <button
+                    type="button"
+                    aria-expanded={more}
+                    onClick={() => setMore(!more)}
+                    className={`flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-brand hover:underline ${hide}`}
+                >
+                    {more ? 'Fewer filters' : 'More filters'}
+                    {restActive > 0 && (
+                        <span className="rounded-full bg-brand px-1.5 text-xs text-white">
+                            {restActive}
+                        </span>
+                    )}
+                    <ChevronDown
+                        aria-hidden="true"
+                        className={`h-3.5 w-3.5 ${more ? 'rotate-180' : ''}`}
+                    />
+                </button>
+            )}
+            {more &&
+                rest.map((type) => (
+                    <div key={type} className={`min-w-0 ${hide}`}>
                         <Picker
-                            key={type}
                             type={type}
                             query={query}
                             remember={remember}
                             onChange={(values) => setFilter(type, values)}
                         />
-                    ))}
-            </div>
+                    </div>
+                ))}
             {chips.length > 0 && (
                 <div
-                    className="flex flex-wrap items-center gap-1.5"
+                    className="col-span-full flex flex-wrap items-center gap-1.5"
                     aria-label="Active filters"
                 >
                     {chips.map((c) => (
@@ -329,6 +327,6 @@ export function FilterBar({
                     </button>
                 </div>
             )}
-        </div>
+        </>
     );
 }

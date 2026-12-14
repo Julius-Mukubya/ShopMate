@@ -1,7 +1,7 @@
 import { ChevronDown, Info, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Panel, StatTile, fieldClass } from '@/components/admin-centre/kit';
+import { Panel, fieldClass } from '@/components/admin-centre/kit';
 import { SharedBlock, Tiles, deltaNote } from './blocks';
 import {
     BarChart,
@@ -21,6 +21,7 @@ import {
     describeSeries,
 } from './describe';
 import { formatValue } from './format';
+import { InfoTip } from './info';
 import type { Block, Catalogue, Go, ModuleData, Tile } from './types';
 
 type Navigate = (go: Go) => void;
@@ -188,7 +189,7 @@ function Compare({
 /** What the chart shows, in words, always rebuilt from the figures on screen. */
 function Reading({ children }: { children: ReactNode }) {
     return (
-        <p className="mt-3 flex gap-2 rounded-lg bg-page px-3 py-2 text-sm leading-relaxed">
+        <p className="mt-2 flex gap-2 rounded-lg bg-page px-3 py-1.5 text-[13px] leading-snug">
             <Info
                 aria-hidden="true"
                 className="mt-0.5 h-4 w-4 shrink-0 text-brand"
@@ -200,15 +201,13 @@ function Reading({ children }: { children: ReactNode }) {
 
 function Controls({ children }: { children: ReactNode }) {
     return (
-        <div className="mb-3 flex flex-wrap items-end gap-3">{children}</div>
+        <div className="mb-2 flex flex-wrap items-end gap-2">{children}</div>
     );
 }
 
-function Note({ children }: { children: ReactNode }) {
-    return children ? (
-        <p className="mt-2 text-xs text-muted-ink">{children}</p>
-    ) : null;
-}
+/** Methodology and limits live behind a small information icon, not under the chart. */
+const tip = (text?: string | null) =>
+    text ? <InfoTip>{text}</InfoTip> : undefined;
 
 /* --------------------------------------------------------------- trends */
 
@@ -232,7 +231,7 @@ function Trend({
     const unit = `${block.title} (${unitOf(block.kind)})`;
 
     return (
-        <Panel title="Performance over time">
+        <Panel title={block.title} info={tip(block.note)}>
             <Controls>
                 {blocks.length > 1 && (
                     <Pick
@@ -256,7 +255,6 @@ function Trend({
                     />
                 )}
             </Controls>
-            <h3 className="mb-1 text-sm font-semibold">{block.title}</h3>
             {has ? (
                 <>
                     <LineChart
@@ -334,7 +332,6 @@ function Trend({
                     trend to show.
                 </Reading>
             )}
-            <Note>{block.note}</Note>
         </Panel>
     );
 }
@@ -419,7 +416,10 @@ function Comparisons({ blocks }: { blocks: Of<'bars'>[] }) {
     const noun = sequence ? 'time' : 'items';
 
     return (
-        <Panel title={sequence ? 'Patterns' : 'Comparison'}>
+        <Panel
+            title={sequence ? 'Patterns' : 'Comparison'}
+            info={tip(block.note)}
+        >
             {sequence ? (
                 <>
                     <Controls>
@@ -499,7 +499,6 @@ function Comparisons({ blocks }: { blocks: Of<'bars'>[] }) {
                     }
                 />
             )}
-            <Note>{block.note}</Note>
         </Panel>
     );
 }
@@ -530,7 +529,7 @@ function Distribution({ block }: { block: Of<'distribution'> }) {
     ];
 
     return (
-        <Panel title={block.title}>
+        <Panel title={block.title} info={tip(current.note ?? block.note)}>
             {as === 'doughnut' ? (
                 <Controls>
                     {keys.length > 1 && (
@@ -611,7 +610,6 @@ function Distribution({ block }: { block: Of<'distribution'> }) {
                     }
                 />
             )}
-            <Note>{current.note ?? block.note}</Note>
         </Panel>
     );
 }
@@ -651,7 +649,7 @@ function TableChart({ block }: { block: Of<'table'> }) {
         }));
 
     return (
-        <Panel title={block.title}>
+        <Panel title={block.title} info={tip(block.note)}>
             <Entities
                 key={metric.key}
                 title={`${metric.label} by ${label.label.toLowerCase()}`}
@@ -679,7 +677,6 @@ function TableChart({ block }: { block: Of<'table'> }) {
                     ) : null
                 }
             />
-            <Note>{block.note}</Note>
         </Panel>
     );
 }
@@ -695,10 +692,9 @@ function FunnelPanel({ block }: { block: Of<'funnel'> }) {
     }));
 
     return (
-        <Panel title={block.title}>
+        <Panel title={block.title} info={tip(block.note)}>
             <FunnelChart steps={steps} label={block.title} />
             <Reading>{describeFunnel(block.steps)}</Reading>
-            <Note>{block.note}</Note>
         </Panel>
     );
 }
@@ -721,68 +717,78 @@ function HeatPanel({ block, go }: { block: Of<'heatmap'>; go: Navigate }) {
 
 /* ------------------------------------------------------------ layout */
 
-const FULL_TILES = new Set(['health', 'reports', 'insights']);
+/** Compact key figures: label with an optional information icon, the value, and the change. */
+function Kpi({ tile, go }: { tile: Tile; go: Navigate }) {
+    const body = (
+        <>
+            <span className="flex items-center gap-1 text-xs leading-4 text-muted-ink">
+                <span className="line-clamp-2">{tile.label}</span>
+                {tile.hint && <InfoTip>{tile.hint}</InfoTip>}
+            </span>
+            <span
+                className={`block text-xl leading-7 font-semibold tabular-nums ${tile.value === null ? 'text-muted-ink' : tile.tone === 'warn' ? 'text-amber-700' : 'text-ink'}`}
+            >
+                {tile.value === null ? (
+                    <>
+                        <span aria-hidden="true">–</span>
+                        <span className="sr-only">Not available</span>
+                    </>
+                ) : (
+                    formatValue(tile.value, tile.kind)
+                )}
+            </span>
+            <span className="block min-h-4 truncate text-xs leading-4 text-muted-ink">
+                {deltaNote(tile)}
+            </span>
+        </>
+    );
+    const box =
+        'block h-full w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2 text-left';
 
-/** A few large figures: roomy enough that no label is cut off. */
+    return tile.go ? (
+        <button
+            type="button"
+            onClick={() => go(tile.go as Go)}
+            className={`${box} hover:border-brand/40 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none`}
+        >
+            {body}
+        </button>
+    ) : (
+        <div className={box}>{body}</div>
+    );
+}
+
+const FULL_TILES = new Set(['health', 'reports', 'insights']);
+const HEADLINES = 6;
+
+/** The four to six figures that matter most, in one responsive row. */
 function HeadlineGrid({ tiles, go }: { tiles: Tile[]; go: Navigate }) {
     return (
         <div
             role="group"
             aria-label="Headline figures"
-            className="grid grid-cols-2 gap-2 lg:grid-cols-4"
+            className="grid [grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr))] gap-2"
         >
             {tiles.map((t) => (
-                <span key={t.label} title={t.hint} className="block h-full">
-                    <StatTile
-                        label={t.label}
-                        value={
-                            t.value === null
-                                ? null
-                                : formatValue(t.value, t.kind)
-                        }
-                        note={deltaNote(t)}
-                        tone={t.tone === 'warn' ? 'warn' : 'default'}
-                        onClick={t.go ? () => go(t.go as Go) : undefined}
-                    />
-                </span>
+                <Kpi key={t.label} tile={t} go={go} />
             ))}
         </div>
     );
 }
 
-function Headline({
-    tiles,
-    id,
-    go,
-}: {
-    tiles: Tile[];
-    id: string;
-    go: Navigate;
-}) {
-    if (tiles.length === 0) {
-        return null;
+/** The tiles shown as headlines, and the rest (for the detailed figures). */
+function splitTiles(tiles: Tile[], id: string): [Tile[], Tile[]] {
+    if (FULL_TILES.has(id)) {
+        return [tiles, []];
     }
 
     const flagged = tiles.filter((t) => t.headline);
-    const limit = FULL_TILES.has(id) ? tiles.length : 4;
-    const head = (flagged.length > 0 ? flagged : tiles).slice(0, limit);
-    const more = tiles.filter((t) => !head.includes(t));
-
-    return (
-        <div className="space-y-1">
-            <HeadlineGrid tiles={head} go={go} />
-            {more.length > 0 && (
-                <details className="rounded-xl border border-line bg-white px-4 py-2">
-                    <summary className="cursor-pointer text-sm font-semibold text-brand">
-                        More figures ({more.length})
-                    </summary>
-                    <div className="mt-2">
-                        <Tiles tiles={more} go={go} />
-                    </div>
-                </details>
-            )}
-        </div>
+    const head = (flagged.length > 0 ? flagged : tiles.slice(0, 4)).slice(
+        0,
+        HEADLINES,
     );
+
+    return [head, tiles.filter((t) => !head.includes(t))];
 }
 
 export function Dashboard({
@@ -821,15 +827,35 @@ export function Dashboard({
         ? tables.find((t) => t.rows.length >= 2)
         : undefined;
     const details = tables;
+    const [head, more] = splitTiles(data.tiles, data.id);
     const seen = new Set<string>();
-    const out: ReactNode[] = [];
+    // Charts sit side by side where there is room; wide panels and forms take the full row.
+    const out: { node: ReactNode; half: boolean }[] = [];
+    const add = (node: ReactNode, half: boolean) => out.push({ node, half });
+
+    // Explanatory notes sit behind one information icon; warnings and gaps stay visible.
+    const infoNotes: string[] = [];
 
     data.blocks.forEach((block, i) => {
         switch (block.type) {
+            case 'note':
+                if (block.tone === 'info') {
+                    infoNotes.push(
+                        block.title
+                            ? `${block.title}. ${block.text}`
+                            : block.text,
+                    );
+
+                    break;
+                }
+
+                add(renderOther(block, i), false);
+
+                break;
             case 'series':
                 if (!seen.has('series')) {
                     seen.add('series');
-                    out.push(
+                    add(
                         <Trend
                             key="series"
                             blocks={series}
@@ -838,6 +864,7 @@ export function Dashboard({
                             onGranularity={onGranularity}
                             showGranularity={showGranularity}
                         />,
+                        true,
                     );
                 }
 
@@ -848,59 +875,98 @@ export function Dashboard({
 
                 if (!seen.has(group)) {
                     seen.add(group);
-                    out.push(
+                    add(
                         <Comparisons
                             key={group}
                             blocks={group === 'sequence' ? sequences : rankings}
                         />,
+                        true,
                     );
                 }
 
                 break;
             }
             case 'distribution':
-                out.push(<Distribution key={`d${i}`} block={block} />);
+                add(<Distribution key={`d${i}`} block={block} />, true);
 
                 break;
             case 'funnel':
-                out.push(<FunnelPanel key={`f${i}`} block={block} />);
+                add(<FunnelPanel key={`f${i}`} block={block} />, true);
 
                 break;
             case 'heatmap':
-                out.push(<HeatPanel key={`h${i}`} block={block} go={go} />);
+                add(<HeatPanel key={`h${i}`} block={block} go={go} />, false);
 
                 break;
             case 'table':
                 if (block === chartTable) {
-                    out.push(<TableChart key={`t${i}`} block={block} />);
+                    add(<TableChart key={`t${i}`} block={block} />, true);
                 }
 
                 break;
             default:
-                out.push(renderOther(block, i));
+                add(renderOther(block, i), false);
         }
     });
 
+    // A lone trend, or an odd last chart, takes the whole row so no column is left empty.
+    const halves = out.filter((o) => o.half).length;
+    let seenHalf = 0;
+
     return (
         <div className="space-y-3">
-            <Headline tiles={data.tiles} id={data.id} go={go} />
-            {out}
-            {details.length > 0 && (
-                <details
-                    open={!hasChart && !chartTable}
-                    className="rounded-xl border border-line bg-white px-4 py-2"
-                >
-                    <summary className="cursor-pointer text-sm font-semibold text-brand">
-                        Detailed figures ({details.length}{' '}
-                        {details.length === 1 ? 'table' : 'tables'})
-                    </summary>
-                    <div className="mt-3 space-y-3">
-                        {details.map((t, i) => (
-                            <SharedBlock key={i} block={t} go={go} />
-                        ))}
-                    </div>
-                </details>
-            )}
+            <HeadlineGrid tiles={head} go={go} />
+            <div className="grid grid-flow-dense gap-3 xl:grid-cols-2">
+                {out.map((o, n) => {
+                    const last = o.half && ++seenHalf === halves;
+                    const wide =
+                        !o.half || halves === 1 || (last && halves % 2 === 1);
+
+                    return (
+                        <div
+                            key={n}
+                            className={`min-w-0 ${wide ? 'xl:col-span-2' : ''}`}
+                        >
+                            {o.node}
+                        </div>
+                    );
+                })}
+            </div>
+            <div className="flex items-start gap-2">
+                {(details.length > 0 || more.length > 0) && (
+                    <details
+                        open={!hasChart && !chartTable}
+                        className="min-w-0 flex-1 rounded-xl border border-line bg-white px-4 py-2"
+                    >
+                        <summary className="cursor-pointer text-sm font-semibold text-brand">
+                            Detailed figures (
+                            {[
+                                more.length > 0 ? `${more.length} figures` : '',
+                                details.length > 0
+                                    ? `${details.length} ${details.length === 1 ? 'table' : 'tables'}`
+                                    : '',
+                            ]
+                                .filter(Boolean)
+                                .join(', ')}
+                            )
+                        </summary>
+                        <div className="mt-3 space-y-3">
+                            {more.length > 0 && <Tiles tiles={more} go={go} />}
+                            {details.map((t, i) => (
+                                <SharedBlock key={i} block={t} go={go} />
+                            ))}
+                        </div>
+                    </details>
+                )}
+                {infoNotes.length > 0 && (
+                    <span className="mt-2 ml-auto inline-flex items-center gap-1 text-xs text-muted-ink">
+                        Notes and coverage
+                        <InfoTip label="Notes and coverage" align="right">
+                            {infoNotes.join(' ')}
+                        </InfoTip>
+                    </span>
+                )}
+            </div>
         </div>
     );
 }

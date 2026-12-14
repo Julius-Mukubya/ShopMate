@@ -440,10 +440,13 @@ export function Panel({
     className = '',
     sample = false,
     flush = false,
+    info,
     children,
 }: {
     title?: string;
     action?: ReactNode;
+    /** A small information icon beside the title. */
+    info?: ReactNode;
     className?: string;
     sample?: boolean;
     flush?: boolean;
@@ -455,6 +458,7 @@ export function Panel({
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3.5 pb-2.5">
                     <h2 className="flex items-center gap-2 text-base font-semibold">
                         {title}
+                        {info}
                         {sample && <SampleTag />}
                     </h2>
                     {action}

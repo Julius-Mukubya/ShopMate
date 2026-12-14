@@ -1,11 +1,6 @@
 import { AlertTriangle, Printer, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-    PageIntro,
-    useCentre,
-    fieldClass,
-    outlineButton,
-} from '@/components/admin-centre/kit';
+import { useCentre, fieldClass } from '@/components/admin-centre/kit';
 import {
     catalogueUrl,
     defaults,
@@ -21,7 +16,8 @@ import type { Labels } from './filters';
 import { Exports, Insights, SettingsForm, Spend, Templates } from './panels';
 import type { Block, Catalogue, Go, ModuleData, Query } from './types';
 import { dateText } from './format';
-import { DEFAULT_PAGE, biPage, groupOfPage, pageFor } from './pages';
+import { InfoTip } from './info';
+import { DEFAULT_PAGE, biPage, pageFor } from './pages';
 import type { BiPage } from './pages';
 
 const filterKeys = Object.keys(FILTER_LABELS);
@@ -299,54 +295,59 @@ export function BiWorkspace() {
     const custom = query.period === 'custom';
     const compare = query.compare === 'custom';
 
+    const field = 'min-w-0 text-xs font-medium';
+    const control = `${select} mt-0.5 block !w-full !px-2`;
+    const compact =
+        'inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 text-xs font-medium hover:bg-page';
+
     return (
-        <div className="space-y-3 pb-8">
+        <div className="space-y-2.5 pb-8">
             <style>
                 {
                     '@media print { aside, header, nav, [data-bi-controls] { display: none !important; } }'
                 }
             </style>
-            <PageIntro
-                title={entry.label}
-                description={entry.description}
-                actions={
-                    <>
-                        <button
-                            type="button"
-                            onClick={reload}
-                            className={outlineButton}
-                            data-bi-controls
-                        >
-                            <RefreshCw
-                                aria-hidden="true"
-                                className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`}
-                            />{' '}
-                            Refresh
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => window.print()}
-                            className={outlineButton}
-                            data-bi-controls
-                        >
-                            <Printer aria-hidden="true" className="h-4 w-4" />{' '}
-                            Print
-                        </button>
-                    </>
-                }
-            />
+            <div className="flex items-center justify-between gap-2">
+                <h1 className="flex min-w-0 items-center gap-1.5 text-xl font-semibold">
+                    <span className="truncate">{entry.label}</span>
+                    <InfoTip label="About this report">
+                        {entry.description}
+                    </InfoTip>
+                </h1>
+                <div className="flex shrink-0 gap-1.5" data-bi-controls>
+                    <button type="button" onClick={reload} className={compact}>
+                        <RefreshCw
+                            aria-hidden="true"
+                            className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
+                        />
+                        <span className="max-sm:sr-only">Refresh</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className={compact}
+                    >
+                        <Printer aria-hidden="true" className="h-3.5 w-3.5" />
+                        <span className="max-sm:sr-only">Print</span>
+                    </button>
+                </div>
+            </div>
 
-            <div data-bi-controls className="space-y-3">
+            <div data-bi-controls>
                 {meta && (
-                    <div className="rounded-xl border border-line bg-white p-3">
-                        <p className="mb-2 text-xs font-medium text-muted-ink">
-                            {groupOfPage(entry.slug)?.title}
-                        </p>
-                        <div className="flex flex-wrap items-end gap-2">
+                    <div className="rounded-xl border border-line bg-white p-2.5">
+                        <div className="grid grid-cols-2 items-end gap-2 md:[grid-template-columns:repeat(auto-fit,minmax(10.5rem,1fr))]">
                             {catalogue && (
                                 <>
-                                    <label className="text-xs font-medium">
-                                        Reporting period
+                                    <label className={field}>
+                                        <span className="flex items-center gap-1">
+                                            Reporting period
+                                            {data && (
+                                                <InfoTip>
+                                                    {`${dateText(data.period.from)} to ${dateText(data.period.to)}. Dates and hours are Uganda time (${catalogue.timezone}).`}
+                                                </InfoTip>
+                                            )}
+                                        </span>
                                         <select
                                             value={query.period}
                                             onChange={(e) =>
@@ -354,7 +355,7 @@ export function BiWorkspace() {
                                                     period: e.target.value,
                                                 })
                                             }
-                                            className={`${select} mt-1 block`}
+                                            className={control}
                                         >
                                             {Object.entries(
                                                 catalogue.periods,
@@ -367,7 +368,7 @@ export function BiWorkspace() {
                                     </label>
                                     {custom && (
                                         <>
-                                            <label className="text-xs font-medium">
+                                            <label className={field}>
                                                 From
                                                 <input
                                                     type="date"
@@ -378,10 +379,10 @@ export function BiWorkspace() {
                                                                 .value,
                                                         })
                                                     }
-                                                    className={`${select} mt-1 block`}
+                                                    className={control}
                                                 />
                                             </label>
-                                            <label className="text-xs font-medium">
+                                            <label className={field}>
                                                 To
                                                 <input
                                                     type="date"
@@ -391,13 +392,20 @@ export function BiWorkspace() {
                                                             to: e.target.value,
                                                         })
                                                     }
-                                                    className={`${select} mt-1 block`}
+                                                    className={control}
                                                 />
                                             </label>
                                         </>
                                     )}
-                                    <label className="text-xs font-medium">
-                                        Comparison period
+                                    <label className={field}>
+                                        <span className="flex items-center gap-1">
+                                            Comparison
+                                            {data?.period.compare?.from && (
+                                                <InfoTip>
+                                                    {`Compared with ${dateText(data.period.compare.from)} to ${dateText(data.period.compare.to)}.`}
+                                                </InfoTip>
+                                            )}
+                                        </span>
                                         <select
                                             value={query.compare}
                                             onChange={(e) =>
@@ -405,7 +413,7 @@ export function BiWorkspace() {
                                                     compare: e.target.value,
                                                 })
                                             }
-                                            className={`${select} mt-1 block`}
+                                            className={control}
                                         >
                                             {Object.entries(
                                                 catalogue.compares,
@@ -418,7 +426,7 @@ export function BiWorkspace() {
                                     </label>
                                     {compare && (
                                         <>
-                                            <label className="text-xs font-medium">
+                                            <label className={field}>
                                                 Compare from
                                                 <input
                                                     type="date"
@@ -429,10 +437,10 @@ export function BiWorkspace() {
                                                                 e.target.value,
                                                         })
                                                     }
-                                                    className={`${select} mt-1 block`}
+                                                    className={control}
                                                 />
                                             </label>
-                                            <label className="text-xs font-medium">
+                                            <label className={field}>
                                                 Compare to
                                                 <input
                                                     type="date"
@@ -443,13 +451,13 @@ export function BiWorkspace() {
                                                                 e.target.value,
                                                         })
                                                     }
-                                                    className={`${select} mt-1 block`}
+                                                    className={control}
                                                 />
                                             </label>
                                         </>
                                     )}
                                     {meta.basis && (
-                                        <label className="text-xs font-medium">
+                                        <label className={field}>
                                             Count orders
                                             <select
                                                 value={query.basis}
@@ -458,7 +466,7 @@ export function BiWorkspace() {
                                                         basis: e.target.value,
                                                     })
                                                 }
-                                                className={`${select} mt-1 block`}
+                                                className={control}
                                             >
                                                 {Object.entries(
                                                     catalogue.bases,
@@ -473,14 +481,14 @@ export function BiWorkspace() {
                                 </>
                             )}
                             {views.length > 1 && (
-                                <label className="text-xs font-medium">
+                                <label className={field}>
                                     {VIEW_LABEL[meta.id] ?? 'Analysis'}
                                     <select
                                         value={activeView}
                                         onChange={(e) =>
                                             update({ view: e.target.value })
                                         }
-                                        className={`${select} mt-1 block`}
+                                        className={control}
                                     >
                                         {views.map(([id, label]) => (
                                             <option key={id} value={id}>
@@ -492,7 +500,7 @@ export function BiWorkspace() {
                             )}
                             <FilterBar
                                 available={meta.filters}
-                                primary={PRIMARY[meta.id]}
+                                primary={entry.primary ?? PRIMARY[meta.id]}
                                 query={query}
                                 labels={labels}
                                 remember={remember}
@@ -500,17 +508,6 @@ export function BiWorkspace() {
                                 clear={() => update({ filters: {} })}
                             />
                         </div>
-                        {catalogue && (
-                            <p className="mt-2 text-xs text-muted-ink">
-                                {data
-                                    ? `${dateText(data.period.from)} to ${dateText(data.period.to)}`
-                                    : ''}
-                                {data?.period.compare?.from
-                                    ? ` against ${dateText(data.period.compare.from)} to ${dateText(data.period.compare.to)}`
-                                    : ''}
-                                {' · '}Uganda time ({catalogue.timezone})
-                            </p>
-                        )}
                     </div>
                 )}
             </div>
