@@ -405,6 +405,8 @@ class FinancialRecordProtectionTest extends TestCase
             'settings/addresses/{address}',
             // A homepage banner only (its words, picture and dates); no account, product or money record.
             'admin/operations/homepage/banners/{banner}',
+            // A marketing spend figure typed into Aire BI (an analytics input only); no order, payment, payout or account record, and each removal is audit-logged.
+            'admin/bi/spend/{spend}',
         ];
 
         $found = collect(Route::getRoutes()->getRoutes())

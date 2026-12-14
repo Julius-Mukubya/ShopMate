@@ -3,6 +3,7 @@ import NavigationSpinner from '@/components/brand/navigation-spinner';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
+import { startAnalytics } from '@/lib/analytics';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 
@@ -51,6 +52,9 @@ void createInertiaApp({
 
 // This will set light / dark mode on load...
 initializeTheme();
+
+// Aire BI: counts pages and the cards people see and open. Quiet when the browser asks not to be tracked.
+startAnalytics();
 
 // The shop is designed light; only the Settings pages follow dark mode.
 // The server sets this on the first page (app.blade.php), this on later visits.

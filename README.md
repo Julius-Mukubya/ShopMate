@@ -178,6 +178,8 @@ After running `php artisan migrate --seed` (or `php artisan db:seed --class=Role
 
 > **Note:** Public registration (`/register`) always creates a `customer` account. Role assignment is intentionally restricted to CLI or admin management.
 
+**Aire BI:** the Super Admin Centre includes Aire BI, a business intelligence area. See [docs/architecture/aire-bi.md](docs/architecture/aire-bi.md) for how it works and the commands it adds (`bi:aggregate`, `bi:insights`, `bi:backfill`, `bi:prune`).
+
 ---
 
 ## Role Assignment & Product Workflow

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Analytics\Recorder;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Http\Requests\CheckoutRequest;
@@ -43,6 +44,8 @@ class CheckoutController extends Controller
         abort_unless($buyer instanceof User, 403);
 
         $validated = $request->validated();
+
+        Recorder::record('checkout_started', ['user_id' => $buyer->id, 'meta' => ['buy_now' => 1]], 'co:'.$buyer->id.':'.intdiv(now()->getTimestamp(), 1800), request: $request, afterCommit: false);
 
         // Cash on delivery is the method while online payments are off. Online payment stays here, ready for
         // the day the gateway is switched on, and is used only when it is asked for (or is the only one on).

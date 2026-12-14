@@ -5,6 +5,7 @@ import { CentreContext } from '@/components/admin-centre/kit';
 import type { Go } from '@/components/admin-centre/kit';
 import { recordLabel, searchIndex } from '@/components/admin-centre/lookup';
 import { Account } from '@/components/admin-centre/modules/account';
+import { BiWorkspace } from '@/components/admin-centre/modules/bi';
 import { HomepageManager } from '@/components/admin-centre/modules/homepage';
 import { LiveSection } from '@/components/admin-centre/modules/live';
 import { isSection, legacySections } from '@/components/admin-centre/nav';
@@ -171,6 +172,8 @@ export default function AdminCentre({ live }: { live: AdminProps }) {
                     <Account live={live} record={place.record} />
                 ) : place.section === 'homepage' ? (
                     <HomepageManager />
+                ) : place.section === 'bi' ? (
+                    <BiWorkspace />
                 ) : (
                     <>
                         <LiveSection

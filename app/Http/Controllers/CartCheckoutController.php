@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Analytics\Recorder;
 use App\Http\Requests\CartCheckoutRequest;
 use App\Models\Order;
 use App\Models\PaymentGroup;
@@ -32,6 +33,8 @@ class CartCheckoutController extends Controller
         if ($quote['lines'] === []) {
             return to_route('cart.index');
         }
+
+        Recorder::record('checkout_started', ['user_id' => $buyer->id], 'co:'.$buyer->id.':'.intdiv(now()->getTimestamp(), 1800), request: $request, afterCommit: false);
 
         return Inertia::render('cart/checkout', [
             'lines' => $quote['lines'],

@@ -13,6 +13,7 @@ import {
     HeartPulse,
     Home,
     Landmark,
+    LineChart,
     LayoutDashboard,
     LifeBuoy,
     Megaphone,
@@ -66,6 +67,7 @@ export type SectionId =
     | 'fees'
     | 'reconciliation'
     | 'analytics'
+    | 'bi'
     | 'campaigns'
     | 'homepage'
     | 'moderation'
@@ -280,6 +282,13 @@ export const navGroups: NavGroup[] = [
     {
         title: 'Marketing and Content',
         items: [
+            {
+                id: 'bi',
+                label: 'Aire BI',
+                icon: LineChart,
+                description:
+                    'Business intelligence and market analytics for the whole marketplace.',
+            },
             {
                 id: 'analytics',
                 label: 'Analytics',

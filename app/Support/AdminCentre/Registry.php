@@ -10,6 +10,7 @@ use App\Support\AdminCentre\Sections\AnnouncementsSection;
 use App\Support\AdminCentre\Sections\ApprovalsSection;
 use App\Support\AdminCentre\Sections\AuditSection;
 use App\Support\AdminCentre\Sections\BannersSection;
+use App\Support\AdminCentre\Sections\BiSection;
 use App\Support\AdminCentre\Sections\BrokerListingsSection;
 use App\Support\AdminCentre\Sections\BrokersSection;
 use App\Support\AdminCentre\Sections\CampaignsSection;
@@ -75,6 +76,7 @@ final class Registry
             'fees' => fn () => new SettingsSection('fees'),
             'reconciliation' => fn () => new ReconciliationSection,
             'analytics' => fn () => new AnalyticsSection,
+            'bi' => fn () => new BiSection,
             'campaigns' => fn () => new CampaignsSection,
             'homepage' => fn () => new BannersSection,
             'moderation' => fn () => new ModerationSection,

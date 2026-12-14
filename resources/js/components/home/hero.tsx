@@ -75,9 +75,16 @@ function Face({
     style: React.CSSProperties;
     className: string;
     children: React.ReactNode;
+    'data-aire-banner'?: number;
+    'data-aire-placement'?: string;
 }) {
     return href === null ? (
-        <div style={rest.style} className={rest.className}>
+        <div
+            style={rest.style}
+            className={rest.className}
+            data-aire-banner={rest['data-aire-banner']}
+            data-aire-placement={rest['data-aire-placement']}
+        >
             {rest.children}
         </div>
     ) : (
@@ -100,6 +107,7 @@ function ImageBanner({
     device,
     className = 'relative block h-full w-full overflow-hidden',
     phoneUntil,
+    placement = 'carousel',
 }: {
     banner: HomeBanner;
     href: string | null;
@@ -108,6 +116,7 @@ function ImageBanner({
     device?: 'mobile' | 'desktop';
     className?: string;
     phoneUntil: string;
+    placement?: string;
 }) {
     const picture = (
         <picture className="block h-full w-full">
@@ -128,12 +137,20 @@ function ImageBanner({
     );
 
     return href === null ? (
-        <div className={className}>{picture}</div>
+        <div
+            className={className}
+            data-aire-banner={banner.id}
+            data-aire-placement={placement}
+        >
+            {picture}
+        </div>
     ) : (
         <Link
             href={href}
             tabIndex={tabIndex}
             className={className}
+            data-aire-banner={banner.id}
+            data-aire-placement={placement}
             aria-label={banner.alt || banner.heading}
         >
             {picture}
@@ -176,6 +193,8 @@ export function Slide({
             // Off-screen slides are skipped by the keyboard.
             tabIndex={focusable ? 0 : -1}
             style={{ background: banner.background }}
+            data-aire-banner={banner.id}
+            data-aire-placement="carousel"
             className="relative flex h-full items-center overflow-hidden"
         >
             {dark && <Curves />}
@@ -410,8 +429,10 @@ export function SecondaryBanner({
     banner,
     preview = false,
     fill = false,
+    placement = 'other',
 }: {
     banner: HomeBanner;
+    placement?: string;
     preview?: boolean;
     /** The admin preview gives the banner a box of the real size to fill. */
     fill?: boolean;
@@ -427,6 +448,7 @@ export function SecondaryBanner({
                 href={preview ? null : banner.href}
                 className={`relative flex overflow-hidden rounded-xl ${size}`}
                 phoneUntil="max-width: 0px"
+                placement={placement}
             />
         );
     }
@@ -435,6 +457,8 @@ export function SecondaryBanner({
         <Face
             href={preview ? null : banner.href}
             style={{ background: banner.background }}
+            data-aire-banner={banner.id}
+            data-aire-placement={placement}
             className={`relative flex items-center overflow-hidden rounded-xl border border-line/60 ${size}`}
         >
             <span className="relative z-10 w-[62%] py-2 pl-3.5 text-ink lg:pl-5">

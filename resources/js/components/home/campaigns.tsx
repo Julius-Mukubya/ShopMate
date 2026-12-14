@@ -19,6 +19,8 @@ export default function CampaignCards({
                     <li key={campaign.id}>
                         <Link
                             href={`/deals/${campaign.id}`}
+                            data-aire-campaign={campaign.id}
+                            data-aire-placement="campaigns"
                             className="flex h-full flex-col rounded-xl border border-line bg-white p-3 hover:border-brand"
                         >
                             <div className="flex items-center justify-between gap-2">

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Analytics\Identity;
+use App\Analytics\Recorder;
 use App\Enums\RequestStatus;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
@@ -73,6 +75,13 @@ class MarketplacePagesController extends Controller
     private function listing(Request $request, ?string $categoryId): Response
     {
         $filters = ProductFilters::fromRequest($request, $categoryId);
+        $products = Offers::page($filters->scope(Product::query()->published()), $filters->sort, (int) config('catalog.per_page', 24))
+            ->withQueryString();
+
+        // What people look for, and whether they found anything. Only the first page of a search counts.
+        if ($filters->search !== '' && $request->integer('page', 1) <= 1) {
+            Recorder::record('search', ['term' => $filters->search, 'results' => $products->total(), 'category' => $categoryId], 'q:'.(Identity::of($request)['session'] ?? 'x').':'.sha1($filters->search).':'.intdiv(now()->getTimestamp(), 300), request: $request, afterCommit: false);
+        }
 
         return Inertia::render($categoryId === null ? 'marketplace/products' : 'marketplace/category', [
             'categoryId' => $categoryId,
@@ -80,8 +89,7 @@ class MarketplacePagesController extends Controller
             'filters' => $filters->toArray(),
             'facets' => $filters->facets(),
             // Every trader's listing is its own result; paging counts listings.
-            'products' => Offers::page($filters->scope(Product::query()->published()), $filters->sort, (int) config('catalog.per_page', 24))
-                ->withQueryString(),
+            'products' => $products,
         ]);
     }
 
@@ -112,6 +120,8 @@ class MarketplacePagesController extends Controller
     {
         $profile = Catalog::shops()->where('user_id', $supplierId)->firstOrFail();
         $user = $request->user();
+
+        Recorder::record('shop_view', ['seller_id' => $supplierId], 'sv:'.(Identity::of($request)['session'] ?? 'x').':s'.$supplierId.':'.intdiv(now()->getTimestamp(), 600), request: $request, afterCommit: false);
 
         return Inertia::render('marketplace/supplier-detail', [
             'supplierId' => $supplierId,

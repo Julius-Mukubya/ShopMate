@@ -14,3 +14,8 @@ Schedule::command('shopmate:remind-cash-collection')->dailyAt('09:00')->withoutO
 Schedule::command('shopmate:expire-requests')->hourly()->withoutOverlapping();
 Schedule::command('shopmate:prune-product-images')->weekly()->withoutOverlapping();
 Schedule::command('shopmate:prune-request-images')->weekly()->withoutOverlapping();
+
+// Aire BI. Reports stay correct without these jobs; they keep the daily summary and insights fresh.
+Schedule::command('bi:aggregate')->hourly()->withoutOverlapping();
+Schedule::command('bi:insights')->dailyAt('06:00')->withoutOverlapping();
+Schedule::command('bi:prune')->weekly()->withoutOverlapping();

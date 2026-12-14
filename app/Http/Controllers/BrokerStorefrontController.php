@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Analytics\Identity;
+use App\Analytics\Recorder;
 use App\Enums\OrderStatus;
 use App\Models\BrokerListing;
 use App\Models\BrokerProfile;
@@ -67,6 +69,7 @@ class BrokerStorefrontController extends Controller
         }
 
         $brokerId = $profile->user_id;
+        Recorder::record('shop_view', ['broker_id' => $brokerId], 'sv:'.(Identity::of($request)['session'] ?? 'x').':b'.$brokerId.':'.intdiv(now()->getTimestamp(), 600), request: $request, afterCommit: false);
         $search = $this->term($request);
         $category = mb_substr(trim((string) $request->query('category', '')), 0, 60);
 

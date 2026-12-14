@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Analytics\Recorder;
 use App\Models\BrokerListing;
 use App\Models\CartItem;
 use App\Models\Product;
@@ -46,6 +47,7 @@ class CartService
             'quantity' => $total,
         ];
         $session->put(self::GUEST_KEY, $lines);
+        Recorder::record('cart_add', ['product_id' => $product->id, 'listing_id' => $brokerListingId, 'variant_id' => $variant?->id], 'gc+:'.$session->getId().':'.$key.':'.now()->format('YmdHi'));
     }
 
     public function updateGuest(Session $session, string $key, int $quantity): void
@@ -67,6 +69,7 @@ class CartService
     {
         $lines = $this->guestLines($session);
         abort_unless(isset($lines[$key]), 404);
+        Recorder::record('cart_remove', ['product_id' => $lines[$key]['product_id'], 'listing_id' => $lines[$key]['broker_listing_id'] ?? null], 'gc-:'.$session->getId().':'.$key.':'.now()->format('YmdHi'));
         unset($lines[$key]);
         $session->put(self::GUEST_KEY, $lines);
     }

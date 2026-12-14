@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Analytics\Recorder;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -36,6 +37,9 @@ class ProductViewService
         if ($key === null || $agent === '' || preg_match('/bot|crawl|spider|slurp|preview|monitor|curl|wget/', $agent) === 1) {
             return;
         }
+
+        // The same visitor opening the same page again within ten minutes is one view.
+        Recorder::record('product_view', ['product_id' => $product->id, 'listing_id' => $request->integer('brokerListingId') ?: null], 'pv:'.$key.':'.$product->id.':'.intdiv(now()->getTimestamp(), 600), request: $request, afterCommit: false);
 
         DB::table('product_views')->insertOrIgnore([
             'product_id' => $product->id,

@@ -30,6 +30,7 @@ export function ProductCardFrame({
     actions,
     imageContent,
     footer,
+    track,
 }: {
     image: string | null;
     name: string;
@@ -49,9 +50,15 @@ export function ProductCardFrame({
     imageContent?: ReactNode;
     /** Pinned to the bottom of the card, e.g. the add-to-cart button. */
     footer?: ReactNode;
+    /** What Aire BI counts when this card is seen or opened: the product and, for a broker offer, the listing. */
+    track?: { product: number; listing?: number | null };
 }) {
     return (
-        <article className="relative flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white transition-shadow hover:shadow-md">
+        <article
+            data-aire-product={track?.product}
+            data-aire-listing={track?.listing ?? undefined}
+            className="relative flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white transition-shadow hover:shadow-md"
+        >
             {open(
                 <>
                     <span className="relative block">
@@ -199,6 +206,7 @@ export default function ProductCard({
 
     return (
         <ProductCardFrame
+            track={{ product: product.id, listing: product.offer?.listingId }}
             imageContent={imageContent}
             image={product.image}
             name={product.name}

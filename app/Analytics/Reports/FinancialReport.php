@@ -1,0 +1,95 @@
+<?php
+
+namespace App\Analytics\Reports;
+
+use App\Analytics\OrderQuery;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Money, read from the records that already settle it: order snapshots, the ledger, settlements, refunds
+ * and payouts. Nothing here is recalculated from today's prices, rates or terms.
+ */
+class FinancialReport extends Report
+{
+    public static function meta(): array
+    {
+        return [
+            'id' => 'financial', 'label' => 'Financial Intelligence', 'description' => 'Merchandise value, cash, platform revenue, earnings and settlements. Read from the finance records; no rule is changed.',
+            'filters' => ['category', 'supplier', 'broker', 'city', 'order_status', 'payment_status', 'payment_method', 'channel', 'campaign'],
+            'views' => ['summary' => 'Summary', 'category' => 'By category', 'supplier' => 'By supplier', 'broker' => 'By broker', 'payment' => 'By payment method', 'area' => 'By delivery area', 'status' => 'By order status', 'campaign' => 'By campaign', 'product' => 'By product'],
+            'basis' => false, 'granularity' => true,
+        ];
+    }
+
+    protected function build(): array
+    {
+        $p = $this->period;
+        $f = $this->filters;
+        $cmp = $p->hasCompare();
+        $now = OrderQuery::totals($p, $f);
+        $was = $cmp ? OrderQuery::totals($p, $f, true) : [];
+        $prev = fn (string $k) => $cmp ? ($was[$k] ?? null) : null;
+        $cash = Stats::cash($p, $f);
+        $cashPrev = $cmp ? Stats::cash($p, $f, true) : null;
+        $ledger = Stats::ledger($p);
+        $ledgerPrev = $cmp ? Stats::ledger($p, true) : null;
+
+        $q = fn (string $basis = 'placed') => OrderQuery::make($p, $f, false, $basis);
+        $cancelledValue = (float) $q()->where('orders.status', 'cancelled')->sum('orders.gross_amount');
+        $refunds = DB::table('refunds as r')->join('orders', 'orders.id', '=', 'r.order_id')->where('r.status', 'completed')->whereIn('orders.id', $q()->select('orders.id'));
+        $refunded = (float) $refunds->sum('r.amount');
+        $codOrders = (clone $q('confirmed'))->where('orders.payment_method', 'cod');
+        $codCount = (clone $codOrders)->count();
+        $codValue = (float) (clone $codOrders)->sum('orders.gross_amount');
+        $fee = (float) $q('confirmed')->sum('orders.platform_fee_amount');
+        $feePrev = $cmp ? (float) OrderQuery::make($p, $f, true, 'confirmed')->sum('orders.platform_fee_amount') : null;
+
+        $settle = DB::table('settlements as s')->join('orders', 'orders.id', '=', 's.order_id')->whereIn('orders.id', $q()->select('orders.id'))->selectRaw('s.status as k, count(*) as n, sum(s.seller_net_amount + s.broker_earning_amount) as earnings, sum(s.gross_amount) as gross')->groupBy('s.status')->get();
+        $payouts = DB::table('payouts')->where('created_at', '>=', $p->utcFrom())->where('created_at', '<', $p->utcTo())->selectRaw('status as k, count(*) as n, sum(amount) as amount')->groupBy('status')->get();
+        $refundActivity = DB::table('refunds')->where('created_at', '>=', $p->utcFrom())->where('created_at', '<', $p->utcTo())->selectRaw('status as k, count(*) as n, sum(amount) as amount')->groupBy('status')->get();
+
+        $held = (float) $settle->where('k', 'held')->sum('earnings');
+        $released = (float) $settle->whereIn('k', ['released', 'paid'])->sum('earnings');
+
+        $tiles = [
+            $this->tile('Gross merchandise value', $now['gmv'], 'money', $prev('gmv'), ['metric' => 'gmv']),
+            $this->tile('Ordered value', $now['placed_value'], 'money', $prev('placed_value'), ['metric' => 'ordered_value']),
+            $this->tile('Delivered value', $now['delivered_value'], 'money', $prev('delivered_value'), ['metric' => 'delivered_value']),
+            $this->tile('Cancelled value', $cancelledValue, 'money'),
+            $this->tile('Refunded value', $refunded, 'money', null, ['hint' => 'Completed refunds on orders in the period.']),
+            $this->tile('Net merchandise value', max(0, $now['delivered_value'] - $refunded), 'money', null, ['hint' => 'Delivered value less completed refunds. A refund on an order that is not yet delivered is not subtracted twice.']),
+            $this->tile('Delivery charges', null, 'money', null, ['hint' => 'Orders do not record a delivery charge separately, so it cannot be reported.', 'note' => 'not recorded']),
+            $this->tile('Average order value', $this->ratio($now['gmv'], $now['confirmed']), 'money', $cmp ? $this->ratio($was['gmv'] ?? 0, $was['confirmed'] ?? 0) : null, ['metric' => 'aov']),
+            $this->tile('Cash-on-delivery orders', $codCount, 'count', null, ['note' => number_format($codValue).' UGX']),
+            $this->tile('Cash collected (cash on delivery)', $cash['cod'], 'money', $cashPrev['cod'] ?? null, ['metric' => 'cash_collected', 'note' => 'held by the supplier, not Aire']),
+            $this->tile('Online payments verified', $cash['online'], 'money', $cashPrev['online'] ?? null, ['metric' => 'cash_collected']),
+            $this->tile('Platform charges recorded on orders', $fee, 'money', $feePrev, ['hint' => 'The platform charge snapshotted on confirmed orders. Not the same as revenue Aire has recognised.']),
+            $this->tile('Recognised platform revenue', $ledger['platform'], 'money', $ledgerPrev['platform'] ?? null, ['metric' => 'platform_revenue']),
+            $this->tile('Supplier earnings (ledger)', $ledger['supplier'], 'money', $ledgerPrev['supplier'] ?? null),
+            $this->tile('Broker earnings (ledger)', $ledger['broker'], 'money', $ledgerPrev['broker'] ?? null),
+            $this->tile('Earnings held in settlements', $held, 'money', null, ['hint' => 'Settlements still held: not available to suppliers or brokers.']),
+            $this->tile('Earnings released', $released, 'money'),
+        ];
+
+        $view = $this->view();
+        $blocks = [];
+
+        if ($view === 'summary') {
+            $blocks[] = $this->seriesBlock('Merchandise value (confirmed orders)', 'money', $this->series($this->ordersByDay('sum(orders.gross_amount)', 'confirmed'), $cmp ? $this->ordersByDay('sum(orders.gross_amount)', 'confirmed', true) : null));
+            $blocks[] = $this->seriesBlock('Platform charges recorded on orders', 'money', $this->series($this->ordersByDay('sum(orders.platform_fee_amount)', 'confirmed')));
+            $blocks[] = $this->table('Settlements for these orders', [$this->col('label', 'Status'), $this->col('n', 'Settlements', 'count'), $this->col('gross', 'Order value', 'money'), $this->col('earnings', 'Supplier and broker earnings', 'money')],
+                $settle->map(fn ($r): array => ['label' => ucfirst((string) $r->k), 'n' => (int) $r->n, 'gross' => (float) $r->gross, 'earnings' => (float) $r->earnings])->all(), 'Held settlements are not available earnings and are not counted as revenue. Cash-on-delivery commission policy is still pending, so it is excluded from recognised revenue.');
+            $blocks[] = $this->table('Payout activity', [$this->col('label', 'Status'), $this->col('n', 'Payouts', 'count'), $this->col('amount', 'Amount', 'money')], $payouts->map(fn ($r): array => ['label' => ucfirst((string) $r->k), 'n' => (int) $r->n, 'amount' => (float) $r->amount])->all(), 'Payout requests created in the period. No payout is started or changed from here.');
+            $blocks[] = $this->table('Refund activity', [$this->col('label', 'Status'), $this->col('n', 'Refunds', 'count'), $this->col('amount', 'Amount', 'money')], $refundActivity->map(fn ($r): array => ['label' => ucfirst((string) $r->k), 'n' => (int) $r->n, 'amount' => (float) $r->amount])->all());
+            $blocks[] = $this->note('Historical amounts are the figures recorded on each order and ledger entry when it happened. They are never recalculated from current prices, commission rates or broker terms. Cash collected by a supplier is not money Aire holds. Disabled payment gateways, commission collection, settlements and payouts stay as they are.', 'info', 'How these figures are kept honest');
+        } else {
+            $rows = Breakdown::run($view, $p, $f, 'confirmed');
+            $blocks[] = $this->table('Financial breakdown '.mb_strtolower(self::meta()['views'][$view]), [
+                $this->col('label', Breakdown::DIMENSIONS[$view] ?? 'Group'), $this->col('orders', 'Orders', 'count'), $this->col('value', 'Merchandise value', 'money'), $this->col('fee', 'Platform charge', 'money'), $this->col('supplier_net', 'Supplier receives', 'money'),
+                $this->col('broker_earning', 'Broker earns', 'money'), $this->col('share', 'Share', 'percent'), $this->col('growth', 'Change', 'delta'),
+            ], $rows, 'Amounts are the order snapshots on confirmed orders. Platform charge, supplier and broker amounts are what each order recorded; they are not revenue or settled cash.');
+        }
+
+        return ['tiles' => $tiles, 'blocks' => $blocks];
+    }
+}

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\BiController;
 use App\Http\Controllers\Admin\CentreController;
 use App\Http\Controllers\Admin\HomepageController;
 use App\Http\Controllers\Admin\OperationsModerationController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\Admin\SupplierApplicationController as AdminSupplierApp
 use App\Http\Controllers\Admin\SupportCaseController as AdminSupportCaseController;
 use App\Http\Controllers\Admin\UserAccessController;
 use App\Http\Controllers\Admin\WorkspaceController;
+use App\Http\Controllers\Analytics\CollectController;
 use App\Http\Controllers\Api\V1Controller;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\PhoneAuthController;
@@ -237,6 +239,24 @@ Route::middleware(['auth'])->group(function () {
             Route::post('users/{user}/broker', [UserAccessController::class, 'broker'])->name('users.broker');
             Route::post('users/{user}/role', [UserAccessController::class, 'role'])->name('users.role');
             Route::post('users/{user}/suspend', [UserAccessController::class, 'suspend'])->name('users.suspend');
+
+            // Aire BI: Super Admin only. Read-only over business data; it writes only its own analytics tables.
+            Route::prefix('bi')->name('bi.')->group(function () {
+                Route::middleware('throttle:90,1')->group(function () {
+                    Route::get('catalogue', [BiController::class, 'catalogue'])->name('catalogue');
+                    Route::get('module/{module}', [BiController::class, 'module'])->where('module', '[a-z]+')->name('module');
+                    Route::get('options/{type}', [BiController::class, 'options'])->where('type', '[a-z_]+')->name('options');
+                });
+                Route::middleware('throttle:20,1')->group(function () {
+                    Route::post('insights/generate', [BiController::class, 'generateInsights'])->name('insights.generate');
+                    Route::post('insights/{insight}', [BiController::class, 'reviewInsight'])->whereNumber('insight')->name('insights.review');
+                    Route::post('spend', [BiController::class, 'storeSpend'])->name('spend.store');
+                    Route::delete('spend/{spend}', [BiController::class, 'destroySpend'])->whereNumber('spend')->name('spend.destroy');
+                    Route::put('settings', [BiController::class, 'saveSettings'])->name('settings.save');
+                });
+                Route::post('exports', [BiController::class, 'queueExport'])->middleware('throttle:10,1')->name('exports.queue');
+                Route::get('exports/{export}', [BiController::class, 'download'])->whereNumber('export')->middleware('throttle:30,1')->name('exports.download');
+            });
         });
 
         Route::middleware('role:superadmin,operations')->prefix('supplier-applications')->name('supplier-applications.')->group(function () {
@@ -310,6 +330,8 @@ Route::middleware(['auth'])->group(function () {
     });
 });
 
+// Behavioural events from the storefront (batched, validated against the event catalogue).
+Route::post('a/e', CollectController::class)->middleware('throttle:180,1')->name('analytics.collect');
 Route::post('webhooks/flutterwave', [FlutterwaveController::class, 'webhook'])->name('webhooks.flutterwave');
 
 // A read-only JSON view of the same records, for signed-in sessions.
