@@ -79,3 +79,18 @@ Refunds are never sent automatically: Finance approves one, sends it through the
 - The `ci` and `mariadb` jobs must pass on the final commit.
 - Back up the production database before the migrations run. Batch C changes foreign keys, and MariaDB cannot undo a half-finished schema change, although each migration can be run again.
 - After migrating, run `php artisan shopmate:check-foreign-keys` and `php artisan shopmate:migrate-legacy-roles` (report only), and review the Health page in the Admin Centre.
+
+## 8. Built since batches A to K (to 14 December 2026)
+
+| Area                 | What exists                                                                                                                                               | Where it is described                                       |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Broker storefronts   | Brokers list a supplier's product at their own price; shoppers browse broker shops; the supplier still fulfils                                            | [broker-storefronts.md](broker-storefronts.md)              |
+| Request a Product    | Customers post requests, traders send sealed offers, 48 hour selection hold, private request-only products, hourly expiry                                 | business rule R11 in [business-rules.md](business-rules.md) |
+| Cash on delivery     | Order confirmed when placed, cash recorded after delivery, reminders, settlements held until approved                                                     | [business-rules.md](business-rules.md)                      |
+| Cart and payments    | One cart, one payment group, Flutterwave verified on the server, one order per product line                                                               | root README                                                 |
+| Aire BI              | Superadmin business intelligence: 16 modules, 48 pages, events, sessions, attribution, daily summaries, insights, exports, long-term history, Data Health | [aire-bi.md](aire-bi.md)                                    |
+| Location foundation  | Device location with consent, registration location, confirmed delivery destination on orders, district and city, geographic BI views                     | [aire-bi.md](aire-bi.md)                                    |
+| Delivery destination | Checkout captures a confirmed GPS pin or a manual description; the buyer and the seller see it with map, WhatsApp, share and copy actions                 | [aire-bi.md](aire-bi.md)                                    |
+| Scheduler additions  | `bi:aggregate`, `bi:insights`, `bi:prune` and the `GenerateExport` queue job                                                                              | [scheduler-gap.md](scheduler-gap.md)                        |
+
+The decisions in section 6 are still open. Three further decisions are open for the location work: how long delivery coordinates on an order are kept, when the location prompt first appears, and whether the external geocoder (`GEOCODER_URL`) is ever turned on. It stays off until approved.

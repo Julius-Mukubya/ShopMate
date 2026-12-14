@@ -2,12 +2,14 @@
 
 This folder is the shared technical reference for every developer working on Aire. It describes the backend as it exists on the working branch and the centralized architecture proposed for review: one backend for customers, suppliers, brokers, administrators and staff.
 
-**Status: revised 5 December 2026, for review.** Stage 1 of the data protection (code only) is built. Nothing else marked _Proposed_ has been built; several decisions are approved in principle (see [decisions.md](decisions.md)). No migration, model, service or endpoint described as proposed exists yet.
-
-**Built since:** batches A to K and the Admin Centre now exist on `frontend/ciscocherop` (draft pull request #5). See [implementation-status.md](implementation-status.md) for what is built; this document remains the design record.
+**Status: revised 14 December 2026.** Most of what this folder first proposed is now built and live on the integration branch: batches A to K, the Admin Centre, the JSON API, Request a Product, cash on delivery, broker storefronts, Aire BI and the marketplace location system. Documents that still say _Proposed_ are the design record; [implementation-status.md](implementation-status.md) says what is built. For a one-document explanation of the whole system, start with the root [README.md](../../README.md).
 
 | Document                                                         | What it covers                                                                                                  |
 | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| [aire-bi.md](aire-bi.md)                                         | Aire BI: events, privacy, storage, aggregation, history, the 48 pages, geography, location, exports, commands   |
+| [broker-storefronts.md](broker-storefronts.md)                   | Broker storefronts, listings, earning models and how orders reach the supplier                                  |
+| [homepage-hero.md](homepage-hero.md)                             | The homepage hero and its content rules                                                                         |
+| [scheduler-gap.md](scheduler-gap.md)                             | The scheduler and queue worker that must run in production, and every scheduled command                         |
 | [implementation-status.md](implementation-status.md)             | What is built: batches A to K, the Admin Centre contract, `/api/v1`, policies kept off, decisions still needed  |
 | [database-schema.md](database-schema.md)                         | The 13 modules: existing and proposed tables, columns, keys, delete rules, statuses, services                   |
 | [erd.md](erd.md)                                                 | Entity relationship diagrams by module                                                                          |
@@ -37,6 +39,6 @@ This folder is the shared technical reference for every developer working on Air
 
 - Branch `frontend/ciscocherop`, which includes `origin/main` at `e91172a` (MariaDB 11.4 CI job, deployment recovery option, updated development instructions), the restored Super Admin Centre (`7adfe42`) the business-access fix (`c80d312`) and stage 1 of the financial data protection.
 - Stack: Laravel 13, Inertia 3 with React 19 and TypeScript, Fortify (email, two-factor, passkeys), Socialite (Google), Flutterwave hosted checkout. SQLite locally; MariaDB 11.4 in production and in the `mariadb` CI job.
-- 32 migrations, 26 models, 44 controllers, 111 routes, 8 enums, 11 services, 12 support classes. 13 models are protected from deletion by `RecordRetention`.
+- Counts on 14 December 2026: 72 migrations, 63 models, 62 controllers, 44 services, 25 support classes, 12 enums, 38 Admin Centre section classes, 19 artisan commands, about 256 routes. 545 tests pass on SQLite and on MariaDB 11.4. The baseline above is the original review baseline.
 - The superadmin interface is the **Super Admin Centre** (`resources/js/components/admin-centre`): 36 pages, of which 12 show live data and the rest are clearly labelled samples until their modules exist (D-29).
 - There is no `routes/api.php` and no token authentication package. Every route today is a web (session) route.

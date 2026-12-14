@@ -6,12 +6,15 @@ The application relies on two background processes. `docs/DEPLOYMENT.md` mention
 
 Laravel's scheduler (`php artisan schedule:run`) must be run **every minute**, for example from cron. The tasks are declared in `routes/console.php`.
 
-| Command                           | When   | Purpose                                                  |
-| --------------------------------- | ------ | -------------------------------------------------------- |
-| `shopmate:remind-cash-collection` | Daily  | Reminds shops about cash they have to hand in            |
-| `shopmate:expire-requests`        | Hourly | Records expired requests and releases lapsed offer holds |
-| `shopmate:prune-product-images`   | Weekly | Removes product photo files that no product refers to    |
-| `shopmate:prune-request-images`   | Weekly | Removes request and offer photo files nothing refers to  |
+| Command                           | When        | Purpose                                                                                                               |
+| --------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------- |
+| `shopmate:remind-cash-collection` | Daily       | Reminds shops about cash they have to hand in                                                                         |
+| `shopmate:expire-requests`        | Hourly      | Records expired requests and releases lapsed offer holds                                                              |
+| `shopmate:prune-product-images`   | Weekly      | Removes product photo files that no product refers to                                                                 |
+| `shopmate:prune-request-images`   | Weekly      | Removes request and offer photo files nothing refers to                                                               |
+| `bi:aggregate`                    | Hourly      | Rebuilds today's and yesterday's Aire BI daily summaries                                                              |
+| `bi:insights`                     | Daily 06:00 | Generates Aire BI insights from the rules in `InsightEngine`                                                          |
+| `bi:prune`                        | Weekly      | Removes Aire BI raw events, sessions, exports and coordinates past their retention (only after the day is summarised) |
 
 Exact commands for the people who run the server (this note does not change the server):
 
@@ -50,3 +53,9 @@ Product requests follow this, including the 48-hour hold on a chosen offer (`Req
 ## For the maintainers
 
 Someone with server access should confirm that both the scheduler and a queue worker run in production before the request notifications are relied on. Until then displayed statuses and rules stay correct, but notices and tidy-up tasks may lag.
+
+## 3. Aire BI additions
+
+- The export job `App\Analytics\Jobs\GenerateExport` runs on the queue and may take up to 300 seconds. `DB_QUEUE_RETRY_AFTER` must stay above that (the default is 360), or a running export can be started a second time.
+- Without the scheduler the BI dashboards still read live business records, but behavioural summaries are not refreshed, insights are not generated and nothing is pruned. Data Health shows the last run of each task.
+- `bi:backfill` is run by hand, once, to summarise history that existed before Aire BI. See [aire-bi.md](aire-bi.md).

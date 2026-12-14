@@ -86,6 +86,262 @@ Do not report a task as complete if the required checks are failing or were not 
 
 ---
 
+## System Guide
+
+> Written for: developers, maintainers and anyone who has to produce a report on how Aire works. It describes what is built on the integration branch. The detailed design records are in [docs/architecture/](docs/architecture/README.md); this section is the single place to start.
+
+### Contents
+
+1. [What Aire is](#what-aire-is)
+2. [Code map](#code-map)
+3. [How the marketplace works](#how-the-marketplace-works)
+4. [Location and delivery destination](#location-and-delivery-destination)
+5. [Aire BI in depth](#aire-bi-in-depth)
+6. [Background processes](#background-processes)
+7. [Artisan commands](#artisan-commands)
+8. [Environment variables](#environment-variables)
+9. [Documentation map](#documentation-map)
+10. [Generating a system report](#generating-a-system-report)
+11. [Known limitations and open decisions](#known-limitations-and-open-decisions)
+
+### What Aire is
+
+Aire (the codebase is named ShopMate) is a multi-vendor marketplace for Uganda. Customers buy from verified suppliers and from brokers who resell a supplier's product at their own price. Staff run the platform from the Admin Centre. Prices are in UGX and the business timezone is Africa/Kampala.
+
+| Role              | What they do                                                                                           | Workspace           |
+| ----------------- | ------------------------------------------------------------------------------------------------------ | ------------------- |
+| Customer          | Browses, searches, buys, requests products, reviews, opens disputes                                    | `/`, `/orders`      |
+| Seller (supplier) | Applies, is verified, lists products, fulfils every order, collects cash on delivery, sees settlements | `/seller/dashboard` |
+| Broker            | Lists suppliers' products under their own shop and price; earns a markup or a commission               | `/broker/dashboard` |
+| Operations admin  | Moderates products, verifies suppliers, manages orders and delivery                                    | `/admin/operations` |
+| Support admin     | Handles tickets, disputes and messages                                                                 | `/admin/support`    |
+| Finance admin     | Settlements, refunds, payouts, ledger, cash collection                                                 | `/admin/finance`    |
+| Superadmin        | Everything above, platform settings, roles, Aire BI                                                    | `/admin/dashboard`  |
+
+An account is a supplier or a broker, never both, and staff accounts cannot be traders. `App\Support\BusinessAccess` enforces this and `App\Services\BusinessRoleService` applies it.
+
+**Stack:** Laravel 13, Inertia 3, React 19, TypeScript, Tailwind 4, Fortify (email, two-factor, passkeys), Socialite (Google), Flutterwave. SQLite for local work and CI, MariaDB 11.4 in production.
+
+### Code map
+
+| Path                               | Holds                                                                                                     |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `app/Models`, `app/Enums`          | 63 models; 12 enums (order, payment, product, request, offer, broker and supplier statuses, roles)        |
+| `app/Services`                     | Business logic: orders, cart, payments, ledger, settlements, refunds, payouts, requests, moderation, etc. |
+| `app/Support`                      | Cross-cutting rules: `BusinessAccess`, `MoneyPolicy`, `OrderSnapshot`, `Retention`, `Workspace`           |
+| `app/Support/AdminCentre/Sections` | The 38 Admin Centre sections                                                                              |
+| `app/Analytics`                    | Aire BI: capture, storage, aggregation, reports, insights, exports                                        |
+| `app/Location`                     | Location capture, geocoder, delivery destination                                                          |
+| `app/Policies`, `app/Observers`    | Authorisation (orders, conversations, disputes) and model observers (orders, stock, moderation)           |
+| `app/Console/Commands`             | 19 artisan commands; the schedule is in `routes/console.php`                                              |
+| `resources/js`                     | Inertia pages, components, the Admin Centre modules (`components/admin-centre/modules/bi`)                |
+| `tests`                            | PHPUnit feature and unit tests (545 pass, 9 skipped)                                                      |
+
+### How the marketplace works
+
+**Accounts and onboarding.** Public registration always creates a customer. A supplier applies from Sell on Aire (draft, submitted, then approved, rejected or changes requested) and Operations verifies documents. Broker onboarding uses the same tables. Roles can also be set with `shopmate:assign-role`, which follows the same rules as the screens and writes to the admin activity log.
+
+**Catalogue and moderation.** Sellers submit products (`pending_review`). Operations or Superadmin approves or rejects them at `/admin/operations/moderation`. Only approved products appear in the storefront, categories and search, and only they can be promoted by brokers. Product photos use `PRODUCT_IMAGE_DISK`.
+
+**Brokers and storefronts.** A broker listing is a price and an identity laid over the supplier's product. It has no stock of its own. The supplier sets, per product, whether the broker earns a markup or a commission. The supplier fulfils every order, and cards, product pages and orders say who sold it and who delivers it. See [broker-storefronts.md](docs/architecture/broker-storefronts.md).
+
+**Cart, checkout and payment.** One cart is paid with one payment group. Each product line becomes its own order. Card and mobile money payment go through Flutterwave and are confirmed on the server (webhook and verification), never from the browser. The order stores a snapshot of price, names and parties so later edits never change history (`OrderSnapshot`).
+
+**Cash on delivery.** The order is confirmed when placed. Cash is recorded only after delivery; the shop is reminded daily (`shopmate:remind-cash-collection`), and COD settlements stay held until approved (`COD_SETTLEMENTS_APPROVED`).
+
+**Money.** The ledger is append-only. Settlements are held until Finance releases them after `settlement_release_days`. Refunds are approved by Finance, sent through the provider by hand, then the provider reference is recorded. Payouts stay paused until `payouts_enabled` is set. These settings have no value until a superadmin enters one with a reason (see [implementation-status.md](docs/architecture/implementation-status.md)). `shopmate:reconcile-ledger` checks the ledger.
+
+**Orders and delivery.** Orders move through `OrderStatus` with every change kept in an order history. The seller sees the delivery destination (below). `OrderPolicy` limits who can see an order.
+
+**Disputes, support, messaging, reviews.** Buyers and sellers can open disputes (`DisputePolicy`), message each other (`ConversationPolicy`), raise support tickets and review products and shops. Notifications are in-app only; no email or SMS is sent.
+
+**Request a Product.** A customer posts a request. Matching traders are notified through the queue (`NotifyMatchingTraders`, `NotifyTraderBatch`) and send sealed offers. The customer selects one; the choice holds for 48 hours. Request-only products and their photos are private (`PRODUCT_PRIVATE_IMAGE_DISK`). Expired requests and lapsed holds are released hourly (`shopmate:expire-requests`).
+
+**Homepage, search and wishlist.** The homepage shows banners, campaigns and featured items managed in the Admin Centre. Search and the wishlist are customer features; searches that return nothing feed Aire BI as unmet demand.
+
+**Admin Centre.** `/admin/*` hosts the 38 sections, reached as `?section=<name>&record=<id>`. Staff workspaces (`operations`, `support`, `finance`) show the sections their role may use; Superadmin sees all and alone sees Platform Settings, roles and Aire BI.
+
+**JSON API.** `/api/v1` is a read-only API for signed-in sessions (no tokens). See [api-reference.md](docs/architecture/api-reference.md).
+
+**Data protection.** Orders and financial records are never deleted. Closing an account anonymises it and deletes personal location data (`AccountClosureService`); accounts with trade history are never removed. `RecordRetention` protects the financial and trade models from deletion and `shopmate:retention-report` lists what is held. See [data-protection.md](docs/architecture/data-protection.md).
+
+**Reference numbers.** Every generated reference (such as `ORD-7K9M-4X2P`) comes from `ReferenceService` through the `HasReference` trait. See [references.md](docs/architecture/references.md).
+
+### Location and delivery destination
+
+Aire keeps four separate locations and never merges them:
+
+| Location              | Source                                      | Used for                                          |
+| --------------------- | ------------------------------------------- | ------------------------------------------------- |
+| Customer current      | Device GPS, only after the customer agrees  | Where customers are now (Customer Locations)      |
+| Customer registration | Entered at registration or in addresses     | Where customers say they live                     |
+| Delivery destination  | Confirmed at checkout, stored on the order  | Where goods went (Regional Performance, delivery) |
+| Business location     | The supplier or broker's registered address | Where traders are based (Business Distribution)   |
+
+- **Prompt and consent.** Customers and guests (not staff or traders) are asked once, from a location prompt. Preferences are in Settings, Addresses. `GET/POST/DELETE /location/device` reads, stores or removes the device location. Do Not Track and Global Privacy Control are respected unless that setting is turned off.
+- **Privacy.** Analytics keep only district and city, rounded coordinates, and exact coordinates for `location_precise_days` (default 30) before they are removed. Closing an account deletes `customer_locations`.
+- **Geocoder.** Off by default (`NullGeocoder`). Setting `GEOCODER_URL` enables `NominatimGeocoder`, which sends coordinates to that service. Do not enable it without approval.
+- **Checkout destination.** The customer either confirms a GPS pin (the order stores latitude, longitude, accuracy, source `gps` and `delivery_confirmed_at`) or describes the place in a note (source `manual`). A pin that is not confirmed is not stored. Columns: `delivery_latitude`, `delivery_longitude`, `delivery_accuracy_m`, `delivery_location_source`, `delivery_district`, `delivery_note`, `delivery_confirmed_at`.
+- **Sharing.** Only the buyer and the order's seller (and staff in the Admin Centre) see the destination, on the order page and the seller dashboard, with Open in Maps (`https://www.google.com/maps?q=LAT,LNG`), WhatsApp, Share and Copy. Any other trader gets a 403. Aire does not set a delivery charge from the destination.
+
+### Aire BI in depth
+
+Aire BI is the business intelligence area of the Super Admin Centre. It is **read-only over business records**: it reads orders, payments, products and requests and writes only its own `analytics_*` tables. It is reached at `/admin/bi/*`, superadmin only, and the Admin Centre sidebar is its single navigation (`?section=bi&record=<page>`).
+
+#### Data flow
+
+1. **Capture.** The browser sends events (page and product views, searches, add to cart, checkout steps, banner and campaign clicks). The server records others itself (orders, payments, requests, and visits through the `TrackVisit` middleware). `Catalogue` lists every allowed event and metric; anything else is rejected.
+2. **Identity.** Two first-party cookies, `aire_vid` (visitor) and `aire_sid` (session). A session closes after `session_minutes` of inactivity. BI reports counts, not individuals.
+3. **Attribution.** Each session records its source (direct, search, social, referral, campaign, a trader's `ref` link) with first and last touch. An order is credited to a visit inside `attribution_days`; direct visits never take credit from a real source.
+4. **Storage.** `analytics_events` (raw), `analytics_sessions`, `analytics_daily` (summaries), `analytics_attributions`, `analytics_insights`, `analytics_marketing_spend`, `analytics_runs` (task log), `analytics_exports`.
+5. **Aggregation.** `bi:aggregate` (hourly) rebuilds today and yesterday into `analytics_daily` by dimension (source, term, product, seller, broker, banner, campaign, hour, weekday, district). Rebuilding a day replaces it, so it can run again safely; yesterday is rerun to catch late events.
+6. **Retention.** Raw events are kept `raw_event_days` (180), sessions `session_days` (365), dismissed insights `insight_days` (365), exports `export_days` (7), coordinates `location_precise_days` (30). `bi:prune` removes data only for days already summarised.
+7. **History.** After raw events are pruned, behavioural reports read the daily summaries (`History`, `Behaviour::byDimension`). Where a view cannot be rebuilt from summaries, a whole-period block is appended with event counts only, and `coverage.detailed_from` says where detail starts. Reports on orders and money read business records and do not depend on pruning.
+8. **Data Health.** Shows coverage by metric, a daily-summary coverage table, the last run of each task and warnings, so you can tell whether a figure rests on full data, summaries only or partial data.
+
+#### Periods, filters and definitions
+
+- **Periods.** Today, yesterday, 7, 30 and 90 days, this and last month, custom, and "All available data" (from the earliest order, raw event or daily summary). All in Africa/Kampala. Comparison is against the previous period of equal length.
+- **Filters** (allow-listed in `Filters::KEYS`): category, seller, broker, product, source, payment method, order status, region, customer segment (`one_time`, `repeat`, `frequent`) and customer district. Filters are applied in the database. Customer filters narrow customer reports and order-based figures; they do not narrow browsing counts.
+- **Confirmed and delivered.** Sales figures use confirmed orders (paid, or cash on delivery placed); "delivered" figures use delivered orders. GMV is confirmed merchandise value, platform revenue is recognised revenue from the ledger, and cash collected is cash on delivery recorded. Each tile has an information icon with its definition.
+- **Rates.** Conversion, cart and checkout abandonment, cancellation, return, repeat, retention, click-through, search success and request fulfilment are defined in `Catalogue`. CAC and ROAS appear **only when real marketing spend** has been entered; nothing is estimated.
+- **Minimum samples.** Small samples show "not enough data" rather than a trend (`insight_min_sample`, `min_history_days`).
+
+#### The 16 modules and 48 pages
+
+Module ids: `executive`, `geography`, `sales`, `products`, `categories`, `customers`, `businesses`, `time`, `marketing`, `demand`, `financial`, `usage`, `operations`, `insights`, `reports`, `health`. Pages are defined in `resources/js/components/admin-centre/modules/bi/pages.ts`; each page's data comes from a `Report` class in `app/Analytics/Reports`.
+
+| Group                   | Pages and what they answer                                                                                                                                                                           |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Executive Overview      | Marketplace Overview (headline sales, orders, customers, traffic); Growth and Performance (change against the previous period)                                                                       |
+| Geographic Intelligence | Regional Performance (sales by delivery district, with a product filter); Customer Locations (people, current and compare views); Business Distribution (where traders are); Regional Product Demand |
+| Sales Intelligence      | Sales Performance; Sales Trends; Order Analysis; Sales Comparisons                                                                                                                                   |
+| Product and Category    | Best-Selling Products (with Bought Together); Product Performance; Category Performance; Product Demand; Inventory and Availability                                                                  |
+| Customer Intelligence   | Customer Growth; Purchasing Behaviour; Customer Preferences; Customer Retention; Customer Conversion                                                                                                 |
+| Business Intelligence   | Supplier Performance; Broker Performance; Shop Performance; Business Growth                                                                                                                          |
+| Time and Seasonal       | Peak Hours; Peak Days; Monthly Trends; Seasonal Performance (commercial periods set in Analytics Settings)                                                                                           |
+| Marketing Intelligence  | Traffic Sources; Customer Acquisition; Campaign Performance; Homepage Performance                                                                                                                    |
+| Market Demand           | Search Intelligence; Unmet Demand (searches without results, requests without offers); Product Requests; Market Opportunities                                                                        |
+| Financial Intelligence  | Financial Overview; Revenue Performance; Payment Analysis; Earnings and Settlements                                                                                                                  |
+| Platform and Operations | Platform Usage; Feature Performance; Delivery Performance; Returns and Cancellations                                                                                                                 |
+| Insights and Reports    | Strategic Insights; Reports and Exports; Analytics Settings; Data Health                                                                                                                             |
+
+- **Bought Together.** Pairs of products ordered in the same payment group; a pair needs at least 5 occurrences to count as "Enough to note".
+- **Customer segments.** One-time (one purchase occasion), repeat (two or more), frequent (at least `frequent_buyer_orders`, default 3). Inactive means no purchase for `inactive_days` (90); high spenders are the top `high_spender_percent` (10%).
+- **Geographic views.** Delivery destination comes from the order; customer location from `customer_locations`; business location from the trader's address. Customer Locations offers people, current and compare (the four locations side by side).
+
+#### Insights
+
+`bi:insights` (daily 06:00) runs `InsightEngine`, which applies nine fixed rules and stores a result only when the sample is large enough. An insight is a statement with the figures behind it, never a prediction. A fingerprint prevents duplicates.
+
+| Rule                      | Fires when                                                                |
+| ------------------------- | ------------------------------------------------------------------------- |
+| Sales change              | Confirmed value moved by at least the growth threshold with enough orders |
+| Category change           | A category's orders rose or fell by at least the growth threshold         |
+| Viewed but not bought     | A product has at least `browse_min_views` views and no orders             |
+| Searches without results  | A no-result search was repeated at least `unmet_demand_min` times         |
+| Requests without offers   | A category got at least `unmet_demand_min` requests with no offer         |
+| Frequent cancellations    | A supplier with 3 or more orders has 30% or more cancelled                |
+| Out of stock but wanted   | A product at zero stock still has enough views                            |
+| Traffic that does not buy | A source has enough sessions and no credited orders                       |
+| Demand without suppliers  | A district has several delivered orders and no approved supplier there    |
+
+#### Reports, settings and spend
+
+- **Exports** are CSV or XLSX, generated by the queued `GenerateExport` job (timeout 300 seconds), kept for `export_days` and downloaded from Reports and Exports. Each is recorded in `analytics_exports`.
+- **Analytics Settings** (`Settings::FIELDS`) cover: collecting events, respecting privacy signals, session length, attribution and conversion windows, every retention period, segment thresholds, insight thresholds and seasons. Changes are written to the audit log.
+- **Marketing spend** is entered by hand per source and period, and can be removed. Nothing is invented.
+
+### Background processes
+
+Both must run in production; the exact commands are in [scheduler-gap.md](docs/architecture/scheduler-gap.md).
+
+| Command                           | When        | Purpose                                                    |
+| --------------------------------- | ----------- | ---------------------------------------------------------- |
+| `shopmate:remind-cash-collection` | Daily 09:00 | Reminds shops about cash to hand in                        |
+| `shopmate:expire-requests`        | Hourly      | Expires requests and releases lapsed offer holds           |
+| `shopmate:prune-product-images`   | Weekly      | Removes unused product photo files                         |
+| `shopmate:prune-request-images`   | Weekly      | Removes unused request and offer photo files               |
+| `bi:aggregate`                    | Hourly      | Rebuilds Aire BI daily summaries                           |
+| `bi:insights`                     | Daily 06:00 | Generates Aire BI insights                                 |
+| `bi:prune`                        | Weekly      | Removes Aire BI data past retention (summarised days only) |
+
+Run `php artisan schedule:run` every minute, and a queue worker (`QUEUE_CONNECTION=database`) with `php artisan queue:restart` after each deployment. Queued jobs: `NotifyMatchingTraders`, `NotifyTraderBatch`, `GenerateExport`. Keep `DB_QUEUE_RETRY_AFTER` above 300 (the default is 360).
+
+### Artisan commands
+
+| Command                                                 | Purpose                                                    |
+| ------------------------------------------------------- | ---------------------------------------------------------- |
+| `shopmate:assign-role {email} {role}`                   | Assign a role under the business-access rules              |
+| `shopmate:audit-roles`                                  | List accounts whose roles conflict                         |
+| `shopmate:create-admin`                                 | Create or recover a superadmin from environment variables  |
+| `shopmate:secure-default-accounts`                      | Replace default demo passwords                             |
+| `shopmate:migrate-legacy-roles`                         | Report accounts on old roles (report only)                 |
+| `shopmate:check-foreign-keys`                           | Check foreign-key integrity after migrating                |
+| `shopmate:backfill`, `shopmate:backfill-references`     | Fill derived data and missing reference numbers            |
+| `shopmate:rebuild-metrics`                              | Rebuild stored shop and product metrics                    |
+| `shopmate:reconcile-ledger`                             | Check that the ledger agrees with payments and settlements |
+| `shopmate:retention-report`                             | List records held under the retention rules                |
+| `shopmate:remind-cash-collection`                       | Cash-on-delivery reminders (scheduled)                     |
+| `shopmate:expire-requests`                              | Expire requests and offer holds (scheduled)                |
+| `shopmate:prune-product-images`, `prune-request-images` | Remove unreferenced photo files (scheduled)                |
+| `bi:aggregate`, `bi:insights`, `bi:prune`               | Aire BI summaries, insights and retention (scheduled)      |
+| `bi:backfill`                                           | Summarise history from before Aire BI; run by hand once    |
+
+Never run backfills, pruning or seeders against production without approval.
+
+### Environment variables
+
+| Variable                                                           | Purpose                                                                 |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `APP_*`, `DB_*`, `SESSION_*`, `MAIL_*`, `AWS_*`, `FILESYSTEM_DISK` | Standard Laravel settings                                               |
+| `QUEUE_CONNECTION`, `DB_QUEUE_RETRY_AFTER`                         | Queue driver (`database`) and retry window (360)                        |
+| `SHOPMATE_ADMIN_EMAIL`, `SHOPMATE_ADMIN_PASSWORD`                  | One-time superadmin creation or recovery (12+ characters); remove after |
+| `PRODUCT_IMAGE_DISK`, `PRODUCT_PRIVATE_IMAGE_DISK`                 | Public and private photo disks                                          |
+| `FLW_PUBLIC_KEY`, `FLW_SECRET_KEY`, `FLW_WEBHOOK_SECRET_HASH`      | Flutterwave credentials                                                 |
+| `FLW_BASE_URL`, `FLUTTERWAVE_ENABLED`, `FLW_CURRENCY`              | Flutterwave endpoint, on/off switch and currency                        |
+| `COD_SETTLEMENTS_APPROVED`                                         | Allows cash-on-delivery settlements to be released                      |
+| `GEOCODER_URL`, `GEOCODER_AGENT`                                   | Optional external geocoder; empty (off) by default                      |
+| `VITE_*`                                                           | Frontend build; `VITE_HOME_PREVIEW` must be `false` in production       |
+
+### Documentation map
+
+| Question                                    | Read                                                                                                                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| How is Aire BI built and what does it hold? | [aire-bi.md](docs/architecture/aire-bi.md)                                                                                                                                           |
+| What are the business rules?                | [business-rules.md](docs/architecture/business-rules.md)                                                                                                                             |
+| Who may do what?                            | [permissions-matrix.md](docs/architecture/permissions-matrix.md)                                                                                                                     |
+| What tables exist?                          | [database-schema.md](docs/architecture/database-schema.md), [erd.md](docs/architecture/erd.md)                                                                                       |
+| What is built and what is open?             | [implementation-status.md](docs/architecture/implementation-status.md), [decisions.md](docs/architecture/decisions.md)                                                               |
+| Routes and API                              | [api-reference.md](docs/architecture/api-reference.md), [openapi.yaml](docs/architecture/openapi.yaml)                                                                               |
+| Brokers, suppliers, homepage                | [broker-storefronts.md](docs/architecture/broker-storefronts.md), [supplier-centre.md](docs/architecture/supplier-centre.md), [homepage-hero.md](docs/architecture/homepage-hero.md) |
+| Background processes                        | [scheduler-gap.md](docs/architecture/scheduler-gap.md)                                                                                                                               |
+| Deployment                                  | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)                                                                                                                                             |
+
+`database-schema.md` and `erd.md` are design records written before Aire BI and the location work. For those tables (`analytics_*`, `customer_locations`, the `orders.delivery_*` columns, `analytics_sessions.district` and `city`) read [aire-bi.md](docs/architecture/aire-bi.md) and the migrations.
+
+### Generating a system report
+
+1. Start with this section for roles, flows and the code map.
+2. For the rules each flow obeys, use `business-rules.md` and `permissions-matrix.md`.
+3. For counts (migrations, models, routes, tests), run `php artisan route:list --except-vendor`, count `database/migrations`, and run `php artisan test`.
+4. For BI behaviour, use `aire-bi.md`; for the page list, `pages.ts`; for metric definitions, `app/Analytics/Catalogue.php`; for thresholds, `Settings::FIELDS`.
+5. For the health of a running system, open Data Health and the Admin Centre Health page, and run `shopmate:retention-report`, `shopmate:audit-roles` and `shopmate:reconcile-ledger`.
+6. For open decisions, read `decisions.md` and the list below.
+
+### Known limitations and open decisions
+
+- Settlement, payout, refund-window and retention settings have no value until a superadmin enters them; the system refuses the action meanwhile.
+- No email or SMS notices exist; notifications are in-app.
+- The delivery pin is a GPS fix the customer confirms; there is no draggable map.
+- History blocks after pruning ignore filters and give event counts only.
+- Customer segment and district filters do not narrow browsing views.
+- The external geocoder is off; district comes from what the customer or device supplies.
+- Open decisions: how long delivery coordinates on orders are kept, when the location prompt first appears, whether to enable the geocoder, and the points in `decisions.md`.
+- The Google Maps and WhatsApp links were checked for correct form but not opened externally from the test environment.
+
+---
+
 ## Prerequisites
 
 - **PHP `>= 8.4.1`** (with `pdo_sqlite` / `pdo_pgsql`, `mbstring`, `openssl`, `curl`, `zip` extensions)
@@ -178,7 +434,7 @@ After running `php artisan migrate --seed` (or `php artisan db:seed --class=Role
 
 > **Note:** Public registration (`/register`) always creates a `customer` account. Role assignment is intentionally restricted to CLI or admin management.
 
-**Aire BI:** the Super Admin Centre includes Aire BI, a business intelligence area. See [docs/architecture/aire-bi.md](docs/architecture/aire-bi.md) for how it works and the commands it adds (`bi:aggregate`, `bi:insights`, `bi:backfill`, `bi:prune`).
+**Aire BI:** the Super Admin Centre includes Aire BI, a business intelligence area. See the [System Guide](#aire-bi-in-depth) and [docs/architecture/aire-bi.md](docs/architecture/aire-bi.md) for how it works and the commands it adds (`bi:aggregate`, `bi:insights`, `bi:backfill`, `bi:prune`).
 
 ---
 
