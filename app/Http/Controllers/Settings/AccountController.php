@@ -88,13 +88,7 @@ class AccountController extends Controller
 
     public function notifications(Request $request): Response
     {
-        $user = $this->user($request);
-        $saved = NotificationPreference::query()->where('user_id', $user->id)->pluck('in_app', 'topic');
-        $topics = [];
-
-        foreach (AppNotice::TOPICS as $topic => $label) {
-            $topics[] = ['topic' => $topic, 'label' => $label, 'inApp' => (bool) ($saved[$topic] ?? true)];
-        }
+        $topics = NotificationPreference::topicsFor($this->user($request));
 
         return Inertia::render('settings/notifications', ['topics' => $topics]);
     }
@@ -104,16 +98,29 @@ class AccountController extends Controller
         $user = $this->user($request);
         $validated = $request->validate([
             'topics' => ['required', 'array'],
-            'topics.*' => ['boolean'],
+            // A topic is either a plain yes/no for the bell (the earlier form) or both choices.
+            'topics.*' => ['required'],
+            'topics.*.in_app' => ['boolean'],
+            'topics.*.push' => ['boolean'],
         ]);
 
         foreach (AppNotice::TOPICS as $topic => $label) {
-            if (array_key_exists($topic, $validated['topics'])) {
-                NotificationPreference::query()->updateOrCreate(
-                    ['user_id' => $user->id, 'topic' => $topic],
-                    ['in_app' => (bool) $validated['topics'][$topic], 'email' => false, 'sms' => false],
-                );
+            if (! array_key_exists($topic, $validated['topics'])) {
+                continue;
             }
+
+            $choice = is_array($validated['topics'][$topic]) ? $validated['topics'][$topic] : ['in_app' => (bool) $validated['topics'][$topic]];
+            $essential = in_array($topic, AppNotice::ESSENTIAL, true);
+            NotificationPreference::query()->updateOrCreate(
+                ['user_id' => $user->id, 'topic' => $topic],
+                [
+                    // A notice about an order, payment, dispute, application or ticket always reaches the bell.
+                    'in_app' => $essential ? true : (bool) ($choice['in_app'] ?? true),
+                    'push' => (bool) ($choice['push'] ?? true),
+                    'email' => false,
+                    'sms' => false,
+                ],
+            );
         }
 
         return back()->with('success', 'Notification choices saved.');

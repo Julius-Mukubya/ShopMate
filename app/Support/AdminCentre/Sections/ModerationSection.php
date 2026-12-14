@@ -2,6 +2,7 @@
 
 namespace App\Support\AdminCentre\Sections;
 
+use App\Enums\UserRole;
 use App\Models\ContentReport;
 use App\Models\ModerationAction;
 use App\Models\ProductReview;
@@ -40,14 +41,14 @@ class ModerationSection extends Section
 
     protected function query(Request $request): Builder
     {
-        $query = ContentReport::query()->with('reporter:id,name')->latest('id');
+        $query = ContentReport::query()->with(['reporter:id,name', 'assignee:id,name'])->latest('id');
 
-        return $this->everything ? $query : $query->where('status', 'open');
+        return $this->everything ? $query : $query->whereIn('status', ['open', 'reviewing'])->where('subject_type', '!=', 'platform');
     }
 
     public function columns(): array
     {
-        return [self::col('subject', 'Reported'), self::col('reason', 'Reason'), self::col('reporter', 'By'),
+        return [self::col('subject', 'Reported'), self::col('reason', 'Reason'), self::col('reporter', 'By'), self::col('owner', 'Handled by'),
             self::col('status', 'Status', 'status'), self::col('reported', 'When', 'date')];
     }
 
@@ -55,9 +56,10 @@ class ModerationSection extends Section
     {
         return [
             'id' => (string) $record->id,
-            'subject' => ucfirst($record->subject_type).' #'.$record->subject_id,
-            'reason' => ModerationService::REASONS[$record->reason] ?? $record->reason,
+            'subject' => $record->isPlatform() ? ($record->reference ?? '').' · Platform problem' : ucfirst($record->subject_type).' #'.$record->subject_id,
+            'reason' => $this->reasons($record)[$record->reason] ?? $record->reason,
             'reporter' => $record->reporter->name ?? 'Visitor',
+            'owner' => $record->assignee->name ?? 'Unassigned',
             'status' => $record->status,
             'reported' => self::isoDate($record->created_at),
         ];
@@ -65,7 +67,11 @@ class ModerationSection extends Section
 
     public function filters(): array
     {
-        return [['id' => 'type', 'label' => 'What', 'options' => self::options(['product' => 'Products', 'review' => 'Reviews', 'shop' => 'Shops', 'user' => 'Accounts', 'request' => 'Buyer requests'])]];
+        return [
+            ['id' => 'type', 'label' => 'What', 'options' => self::options(['platform' => 'Platform problems', 'product' => 'Products', 'review' => 'Reviews', 'shop' => 'Shops', 'user' => 'Accounts', 'request' => 'Buyer requests'])],
+            ['id' => 'status', 'label' => 'Status', 'options' => self::options(ModerationService::STATUS_LABELS)],
+            ['id' => 'owner', 'label' => 'Handled by', 'options' => self::options(['me' => 'Me', 'none' => 'Unassigned'])],
+        ];
     }
 
     protected function filter(Builder $query, array $chosen): void
@@ -73,12 +79,29 @@ class ModerationSection extends Section
         if (isset($chosen['type'])) {
             $query->where('subject_type', $chosen['type']);
         }
+
+        if (isset($chosen['status'])) {
+            $query->where('status', $chosen['status']);
+        }
+
+        match ($chosen['owner'] ?? null) {
+            'me' => $query->where('assigned_to', request()->user()?->id),
+            'none' => $query->whereNull('assigned_to'),
+            default => null,
+        };
+    }
+
+    /** @return array<string, string> */
+    private function reasons(ContentReport $record): array
+    {
+        return $record->isPlatform() ? ModerationService::PLATFORM_REASONS : ModerationService::REASONS;
     }
 
     public function summary(User $viewer): array
     {
         return [
-            ['label' => 'Open reports', 'value' => ContentReport::query()->where('status', 'open')->count(), 'kind' => 'count', 'tone' => 'warn'],
+            ['label' => 'New reports', 'value' => ContentReport::query()->where('status', 'open')->count(), 'kind' => 'count', 'tone' => 'warn'],
+            ['label' => 'Being reviewed', 'value' => ContentReport::query()->where('status', 'reviewing')->count(), 'kind' => 'count'],
             ['label' => 'Actioned', 'value' => ContentReport::query()->where('status', 'actioned')->count(), 'kind' => 'count'],
             ['label' => 'Dismissed', 'value' => ContentReport::query()->where('status', 'dismissed')->count(), 'kind' => 'count'],
         ];
@@ -86,34 +109,57 @@ class ModerationSection extends Section
 
     public function find(string $id): ?Model
     {
-        return ContentReport::query()->with('reporter')->find((int) $id);
+        return ContentReport::query()->with(['reporter', 'assignee', 'attachments', 'events.user'])->find((int) $id);
     }
 
     public function detail(Model $record, User $viewer): array
     {
         $section = ['product' => 'products', 'review' => 'reviews', 'shop' => 'shops', 'user' => 'users', 'request' => 'requests'][$record->subject_type] ?? null;
+        $actions = ModerationAction::query()->with('actor:id,name')->where('content_report_id', $record->id)->orderBy('id')->get();
+        $eventLabels = ['created' => 'Report received', 'note' => 'Internal note (staff only)', 'status' => 'Status changed', 'assignment' => 'Assignment', 'resolution' => 'Resolution recorded'];
 
         return [
-            'title' => ucfirst($record->subject_type).' #'.$record->subject_id.' reported',
-            'subtitle' => ModerationService::REASONS[$record->reason] ?? $record->reason,
+            'title' => ($record->isPlatform() ? 'Platform problem' : ucfirst($record->subject_type).' #'.$record->subject_id.' reported').($record->reference ? ' · '.$record->reference : ''),
+            'subtitle' => $this->reasons($record)[$record->reason] ?? $record->reason,
             'status' => $record->status,
-            'facts' => [['Details', $record->details ?? '—', 'text'], ['Resolution', $record->resolution_note ?? '—', 'text']],
-            'links' => $section === null ? [] : [['label' => 'Open what was reported', 'section' => $section, 'record' => (string) $record->subject_id]],
-            'timeline' => ModerationAction::query()->with('actor:id,name')->where('content_report_id', $record->id)->orderBy('id')->get()
-                ->map(fn (ModerationAction $a): array => ['at' => self::isoDate($a->created_at), 'text' => str_replace('_', ' ', ucfirst($a->action)), 'by' => $a->actor->name ?? '—', 'note' => $a->reason])->all(),
+            'facts' => array_values(array_filter([
+                ['Details', $record->details ?? '—', 'text'],
+                ['Reported by', $record->reporter->name ?? 'Visitor', 'text'],
+                ['Handled by', $record->assignee->name ?? 'Unassigned', 'text'],
+                $record->page_url === null ? null : ['Page', $record->page_url, 'text'],
+                ['Resolution', $record->resolution_note ?? '—', 'text'],
+            ])),
+            'links' => array_merge(
+                $section === null ? [] : [['label' => 'Open what was reported', 'section' => $section, 'record' => (string) $record->subject_id]],
+                $record->attachments->map(fn ($file): array => ['label' => 'Evidence: '.$file->original_name, 'href' => '/attachments/'.$file->id])->all(),
+            ),
+            'timeline' => $record->events->map(fn ($event): array => ['at' => self::isoDate($event->created_at), 'text' => $eventLabels[$event->kind] ?? $event->kind, 'by' => $event->user->name ?? '—', 'note' => (string) $event->body])
+                ->concat($actions->map(fn (ModerationAction $a): array => ['at' => self::isoDate($a->created_at), 'text' => str_replace('_', ' ', ucfirst($a->action)), 'by' => $a->actor->name ?? '—', 'note' => $a->reason]))
+                ->sortBy('at')->values()->all(),
         ];
     }
 
     public function actions(Model $record, User $viewer): array
     {
-        if (! self::isRole($viewer, 'operations', 'support') || $record->status !== 'open') {
+        if (! self::isRole($viewer, 'operations', 'support')) {
             return [];
         }
 
-        $actions = [self::action('dismiss', 'Dismiss'), self::action('actioned', 'Mark as dealt with')];
+        $staff = User::query()->whereIn('role', [UserRole::Support, UserRole::Operations, UserRole::Superadmin])->whereNull('closed_at')->orderBy('name')->pluck('name', 'id')->all();
+        $actions = [self::action('note', 'Internal note', false, [self::field('body', 'Note for staff only', 'textarea')])];
 
-        if ($record->subject_type === 'review') {
-            $actions[] = self::action('hide_review', 'Hide the review', true, [], true);
+        if (in_array($record->status, ['open', 'reviewing'], true)) {
+            if ($record->status === 'open') {
+                $actions[] = self::action('review', 'Start reviewing', false);
+            }
+
+            $actions[] = self::action('assign', 'Assign', false, [self::field('staff', 'Staff member', 'select', self::options(array_combine(array_map('strval', array_keys($staff)), array_values($staff))))]);
+            $actions[] = self::action('dismiss', 'Dismiss');
+            $actions[] = self::action('actioned', 'Mark as dealt with');
+
+            if ($record->subject_type === 'review') {
+                $actions[] = self::action('hide_review', 'Hide the review', true, [], true);
+            }
         }
 
         return $actions;
@@ -122,19 +168,31 @@ class ModerationSection extends Section
     public function act(Model $record, string $action, array $input, User $actor): string
     {
         abort_unless(self::isRole($actor, 'operations', 'support'), 403);
-        $reason = self::reason($input);
         $service = app(ModerationService::class);
 
         switch ($action) {
+            case 'note':
+                $service->note($record, $actor, self::input($input, 'body', 3000));
+
+                return 'Note added.';
+            case 'review':
+                $service->startReview($record, $actor);
+
+                return 'You are reviewing this report.';
+            case 'assign':
+                $service->assign($record, $actor, (int) self::input($input, 'staff', 20));
+
+                return 'Report assigned.';
             case 'dismiss':
-                $service->resolve($record, $actor, 'dismissed', $reason);
+                $service->resolve($record, $actor, 'dismissed', self::reason($input));
 
                 return 'Report dismissed.';
             case 'actioned':
-                $service->resolve($record, $actor, 'actioned', $reason);
+                $service->resolve($record, $actor, 'actioned', self::reason($input));
 
                 return 'Report closed.';
             case 'hide_review':
+                $reason = self::reason($input);
                 $review = ProductReview::query()->findOrFail($record->subject_id);
                 app(ReviewService::class)->hide($review, $actor, $reason, $record->id);
                 $service->resolve($record, $actor, 'actioned', $reason);

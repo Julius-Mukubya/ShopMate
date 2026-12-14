@@ -87,7 +87,7 @@ class RecordRetention
             $held[] = 'a submitted supplier application';
         }
 
-        if (DB::table('support_cases')->where('user_id', $id)->where('status', '!=', 'resolved')->exists()) {
+        if (DB::table('support_cases')->where('user_id', $id)->whereNotIn('status', ['resolved', 'closed'])->exists()) {
             $held[] = 'open support cases';
         }
 

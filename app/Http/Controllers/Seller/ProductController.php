@@ -17,7 +17,6 @@ use App\Models\ReturnRequest;
 use App\Models\SellerProfile;
 use App\Models\StoreMessage;
 use App\Models\User;
-use App\Notifications\AppNotice;
 use App\Services\BrokerListingService;
 use App\Services\BrokerPricingService;
 use App\Services\LedgerService;
@@ -100,11 +99,7 @@ class ProductController extends Controller
                 'status' => $profile->status ?? 'open',
                 'reason' => $profile?->status_reason,
             ],
-            'notificationTopics' => collect(AppNotice::TOPICS)->map(fn (string $label, string $topic): array => [
-                'topic' => $topic,
-                'label' => $label,
-                'inApp' => (bool) (NotificationPreference::query()->where('user_id', $seller->id)->where('topic', $topic)->value('in_app') ?? true),
-            ])->values(),
+            'notificationTopics' => NotificationPreference::topicsFor($seller),
             'settings' => [
                 'phone' => $profile->phone ?? '',
                 'email' => $profile->email ?? '',

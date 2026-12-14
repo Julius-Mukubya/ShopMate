@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use App\Enums\ProductStatus;
 use App\Enums\UserRole;
+use App\Models\Order;
 use App\Models\Payout;
 use App\Models\PlatformSetting;
 use App\Models\ProductReview;
@@ -105,6 +108,14 @@ class DynamicPlatformModulesTest extends TestCase
             'category' => 'skincare',
             'price' => '15000.00',
             'status' => ProductStatus::Approved,
+        ]);
+
+        Order::query()->create([
+            'order_number' => 'SM-DYN1', 'tx_ref' => 'flw-dyn-1', 'buyer_id' => $customer->id, 'seller_id' => $seller->id,
+            'product_id' => $product->id, 'product_name' => $product->name, 'quantity' => 1, 'unit_price' => '15000.00',
+            'gross_amount' => '15000.00', 'platform_fee_amount' => '750.00', 'broker_earning_amount' => '0.00',
+            'seller_net_amount' => '14250.00', 'currency' => 'UGX', 'status' => OrderStatus::Delivered,
+            'payment_status' => PaymentStatus::Successful,
         ]);
 
         $this->actingAs($customer)->post(route('products.reviews.store', $product), [

@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Push\PushGateway;
+use App\Push\WebPushGateway;
 use App\Services\CartService;
 use App\Services\CategoryService;
 use App\Services\Sms\AfricasTalkingSmsSender;
@@ -23,6 +25,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(PushGateway::class, WebPushGateway::class);
         // Sign-in codes by SMS: config/sms.php picks how they are sent.
         $this->app->bind(SmsSender::class, fn (): SmsSender => match (config('sms.driver')) {
             'africastalking' => new AfricasTalkingSmsSender(

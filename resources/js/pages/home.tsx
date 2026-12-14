@@ -1,3 +1,4 @@
+import AnnouncementCards from '@/components/announcement-cards';
 import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
@@ -98,6 +99,7 @@ export default function Home({
             </Head>
             <div className="min-h-screen bg-page text-ink">
                 <StorefrontHeader />
+                <AnnouncementCards />
                 {/* Moderate gaps keep the page calm without leaving large empty bands. */}
                 <main className="mx-auto flex max-w-[1440px] flex-col gap-7 px-3.5 pt-3 pb-12 md:px-6 md:pt-5 lg:gap-9 lg:px-8">
                     <h1 className="sr-only">Shop on Aire</h1>

@@ -153,7 +153,13 @@ An account is a supplier or a broker, never both, and staff accounts cannot be t
 
 **Orders and delivery.** Orders move through `OrderStatus` with every change kept in an order history. The seller sees the delivery destination (below). `OrderPolicy` limits who can see an order.
 
-**Disputes, support, messaging, reviews.** Buyers and sellers can open disputes (`DisputePolicy`), message each other (`ConversationPolicy`), raise support tickets and review products and shops. Notifications are in-app only; no email or SMS is sent.
+**Disputes, support, messaging, reviews.** Buyers and sellers can open disputes (`DisputePolicy`), message each other (`ConversationPolicy`), raise support tickets and review products and shops. Notifications are in-app, with optional browser push (see below); no email or SMS is sent.
+
+**Notifications, push and announcements.** Every notice is stored first (`AppNotice`, in-app) and read from the bell or `/notifications/history`. Orders, payments, disputes, applications and support notices are essential: their in-app copy cannot be switched off. Browser push is an extra channel (`minishlink/web-push`, VAPID keys from `shopmate:push-keys`, set as `VAPID_*`). It is queued, sends only a short title and a generic body for private topics, drops expired subscriptions and never blocks the in-app notice. Push needs HTTPS and a service worker; on iPhone and iPad it works only for a web app added to the Home Screen (iOS 16.4+). Changing the VAPID keys disconnects every device. Announcements target one role, several or everyone, can be scheduled, expire and be archived, and appear as persistent cards until opened (`shopmate:release-announcements` runs every minute).
+
+**Support tickets and reported issues.** Tickets (`/support`) have a category, attachments (private, 3 files of 5 MB: jpg, png, webp, pdf), a lifecycle of open, in progress, awaiting customer, resolved and closed, an answer-due time, an owner and staff-only internal notes. Support and Superadmin work them in the Admin Centre. Reported issues (`/reports`) are separate: they cover broken pages, wrong information, technical errors, suspicious activity and misuse, plus reports about reviews, products and shops, and are handled by Support, Operations and Superadmin with notes, assignment and a recorded resolution. Reference prefixes are `TKT` and `ISS`.
+
+**Reviews.** Only a buyer with a delivered order of a product (paid online, or cash on delivery) can review it; one review per product, editable by its author unless moderators hid it. Product, broker and shop ratings are separate. Hiding or restoring is audited and the author is told.
 
 **Request a Product.** A customer posts a request. Matching traders are notified through the queue (`NotifyMatchingTraders`, `NotifyTraderBatch`) and send sealed offers. The customer selects one; the choice holds for 48 hours. Request-only products and their photos are private (`PRODUCT_PRIVATE_IMAGE_DISK`). Expired requests and lapsed holds are released hourly (`shopmate:expire-requests`).
 
@@ -256,15 +262,16 @@ Module ids: `executive`, `geography`, `sales`, `products`, `categories`, `custom
 
 Both must run in production; the exact commands are in [scheduler-gap.md](docs/architecture/scheduler-gap.md).
 
-| Command                           | When        | Purpose                                                    |
-| --------------------------------- | ----------- | ---------------------------------------------------------- |
-| `shopmate:remind-cash-collection` | Daily 09:00 | Reminds shops about cash to hand in                        |
-| `shopmate:expire-requests`        | Hourly      | Expires requests and releases lapsed offer holds           |
-| `shopmate:prune-product-images`   | Weekly      | Removes unused product photo files                         |
-| `shopmate:prune-request-images`   | Weekly      | Removes unused request and offer photo files               |
-| `bi:aggregate`                    | Hourly      | Rebuilds Aire BI daily summaries                           |
-| `bi:insights`                     | Daily 06:00 | Generates Aire BI insights                                 |
-| `bi:prune`                        | Weekly      | Removes Aire BI data past retention (summarised days only) |
+| Command                           | When         | Purpose                                                    |
+| --------------------------------- | ------------ | ---------------------------------------------------------- |
+| `shopmate:remind-cash-collection` | Daily 09:00  | Reminds shops about cash to hand in                        |
+| `shopmate:expire-requests`        | Hourly       | Expires requests and releases lapsed offer holds           |
+| `shopmate:release-announcements`  | Every minute | Publishes scheduled announcements that are due             |
+| `shopmate:prune-product-images`   | Weekly       | Removes unused product photo files                         |
+| `shopmate:prune-request-images`   | Weekly       | Removes unused request and offer photo files               |
+| `bi:aggregate`                    | Hourly       | Rebuilds Aire BI daily summaries                           |
+| `bi:insights`                     | Daily 06:00  | Generates Aire BI insights                                 |
+| `bi:prune`                        | Weekly       | Removes Aire BI data past retention (summarised days only) |
 
 Run `php artisan schedule:run` every minute, and a queue worker (`QUEUE_CONNECTION=database`) with `php artisan queue:restart` after each deployment. Queued jobs: `NotifyMatchingTraders`, `NotifyTraderBatch`, `GenerateExport`. Keep `DB_QUEUE_RETRY_AFTER` above 300 (the default is 360).
 
@@ -283,6 +290,8 @@ Run `php artisan schedule:run` every minute, and a queue worker (`QUEUE_CONNECTI
 | `shopmate:reconcile-ledger`                             | Check that the ledger agrees with payments and settlements |
 | `shopmate:retention-report`                             | List records held under the retention rules                |
 | `shopmate:remind-cash-collection`                       | Cash-on-delivery reminders (scheduled)                     |
+| `shopmate:release-announcements`                        | Publish due scheduled announcements (every minute)         |
+| `shopmate:push-keys`                                    | Print a new VAPID key pair for browser push                |
 | `shopmate:expire-requests`                              | Expire requests and offer holds (scheduled)                |
 | `shopmate:prune-product-images`, `prune-request-images` | Remove unreferenced photo files (scheduled)                |
 | `bi:aggregate`, `bi:insights`, `bi:prune`               | Aire BI summaries, insights and retention (scheduled)      |
@@ -301,6 +310,7 @@ Never run backfills, pruning or seeders against production without approval.
 | `FLW_PUBLIC_KEY`, `FLW_SECRET_KEY`, `FLW_WEBHOOK_SECRET_HASH`      | Flutterwave credentials                                                 |
 | `FLW_BASE_URL`, `FLUTTERWAVE_ENABLED`, `FLW_CURRENCY`              | Flutterwave endpoint, on/off switch and currency                        |
 | `COD_SETTLEMENTS_APPROVED`                                         | Allows cash-on-delivery settlements to be released                      |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`           | Browser push keys (empty = push off); never commit the private key      |
 | `GEOCODER_URL`, `GEOCODER_AGENT`                                   | Optional external geocoder; empty (off) by default                      |
 | `VITE_*`                                                           | Frontend build; `VITE_HOME_PREVIEW` must be `false` in production       |
 
@@ -332,7 +342,7 @@ Never run backfills, pruning or seeders against production without approval.
 ### Known limitations and open decisions
 
 - Settlement, payout, refund-window and retention settings have no value until a superadmin enters them; the system refuses the action meanwhile.
-- No email or SMS notices exist; notifications are in-app.
+- No email or SMS notices exist; notifications are in-app plus optional browser push. Push on iOS needs the Home Screen app. Background push was verified end to end only on Windows Edge (real Windows push service, page closed); Android Chrome, Firefox, Safari and iPhone were not tested, and tapping a notice was not exercised in a browser.
 - The delivery pin is a GPS fix the customer confirms; there is no draggable map.
 - History blocks after pruning ignore filters and give event counts only.
 - Customer segment and district filters do not narrow browsing views.

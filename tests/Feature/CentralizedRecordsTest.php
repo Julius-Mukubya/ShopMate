@@ -225,7 +225,7 @@ class CentralizedRecordsTest extends TestCase
         $this->assertInstanceOf(Dispute::class, $dispute->fresh());
     }
 
-    public function test_only_reviews_from_a_delivered_paid_order_are_marked_verified(): void
+    public function test_only_a_buyer_with_a_delivered_paid_order_can_review_and_the_review_is_verified(): void
     {
         $product = $this->product();
         $buyer = User::factory()->create();
@@ -234,8 +234,15 @@ class CentralizedRecordsTest extends TestCase
         $reviews = app(ReviewService::class);
 
         $this->assertTrue($reviews->submit($buyer, $product, 5, 'Lovely.')->isVerified());
-        $this->assertFalse($reviews->submit($stranger, $product, 1, 'Never bought it.')->isVerified());
-        $this->assertSame(2, ProductReview::query()->count());
+
+        try {
+            $reviews->submit($stranger, $product, 1, 'Never bought it.');
+            $this->fail('A person who never received the product must not be able to review it.');
+        } catch (ValidationException) {
+            // Refused, as it should be.
+        }
+
+        $this->assertSame(1, ProductReview::query()->count());
     }
 
     public function test_categories_managed_by_staff_appear_in_the_catalogue(): void

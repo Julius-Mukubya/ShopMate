@@ -409,6 +409,9 @@ class FinancialRecordProtectionTest extends TestCase
             'admin/bi/spend/{spend}',
             // A person removing their own shared device location (customer_locations only); no order, payment, payout or account record. A delivery pin stays on its order.
             'location/device',
+            // A person removing their own devices that receive background notices (push_subscriptions only); no order, payment, payout or account record.
+            'push/subscriptions',
+            'push/subscriptions/{id}',
         ];
 
         $found = collect(Route::getRoutes()->getRoutes())

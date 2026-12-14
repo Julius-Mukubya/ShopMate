@@ -6,15 +6,16 @@ The application relies on two background processes. `docs/DEPLOYMENT.md` mention
 
 Laravel's scheduler (`php artisan schedule:run`) must be run **every minute**, for example from cron. The tasks are declared in `routes/console.php`.
 
-| Command                           | When        | Purpose                                                                                                               |
-| --------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------- |
-| `shopmate:remind-cash-collection` | Daily       | Reminds shops about cash they have to hand in                                                                         |
-| `shopmate:expire-requests`        | Hourly      | Records expired requests and releases lapsed offer holds                                                              |
-| `shopmate:prune-product-images`   | Weekly      | Removes product photo files that no product refers to                                                                 |
-| `shopmate:prune-request-images`   | Weekly      | Removes request and offer photo files nothing refers to                                                               |
-| `bi:aggregate`                    | Hourly      | Rebuilds today's and yesterday's Aire BI daily summaries                                                              |
-| `bi:insights`                     | Daily 06:00 | Generates Aire BI insights from the rules in `InsightEngine`                                                          |
-| `bi:prune`                        | Weekly      | Removes Aire BI raw events, sessions, exports and coordinates past their retention (only after the day is summarised) |
+| Command                           | When         | Purpose                                                                                                               |
+| --------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `shopmate:remind-cash-collection` | Daily        | Reminds shops about cash they have to hand in                                                                         |
+| `shopmate:expire-requests`        | Hourly       | Records expired requests and releases lapsed offer holds                                                              |
+| `shopmate:release-announcements`  | Every minute | Publishes scheduled announcements whose start time has passed (also sends their notices)                              |
+| `shopmate:prune-product-images`   | Weekly       | Removes product photo files that no product refers to                                                                 |
+| `shopmate:prune-request-images`   | Weekly       | Removes request and offer photo files nothing refers to                                                               |
+| `bi:aggregate`                    | Hourly       | Rebuilds today's and yesterday's Aire BI daily summaries                                                              |
+| `bi:insights`                     | Daily 06:00  | Generates Aire BI insights from the rules in `InsightEngine`                                                          |
+| `bi:prune`                        | Weekly       | Removes Aire BI raw events, sessions, exports and coordinates past their retention (only after the day is summarised) |
 
 Exact commands for the people who run the server (this note does not change the server):
 

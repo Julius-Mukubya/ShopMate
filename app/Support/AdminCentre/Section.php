@@ -211,9 +211,9 @@ abstract class Section
      * @param  list<array{value: string, label: string}>|null  $options
      * @return array<string, mixed>
      */
-    protected static function field(string $id, string $label, string $type = 'text', ?array $options = null, bool $required = true): array
+    protected static function field(string $id, string $label, string $type = 'text', ?array $options = null, bool $required = true, ?string $value = null): array
     {
-        return ['id' => $id, 'label' => $label, 'type' => $type, 'options' => $options, 'required' => $required];
+        return ['id' => $id, 'label' => $label, 'type' => $type, 'options' => $options, 'required' => $required, 'value' => $value];
     }
 
     /**

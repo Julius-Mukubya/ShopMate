@@ -2,6 +2,9 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     Bell,
     ChevronRight,
+    CircleHelp,
+    Flag,
+    Megaphone,
     ClipboardList,
     Handshake,
     Heart,
@@ -45,6 +48,7 @@ export default function AccountSidebarLayout({
         workspace?: 'customer' | 'seller' | 'broker' | 'admin';
         cartCount?: number;
         wishlistCount?: number;
+        announcements?: { unread: number };
     }>();
     const currentPath = page.url.split('?')[0];
     const role = page.props.auth?.user?.role;
@@ -88,8 +92,29 @@ export default function AccountSidebarLayout({
         },
         {
             label: 'Notifications',
-            href: '/settings/notifications',
+            href: '/notifications/history',
             icon: <Bell className="h-4 w-4 shrink-0" />,
+        },
+        {
+            label: 'Notification settings',
+            href: '/settings/notifications',
+            icon: <Settings className="h-4 w-4 shrink-0" />,
+        },
+        {
+            label: 'Announcements',
+            href: '/announcements',
+            icon: <Megaphone className="h-4 w-4 shrink-0" />,
+            badge: page.props.announcements?.unread ?? 0,
+        },
+        {
+            label: 'Support tickets',
+            href: '/support',
+            icon: <CircleHelp className="h-4 w-4 shrink-0" />,
+        },
+        {
+            label: 'Report a problem',
+            href: '/reports',
+            icon: <Flag className="h-4 w-4 shrink-0" />,
         },
         {
             label: 'Security & Passkeys',

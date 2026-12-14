@@ -1,3 +1,4 @@
+import type { ProductReviewData } from '@/components/marketplace/product-reviews';
 import type { ProductCardData } from '@/lib/shop';
 
 export type ProductOffer = {
@@ -36,11 +37,9 @@ export type ProductDetail = ProductCardData & {
     subcategory: string | null;
     images: ProductImage[];
     options: ProductOption[];
-    reviews: {
-        id: number;
-        author: string;
-        rating: number;
-        comment: string | null;
-        createdAt: string | null;
-    }[];
+    reviews: ProductReviewData['reviews'];
+    reviewSummary: ProductReviewData['reviewSummary'];
+    reviewPaging: ProductReviewData['reviewPaging'];
+    myReview: ProductReviewData['myReview'];
+    canReview: boolean;
 };

@@ -22,7 +22,7 @@ export class CentreError extends Error {
 /** Sends JSON to the Supplier Centre and returns what comes back. */
 export async function centreRequest<T>(
     path: string,
-    method: 'GET' | 'POST' = 'GET',
+    method: 'GET' | 'POST' | 'DELETE' = 'GET',
     body?: unknown,
 ): Promise<T> {
     const init: RequestInit = { method, credentials: 'same-origin' };

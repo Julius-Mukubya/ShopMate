@@ -36,6 +36,7 @@ class BackfillReferences extends Command
         'disputes' => ['reference', 'dispute'],
         'return_requests' => ['reference', 'return'],
         'support_cases' => ['reference', 'support_case'],
+        'content_reports' => ['reference', 'issue_report'],
         'sourcing_requests' => ['reference', 'sourcing_request'],
     ];
 

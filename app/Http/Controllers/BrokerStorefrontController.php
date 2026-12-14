@@ -11,6 +11,7 @@ use App\Models\BrokerReview;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Notifications\AppNotice;
 use App\Services\BrokerPricingService;
 use App\Support\BrokerOffers;
 use App\Support\Catalog;
@@ -178,6 +179,8 @@ class BrokerStorefrontController extends Controller
             'rating' => (int) $data['rating'],
             'comment' => isset($data['comment']) && trim($data['comment']) !== '' ? trim($data['comment']) : null,
         ]);
+
+        User::query()->find($profile->user_id)?->notify(new AppNotice('reviews', 'New review of your shop', $data['rating'].'-star review from a customer. Open your shop to read it.', '/broker/dashboard?section=reviews'));
 
         return back()->with('success', 'Thank you for your review.');
     }

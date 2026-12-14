@@ -40,10 +40,23 @@ type FilterDef = { id: string; label: string; options: Option[] };
 type Field = {
     id: string;
     label: string;
-    type: 'text' | 'textarea' | 'number' | 'date' | 'select';
+    type:
+        | 'text'
+        | 'textarea'
+        | 'number'
+        | 'date'
+        | 'datetime-local'
+        | 'select'
+        | 'checkboxes';
     options: Option[] | null;
     required: boolean;
+    value?: string | null;
 };
+
+const defaults = (fields: Field[]): Record<string, string> =>
+    Object.fromEntries(
+        fields.filter((f) => f.value).map((f) => [f.id, f.value as string]),
+    );
 type ActionDef = {
     id: string;
     label: string;
@@ -766,7 +779,9 @@ function Act({
     done: (message: string, body?: Record<string, unknown>) => void;
     primary?: boolean;
 }) {
-    const [values, setValues] = useState<Record<string, string>>({});
+    const [values, setValues] = useState<Record<string, string>>(() =>
+        defaults(action.fields),
+    );
 
     return (
         <ActionButton
@@ -788,7 +803,7 @@ function Act({
                 run({ reason: reason || null, fields: values })
                     .then((body) => {
                         const result = (body ?? {}) as Record<string, unknown>;
-                        setValues({});
+                        setValues(defaults(action.fields));
                         done(
                             typeof result.message === 'string'
                                 ? result.message
@@ -837,6 +852,41 @@ function FieldInput({
                 onChange={onChange}
                 options={[{ value: '', label: 'Choose…' }, ...field.options]}
             />
+        );
+    }
+
+    if (field.type === 'checkboxes' && field.options) {
+        const chosen = value ? value.split(',') : [];
+
+        return (
+            <fieldset className="text-sm font-medium">
+                <legend>{field.label}</legend>
+                <div className="mt-1.5 grid gap-1 sm:grid-cols-2">
+                    {field.options.map((option) => (
+                        <label
+                            key={option.value}
+                            className="flex min-h-9 items-center gap-2 font-normal"
+                        >
+                            <input
+                                type="checkbox"
+                                checked={chosen.includes(option.value)}
+                                onChange={(event) =>
+                                    onChange(
+                                        (event.target.checked
+                                            ? [...chosen, option.value]
+                                            : chosen.filter(
+                                                  (v) => v !== option.value,
+                                              )
+                                        ).join(','),
+                                    )
+                                }
+                                className="h-4 w-4"
+                            />
+                            {option.label}
+                        </label>
+                    ))}
+                </div>
+            </fieldset>
         );
     }
 

@@ -8,6 +8,7 @@ import ProductCard from '@/components/marketplace/product-card';
 import ProductGallery from '@/components/marketplace/product-gallery';
 import ProductTopBar from '@/components/marketplace/product-top-bar';
 import { useAccount } from '@/components/navigation/account-links';
+import ProductReviews from '@/components/marketplace/product-reviews';
 import ReportButton from '@/components/report-button';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import { Button } from '@/components/ui/button';
@@ -422,36 +423,10 @@ function ProductDetailView({
                                             </span>
                                         )}
                                     </p>
-                                    {product.reviews.length > 0 ? (
-                                        <ul className="mt-1 divide-y divide-line">
-                                            {product.reviews.map((review) => (
-                                                <li
-                                                    key={review.id}
-                                                    className="py-2.5"
-                                                >
-                                                    <div className="flex items-center justify-between gap-2">
-                                                        <span className="text-[13px] font-medium text-ink">
-                                                            {review.author}
-                                                        </span>
-                                                        <Stars
-                                                            rating={
-                                                                review.rating
-                                                            }
-                                                        />
-                                                    </div>
-                                                    {review.comment && (
-                                                        <p className="mt-1 text-[13px] leading-5 text-ink/80">
-                                                            {review.comment}
-                                                        </p>
-                                                    )}
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    ) : (
-                                        <p className="mt-1 text-[13px] text-muted-ink">
-                                            No reviews yet.
-                                        </p>
-                                    )}
+                                    <ProductReviews
+                                        productId={product.id}
+                                        data={product}
+                                    />
                                 </div>
                                 <div className="mt-2">
                                     <ReportButton

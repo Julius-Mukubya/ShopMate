@@ -7,6 +7,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
  * A reply or internal note on a support case.
@@ -30,6 +31,12 @@ class SupportCaseReply extends Model
         return [
             'is_internal' => 'boolean',
         ];
+    }
+
+    /** @return MorphMany<CaseAttachment, $this> */
+    public function attachments(): MorphMany
+    {
+        return $this->morphMany(CaseAttachment::class, 'attachable', 'attachable_type', 'attachable_id');
     }
 
     /** @return BelongsTo<SupportCase, $this> */

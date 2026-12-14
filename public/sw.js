@@ -1,5 +1,5 @@
 // Renamed with the Aire rebrand so the old cache (and its "S" icons) is deleted.
-const CACHE_NAME = 'aire-v3';
+const CACHE_NAME = 'aire-v4';
 const OFFLINE_ASSETS = [
     '/',
     '/manifest.webmanifest?v=aire2',
@@ -80,5 +80,84 @@ self.addEventListener('fetch', (event) => {
                 return response;
             })
             .catch(() => caches.match(request)),
+    );
+});
+
+// Background notices. The server sends a small JSON message (title, body, url, tag); nothing
+// private is cached here. A notice with the same tag replaces the earlier one instead of stacking.
+self.addEventListener('push', (event) => {
+    let data = {};
+
+    try {
+        data = event.data ? event.data.json() : {};
+    } catch {
+        data = { body: event.data ? event.data.text() : '' };
+    }
+
+    const title = String(data.title || 'Aire');
+    const options = {
+        body: String(data.body || 'You have a new update.'),
+        icon: '/icon-192.png?v=aire2',
+        badge: '/icon-192.png?v=aire2',
+        tag: data.tag ? String(data.tag) : undefined,
+        data: { url: typeof data.url === 'string' ? data.url : '/' },
+    };
+
+    event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// Only a path on this site is ever opened. The page itself decides what the person may see.
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+
+    let target = '/';
+
+    try {
+        const url = new URL(
+            (event.notification.data && event.notification.data.url) || '/',
+            self.location.origin,
+        );
+
+        if (url.origin === self.location.origin) {
+            target = url.pathname + url.search + url.hash;
+        }
+    } catch {
+        target = '/';
+    }
+
+    event.waitUntil(
+        self.clients
+            .matchAll({ type: 'window', includeUncontrolled: true })
+            .then((windows) => {
+                for (const client of windows) {
+                    if (
+                        new URL(client.url).origin === self.location.origin &&
+                        'focus' in client
+                    ) {
+                        return client
+                            .focus()
+                            .then((focused) =>
+                                'navigate' in focused
+                                    ? focused.navigate(target)
+                                    : self.clients.openWindow(target),
+                            );
+                    }
+                }
+
+                return self.clients.openWindow(target);
+            }),
+    );
+});
+
+// The browser rotated the subscription: tell the open app to register the new one.
+self.addEventListener('pushsubscriptionchange', (event) => {
+    event.waitUntil(
+        self.clients
+            .matchAll({ type: 'window', includeUncontrolled: true })
+            .then((windows) =>
+                windows.forEach((client) =>
+                    client.postMessage({ type: 'push-subscription-changed' }),
+                ),
+            ),
     );
 });

@@ -53,7 +53,7 @@ class AccountClosureService
             $open[] = 'payout requests';
         }
 
-        if (DB::table('support_cases')->where('user_id', $id)->where('status', '!=', 'resolved')->exists()) {
+        if (DB::table('support_cases')->where('user_id', $id)->whereNotIn('status', ['resolved', 'closed'])->exists()) {
             $open[] = 'open support cases';
         }
 

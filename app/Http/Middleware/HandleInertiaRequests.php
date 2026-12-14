@@ -2,8 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Announcement;
 use App\Models\CartItem;
+use App\Models\User;
 use App\Models\WishlistItem;
+use App\Services\AnnouncementService;
 use App\Services\CartService;
 use App\Support\Catalog;
 use App\Support\Workspace;
@@ -53,6 +56,8 @@ class HandleInertiaRequests extends Middleware
                 : array_sum(array_column(app(CartService::class)->guestLines($request->session()), 'quantity')),
             // The bell's unread marker; the messages themselves load when it opens.
             'workspace' => Workspace::current($request, $user),
+            // Persistent cards: announcements for this role that the person has not opened yet.
+            'announcements' => $user !== null ? $this->announcementCards($user) : ['unread' => 0, 'cards' => []],
             'unreadNotifications' => $user !== null ? $user->unreadNotifications()->count() : 0,
             'wishlistCount' => $user !== null
                 ? WishlistItem::query()->where('user_id', $user->id)->count()
@@ -63,6 +68,24 @@ class HandleInertiaRequests extends Middleware
                 Catalog::categories(),
             ),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+        ];
+    }
+
+    /** @return array{unread: int, cards: array<int, array{id: int, title: string, excerpt: string, linkUrl: string|null, linkLabel: string}>} */
+    private function announcementCards(User $user): array
+    {
+        $service = app(AnnouncementService::class);
+
+        return [
+            'unread' => $service->unviewedFor($user)->count(),
+            'cards' => $service->unviewedFor($user)->latest('starts_at')->latest('id')->limit(2)->get()
+                ->map(fn (Announcement $a): array => [
+                    'id' => $a->id,
+                    'title' => $a->title,
+                    'excerpt' => mb_substr($a->body, 0, 160),
+                    'linkUrl' => $a->link_url,
+                    'linkLabel' => $a->link_label ?: 'Learn more',
+                ])->values()->all(),
         ];
     }
 }

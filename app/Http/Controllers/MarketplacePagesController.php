@@ -8,15 +8,18 @@ use App\Enums\RequestStatus;
 use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
 use App\Models\Product;
+use App\Models\ProductReview;
 use App\Models\ProductVariant;
 use App\Models\SellerProfile;
 use App\Models\ShopFollow;
 use App\Models\SourcingRequest;
+use App\Models\User;
 use App\Models\WishlistItem;
 use App\Services\BrokerPricingService;
 use App\Services\ProductViewService;
 use App\Services\RequestOfferService;
 use App\Services\RequestPurchaseService;
+use App\Services\ReviewService;
 use App\Services\SourcingRequestService;
 use App\Support\BrokerOffers;
 use App\Support\BusinessAccess;
@@ -287,10 +290,19 @@ class MarketplacePagesController extends Controller
     {
         $requested = $request->integer('brokerListingId');
         $product = Catalog::products()
-            ->with(['images', 'details', 'reviews.user:id,name'])
+            ->with(['images', 'details'])
             ->findOrFail($productId);
 
         $views->record($request, $product);
+
+        $reviews = app(ReviewService::class);
+        $reviewSort = array_key_exists((string) $request->query('reviews_sort'), ReviewService::SORTS) ? (string) $request->query('reviews_sort') : 'newest';
+        $reviewStars = in_array($request->integer('reviews_stars'), [1, 2, 3, 4, 5], true) ? $request->integer('reviews_stars') : null;
+        $reviewPage = $reviews->page($product, $reviewSort, $reviewStars, $request->integer('reviews_page', 1));
+        $reviewSummary = $reviews->summary($product);
+        $myReview = $request->user() instanceof User
+            ? ProductReview::query()->where('user_id', $request->user()->id)->where('product_id', $product->id)->latest('id')->first()
+            : null;
 
         // A trader's listing is the trader's own page: it is bought from that
         // trader or not at all. If the link's listing can no longer be bought,
@@ -362,7 +374,7 @@ class MarketplacePagesController extends Controller
                     'thumbnail' => $image->thumbnailUrl(),
                 ])->values()->all(),
                 'options' => $options->values()->all(),
-                'reviews' => $product->reviews->map(fn ($review): array => [
+                'reviews' => $reviewPage->getCollection()->map(fn ($review): array => [
                     'id' => $review->id,
                     'author' => $review->user->name,
                     'rating' => $review->rating,
@@ -370,6 +382,15 @@ class MarketplacePagesController extends Controller
                     'verified' => $review->isVerified(),
                     'createdAt' => $review->created_at?->toDateString(),
                 ])->values()->all(),
+                'reviewSummary' => $reviewSummary,
+                'reviewPaging' => [
+                    'page' => $reviewPage->currentPage(),
+                    'hasMore' => $reviewPage->hasMorePages(),
+                    'sort' => $reviewSort,
+                    'stars' => $reviewStars,
+                ],
+                'myReview' => $myReview === null ? null : ['rating' => $myReview->rating, 'comment' => $myReview->comment, 'status' => $myReview->status],
+                'canReview' => $user !== null && $reviews->eligibleOrder($user, $product) !== null,
             ],
             'related' => Offers::take(
                 Product::query()->published()->whereHas('primaryImage')->where('category', $product->category)->whereKeyNot($product->id),

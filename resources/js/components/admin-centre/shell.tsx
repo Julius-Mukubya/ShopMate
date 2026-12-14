@@ -1,3 +1,4 @@
+import AnnouncementCards from '@/components/announcement-cards';
 import { Link, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
@@ -569,6 +570,7 @@ export default function AdminShell({
                     </div>
                 </header>
 
+                <AnnouncementCards />
                 <main className="mx-auto max-w-[1500px] space-y-4 px-4 pt-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] max-lg:has-[[data-sticky-actions]]:pb-[calc(9.5rem+env(safe-area-inset-bottom))] sm:px-5 sm:pt-5 lg:px-6 lg:pb-8">
                     {children}
                 </main>

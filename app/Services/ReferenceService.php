@@ -37,6 +37,7 @@ class ReferenceService
         'return' => 'RET',
         'support_case' => 'TKT',
         'sourcing_request' => 'REQ',
+        'issue_report' => 'ISS',
     ];
 
     private const ATTEMPTS = 25;

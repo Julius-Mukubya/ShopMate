@@ -2,6 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { Bell } from 'lucide-react';
 import { useState } from 'react';
 import { LOCAL_SPINNER } from '@/components/brand/navigation-spinner';
+import { centreRequest } from '@/components/supplier/centre-api';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -28,35 +29,54 @@ export default function NotificationsButton() {
 
     const load = async () => {
         try {
-            const response = await fetch('/notifications', {
-                headers: { Accept: 'application/json' },
-                credentials: 'same-origin',
-            });
-            const body = (await response.json()) as { items: Item[] };
+            const body = await centreRequest<{ items: Item[] }>(
+                '/notifications',
+            );
             setItems(body.items);
-
-            if (unread > 0) {
-                const token = decodeURIComponent(
-                    document.cookie
-                        .split('; ')
-                        .find((row) => row.startsWith('XSRF-TOKEN='))
-                        ?.split('=')[1] ?? '',
-                );
-                await fetch('/notifications/read', {
-                    method: 'POST',
-                    headers: {
-                        Accept: 'application/json',
-                        'X-XSRF-TOKEN': token,
-                    },
-                    credentials: 'same-origin',
-                });
-                router.reload({
-                    only: ['unreadNotifications'],
-                    headers: LOCAL_SPINNER,
-                });
-            }
         } catch {
             setItems([]);
+        }
+    };
+
+    const refreshCount = () =>
+        router.reload({
+            only: ['unreadNotifications'],
+            headers: LOCAL_SPINNER,
+        });
+
+    const open = async (item: Item) => {
+        if (!item.read) {
+            setItems(
+                (current) =>
+                    current?.map((row) =>
+                        row.id === item.id ? { ...row, read: true } : row,
+                    ) ?? null,
+            );
+
+            try {
+                await centreRequest(
+                    `/notifications/${item.id}/read`,
+                    'POST',
+                    {},
+                );
+            } catch {
+                // The notice is still opened; the count corrects itself on the next load.
+            }
+
+            refreshCount();
+        }
+    };
+
+    const markAll = async () => {
+        try {
+            await centreRequest('/notifications/read', 'POST', {});
+            setItems(
+                (current) =>
+                    current?.map((row) => ({ ...row, read: true })) ?? null,
+            );
+            refreshCount();
+        } catch {
+            // Left as it was; the person can try again.
         }
     };
 
@@ -106,37 +126,69 @@ export default function NotificationsButton() {
                         </p>
                     </div>
                 ) : (
-                    <ul className="divide-y divide-line">
-                        {items.map((item) => {
-                            const body = (
-                                <>
-                                    <p
-                                        className={`text-sm ${item.read ? 'font-medium' : 'font-bold'} text-ink`}
-                                    >
-                                        {item.title}
-                                    </p>
-                                    <p className="mt-0.5 text-sm text-muted-ink">
-                                        {item.message}
-                                    </p>
-                                </>
-                            );
-
-                            return (
-                                <li key={item.id}>
-                                    {item.url ? (
-                                        <Link
-                                            href={item.url}
-                                            className="block rounded-xl p-2 hover:bg-page"
+                    <>
+                        <div className="flex items-center justify-between px-2 pb-1">
+                            <Link
+                                href="/notifications/history"
+                                className="text-xs font-semibold text-brand"
+                            >
+                                See all
+                            </Link>
+                            {unread > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={markAll}
+                                    className="text-xs font-semibold text-brand"
+                                >
+                                    Mark all as read
+                                </button>
+                            )}
+                        </div>
+                        <ul className="divide-y divide-line">
+                            {items.map((item) => {
+                                const body = (
+                                    <>
+                                        <p
+                                            className={`flex items-start gap-2 text-sm ${item.read ? 'font-medium' : 'font-bold'} text-ink`}
                                         >
-                                            {body}
-                                        </Link>
-                                    ) : (
-                                        <div className="p-2">{body}</div>
-                                    )}
-                                </li>
-                            );
-                        })}
-                    </ul>
+                                            {!item.read && (
+                                                <span
+                                                    aria-label="Unread"
+                                                    className="mt-1.5 size-2 shrink-0 rounded-full bg-brand"
+                                                />
+                                            )}
+                                            {item.title}
+                                        </p>
+                                        <p className="mt-0.5 text-sm text-muted-ink">
+                                            {item.message}
+                                        </p>
+                                    </>
+                                );
+
+                                return (
+                                    <li key={item.id}>
+                                        {item.url ? (
+                                            <Link
+                                                href={item.url}
+                                                onClick={() => void open(item)}
+                                                className="block rounded-xl p-2 hover:bg-page"
+                                            >
+                                                {body}
+                                            </Link>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                onClick={() => void open(item)}
+                                                className="block w-full rounded-xl p-2 text-left hover:bg-page"
+                                            >
+                                                {body}
+                                            </button>
+                                        )}
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </>
                 )}
             </DropdownMenuContent>
         </DropdownMenu>
