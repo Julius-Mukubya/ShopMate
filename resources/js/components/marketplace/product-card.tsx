@@ -68,7 +68,7 @@ export function ProductCardFrame({
                             />
                         )}
                         {discountPercent !== null && (
-                            <span className="absolute bottom-1.5 left-1.5 rounded-md bg-orange-500 px-1.5 py-0.5 text-xs font-bold text-white">
+                            <span className="absolute top-2 left-2 rounded-md bg-orange-500 px-1.5 py-0.5 text-xs font-bold text-white">
                                 -{discountPercent}%
                             </span>
                         )}
@@ -137,7 +137,10 @@ function CartPill({ busy }: { busy: boolean }) {
 export const cardActionClass =
     'absolute flex h-11 w-11 items-center justify-center rounded-full active:scale-95 motion-safe:transition-transform';
 
-const addButtonClass = `${cardActionClass} group top-0.5 left-0.5 !w-auto min-w-11 px-1 disabled:opacity-70`;
+const addButtonClass = `${cardActionClass} group top-0.5 right-0.5 !w-auto min-w-11 px-1 disabled:opacity-70`;
+
+/** The heart on product cards is hidden for now. Set to true to show it again. */
+const SHOW_SAVE_BUTTON: boolean = false;
 
 export function SaveButton({
     name,
@@ -149,6 +152,10 @@ export function SaveButton({
     /** True while the request is in progress; the button ignores taps. */
     busy?: boolean;
 }) {
+    if (!SHOW_SAVE_BUTTON) {
+        return null;
+    }
+
     return (
         <button
             type="button"
@@ -272,7 +279,7 @@ export default function ProductCard({
             }
             actions={
                 <>
-                    {/* Over the top-left of the photo; an item that is out of stock offers no button. */}
+                    {/* Over the top-right of the photo; an item that is out of stock offers no button. */}
                     {canQuickAdd ? (
                         <button
                             type="button"
