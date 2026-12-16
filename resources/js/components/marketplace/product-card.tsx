@@ -1,6 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { LOCAL_SPINNER } from '@/components/brand/navigation-spinner';
-import { BadgeCheck, Heart, ShoppingCart, Star } from 'lucide-react';
+import { BadgeCheck, Heart, Plus, ShoppingCart, Star } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -13,6 +13,7 @@ import { openMiniCart } from '@/hooks/use-mini-cart';
 /**
  * The look of a product card, shared by real products and the illustrative
  * preview. `open` wraps the image and text; `actions` sit over the image.
+ * Cards are kept short so that several fit on one screen.
  */
 export function ProductCardFrame({
     image,
@@ -29,7 +30,6 @@ export function ProductCardFrame({
     open,
     actions,
     imageContent,
-    footer,
     track,
 }: {
     image: string | null;
@@ -48,8 +48,6 @@ export function ProductCardFrame({
     open: (content: ReactNode) => ReactNode;
     actions?: ReactNode;
     imageContent?: ReactNode;
-    /** Pinned to the bottom of the card, e.g. the add-to-cart button. */
-    footer?: ReactNode;
     /** What Aire BI counts when this card is seen or opened: the product and, for a broker offer, the listing. */
     track?: { product: number; listing?: number | null };
 }) {
@@ -66,35 +64,35 @@ export function ProductCardFrame({
                             <Photo
                                 src={image}
                                 alt={name}
-                                className="aspect-square w-full bg-page"
+                                className="aspect-[5/4] w-full bg-page"
                             />
                         )}
                         {discountPercent !== null && (
-                            <span className="absolute top-2 left-2 rounded-md bg-orange-500 px-1.5 py-0.5 text-xs font-bold text-white">
+                            <span className="absolute bottom-1.5 left-1.5 rounded-md bg-orange-500 px-1.5 py-0.5 text-xs font-bold text-white">
                                 -{discountPercent}%
                             </span>
                         )}
                     </span>
-                    <span className="block p-2.5">
-                        <span className="line-clamp-2 min-h-[2.5em] text-[13px] leading-tight text-ink md:text-sm md:leading-tight">
+                    <span className="block px-2 py-1.5">
+                        <span className="line-clamp-2 text-[13px] leading-tight text-ink md:text-sm md:leading-tight">
                             {name}
                         </span>
-                        <span className="mt-1 block text-base font-bold text-ink md:text-[17px]">
-                            {priceFrom && (
-                                <span className="text-xs font-medium text-muted-ink">
-                                    From{' '}
+                        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
+                            <span className="text-[15px] leading-5 font-bold text-ink md:text-base">
+                                {priceFrom && (
+                                    <span className="text-xs font-medium text-muted-ink">
+                                        From{' '}
+                                    </span>
+                                )}
+                                {money(price)}
+                            </span>
+                            {wasPrice !== null && (
+                                <span className="text-[11px] text-muted-ink line-through">
+                                    {money(wasPrice)}
                                 </span>
                             )}
-                            {money(price)}
                         </span>
-                        {/* The line is kept when there is no discount, so cards line up. */}
-                        <span
-                            aria-hidden={wasPrice === null}
-                            className={`block h-4 text-xs text-muted-ink line-through ${wasPrice === null ? 'invisible' : ''}`}
-                        >
-                            {wasPrice !== null && money(wasPrice)}
-                        </span>
-                        <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-ink">
+                        <span className="flex items-center gap-1 text-xs text-muted-ink">
                             <span className="truncate" title={shopTitle}>
                                 {shop}
                             </span>
@@ -111,21 +109,35 @@ export function ProductCardFrame({
                                 {location}
                             </span>
                         )}
-                        <span className="mt-0.5 block h-4">{note}</span>
+                        <span className="block h-4">{note}</span>
                     </span>
                 </>,
             )}
-            {footer && <div className="mt-auto px-2.5 pb-2.5">{footer}</div>}
             {actions}
         </article>
     );
 }
 
-const cartButtonClass =
-    'flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-brand bg-brand-light text-[13px] font-semibold text-brand hover:bg-brand hover:text-white';
+/** The small "add to cart" pill: a plus and a cart. The tap area around it stays 44 px. */
+function CartPill({ busy }: { busy: boolean }) {
+    return (
+        <span className="flex h-8 items-center justify-center gap-0.5 rounded-full border border-brand bg-white/95 px-2 text-brand shadow-sm group-hover:bg-brand group-hover:text-white">
+            {busy ? (
+                <Spinner className="h-4 w-4" />
+            ) : (
+                <>
+                    <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+                    <ShoppingCart aria-hidden="true" className="h-4 w-4" />
+                </>
+            )}
+        </span>
+    );
+}
 
 export const cardActionClass =
     'absolute flex h-11 w-11 items-center justify-center rounded-full active:scale-95 motion-safe:transition-transform';
+
+const addButtonClass = `${cardActionClass} group top-0.5 left-0.5 !w-auto min-w-11 px-1 disabled:opacity-70`;
 
 export function SaveButton({
     name,
@@ -258,68 +270,52 @@ export default function ProductCard({
                     )}
                 </span>
             }
-            footer={
-                canQuickAdd ? (
-                    <button
-                        type="button"
-                        aria-label={`Add ${product.name} to cart`}
-                        disabled={busy !== null}
-                        aria-busy={busy === 'cart'}
-                        onClick={() =>
-                            send(
-                                '/cart',
-                                {
-                                    product_id: product.id,
-                                    broker_listing_id:
-                                        product.offer?.listingId ?? null,
-                                    // A minimum order goes in at that amount.
-                                    quantity: Math.max(1, product.minOrder),
-                                },
-                                () =>
-                                    toast.success('Added to your cart', {
-                                        action: {
-                                            label: 'View cart',
-                                            onClick: () =>
-                                                router.visit('/cart'),
-                                        },
-                                    }),
-                            )
-                        }
-                        className={`${cartButtonClass} disabled:opacity-70`}
-                    >
-                        {busy === 'cart' ? (
-                            <Spinner className="h-4 w-4" />
-                        ) : (
-                            <ShoppingCart
-                                aria-hidden="true"
-                                className="h-4 w-4"
-                            />
-                        )}
-                        {busy === 'cart' ? 'Adding…' : 'Add to cart'}
-                    </button>
-                ) : (
-                    <Link
-                        href={`${productHref}#options`}
-                        aria-label={
-                            product.inStock
-                                ? `Add ${product.name} to cart: choose a size or colour first`
-                                : `${product.name} is out of stock`
-                        }
-                        className={`${cartButtonClass} ${product.inStock ? '' : 'pointer-events-none opacity-50'}`}
-                        aria-disabled={!product.inStock}
-                    >
-                        {product.inStock && (
-                            <ShoppingCart
-                                aria-hidden="true"
-                                className="h-4 w-4"
-                            />
-                        )}
-                        {product.inStock ? 'Add to cart' : 'Out of stock'}
-                    </Link>
-                )
-            }
             actions={
                 <>
+                    {/* Over the top-left of the photo; an item that is out of stock offers no button. */}
+                    {canQuickAdd ? (
+                        <button
+                            type="button"
+                            aria-label={`Add ${product.name} to cart`}
+                            title="Add to cart"
+                            disabled={busy !== null}
+                            aria-busy={busy === 'cart'}
+                            onClick={() =>
+                                send(
+                                    '/cart',
+                                    {
+                                        product_id: product.id,
+                                        broker_listing_id:
+                                            product.offer?.listingId ?? null,
+                                        // A minimum order goes in at that amount.
+                                        quantity: Math.max(1, product.minOrder),
+                                    },
+                                    () =>
+                                        toast.success('Added to your cart', {
+                                            action: {
+                                                label: 'View cart',
+                                                onClick: () =>
+                                                    router.visit('/cart'),
+                                            },
+                                        }),
+                                )
+                            }
+                            className={addButtonClass}
+                        >
+                            <CartPill busy={busy === 'cart'} />
+                        </button>
+                    ) : (
+                        product.inStock && (
+                            <Link
+                                href={`${productHref}#options`}
+                                aria-label={`Add ${product.name} to cart: choose a size or colour first`}
+                                title="Choose options"
+                                className={addButtonClass}
+                            >
+                                <CartPill busy={false} />
+                            </Link>
+                        )
+                    )}
                     <SaveButton
                         name={product.name}
                         busy={busy === 'save'}
@@ -343,8 +339,8 @@ export function ProductCardSkeleton() {
             aria-hidden="true"
             className="flex flex-col overflow-hidden rounded-xl border border-line bg-white"
         >
-            <Skeleton className="aspect-square w-full rounded-none bg-page" />
-            <div className="space-y-1.5 p-2.5">
+            <Skeleton className="aspect-[5/4] w-full rounded-none bg-page" />
+            <div className="space-y-1 px-2 py-1.5">
                 <Skeleton className="h-3.5 w-full bg-page" />
                 <Skeleton className="h-3.5 w-2/3 bg-page" />
                 <Skeleton className="h-5 w-1/2 bg-page" />

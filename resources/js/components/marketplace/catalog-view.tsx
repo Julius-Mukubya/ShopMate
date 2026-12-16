@@ -45,7 +45,7 @@ const sorts = [
 
 // The filter column takes room on desktop, so one column fewer than elsewhere.
 const catalogGridClass =
-    'grid grid-cols-2 gap-x-2.5 gap-y-3 sm:grid-cols-3 md:gap-4 xl:grid-cols-4 min-[90rem]:grid-cols-5';
+    'grid grid-cols-2 gap-x-1.5 gap-y-2 sm:grid-cols-3 md:gap-2 xl:grid-cols-5 min-[90rem]:grid-cols-6';
 
 export default function CatalogView({
     categoryId,
