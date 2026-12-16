@@ -34,7 +34,7 @@ export default function CategoryGroups({
                         <h3 className="text-[17px] font-bold text-ink">
                             {group.name}
                         </h3>
-                        <ul className="mt-2 grid grid-cols-2 gap-2.5">
+                        <ul className="mt-2 grid grid-cols-2 gap-1.5">
                             {group.tiles.map((tile) => (
                                 <li key={tile.name}>
                                     <Link

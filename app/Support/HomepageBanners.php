@@ -17,8 +17,8 @@ final class HomepageBanners
     /** @var array<string, string> placement => label */
     public const PLACEMENTS = [
         self::CAROUSEL => 'Main hero carousel',
-        self::SECONDARY_TOP => 'Top-right promotional banner',
-        self::SECONDARY_BOTTOM => 'Bottom-right promotional banner',
+        self::SECONDARY_TOP => 'Top promotional banner (not shown on the homepage)',
+        self::SECONDARY_BOTTOM => 'Bottom promotional banner (not shown on the homepage)',
     ];
 
     /** @var array<string, array{label: string, background: string, tone: string}> */
@@ -38,8 +38,8 @@ final class HomepageBanners
     /**
      * Sizes for complete-image banners, worked out from the homepage's real containers (resources/js/components/home/hero.tsx):
      * the carousel is 160 px tall on phones (176 px from 640 px wide), 256 px from 768 px and 300 px from 1024 px, and fills
-     * the page width (about 909 px wide at the widest, 632 px at 1024 px); the two promotional banners are 96 px tall on phones
-     * (about 270 to 294 px wide) and 144 px tall beside the carousel from 1024 px (about 454 px wide at the widest, 316 px at 1024 px).
+     * the whole page width (about 1376 px wide at the widest, 960 px at 1024 px). The two promotional banners are kept but
+     * are not shown on the homepage.
      * Pictures fill their box and are trimmed a little at the edges when the box is a different shape, so the advice also gives
      * the part of the picture that is always kept.
      *
@@ -47,7 +47,7 @@ final class HomepageBanners
      */
     public const IMAGE_SIZES = [
         self::CAROUSEL => [
-            'desktop' => '1800 × 600 px (3:1). Keep wording and logos inside the middle 70% of the width: the box is 3:1 on wide screens but about 2.1:1 on a small laptop.',
+            'desktop' => '1800 × 600 px (3:1). The box runs from about 3.2:1 on a small laptop to 4.6:1 on wide screens, so keep wording and logos inside the middle 65% of the height and 85% of the width.',
             'mobile' => '1200 × 540 px (about 2.2:1), optional. Used on phones up to 479 px wide, where the box is between 2:1 and 2.8:1. Keep wording inside the middle 80%. Without it, the main picture is used.',
         ],
         self::SECONDARY_TOP => [

@@ -147,7 +147,7 @@ const boxes: Record<
     string,
     { desktop: [number, number]; mobile: [number, number] }
 > = {
-    carousel: { desktop: [909, 300], mobile: [362, 160] },
+    carousel: { desktop: [1376, 300], mobile: [362, 160] },
     'secondary-top': { desktop: [454, 144], mobile: [270, 96] },
     'secondary-bottom': { desktop: [454, 144], mobile: [270, 96] },
 };
@@ -176,7 +176,7 @@ function Preview({
                     device={device}
                 />
             ) : (
-                <SecondaryBanner banner={banner} preview fill />
+                <SecondaryBanner banner={banner} preview />
             )}
         </div>
     );

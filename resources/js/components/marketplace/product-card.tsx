@@ -334,7 +334,7 @@ export default function ProductCard({
 }
 
 export const productGridClass =
-    'grid grid-cols-2 gap-x-2.5 gap-y-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5 min-[90rem]:grid-cols-6';
+    'grid grid-cols-2 gap-x-1.5 gap-y-2 sm:grid-cols-3 md:gap-2 lg:grid-cols-4 xl:grid-cols-5 min-[90rem]:grid-cols-6';
 
 /** Same size as a ProductCard, shown while a list of products loads. */
 export function ProductCardSkeleton() {

@@ -425,21 +425,18 @@ function HeroCarousel({ slides }: { slides: HomeBanner[] }) {
     );
 }
 
+/** One of the two promotional banners. The homepage does not show them now; the Admin Centre still previews them. */
 export function SecondaryBanner({
     banner,
     preview = false,
-    fill = false,
     placement = 'other',
 }: {
     banner: HomeBanner;
     placement?: string;
     preview?: boolean;
-    /** The admin preview gives the banner a box of the real size to fill. */
-    fill?: boolean;
 }) {
-    const size = fill
-        ? 'h-full w-full'
-        : 'h-24 w-[78%] shrink-0 snap-start sm:w-[48%] lg:h-auto lg:min-h-36 lg:w-auto';
+    // The preview gives the banner a box of the real size to fill.
+    const size = 'h-full w-full';
 
     if (banner.kind === 'image') {
         return (
@@ -494,41 +491,9 @@ export function SecondaryBanner({
     );
 }
 
-/**
- * Phones: a full-width carousel, then the two promotions as swipeable tiles.
- * Desktop: the carousel takes about two thirds, the promotions stack beside it.
- */
+/** The large banner, across the whole page. Nothing scheduled leaves no empty band. */
 export default function Hero() {
-    const { carousel, top, bottom } = useBanners();
-    const secondary = [top, bottom].filter(
-        (banner): banner is HomeBanner => banner !== null,
-    );
+    const { carousel } = useBanners();
 
-    // Nothing scheduled: no empty band; search and the shortcuts below stay.
-    if (carousel.length === 0 && secondary.length === 0) {
-        return null;
-    }
-
-    const both = carousel.length > 0 && secondary.length > 0;
-
-    return (
-        <div
-            className={`grid min-w-0 gap-2.5 md:gap-3 ${both ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}`}
-        >
-            {carousel.length > 0 && <HeroCarousel slides={carousel} />}
-            {secondary.length > 0 && (
-                <div
-                    className={`flex snap-x [scrollbar-width:none] gap-2.5 overflow-x-auto sm:gap-3 lg:overflow-visible [&::-webkit-scrollbar]:hidden ${
-                        both
-                            ? `lg:grid lg:h-75 ${secondary.length > 1 ? 'lg:grid-rows-2' : 'lg:grid-rows-1'}`
-                            : 'lg:grid lg:grid-cols-2'
-                    }`}
-                >
-                    {secondary.map((banner) => (
-                        <SecondaryBanner key={banner.id} banner={banner} />
-                    ))}
-                </div>
-            )}
-        </div>
-    );
+    return carousel.length === 0 ? null : <HeroCarousel slides={carousel} />;
 }

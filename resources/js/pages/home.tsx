@@ -100,12 +100,11 @@ export default function Home({
             <div className="min-h-screen bg-page text-ink">
                 <StorefrontHeader />
                 <AnnouncementCards />
-                {/* Moderate gaps keep the page calm without leaving large empty bands. */}
-                <main className="mx-auto flex max-w-[1440px] flex-col gap-7 px-3.5 pt-3 pb-12 md:px-6 md:pt-5 lg:gap-9 lg:px-8">
+                {/* Tight, even gaps: sections sit close but stay clearly apart. */}
+                <main className="mx-auto flex max-w-[1440px] flex-col gap-3 px-3.5 pt-2 pb-4 md:gap-4 md:px-6 md:pt-3 lg:px-8">
                     <h1 className="sr-only">Shop on Aire</h1>
 
-                    {/* The negative margin pulls the next section to about 5px below the chips. */}
-                    <div className="-mb-[23px] flex flex-col gap-4 lg:-mb-[31px]">
+                    <div className="flex flex-col gap-2">
                         <Hero />
                         <MarketplaceShortcuts />
                     </div>

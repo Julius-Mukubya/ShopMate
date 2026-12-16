@@ -8,12 +8,12 @@ import type { ReactNode } from 'react';
  */
 export const carouselSizes = {
     products:
-        'auto-cols-[44%] sm:auto-cols-[calc((100%-1.5rem)/3)] lg:auto-cols-[calc((100%-3rem)/5)]',
-    cards: 'auto-cols-[80%] sm:auto-cols-[calc((100%-0.75rem)/2)] lg:auto-cols-[calc((100%-1.5rem)/3)]',
-    groups: 'auto-cols-[80%] sm:auto-cols-[calc((100%-0.75rem)/2)] lg:auto-cols-[calc((100%-2.25rem)/4)]',
-    shops: 'auto-cols-[80%] sm:auto-cols-[calc((100%-0.75rem)/2)] lg:auto-cols-[calc((100%-2.25rem)/4)]',
+        'auto-cols-[44%] sm:auto-cols-[calc((100%-1rem)/3)] lg:auto-cols-[calc((100%-2rem)/5)]',
+    cards: 'auto-cols-[80%] sm:auto-cols-[calc((100%-0.5rem)/2)] lg:auto-cols-[calc((100%-1rem)/3)]',
+    groups: 'auto-cols-[80%] sm:auto-cols-[calc((100%-0.5rem)/2)] lg:auto-cols-[calc((100%-1.5rem)/4)]',
+    shops: 'auto-cols-[80%] sm:auto-cols-[calc((100%-0.5rem)/2)] lg:auto-cols-[calc((100%-1.5rem)/4)]',
     compact:
-        'auto-cols-[75%] sm:auto-cols-[calc((100%-0.75rem)/2)] lg:auto-cols-[calc((100%-2.25rem)/4)]',
+        'auto-cols-[75%] sm:auto-cols-[calc((100%-0.5rem)/2)] lg:auto-cols-[calc((100%-1.5rem)/4)]',
 } as const;
 
 const arrow =
@@ -74,7 +74,7 @@ export default function Carousel({
             <ul
                 ref={track}
                 aria-label={label}
-                className={`-mx-3.5 grid snap-x snap-mandatory scroll-px-3.5 [scrollbar-width:none] grid-flow-col gap-3 overflow-x-auto px-3.5 pb-1 md:mx-0 md:scroll-px-0 md:px-0 [&::-webkit-scrollbar]:hidden [&>li]:snap-start ${carouselSizes[size]}`}
+                className={`-mx-3.5 grid snap-x snap-mandatory scroll-px-3.5 [scrollbar-width:none] grid-flow-col gap-2 overflow-x-auto px-3.5 pb-0.5 md:mx-0 md:scroll-px-0 md:px-0 [&::-webkit-scrollbar]:hidden [&>li]:snap-start ${carouselSizes[size]}`}
             >
                 {children}
             </ul>

@@ -30,7 +30,7 @@ export default function HomeSection({
             className={`scroll-mt-20 md:scroll-mt-32 ${className}`}
         >
             <div
-                className={`flex items-center justify-between gap-3 ${compact ? 'mb-1 min-h-8' : 'mb-2 min-h-9'}`}
+                className={`flex items-center justify-between gap-3 ${compact ? 'mb-0.5 min-h-7' : 'mb-1 min-h-8'}`}
             >
                 <h2
                     className={
@@ -49,7 +49,7 @@ export default function HomeSection({
                 {href && (
                     <Link
                         href={href}
-                        className="flex min-h-11 shrink-0 items-center gap-0.5 text-sm font-semibold text-brand hover:text-brand-hover"
+                        className="-my-1.5 flex min-h-11 shrink-0 items-center gap-0.5 text-sm font-semibold text-brand hover:text-brand-hover"
                     >
                         {linkLabel}
                         <ChevronRight aria-hidden="true" className="h-4 w-4" />
