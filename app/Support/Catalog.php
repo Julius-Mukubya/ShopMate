@@ -55,7 +55,9 @@ class Catalog
             'reviewCount' => (int) $product->getAttribute('reviews_count'),
             'stock' => self::stockLabel($free),
             'inStock' => $free !== 0,
-            'hasOptions' => $product->variants->isNotEmpty(),
+            // A choice is only needed between two or more; a single option goes into the cart as it is.
+            'hasOptions' => $product->variants->count() > 1,
+            'variantId' => $product->variants->count() === 1 ? $product->variants->first()?->id : null,
             'minOrder' => $product->min_order_quantity,
         ];
     }

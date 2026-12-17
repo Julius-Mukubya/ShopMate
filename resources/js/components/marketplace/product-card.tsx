@@ -292,6 +292,7 @@ export default function ProductCard({
                                     '/cart',
                                     {
                                         product_id: product.id,
+                                        product_variant_id: product.variantId,
                                         broker_listing_id:
                                             product.offer?.listingId ?? null,
                                         // A minimum order goes in at that amount.

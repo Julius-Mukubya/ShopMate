@@ -34,6 +34,8 @@ export type ProductCardData = {
     stock: string;
     inStock: boolean;
     hasOptions: boolean;
+    /** The product's only option, when it has exactly one. */
+    variantId: number | null;
     minOrder: number;
 };
 
