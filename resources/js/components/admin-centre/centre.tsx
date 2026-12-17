@@ -6,6 +6,8 @@ import type { Go } from '@/components/admin-centre/kit';
 import { recordLabel, searchIndex } from '@/components/admin-centre/lookup';
 import { Account } from '@/components/admin-centre/modules/account';
 import { BiWorkspace } from '@/components/admin-centre/modules/bi';
+import { chapterOf } from '@/components/admin-centre/modules/guide/book';
+import { SystemGuide } from '@/components/admin-centre/modules/guide/view';
 import { HomepageManager } from '@/components/admin-centre/modules/homepage';
 import { LiveSection } from '@/components/admin-centre/modules/live';
 import { isSection, legacySections } from '@/components/admin-centre/nav';
@@ -159,7 +161,10 @@ export default function AdminCentre({ live }: { live: AdminProps }) {
                 badges={badges}
                 recordLabel={
                     place.record
-                        ? recordLabel(place.section, place.record)
+                        ? place.section === 'guide'
+                            ? (chapterOf(place.record.split('~')[0])?.title ??
+                              'System Guide')
+                            : recordLabel(place.section, place.record)
                         : null
                 }
                 approvals={approvals}
@@ -174,6 +179,8 @@ export default function AdminCentre({ live }: { live: AdminProps }) {
                     <HomepageManager />
                 ) : place.section === 'bi' ? (
                     <BiWorkspace />
+                ) : place.section === 'guide' ? (
+                    <SystemGuide record={place.record} />
                 ) : (
                     <>
                         <LiveSection

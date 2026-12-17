@@ -42,6 +42,7 @@ import type { LucideIcon } from 'lucide-react';
 
 /** Every page of the Super Admin Centre, as it appears in ?section=. */
 export type SectionId =
+    | 'guide'
     | 'overview'
     | 'activity'
     | 'approvals'
@@ -99,6 +100,12 @@ export const navGroups: NavGroup[] = [
     {
         title: 'Home',
         items: [
+            {
+                id: 'guide',
+                label: 'System Guide',
+                icon: BookOpen,
+                description: 'How every page works, with examples.',
+            },
             {
                 id: 'overview',
                 label: 'Overview',
@@ -414,7 +421,8 @@ export const allItems: NavItem[] = [
 ];
 
 export const itemOf = (id: SectionId) =>
-    allItems.find((item) => item.id === id) ?? allItems[0];
+    allItems.find((item) => item.id === id) ??
+    allItems.find((item) => item.id === 'overview')!;
 
 export const groupOf = (id: SectionId) =>
     navGroups.find((group) => group.items.some((item) => item.id === id));
