@@ -3,6 +3,7 @@ import { User } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CentreContext } from '@/components/admin-centre/kit';
 import type { Go } from '@/components/admin-centre/kit';
+import { useLiveCounts } from '@/components/admin-centre/live-pulse';
 import { recordLabel, searchIndex } from '@/components/admin-centre/lookup';
 import { Account } from '@/components/admin-centre/modules/account';
 import { BiWorkspace } from '@/components/admin-centre/modules/bi';
@@ -75,18 +76,21 @@ export default function AdminCentre({ live }: { live: AdminProps }) {
         window.scrollTo({ top: 0 });
     }, []);
 
-    const pendingPayouts = live.dbPayouts.filter(
-        (row) => row.status === 'Pending',
-    ).length;
-    const openCases = live.dbSupportCases.filter(
-        (row) => row.status !== 'Resolved',
-    ).length;
-    const approvals =
-        live.liveStats.pendingModerationCount + pendingPayouts + openCases;
+    // The counts the page arrived with, then the live ones as they change.
+    const counts = useLiveCounts();
+    const pendingModeration =
+        counts?.products ?? live.liveStats.pendingModerationCount;
+    const pendingPayouts =
+        counts?.payouts ??
+        live.dbPayouts.filter((row) => row.status === 'Pending').length;
+    const openCases =
+        counts?.support ??
+        live.dbSupportCases.filter((row) => row.status !== 'Resolved').length;
+    const approvals = pendingModeration + pendingPayouts + openCases;
 
     const badges: Partial<Record<SectionId, number>> = {
         approvals: approvals || undefined,
-        products: live.liveStats.pendingModerationCount || undefined,
+        products: pendingModeration || undefined,
         payouts: pendingPayouts || undefined,
         support: openCases || undefined,
     };
@@ -95,11 +99,11 @@ export default function AdminCentre({ live }: { live: AdminProps }) {
     const alerts: ShellAlert[] = [];
 
     const notifications: ShellAlert[] = [
-        ...(live.liveStats.pendingModerationCount > 0
+        ...(pendingModeration > 0
             ? [
                   {
                       id: 'live-moderation',
-                      text: `${live.liveStats.pendingModerationCount} product${live.liveStats.pendingModerationCount === 1 ? '' : 's'} waiting for review`,
+                      text: `${pendingModeration} product${pendingModeration === 1 ? '' : 's'} waiting for review`,
                       when: 'Live',
                       tone: 'warn' as const,
                       section: 'products' as SectionId,

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\BiController;
 use App\Http\Controllers\Admin\CentreController;
 use App\Http\Controllers\Admin\HomepageController;
+use App\Http\Controllers\Admin\LiveController;
 use App\Http\Controllers\Admin\OperationsModerationController;
 use App\Http\Controllers\Admin\PayoutController as AdminPayoutController;
 use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
@@ -333,6 +334,12 @@ Route::middleware(['auth'])->group(function () {
         Route::middleware('role:superadmin,finance')->group(function () {
             Route::post('payouts/{payout}/approve', [AdminPayoutController::class, 'approve'])->name('payouts.approve');
             Route::post('payouts/{payout}/hold', [AdminPayoutController::class, 'hold'])->name('payouts.hold');
+        });
+
+        // Read-only checks that keep open admin screens current.
+        Route::middleware(['role:superadmin,operations,support,finance', 'throttle:admin-live'])->prefix('live')->name('live.')->group(function () {
+            Route::get('pulse', [LiveController::class, 'pulse'])->name('pulse');
+            Route::get('overview', [LiveController::class, 'overview'])->name('overview');
         });
 
         // The Admin Centre and staff workspaces read and act through these.

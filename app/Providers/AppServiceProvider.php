@@ -10,11 +10,15 @@ use App\Services\CategoryService;
 use App\Services\Sms\AfricasTalkingSmsSender;
 use App\Services\Sms\LogSmsSender;
 use App\Services\Sms\SmsSender;
+use App\Support\AdminCentre\Pulse;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -43,6 +47,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        // Open admin screens reload when a record changes. The check has its own limit, apart from other requests.
+        Pulse::watch();
+        RateLimiter::for('admin-live', fn (Request $request) => Limit::perMinute(600)->by('admin-live:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
         // The catalogue tree is managed in the database (Categories and Attributes).
         CategoryService::applyToConfig();
         Event::listen(Login::class, function (Login $event): void {

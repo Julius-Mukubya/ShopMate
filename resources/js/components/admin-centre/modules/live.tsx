@@ -1,5 +1,7 @@
 import { ChevronLeft, ChevronRight, ExternalLink, Inbox } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLiveTick } from '@/components/admin-centre/live-pulse';
+import { OverviewBoard } from '@/components/admin-centre/modules/overview';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import {
@@ -215,6 +217,10 @@ export function LiveSection({
     section: SectionId;
     record: string | null;
 }) {
+    if (section === 'overview' && !record) {
+        return <OverviewBoard />;
+    }
+
     return record ? (
         <RecordView section={section} record={record} />
     ) : (
@@ -236,6 +242,8 @@ function ListView({ section }: { section: SectionId }) {
     const [failed, setFailed] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [reload, setReload] = useState(0);
+    const live = useLiveTick();
+    const seen = useRef(live);
 
     useEffect(() => {
         const timer = window.setTimeout(() => {
@@ -248,6 +256,9 @@ function ListView({ section }: { section: SectionId }) {
 
     useEffect(() => {
         let cancelled = false;
+        // A live update replaces the figures in place, without saying "Loading".
+        const quiet = seen.current !== live;
+        seen.current = live;
         const params = new URLSearchParams();
         if (query) {
             params.set('q', query);
@@ -260,12 +271,12 @@ function ListView({ section }: { section: SectionId }) {
                 params.set(`filter[${key}]`, value);
             }
         });
-        setLoading(true);
+        setLoading(!quiet);
         call<Listing>(`${base(section)}?${params.toString()}`)
             .then((body) => {
                 if (!cancelled) {
                     setData((before) =>
-                        page > 1 && before
+                        page > 1 && before && !quiet
                             ? {
                                   ...body,
                                   summary: before.summary,
@@ -282,7 +293,7 @@ function ListView({ section }: { section: SectionId }) {
         return () => {
             cancelled = true;
         };
-    }, [section, query, filters, page, reload]);
+    }, [section, query, filters, page, reload, live]);
 
     const open = (row: Row) => {
         if (row.link && isSection(row.link.section)) {
@@ -578,7 +589,9 @@ function RecordView({
             .catch((error: Error) => setFailed(error.message));
     }, [section, record]);
 
-    useEffect(load, [load]);
+    const live = useLiveTick();
+
+    useEffect(load, [load, live]);
 
     const back = () => go(section);
 

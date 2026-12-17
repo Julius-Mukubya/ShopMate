@@ -25,31 +25,49 @@ export const workChapters: Chapter[] = [
                 'Overview',
                 [
                     p(
-                        'The first page after signing in: the marketplace today, counted from the records.',
+                        'The first page after signing in: what is happening right now. It updates by itself within a few seconds of a change, so you don’t need to refresh.',
                     ),
                     table(
-                        ['Figure', 'Meaning'],
+                        ['Part', 'What it shows'],
                         [
-                            'Paid order value',
-                            'Money value of orders that are paid.',
+                            'Today',
+                            'Orders, sales, new users and commission, each beside yesterday.',
                         ],
-                        ['Paid orders', 'How many orders are paid.'],
                         [
-                            'Orders being prepared',
-                            'Confirmed orders the shop has not shipped yet.',
+                            'Needs attention',
+                            'Only queues with something in them. Click one to work on it.',
                         ],
-                        ['Accounts', 'All registered accounts.'],
-                        ['Open shops', 'Shops that are not paused.'],
+                        ['Recent orders, New users', 'The newest five.'],
                         [
-                            'Products on sale',
-                            'Approved products visible to shoppers.',
+                            'Latest activity',
+                            'One timeline of orders, accounts, applications, products and tickets.',
                         ],
+                        [
+                            'Money movement',
+                            'Payments, refunds, payouts and commission received.',
+                        ],
+                        [
+                            'Support and reports',
+                            'Latest tickets, disputes and reported issues.',
+                        ],
+                        ['New sellers and products', 'Waiting for review.'],
+                        [
+                            'Staff actions',
+                            'Who on your team changed what (superadmin only).',
+                        ],
+                        [
+                            'Last 7 days',
+                            'Sales by day, top products and top shops.',
+                        ],
+                    ),
+                    tip(
+                        'Every line opens its full record. Staff see only the panels their role allows.',
                     ),
                     p(
-                        'Below the figures is what is waiting for you, so you can go straight to the work.',
+                        'Other Admin Centre pages and open records also update by themselves. Aire BI does not: its figures are summarised every hour. Updates pause while the tab is hidden.',
                     ),
                 ],
-                'dashboard home today summary',
+                'dashboard home today summary live real time recent',
             ),
             page(
                 'activity',
