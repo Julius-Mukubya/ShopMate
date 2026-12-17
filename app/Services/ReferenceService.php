@@ -38,6 +38,8 @@ class ReferenceService
         'support_case' => 'TKT',
         'sourcing_request' => 'REQ',
         'issue_report' => 'ISS',
+        'commission_rule' => 'CMR',
+        'commission_payment' => 'CMP',
     ];
 
     private const ATTEMPTS = 25;

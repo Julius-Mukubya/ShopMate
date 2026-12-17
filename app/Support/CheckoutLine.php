@@ -12,7 +12,7 @@ use RuntimeException;
 final class CheckoutLine
 {
     /**
-     * @param  array{unit_price: string, gross_amount: string, platform_fee_amount: string, broker_earning_amount: string, seller_net_amount: string, base_unit_price: string, platform_fee_percent: string, broker_markup_percent: string|null, broker_earning_model: string|null, broker_commission_percent: string|null}|null  $split  null when there is a problem
+     * @param  array{unit_price: string, gross_amount: string, platform_fee_amount: string, broker_earning_amount: string, seller_net_amount: string, base_unit_price: string, platform_fee_percent: string, commission_rule_id: int|null, commission_standard_amount: string, broker_markup_percent: string|null, broker_earning_model: string|null, broker_commission_percent: string|null}|null  $split  null when there is a problem
      * @param  array<string, mixed>  $view  what the customer's page shows (no traders' earnings)
      */
     public function __construct(
@@ -23,7 +23,7 @@ final class CheckoutLine
     ) {}
 
     /**
-     * @return array{unit_price: string, gross_amount: string, platform_fee_amount: string, broker_earning_amount: string, seller_net_amount: string, base_unit_price: string, platform_fee_percent: string, broker_markup_percent: string|null, broker_earning_model: string|null, broker_commission_percent: string|null}
+     * @return array{unit_price: string, gross_amount: string, platform_fee_amount: string, broker_earning_amount: string, seller_net_amount: string, base_unit_price: string, platform_fee_percent: string, commission_rule_id: int|null, commission_standard_amount: string, broker_markup_percent: string|null, broker_earning_model: string|null, broker_commission_percent: string|null}
      */
     public function mustSplit(): array
     {

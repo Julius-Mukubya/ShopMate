@@ -298,7 +298,16 @@ export const contentChapters: Chapter[] = [
                         ['Setting', 'What it controls'],
                         [
                             'Platform charge (%)',
-                            'Aire’s share of each new sale.',
+                            'The standard share of each new sale, unless a commission rule says otherwise.',
+                        ],
+                        [
+                            'Collect cash-order commission from',
+                            'Empty means off.',
+                        ],
+                        ['Days to pay commission', '14 if empty.'],
+                        [
+                            'Stop cash orders when commission is overdue',
+                            'Empty means warn only.',
                         ],
                         [
                             'Highest broker markup (%)',

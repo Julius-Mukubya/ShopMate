@@ -15,6 +15,9 @@ use App\Support\AdminCentre\Sections\BrokerListingsSection;
 use App\Support\AdminCentre\Sections\BrokersSection;
 use App\Support\AdminCentre\Sections\CampaignsSection;
 use App\Support\AdminCentre\Sections\CategoriesSection;
+use App\Support\AdminCentre\Sections\CommissionCollectionSection;
+use App\Support\AdminCentre\Sections\CommissionRulesSection;
+use App\Support\AdminCentre\Sections\CommissionSection;
 use App\Support\AdminCentre\Sections\DeliveriesSection;
 use App\Support\AdminCentre\Sections\DisputesSection;
 use App\Support\AdminCentre\Sections\FinanceOverviewSection;
@@ -74,6 +77,9 @@ final class Registry
             'refunds' => fn () => new RefundsSection,
             'ledger' => fn () => new LedgerSection,
             'fees' => fn () => new SettingsSection('fees'),
+            'commission' => fn () => new CommissionSection,
+            'commission-rules' => fn () => new CommissionRulesSection,
+            'commission-collection' => fn () => new CommissionCollectionSection,
             'reconciliation' => fn () => new ReconciliationSection,
             'analytics' => fn () => new AnalyticsSection,
             'bi' => fn () => new BiSection,

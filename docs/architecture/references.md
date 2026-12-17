@@ -20,6 +20,8 @@
 | Return request       | `RET`  | `return_requests.reference`                                          |
 | Support ticket       | `TKT`  | `support_cases.reference`                                            |
 | Reported issue       | `ISS`  | `content_reports.reference`                                          |
+| Commission rule      | `CMR`  | `commission_rules.reference`                                         |
+| Commission payment   | `CMP`  | `commission_payments.reference`                                      |
 | Buyer request        | `REQ`  | `sourcing_requests.reference`                                        |
 
 Ledger entries, offers and campaigns have no reference. They are not quoted by people, and ledger entries are idempotent by `(source_type, source_id, entry_type, account_type)`.

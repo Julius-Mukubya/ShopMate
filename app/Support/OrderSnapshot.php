@@ -16,7 +16,7 @@ final class OrderSnapshot
     public const VERSION = 1;
 
     /**
-     * @param  array{base_unit_price: string, platform_fee_percent: string, broker_markup_percent: string|null, broker_earning_model: string|null, broker_commission_percent: string|null}  $rates
+     * @param  array{base_unit_price: string, platform_fee_percent: string, commission_rule_id: int|null, commission_standard_amount: string, broker_markup_percent: string|null, broker_earning_model: string|null, broker_commission_percent: string|null}  $rates
      * @return array<string, mixed>
      */
     public static function for(Product $product, ?ProductVariant $variant, ?BrokerListing $listing, User $buyer, array $rates): array
@@ -28,6 +28,8 @@ final class OrderSnapshot
             'snapshot_version' => self::VERSION,
             'base_unit_price' => $rates['base_unit_price'],
             'platform_fee_percent' => $rates['platform_fee_percent'],
+            'commission_rule_id' => $rates['commission_rule_id'],
+            'commission_standard_amount' => $rates['commission_standard_amount'],
             'broker_markup_percent' => $rates['broker_markup_percent'],
             'broker_earning_model' => $rates['broker_earning_model'],
             'broker_commission_percent' => $rates['broker_commission_percent'],

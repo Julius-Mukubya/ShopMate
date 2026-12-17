@@ -22,3 +22,6 @@ Schedule::command('bi:prune')->weekly()->withoutOverlapping();
 
 // Announcements scheduled for a start time are published, and each recipient told once.
 Schedule::command('shopmate:release-announcements')->everyMinute()->withoutOverlapping();
+
+// Suppliers with overdue commission on cash orders are reminded.
+Schedule::command('shopmate:remind-commission')->dailyAt('09:30')->withoutOverlapping();

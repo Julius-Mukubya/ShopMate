@@ -26,7 +26,7 @@ class OrderPlacementService
     /**
      * The order and its stock hold are saved together or not at all.
      *
-     * @param  array{unit_price: string, gross_amount: string, platform_fee_amount: string, broker_earning_amount: string, seller_net_amount: string, base_unit_price: string, platform_fee_percent: string, broker_markup_percent: string|null, broker_earning_model: string|null, broker_commission_percent: string|null}  $split
+     * @param  array{unit_price: string, gross_amount: string, platform_fee_amount: string, broker_earning_amount: string, seller_net_amount: string, base_unit_price: string, platform_fee_percent: string, commission_rule_id: int|null, commission_standard_amount: string, broker_markup_percent: string|null, broker_earning_model: string|null, broker_commission_percent: string|null}  $split
      * @param  array<string, string>  $delivery
      */
     public function create(User $buyer, Product $product, ?ProductVariant $variant, ?BrokerListing $listing, ?int $cartItemId, int $quantity, array $split, array $delivery, ?string $idempotencyKey = null, ?int $paymentGroupId = null, string $paymentMethod = Order::PAY_ONLINE): Order

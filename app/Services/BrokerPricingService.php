@@ -218,6 +218,8 @@ class BrokerPricingService
      *     seller_net_amount: string,
      *     base_unit_price: string,
      *     platform_fee_percent: string,
+     *     commission_rule_id: int|null,
+     *     commission_standard_amount: string,
      *     broker_markup_percent: string|null,
      *     broker_earning_model: string|null,
      *     broker_commission_percent: string|null
@@ -229,17 +231,15 @@ class BrokerPricingService
         int $quantity,
         ?ProductVariant $variant = null,
         ?string $agreedUnitPrice = null,
+        string $paymentMethod = 'online',
     ): array {
         $baseUnit = (float) ($variant->price ?? $product->price);
         // A price agreed on a request offer replaces the listing's price; the split is worked out the same way from it.
         $unitPrice = $agreedUnitPrice !== null ? (float) $agreedUnitPrice : (float) $this->unitPrice($product, $listing, $variant);
         $gross = round($unitPrice * $quantity, 2);
 
-        $platformFeePercent = (float) PlatformSetting::getValue(
-            'platform_fee_percent',
-            config('marketplace.platform_fee_percent', 5),
-        );
-        $platformFee = round($gross * ($platformFeePercent / 100), 2);
+        $quote = app(CommissionEngine::class)->quote($product, $gross, $paymentMethod, $listing?->broker_id);
+        $platformFeePercent = $quote['percent'];
 
         // One earning per sale: the markup the broker added, or the commission
         // taken out of the supplier's price. Never both.
@@ -250,6 +250,8 @@ class BrokerPricingService
             default => round(max(0.0, $unitPrice - $baseUnit) * $quantity, 2),
         };
 
+        // A raised or fixed charge never leaves the supplier owing money on the sale.
+        $platformFee = round(min($quote['fee'], max(0.0, $gross - $brokerEarning)), 2);
         $sellerNet = round($gross - $platformFee - $brokerEarning, 2);
 
         return [
@@ -261,6 +263,8 @@ class BrokerPricingService
             // The rates this split used, kept on the order as sold.
             'base_unit_price' => number_format($baseUnit, 2, '.', ''),
             'platform_fee_percent' => number_format($platformFeePercent, 2, '.', ''),
+            'commission_rule_id' => $quote['rule']?->id,
+            'commission_standard_amount' => number_format($quote['standardFee'], 2, '.', ''),
             'broker_markup_percent' => $listing === null || $commission ? null : number_format($agreedUnitPrice !== null && $baseUnit > 0
                 ? round(($unitPrice - $baseUnit) / $baseUnit * 100, 2)
                 : (float) $listing->markup_percent, 2, '.', ''),

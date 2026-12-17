@@ -32,6 +32,12 @@ class SettingsSection extends Section
     public static function definitions(): array
     {
         $settings = [
+            'commission_collection_since' => ['label' => 'Collect cash-order commission from (date)', 'group' => 'fees', 'type' => 'text', 'rules' => ['nullable', 'date_format:Y-m-d'],
+                'help' => 'Format 2027-01-31. From this day, suppliers owe commission when they record the cash for an order. Leave empty to keep collection off. Earlier orders are never charged.', 'default' => null],
+            'commission_due_days' => ['label' => 'Days a supplier has to pay commission', 'group' => 'fees', 'type' => 'number', 'rules' => ['nullable', 'integer', 'min:0', 'max:180'],
+                'help' => 'Counted from the day the cash is recorded. 14 if left empty.', 'default' => null],
+            'commission_block_overdue_days' => ['label' => 'Stop cash orders when commission is overdue by (days)', 'group' => 'fees', 'type' => 'number', 'rules' => ['nullable', 'integer', 'min:0', 'max:365'],
+                'help' => 'Leave empty to warn only. Online payment stays available.', 'default' => null],
             'platform_fee_percent' => ['label' => 'Platform charge (%)', 'group' => 'fees', 'type' => 'number', 'rules' => ['required', 'numeric', 'min:0', 'max:50'],
                 'help' => 'Charged on each sale. Applies to new orders only; recorded orders keep the rate they were sold at.', 'default' => config('marketplace.platform_fee_percent')],
             'broker_markup_cap' => ['label' => 'Highest broker markup (%)', 'group' => 'fees', 'type' => 'number', 'rules' => ['required', 'numeric', 'min:0', 'max:100'],

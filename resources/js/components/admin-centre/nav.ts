@@ -66,6 +66,9 @@ export type SectionId =
     | 'payouts'
     | 'refunds'
     | 'fees'
+    | 'commission'
+    | 'commission-rules'
+    | 'commission-collection'
     | 'reconciliation'
     | 'analytics'
     | 'bi'
@@ -270,6 +273,29 @@ export const navGroups: NavGroup[] = [
                 label: 'Refunds',
                 icon: RotateCcw,
                 description: 'Money returned to customers.',
+            },
+            {
+                id: 'commission',
+                label: 'Commission',
+                icon: CircleDollarSign,
+                description:
+                    'Commission charged, waived, collected and still owed.',
+                live: true,
+            },
+            {
+                id: 'commission-rules',
+                label: 'Commission Rules',
+                icon: Percent,
+                description:
+                    'Waivers and rates by supplier, district, category or product.',
+                live: true,
+            },
+            {
+                id: 'commission-collection',
+                label: 'Commission Collection',
+                icon: Wallet,
+                description: 'What shops owe on cash orders.',
+                live: true,
             },
             {
                 id: 'fees',

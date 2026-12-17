@@ -70,6 +70,7 @@ class CashCollectionService
             OrderObserver::by($actor);
             OrderObserver::note("Cash collected: {$locked->currency} {$amount}".($note !== null && trim($note) !== '' ? '. '.trim($note) : ''));
             $locked->save();
+            app(CommissionCollectionService::class)->recordDue($locked);
 
             // The order's history already shows the actor; staff actions are also in the admin log.
             if ($actor->isStaff()) {

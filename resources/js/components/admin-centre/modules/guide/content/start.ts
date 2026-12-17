@@ -183,6 +183,12 @@ export const startChapters: Chapter[] = [
                         'The exact split is stored on the order when it is sold. Changing the rate later does not change it.',
                     ),
                     p(
+                        'The platform charge is the standard rate unless a **commission rule** waives or changes it, for a supplier, district, category or product.',
+                    ),
+                    p(
+                        'When collection is switched on, the shop owes Aire the commission on each cash order. See “Collecting commission on cash orders”.',
+                    ),
+                    p(
                         'For cash on delivery the supplier holds the cash. Those settlements stay held until that policy is approved.',
                     ),
                 ],
@@ -324,6 +330,11 @@ export const startChapters: Chapter[] = [
                             'Did an advert pay off?',
                             'Campaign Performance',
                             'Enter the spend first; then cost per customer and ROAS appear.',
+                        ],
+                        [
+                            'What commission did we charge or waive, and who owes it?',
+                            'Commission (under Money)',
+                            'Group by district, category, supplier or rule.',
                         ],
                         [
                             'Do people click the banners?',

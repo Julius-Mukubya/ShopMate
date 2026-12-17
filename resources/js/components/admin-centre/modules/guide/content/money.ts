@@ -159,7 +159,7 @@ export const moneyChapters: Chapter[] = [
                 'Fees and commissions',
                 [
                     p(
-                        'The platform charge and the highest markup a broker may add. Changes apply to **new orders only** and need a reason.',
+                        'The **standard** platform charge and the highest markup a broker may add. Changes apply to **new orders only** and need a reason. To charge someone differently, or nothing, add a **Commission Rule** instead of changing the standard rate. Cash-order collection is also switched on here.',
                     ),
                     example(
                         'Changing the charge',
@@ -167,6 +167,83 @@ export const moneyChapters: Chapter[] = [
                     ),
                 ],
                 'commission rate percent markup cap',
+            ),
+            page(
+                'commission',
+                'Commission',
+                'Commission dashboard',
+                [
+                    p(
+                        'What Aire charged on confirmed orders, what was waived or discounted, and what shops still owe on cash orders. Group the table by supplier district, category, supplier or rule, and pick the period.',
+                    ),
+                    p(
+                        '**Check a charge** tells you what a sale of a product would be charged and under which rule. It changes nothing.',
+                    ),
+                ],
+                'commission dashboard waived collected owed by district',
+            ),
+            page(
+                'commission-rules',
+                'Commission Rules',
+                'Commission rules and waivers',
+                [
+                    p(
+                        'A rule can **waive**, **set**, **raise** or **lower** commission. Limit it by supplier, the district on the supplier’s approved application (a shop can’t edit it; older shops without one use their shop profile), category, product, broker or payment, alone or together, with a start and end date.',
+                    ),
+                    p(
+                        '**The narrowest rule wins**: a product is narrowest, then supplier, broker, category, district and payment. A narrower condition outweighs all the wider ones together. Between equals a waiver wins, then the newest. With no matching rule the standard rate applies.',
+                    ),
+                    example(
+                        'Two rules at once (made-up)',
+                        'Waive all suppliers in Gulu, and charge 3% on Electronics. A Gulu electronics shop pays 3%, because a category is narrower than a district. To waive them too, add a waiver for district Gulu and category Electronics.',
+                    ),
+                    steps(
+                        'Choose **New commission rule**.',
+                        'Choose what it does, then what it applies to.',
+                        'Set dates if it is temporary, and write why.',
+                        'Check it with **Check a charge** on the Commission page.',
+                    ),
+                    warn(
+                        'A rule’s terms are never edited. End it and add a new one. Orders already placed keep what they were charged.',
+                    ),
+                ],
+                'waiver waive discount increase rate district category product supplier free launch',
+            ),
+            page(
+                'commission-collection',
+                'Commission Collection',
+                'Collecting commission on cash orders',
+                [
+                    p(
+                        'On a cash order the shop holds the money, so it owes Aire the commission. Online orders need nothing: it is kept automatically.',
+                    ),
+                    flow(
+                        'A cash order',
+                        'Cash recorded as collected',
+                        'Commission falls due',
+                        'Shop is told',
+                        'Finance records payment or sets it off',
+                        'Paid',
+                    ),
+                    table(
+                        ['Setting (Fees and Commissions)', 'Effect'],
+                        [
+                            'Collect from (date)',
+                            'Empty means off. Earlier orders are never charged.',
+                        ],
+                        ['Days to pay', '14 if empty.'],
+                        [
+                            'Stop cash orders when overdue by',
+                            'Empty means warn only. Online payment still works.',
+                        ],
+                    ),
+                    list(
+                        '**Record a payment** pays the shop’s oldest debts first; a transaction number can be used once.',
+                        '**Set off** takes it from the shop’s released online earnings.',
+                        '**Waive** forgives one order (superadmin only).',
+                    ),
+                ],
+                'collect cash on delivery owed overdue payment offset debt',
             ),
             page(
                 'reconciliation',

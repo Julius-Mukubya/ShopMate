@@ -149,6 +149,8 @@ An account is a supplier or a broker, never both, and staff accounts cannot be t
 
 **Cash on delivery.** The order is confirmed when placed. Cash is recorded only after delivery; the shop is reminded daily (`shopmate:remind-cash-collection`), and COD settlements stay held until approved (`COD_SETTLEMENTS_APPROVED`).
 
+**Commission.** Every sale pays the standard platform charge unless a rule in the Admin Centre (Commission Rules, superadmin only) waives, sets, raises or lowers it. A rule can be limited by supplier, registered district (from the approved application), category, product, broker or payment method, with start and end dates; the narrowest match wins (`CommissionEngine`). Rules are never edited, only ended, and each order keeps what it was charged. Cash-order commission is owed by the supplier once collection is switched on (`commission_collection_since`); finance records payments or sets them off against released earnings (`CommissionCollectionService`), `shopmate:remind-commission` reminds overdue shops daily, and blocking their cash orders is off unless a number of days is set.
+
 **Money.** The ledger is append-only. Settlements are held until Finance releases them after `settlement_release_days`. Refunds are approved by Finance, sent through the provider by hand, then the provider reference is recorded. Payouts stay paused until `payouts_enabled` is set. These settings have no value until a superadmin enters one with a reason (see [implementation-status.md](docs/architecture/implementation-status.md)). `shopmate:reconcile-ledger` checks the ledger.
 
 **Orders and delivery.** Orders move through `OrderStatus` with every change kept in an order history. The seller sees the delivery destination (below). `OrderPolicy` limits who can see an order.
@@ -291,6 +293,7 @@ Run `php artisan schedule:run` every minute, and a queue worker (`QUEUE_CONNECTI
 | `shopmate:retention-report`                             | List records held under the retention rules                |
 | `shopmate:remind-cash-collection`                       | Cash-on-delivery reminders (scheduled)                     |
 | `shopmate:release-announcements`                        | Publish due scheduled announcements (every minute)         |
+| `shopmate:remind-commission`                            | Remind shops of overdue commission (scheduled)             |
 | `shopmate:push-keys`                                    | Print a new VAPID key pair for browser push                |
 | `shopmate:expire-requests`                              | Expire requests and offer holds (scheduled)                |
 | `shopmate:prune-product-images`, `prune-request-images` | Remove unreferenced photo files (scheduled)                |

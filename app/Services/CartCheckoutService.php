@@ -52,9 +52,9 @@ class CartCheckoutService
      * @param  Collection<int, CartItem>|null  $only  a single "buy now" offer in place of the saved cart
      * @return array{lines: list<array<string, mixed>>, subtotal: string, currency: string, deliveryOptions: list<array<string, mixed>>, blocked: bool}
      */
-    public function quote(User $buyer, ?Collection $only = null): array
+    public function quote(User $buyer, ?Collection $only = null, string $method = Order::PAY_ONLINE): array
     {
-        $all = $this->lines($buyer, $only);
+        $all = $this->lines($buyer, $only, $method);
         $lines = array_values($all->map(fn (CheckoutLine $line): array => $line->view)->all());
         $subtotal = $all->sum(fn (CheckoutLine $line): float => $line->gross());
 
@@ -128,7 +128,7 @@ class CartCheckoutService
             }
         }
 
-        $quote = $this->quote($buyer, $only);
+        $quote = $this->quote($buyer, $only, $method);
         $option = $this->optionFor($optionKey, $quote['deliveryOptions']);
 
         if ($quote['lines'] === []) {
@@ -145,6 +145,7 @@ class CartCheckoutService
         $fingerprint = $this->fingerprint($quote['lines'], $delivery, $optionKey, $total);
 
         if ($method === Order::PAY_ON_DELIVERY) {
+            $this->refuseOverdueShops($quote['lines']);
             $group = $this->createGroup($buyer, $delivery, $idempotencyKey, $fingerprint, $total, $quote['currency'], $method, $only);
             $this->notifyPlaced($group);
 
@@ -263,7 +264,7 @@ class CartCheckoutService
                 $paid = 0.0;
 
                 // Lines are re-read under the lock, so the stock they are checked against is the stock they will hold.
-                foreach ($this->lines($buyer, $only)->sortBy(fn (CheckoutLine $line): int => $line->item->product_id) as $line) {
+                foreach ($this->lines($buyer, $only, $method)->sortBy(fn (CheckoutLine $line): int => $line->item->product_id) as $line) {
                     if ($line->problem !== null) {
                         throw ValidationException::withMessages(['cart' => "{$line->view['name']}: {$line->problem}"]);
                     }
@@ -348,12 +349,29 @@ class CartCheckoutService
     }
 
     /**
+     * Cash orders are refused for a shop with commission long overdue, only when that switch is on.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     */
+    private function refuseOverdueShops(array $lines): void
+    {
+        $sellers = Product::query()->whereIn('id', array_column($lines, 'productId'))->pluck('seller_id', 'id');
+        $blocked = app(CommissionCollectionService::class)->blocked(array_values(array_map('intval', $sellers->unique()->all())));
+
+        foreach ($lines as $line) {
+            if (in_array((int) ($sellers[$line['productId']] ?? 0), $blocked, true)) {
+                throw ValidationException::withMessages(['payment_method' => "Cash on delivery is not available for {$line['name']}. Please pay online."]);
+            }
+        }
+    }
+
+    /**
      * Each cart line with its current price, split and any reason it can't be bought.
      *
      * @param  Collection<int, CartItem>|null  $only
      * @return Collection<int, CheckoutLine>
      */
-    private function lines(User $buyer, ?Collection $only = null): Collection
+    private function lines(User $buyer, ?Collection $only = null, string $method = Order::PAY_ONLINE): Collection
     {
         $relations = ['product.primaryImage', 'product.seller.sellerProfile', 'variant', 'brokerListing.application', 'requestOffer.sourcingRequest'];
         $items = $only !== null
@@ -361,13 +379,13 @@ class CartCheckoutService
             : CartItem::query()->with($relations)->where('user_id', $buyer->id)->orderBy('id')->get();
 
         return $items
-            ->map(function (CartItem $item) use ($buyer): CheckoutLine {
+            ->map(function (CartItem $item) use ($buyer, $method): CheckoutLine {
                 $problem = $this->problem($buyer, $item);
                 $product = $item->product;
                 // A line bought from an offer is priced at the price that was agreed, not the product's current one.
                 $agreed = $this->requestPurchases->agreedPrice($item);
                 $split = $problem === null
-                    ? $this->pricing->calculateOrderSplit($product, $item->brokerListing, $item->quantity, $item->variant, $agreed)
+                    ? $this->pricing->calculateOrderSplit($product, $item->brokerListing, $item->quantity, $item->variant, $agreed, $method === Order::PAY_ON_DELIVERY ? 'cod' : 'online')
                     : null;
                 $unit = $agreed !== null ? (float) $agreed : (float) $this->pricing->unitPrice($product, $item->brokerListing, $item->variant);
 

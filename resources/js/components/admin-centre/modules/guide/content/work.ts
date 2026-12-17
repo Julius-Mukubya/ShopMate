@@ -101,6 +101,10 @@ export const workChapters: Chapter[] = [
                         ['Open support tickets', 'Support'],
                         ['Refunds to decide or record', 'Finance'],
                         ['Settlements held and payout requests', 'Finance'],
+                        [
+                            'Commission waivers and rate rules',
+                            'Superadmin only, on the Commission Rules page',
+                        ],
                     ),
                     tip(
                         'A held settlement is normal for a new order: it waits for delivery and the release period.',

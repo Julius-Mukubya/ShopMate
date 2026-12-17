@@ -63,6 +63,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $broker_earning_model
  * @property string|null $broker_commission_percent
  * @property string|null $platform_fee_percent
+ * @property int|null $commission_rule_id
+ * @property string|null $commission_standard_amount
  * @property string|null $shop_name
  * @property string|null $buyer_name
  * @property string|null $broker_name
@@ -114,6 +116,8 @@ use Illuminate\Support\Carbon;
     'broker_earning_model',
     'broker_commission_percent',
     'platform_fee_percent',
+    'commission_rule_id',
+    'commission_standard_amount',
     'shop_name',
     'buyer_name',
     'broker_name',
@@ -142,7 +146,7 @@ class Order extends Model
     public const SALE_RECORD = [
         'buyer_id', 'seller_id', 'broker_id', 'product_id', 'quantity', 'product_name', 'variant_label',
         'unit_price', 'gross_amount', 'platform_fee_amount', 'broker_earning_amount', 'seller_net_amount',
-        'currency', 'base_unit_price', 'broker_markup_percent', 'broker_earning_model', 'broker_commission_percent', 'platform_fee_percent',
+        'currency', 'base_unit_price', 'broker_markup_percent', 'broker_earning_model', 'broker_commission_percent', 'platform_fee_percent', 'commission_rule_id', 'commission_standard_amount',
         'shop_name', 'broker_name', 'snapshot', 'snapshot_version', 'order_number', 'tx_ref',
     ];
 
@@ -241,6 +245,8 @@ class Order extends Model
             'broker_markup_percent' => 'decimal:2',
             'broker_commission_percent' => 'decimal:2',
             'platform_fee_percent' => 'decimal:2',
+            'commission_rule_id' => 'integer',
+            'commission_standard_amount' => 'decimal:2',
             'snapshot' => 'array',
         ];
     }
