@@ -11,12 +11,12 @@ export type LiveCounts = {
     support: number;
 };
 
-type State = { tick: number; counts: LiveCounts | null };
+type State = { tick: number; counts: LiveCounts | null; online: boolean };
 
 const EVERY_MS = 2000;
 const SAFETY_MS = 30000;
 
-let state: State = { tick: 0, counts: null };
+let state: State = { tick: 0, counts: null, online: true };
 let version: string | null = null;
 let timer: number | undefined;
 let busy = false;
@@ -27,6 +27,14 @@ const publish = (next: State) => {
     state = next;
     lastTick = Date.now();
     listeners.forEach((listener) => listener());
+};
+
+/** Says so when the server stops answering, without asking screens to reload. */
+const connection = (online: boolean) => {
+    if (state.online !== online) {
+        state = { ...state, online };
+        listeners.forEach((listener) => listener());
+    }
 };
 
 async function check() {
@@ -47,10 +55,13 @@ async function check() {
 
         // Signed out or no longer allowed: stop asking.
         if (response.status === 401 || response.status === 403) {
+            connection(false);
             stop();
 
             return;
         }
+
+        connection(response.ok);
 
         if (response.ok) {
             const body = (await response.json()) as {
@@ -66,6 +77,7 @@ async function check() {
                 publish({ ...state, counts: body.counts ?? state.counts });
             } else if (moved || Date.now() - lastTick >= SAFETY_MS) {
                 publish({
+                    ...state,
                     tick: state.tick + 1,
                     counts: body.counts ?? state.counts,
                 });
@@ -73,6 +85,7 @@ async function check() {
         }
     } catch {
         // Offline for a moment: the next round tries again.
+        connection(false);
     } finally {
         busy = false;
     }
@@ -122,3 +135,6 @@ export const useLiveTick = () =>
 
 export const useLiveCounts = () =>
     useSyncExternalStore(subscribe, read, read).counts;
+
+export const useLiveOnline = () =>
+    useSyncExternalStore(subscribe, read, read).online;

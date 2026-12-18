@@ -61,7 +61,7 @@ export const workChapters: Chapter[] = [
                         ],
                     ),
                     tip(
-                        'Every line opens its full record. Staff see only the panels their role allows.',
+                        'Cards with nothing to show are hidden. The green “System live” sign means the page is connected; it turns red if the connection drops. Every line opens its full record, and staff see only the panels their role allows.',
                     ),
                     p(
                         'Other Admin Centre pages and open records also update by themselves. Aire BI does not: its figures are summarised every hour. Updates pause while the tab is hidden.',

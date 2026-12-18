@@ -188,7 +188,7 @@ final class OverviewFeed
             $rows = $rows->concat(SupportCase::query()->latest('id')->limit(5)->get()->map(fn (SupportCase $c): array => $this->row('Ticket opened', $c->subject, $c->created_at, 'support', $c->id)));
         }
 
-        return $rows->sortByDesc('at')->take(8)->values();
+        return $rows->sortByDesc('at')->take(self::ROWS)->values();
     }
 
     /** @return Collection<int, array<string, mixed>>|null */
