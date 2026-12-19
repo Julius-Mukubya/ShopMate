@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\BrokerListing;
 use App\Models\Product;
+use App\Seo\ProductSeo;
 use App\Services\BrokerPricingService;
 
 /**
@@ -47,7 +48,7 @@ class BrokerOffers
                 'brokerName' => self::shopName($listing),
                 'shopHref' => self::shopHref($listing),
                 'supplier' => $card['seller'],
-                'href' => "/product/{$product->id}?brokerListingId={$listing->id}",
+                'href' => ProductSeo::path($product)."?brokerListingId={$listing->id}",
             ],
         ];
     }

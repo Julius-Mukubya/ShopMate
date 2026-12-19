@@ -18,6 +18,7 @@ use App\Models\Refund;
 use App\Models\SellerProfile;
 use App\Models\Settlement;
 use App\Models\User;
+use App\Seo\ProductSeo;
 use App\Services\BrokerListingService;
 use App\Services\InventoryService;
 use App\Services\LedgerService;
@@ -157,7 +158,7 @@ class BrokerCommissionCheckoutTest extends TestCase
         ])->assertSessionHasErrors('broker_listing_id');
         $this->assertSame(0, Order::query()->count());
 
-        $this->actingAs($buyer)->get("/product/{$product->id}?brokerListingId={$listing->id}")
+        $this->actingAs($buyer)->get(ProductSeo::path($product)."?brokerListingId={$listing->id}")
             ->assertInertia(fn (Assert $page) => $page->where('listingUnavailable', true)->where('selectedListingId', null));
     }
 
@@ -173,8 +174,8 @@ class BrokerCommissionCheckoutTest extends TestCase
         // Two units are held; the supplier's own page and the broker's page both see one left.
         $fresh = $product->refresh()->load(['variants', 'activeReservations']);
         $this->assertSame(1, $fresh->totalFreeStock());
-        $this->get("/product/{$product->id}")->assertInertia(fn (Assert $page) => $page->where('product.options.0.available', 1));
-        $this->get("/product/{$product->id}?brokerListingId={$listing->id}")->assertInertia(fn (Assert $page) => $page->where('product.options.0.available', 1));
+        $this->get(ProductSeo::path($product))->assertInertia(fn (Assert $page) => $page->where('product.options.0.available', 1));
+        $this->get(ProductSeo::path($product)."?brokerListingId={$listing->id}")->assertInertia(fn (Assert $page) => $page->where('product.options.0.available', 1));
     }
 
     /** @return array{Order, User, User} */

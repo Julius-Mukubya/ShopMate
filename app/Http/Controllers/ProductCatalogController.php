@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Seo\ProductSeo;
 use Illuminate\Http\RedirectResponse;
 
 class ProductCatalogController extends Controller
@@ -12,6 +13,6 @@ class ProductCatalogController extends Controller
     {
         $product = Product::query()->published()->where('slug', $slug)->firstOrFail();
 
-        return to_route('catalog.product.show', $product->id, 301);
+        return redirect(ProductSeo::path($product), 301);
     }
 }

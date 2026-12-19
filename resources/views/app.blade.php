@@ -38,31 +38,25 @@
         @if (config('app.release'))<meta name="release" content="{{ config('app.release') }}">@endif
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-        <meta name="apple-mobile-web-app-title" content="Aire">
+        <meta name="apple-mobile-web-app-title" content="AIRE">
 
-        <meta name="description" content="Aire — Everything within reach. Discover products and shop from independent businesses across Uganda.">
-        <meta property="og:type" content="website">
-        <meta property="og:site_name" content="Aire">
-        <meta property="og:title" content="Aire — Everything within reach.">
-        <meta property="og:description" content="Buy, sell, and broker products across Uganda with verified suppliers and secure Flutterwave checkout.">
-        <meta property="og:image" content="{{ asset('images/hero-market.jpg') }}">
-        <meta name="twitter:card" content="summary_large_image">
-        <meta name="twitter:title" content="Aire — Everything within reach.">
-        <meta name="twitter:description" content="Buy, sell, and broker products across Uganda with verified suppliers and secure Flutterwave checkout.">
-        <meta name="twitter:image" content="{{ asset('images/hero-market.jpg') }}">
+        @include('partials.seo')
 
         @fonts
 
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
-        <x-inertia::head>
-            <title>{{ config('app.name', 'Aire') }}</title>
-        </x-inertia::head>
+        <x-inertia::head />
     </head>
     {{-- The shop is designed light. Only the Settings pages, where the appearance
          is chosen, follow dark mode. Kept in step on visits by resources/js/app.tsx. --}}
     <body @class(['font-sans antialiased', 'theme-light' => ! str_starts_with($page['component'] ?? '', 'settings/')])>
         <x-inertia::app />
+        @if ($seoFallback = app(\App\Seo\Seo::class)->view()['fallback'])
+            <noscript>
+                <main>{!! $seoFallback !!}</main>
+            </noscript>
+        @endif
         <script>
             if ('serviceWorker' in navigator) {
                 window.addEventListener('load', function () {

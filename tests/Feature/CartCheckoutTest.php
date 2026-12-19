@@ -19,6 +19,7 @@ use App\Models\PaymentGroup;
 use App\Models\Product;
 use App\Models\SellerProfile;
 use App\Models\User;
+use App\Seo\ProductSeo;
 use App\Services\BrokerListingService;
 use App\Services\RefundService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -352,11 +353,11 @@ class CartCheckoutTest extends TestCase
 
     public function test_product_pages_record_one_view_a_day_per_customer_and_ignore_crawlers(): void
     {
-        $this->actingAs($this->buyer)->get("/product/{$this->own->id}");
-        $this->actingAs($this->buyer)->get("/product/{$this->own->id}");
+        $this->actingAs($this->buyer)->get(ProductSeo::path($this->own));
+        $this->actingAs($this->buyer)->get(ProductSeo::path($this->own));
         $this->assertSame(1, DB::table('product_views')->count());
 
-        $this->withHeader('User-Agent', 'Googlebot/2.1')->get("/product/{$this->brokered->id}");
+        $this->withHeader('User-Agent', 'Googlebot/2.1')->get(ProductSeo::path($this->brokered));
         $this->assertSame(1, DB::table('product_views')->count());
         $this->assertNotSame($this->buyer->id, DB::table('product_views')->value('viewer_key'), 'The account id is never stored.');
     }

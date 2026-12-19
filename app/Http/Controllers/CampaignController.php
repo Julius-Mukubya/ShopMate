@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Campaign;
 use App\Models\Product;
+use App\Seo\Seo;
 use App\Support\Catalog;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,6 +24,10 @@ class CampaignController extends Controller
             ->get();
 
         abort_if($products->isEmpty(), 404);
+
+        app(Seo::class)->page(Seo::title($campaign->title.': Deals in Uganda'), 'Shop the '.$campaign->title.' offers on '.Seo::brand().'. Discounted products from independent shops in Uganda, with prices in Uganda shillings.', '/deals/'.$campaign->id)
+            ->crumbs([['name' => 'Home', 'path' => '/'], ['name' => $campaign->title, 'path' => '/deals/'.$campaign->id]])
+            ->indexable($products->isNotEmpty());
 
         return Inertia::render('marketplace/campaign', [
             'campaign' => Catalog::campaign($campaign),

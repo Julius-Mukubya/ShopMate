@@ -6,6 +6,7 @@ use App\Enums\ProductStatus;
 use App\Enums\UserRole;
 use App\Models\Product;
 use App\Models\User;
+use App\Seo\ProductSeo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -51,7 +52,8 @@ class ProductCatalogPageTest extends TestCase
                 ->where('products.data.0.isVerified', false)
                 ->where('products.data.0.image', null));
 
-        $this->get(route('catalog.product.show', $archived->id))->assertNotFound();
+        // An archived listing is permanently gone (410), which tells search engines to drop it.
+        $this->get(route('catalog.product.show', $archived->id))->assertStatus(410);
     }
 
     public function test_search_filters_and_pagination_work_on_the_database(): void
@@ -82,7 +84,7 @@ class ProductCatalogPageTest extends TestCase
 
         $this->get(route('products.show', $product->slug))
             ->assertStatus(301)
-            ->assertRedirect(route('catalog.product.show', $product->id));
+            ->assertRedirect(ProductSeo::path($product));
 
         $this->get(route('products.show', 'not-a-real-product'))->assertNotFound();
     }

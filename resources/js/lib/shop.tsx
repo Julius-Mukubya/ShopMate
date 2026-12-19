@@ -15,6 +15,8 @@ export type BrokerOfferData = {
 
 export type ProductCardData = {
     id: number;
+    /** The product's own address. */
+    url?: string;
     /** Unique among cards: the supplier and a broker can offer the same product. */
     key: string;
     offer: BrokerOfferData | null;

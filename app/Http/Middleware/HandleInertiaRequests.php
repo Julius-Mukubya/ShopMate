@@ -6,6 +6,7 @@ use App\Models\Announcement;
 use App\Models\CartItem;
 use App\Models\User;
 use App\Models\WishlistItem;
+use App\Seo\Seo;
 use App\Services\AnnouncementService;
 use App\Services\CartService;
 use App\Support\Catalog;
@@ -67,6 +68,8 @@ class HandleInertiaRequests extends Middleware
                 fn (array $category): array => ['id' => $category['id'], 'name' => $category['name'], 'subcategories' => $category['subcategories']],
                 Catalog::categories(),
             ),
+            // What the page says about itself, so the tab title follows the visitor between pages.
+            'seo' => fn (): array => app(Seo::class)->forClient(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

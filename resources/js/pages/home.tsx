@@ -1,5 +1,5 @@
 import AnnouncementCards from '@/components/announcement-cards';
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 import CampaignCards from '@/components/home/campaigns';
@@ -90,13 +90,6 @@ export default function Home({
 
     return (
         <>
-            <Head title="Shop in Uganda">
-                <meta
-                    head-key="description"
-                    name="description"
-                    content="Shop from trusted local stores across Uganda and compare prices on Aire."
-                />
-            </Head>
             <div className="min-h-screen bg-page text-ink">
                 <StorefrontHeader />
                 <AnnouncementCards />

@@ -10,6 +10,7 @@ use App\Models\ContentReport;
 use App\Models\ModerationAction;
 use App\Models\Order;
 use App\Models\ProductReview;
+use App\Seo\ProductSeo;
 use App\Services\ModerationService;
 use App\Services\ReviewService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -123,7 +124,7 @@ class ReviewsAndReportsTest extends TestCase
             $this->review($buyer, $product, ($i % 5) + 1, "Review {$i}");
         }
 
-        $props = fn (string $query = '') => $this->get("/product/{$product->id}{$query}")->assertOk()->viewData('page')['props']['product'];
+        $props = fn (string $query = '') => $this->get(ProductSeo::path($product)."{$query}")->assertOk()->viewData('page')['props']['product'];
 
         $page1 = $props();
         $this->assertCount(8, $page1['reviews']);
@@ -142,13 +143,13 @@ class ReviewsAndReportsTest extends TestCase
         $buyer = $this->person();
         $this->orderFor($buyer, $product);
 
-        $this->actingAs($buyer)->get("/product/{$product->id}")->assertOk();
-        $before = $this->actingAs($buyer)->get("/product/{$product->id}")->viewData('page')['props']['product'];
+        $this->actingAs($buyer)->get(ProductSeo::path($product))->assertOk();
+        $before = $this->actingAs($buyer)->get(ProductSeo::path($product))->viewData('page')['props']['product'];
         $this->assertTrue($before['canReview']);
         $this->assertNull($before['myReview']);
 
         $this->review($buyer, $product, 4, 'Good');
-        $after = $this->actingAs($buyer)->get("/product/{$product->id}")->viewData('page')['props']['product'];
+        $after = $this->actingAs($buyer)->get(ProductSeo::path($product))->viewData('page')['props']['product'];
         $this->assertSame(['rating' => 4, 'comment' => 'Good', 'status' => 'published'], $after['myReview']);
     }
 
@@ -359,7 +360,7 @@ class ReviewsAndReportsTest extends TestCase
 
         $service->restore($reviews[5], $admin, 'Appeal accepted');
         $this->assertSame(['count' => 3, 'average' => 4.0, 'distribution' => [5 => 1, 4 => 1, 3 => 1, 2 => 0, 1 => 0]], $service->summary($product));
-        $this->assertSame(3, $this->get("/product/{$product->id}")->viewData('page')['props']['product']['reviewSummary']['count']);
+        $this->assertSame(3, $this->get(ProductSeo::path($product))->viewData('page')['props']['product']['reviewSummary']['count']);
         $this->assertSame(3, ModerationAction::query()->where('subject_type', 'review')->count());
     }
 

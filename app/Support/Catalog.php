@@ -7,6 +7,7 @@ use App\Models\Campaign;
 use App\Models\Product;
 use App\Models\SellerProfile;
 use App\Models\SourcingRequest;
+use App\Seo\ProductSeo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
@@ -38,6 +39,8 @@ class Catalog
 
         return [
             'id' => $product->id,
+            // The product's own address, so links lead straight to it and not through a redirect.
+            'url' => ProductSeo::path($product),
             // Unique among cards: a broker's offer on the same product has its own.
             'key' => "p{$product->id}",
             'offer' => null,

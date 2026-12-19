@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\User;
 use App\Push\PushGateway;
 use App\Push\WebPushGateway;
+use App\Seo\Version;
 use App\Services\CartService;
 use App\Services\CategoryService;
 use App\Services\Sms\AfricasTalkingSmsSender;
@@ -49,6 +50,8 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         // Open admin screens reload when a record changes. The check has its own limit, apart from other requests.
         Pulse::watch();
+        // Sitemaps and category counts are rebuilt when anything a search engine can see changes.
+        Version::watch();
         RateLimiter::for('admin-live', fn (Request $request) => Limit::perMinute(600)->by('admin-live:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
         // The catalogue tree is managed in the database (Categories and Attributes).
         CategoryService::applyToConfig();

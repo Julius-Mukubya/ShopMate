@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { BadgeCheck, Heart, MessageCircle, Star } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -232,7 +232,6 @@ function ProductDetailView({
                 />
             }
         >
-            <Head title={`${product.name} — Aire`} />
             <div className="mx-auto max-w-[1280px] pt-1 md:px-6 md:pt-5 lg:px-8">
                 <div className="lg:grid lg:grid-cols-[1.1fr_1fr] lg:items-start lg:gap-10">
                     <div className="min-w-0">

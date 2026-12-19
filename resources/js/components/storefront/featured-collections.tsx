@@ -30,7 +30,7 @@ const collections = [
 
 export default function FeaturedCollections() {
     return (
-        <section id="why-shopmate" className="py-8 sm:py-12">
+        <section id="why-aire" className="py-8 sm:py-12">
             <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                 <div className="mb-6 sm:mb-8">
                     <h2 className="mb-1 text-xl font-bold text-gray-900 sm:mb-2 sm:text-2xl">

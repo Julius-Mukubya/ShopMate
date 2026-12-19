@@ -334,7 +334,7 @@ class InventoryAndProductTest extends TestCase
 
         $this->actingAs($this->seller)->post(route('seller.products.archive', $product))->assertSessionHasNoErrors();
         $this->assertDatabaseCount('orders', 1);
-        $this->get(route('catalog.product.show', $product->id))->assertNotFound();
+        $this->get(route('catalog.product.show', $product->id))->assertStatus(410);
         $this->checkout(User::factory()->create(), $product->fresh(), 1)->assertSessionHasErrors('product_id');
     }
 

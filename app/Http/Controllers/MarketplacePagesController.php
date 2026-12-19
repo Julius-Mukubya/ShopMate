@@ -15,6 +15,9 @@ use App\Models\ShopFollow;
 use App\Models\SourcingRequest;
 use App\Models\User;
 use App\Models\WishlistItem;
+use App\Seo\CategorySeo;
+use App\Seo\ProductSeo;
+use App\Seo\Seo;
 use App\Services\BrokerPricingService;
 use App\Services\ProductViewService;
 use App\Services\RequestOfferService;
@@ -32,6 +35,7 @@ use App\Support\Workspace;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -39,11 +43,18 @@ class MarketplacePagesController extends Controller
 {
     public function helpCenter(): Response
     {
+        app(Seo::class)->page(Seo::title('Help Centre: Ordering, Delivery and Selling'), 'Answers about buying, paying, delivery, returns, selling and becoming a broker on '.Seo::brand().', the online marketplace for Uganda.', '/help')
+            ->crumbs([['name' => 'Home', 'path' => '/'], ['name' => 'Help Centre', 'path' => '/help']]);
+
         return Inertia::render('marketplace/help');
     }
 
     public function categoriesAll(): Response
     {
+        app(Seo::class)->page(Seo::title('All Categories: Shop by Category in Uganda'), 'Browse every category on '.Seo::brand().': electronics, fashion, home and living, beauty, groceries and more, from independent shops in Uganda.', '/categories')
+            ->crumbs([['name' => 'Home', 'path' => '/'], ['name' => 'Categories', 'path' => '/categories']])
+            ->fallback('<h1>All categories</h1><ul>'.collect(Catalog::categories())->map(fn (array $c): string => '<li><a href="'.e(Seo::url(CategorySeo::path($c['id']))).'">'.e($c['name']).'</a></li>')->implode('').'</ul>');
+
         $counts = Product::query()->published()
             ->selectRaw('category, count(*) as total')
             ->groupBy('category')
@@ -59,7 +70,11 @@ class MarketplacePagesController extends Controller
 
     public function categoryIndex(Request $request): Response
     {
-        return $this->listing($request, 'skincare');
+        // The same list as its own category page, which is the address that is indexed.
+        $page = $this->listing($request, 'skincare');
+        app(Seo::class)->indexable(false);
+
+        return $page;
     }
 
     public function category(Request $request, string $category): Response
@@ -69,13 +84,25 @@ class MarketplacePagesController extends Controller
         return $this->listing($request, $category);
     }
 
+    /** One type within a category, such as laptops within electronics, at its own address. */
+    public function subcategory(Request $request, string $category, string $subcategory): Response
+    {
+        abort_unless(config("catalog.categories.{$category}") !== null, 404);
+        $name = CategorySeo::subcategories($category)[$subcategory] ?? null;
+        abort_if($name === null, 404);
+
+        $request->query->set('subcategory', $name);
+
+        return $this->listing($request, $category, $name);
+    }
+
     public function products(Request $request): Response
     {
         return $this->listing($request, null);
     }
 
     /** The all-products and category pages are the same list with filters. */
-    private function listing(Request $request, ?string $categoryId): Response
+    private function listing(Request $request, ?string $categoryId, ?string $subcategory = null): Response
     {
         $filters = ProductFilters::fromRequest($request, $categoryId);
         $products = Offers::page($filters->scope(Product::query()->published()), $filters->sort, (int) config('catalog.per_page', 24))
@@ -86,7 +113,16 @@ class MarketplacePagesController extends Controller
             Recorder::record('search', ['term' => $filters->search, 'results' => $products->total(), 'category' => $categoryId], 'q:'.(Identity::of($request)['session'] ?? 'x').':'.sha1($filters->search).':'.intdiv(now()->getTimestamp(), 300), request: $request, afterCommit: false);
         }
 
+        $seo = app(Seo::class);
+
+        match (true) {
+            $categoryId === null => CategorySeo::all($seo, $request, $products->total()),
+            $subcategory !== null => CategorySeo::subcategory($seo, $request, $categoryId, $subcategory),
+            default => CategorySeo::category($seo, $request, $categoryId),
+        };
+
         return Inertia::render($categoryId === null ? 'marketplace/products' : 'marketplace/category', [
+            'intro' => $categoryId !== null && $subcategory === null && ! CategorySeo::isView($request) ? CategorySeo::intro($categoryId) : null,
             'categoryId' => $categoryId,
             'categories' => Catalog::categories(),
             'filters' => $filters->toArray(),
@@ -99,6 +135,9 @@ class MarketplacePagesController extends Controller
     public function suppliers(Request $request): Response
     {
         $filters = ShopDirectory::fromRequest($request);
+        app(Seo::class)->page(Seo::title('Shops and Suppliers in Uganda'), 'Discover independent shops and verified suppliers selling on '.Seo::brand().'. Follow shops, browse their products and order online in Uganda.', '/suppliers')
+            ->crumbs([['name' => 'Home', 'path' => '/'], ['name' => 'Shops', 'path' => '/suppliers']])
+            ->indexable(! $filters->isFiltered() && $request->integer('page', 1) <= 1);
         // Featured and new shops introduce the page; a filtered list skips them.
         $intro = ! $filters->isFiltered() && $request->integer('page', 1) <= 1;
         $user = $request->user();
@@ -123,6 +162,14 @@ class MarketplacePagesController extends Controller
     {
         $profile = Catalog::shops()->where('user_id', $supplierId)->firstOrFail();
         $user = $request->user();
+        $shopName = (string) $profile->business_name;
+        $listed = (int) $profile->getAttribute('products_count');
+
+        app(Seo::class)->page(Seo::title("{$shopName}: Shop Online in Uganda"), "Shop products from {$shopName} on ".Seo::brand().($profile->location ? ', based in '.$profile->location : '').'. Browse their listings, compare prices and order with delivery in Uganda.', '/suppliers/'.$supplierId)
+            ->crumbs([['name' => 'Home', 'path' => '/'], ['name' => 'Shops', 'path' => '/suppliers'], ['name' => $shopName, 'path' => '/suppliers/'.$supplierId]])
+            ->indexable($listed > 0)
+            ->image($profile->logoUrl(), $shopName)
+            ->fallback('<h1>'.e($shopName).'</h1><p>'.e(Str::limit((string) $profile->description, 400, '…', true)).'</p>');
 
         Recorder::record('shop_view', ['seller_id' => $supplierId], 'sv:'.(Identity::of($request)['session'] ?? 'x').':s'.$supplierId.':'.intdiv(now()->getTimestamp(), 600), request: $request, afterCommit: false);
 
@@ -286,12 +333,28 @@ class MarketplacePagesController extends Controller
         ]);
     }
 
-    public function productDetail(Request $request, int $productId, BrokerPricingService $pricing, ProductViewService $views): Response
+    public function productDetail(Request $request, string $productId, BrokerPricingService $pricing, ProductViewService $views): Response|RedirectResponse
     {
         $requested = $request->integer('brokerListingId');
+        $id = (int) $productId;
         $product = Catalog::products()
             ->with(['images', 'details'])
-            ->findOrFail($productId);
+            ->find($id);
+
+        // A product taken down for good is gone (410); one that never was, or is not for sale, is not found (404).
+        if ($product === null) {
+            abort(Product::query()->whereKey($id)->where('visibility', 'public')->whereNotNull('archived_at')->exists() ? 410 : 404);
+        }
+
+        // One address per product: its number plus its current name. Old links and renamed products arrive here
+        // from any other form and are moved once, permanently.
+        $path = ProductSeo::path($product);
+
+        if ($request->getPathInfo() !== $path) {
+            $query = $request->getQueryString();
+
+            return redirect($path.($query !== null && $query !== '' ? '?'.$query : ''), 301);
+        }
 
         $views->record($request, $product);
 
@@ -321,6 +384,9 @@ class MarketplacePagesController extends Controller
         }
 
         $card = $listing instanceof BrokerListing ? BrokerOffers::card($product, $listing) : Catalog::card($product);
+
+        // A trader's own link shows that trader's price, but it is the same product: the one address is the canonical.
+        ProductSeo::describe(app(Seo::class), $product, $listing instanceof BrokerListing);
 
         // The buyable choices: each variant, or the product itself.
         $choices = $product->variants->isEmpty()
@@ -369,10 +435,12 @@ class MarketplacePagesController extends Controller
                 'subcategory' => $product->subcategory,
                 'details' => Catalog::detailRows($product),
                 'specifications' => Catalog::specificationRows($product),
-                'images' => $product->images->map(fn ($image): array => [
+                'images' => $product->images->values()->map(fn ($image, int $index): array => [
                     'url' => $image->url(),
                     'thumbnail' => $image->thumbnailUrl(),
-                ])->values()->all(),
+                    // Describes the product the way a shopper would search for it; later photos say which view.
+                    'alt' => ProductSeo::alt($product).($index > 0 ? ', view '.($index + 1) : ''),
+                ])->all(),
                 'options' => $options->values()->all(),
                 'reviews' => $reviewPage->getCollection()->map(fn ($review): array => [
                     'id' => $review->id,

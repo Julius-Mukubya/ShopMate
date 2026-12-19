@@ -1,4 +1,4 @@
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import { BadgeCheck, MapPin, Package } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { ProductGrid } from '@/components/marketplace/product-card';
@@ -46,7 +46,6 @@ export default function SupplierDetailPage({
 
     return (
         <StorefrontPageLayout>
-            <Head title={`${shop.name} — Aire`} />
             <div className="mx-auto max-w-7xl space-y-6 px-4 py-5 sm:px-6 lg:px-8">
                 <header className="overflow-hidden rounded-xl border border-gray-200 bg-white">
                     {/* Shops cannot upload a cover yet; their category's photo stands in. */}

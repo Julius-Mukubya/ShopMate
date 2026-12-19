@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import {
     HelpCircle,
     Mail,
@@ -89,8 +89,6 @@ export default function HelpCenterPage() {
 
     return (
         <StorefrontPageLayout>
-            <Head title="Help Center — Aire" />
-
             <section className="relative overflow-hidden border-b border-gray-200 bg-gray-800 py-12 sm:py-16">
                 <img
                     src="/images/photos/pages/help.jpg"

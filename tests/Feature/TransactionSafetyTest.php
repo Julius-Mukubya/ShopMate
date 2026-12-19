@@ -17,6 +17,7 @@ use App\Models\PlatformSetting;
 use App\Models\Product;
 use App\Models\SellerProfile;
 use App\Models\User;
+use App\Seo\ProductSeo;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoMarketplaceSeeder;
 use Database\Seeders\FeaturedProductSeeder;
@@ -365,7 +366,7 @@ class TransactionSafetyTest extends TestCase
             ->post(route('cart.store'), ['product_id' => $this->product->id, 'broker_listing_id' => $listing->id, 'quantity' => 1])
             ->assertSessionHasErrors('broker_listing_id');
 
-        $this->get(route('catalog.product.show', $this->product->id))
+        $this->get(ProductSeo::path($this->product))
             ->assertInertia(fn (Assert $page) => $page->has('product.options.0.offers', 1));
     }
 
@@ -378,7 +379,7 @@ class TransactionSafetyTest extends TestCase
         $this->actingAs($this->buyer)
             ->post(route('orders.checkout'), $this->checkoutData(['broker_listing_id' => $listing->id]))
             ->assertSessionHasErrors('broker_listing_id');
-        $this->get(route('catalog.product.show', $this->product->id))
+        $this->get(ProductSeo::path($this->product))
             ->assertInertia(fn (Assert $page) => $page->has('product.options.0.offers', 1));
 
         $listing->update(['status' => BrokerListingStatus::Paused]);

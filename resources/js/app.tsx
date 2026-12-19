@@ -63,4 +63,43 @@ router.on('navigate', (event) => {
         'theme-light',
         !event.detail.page.component.startsWith('settings/'),
     );
+
+    // The server wrote the title, description and canonical address for the first page. Moving between pages in the
+    // browser keeps them in step, so a tab, a bookmark and a copied address always describe the page on screen.
+    const seo = (event.detail.page.props as { seo?: Seo }).seo;
+
+    if (seo) {
+        if (seo.robots.startsWith('index')) {
+            document.title = seo.title;
+        }
+
+        document
+            .querySelector('meta[name="description"]')
+            ?.setAttribute('content', seo.description);
+        document
+            .querySelector('meta[name="robots"]')
+            ?.setAttribute('content', seo.robots);
+
+        const canonical = document.querySelector('link[rel="canonical"]');
+
+        if (seo.canonical) {
+            if (canonical) {
+                canonical.setAttribute('href', seo.canonical);
+            } else {
+                const link = document.createElement('link');
+                link.rel = 'canonical';
+                link.href = seo.canonical;
+                document.head.appendChild(link);
+            }
+        } else {
+            canonical?.remove();
+        }
+    }
 });
+
+type Seo = {
+    title: string;
+    description: string;
+    canonical: string | null;
+    robots: string;
+};

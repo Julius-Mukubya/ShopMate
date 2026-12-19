@@ -319,17 +319,18 @@ Never run backfills, pruning or seeders against production without approval.
 
 ### Documentation map
 
-| Question                                    | Read                                                                                                                                                                                 |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| How is Aire BI built and what does it hold? | [aire-bi.md](docs/architecture/aire-bi.md)                                                                                                                                           |
-| What are the business rules?                | [business-rules.md](docs/architecture/business-rules.md)                                                                                                                             |
-| Who may do what?                            | [permissions-matrix.md](docs/architecture/permissions-matrix.md)                                                                                                                     |
-| What tables exist?                          | [database-schema.md](docs/architecture/database-schema.md), [erd.md](docs/architecture/erd.md)                                                                                       |
-| What is built and what is open?             | [implementation-status.md](docs/architecture/implementation-status.md), [decisions.md](docs/architecture/decisions.md)                                                               |
-| Routes and API                              | [api-reference.md](docs/architecture/api-reference.md), [openapi.yaml](docs/architecture/openapi.yaml)                                                                               |
-| Brokers, suppliers, homepage                | [broker-storefronts.md](docs/architecture/broker-storefronts.md), [supplier-centre.md](docs/architecture/supplier-centre.md), [homepage-hero.md](docs/architecture/homepage-hero.md) |
-| Background processes                        | [scheduler-gap.md](docs/architecture/scheduler-gap.md)                                                                                                                               |
-| Deployment                                  | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)                                                                                                                                             |
+| Question                                         | Read                                                                                                                                                                                 |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| How is Aire BI built and what does it hold?      | [aire-bi.md](docs/architecture/aire-bi.md)                                                                                                                                           |
+| What are the business rules?                     | [business-rules.md](docs/architecture/business-rules.md)                                                                                                                             |
+| Who may do what?                                 | [permissions-matrix.md](docs/architecture/permissions-matrix.md)                                                                                                                     |
+| What tables exist?                               | [database-schema.md](docs/architecture/database-schema.md), [erd.md](docs/architecture/erd.md)                                                                                       |
+| What is built and what is open?                  | [implementation-status.md](docs/architecture/implementation-status.md), [decisions.md](docs/architecture/decisions.md)                                                               |
+| Routes and API                                   | [api-reference.md](docs/architecture/api-reference.md), [openapi.yaml](docs/architecture/openapi.yaml)                                                                               |
+| Brokers, suppliers, homepage                     | [broker-storefronts.md](docs/architecture/broker-storefronts.md), [supplier-centre.md](docs/architecture/supplier-centre.md), [homepage-hero.md](docs/architecture/homepage-hero.md) |
+| Search visibility (SEO), sitemap, share previews | [seo.md](docs/architecture/seo.md)                                                                                                                                                   |
+| Background processes                             | [scheduler-gap.md](docs/architecture/scheduler-gap.md)                                                                                                                               |
+| Deployment                                       | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)                                                                                                                                             |
 
 `database-schema.md` and `erd.md` are design records written before Aire BI and the location work. For those tables (`analytics_*`, `customer_locations`, the `orders.delivery_*` columns, `analytics_sessions.district` and `city`) read [aire-bi.md](docs/architecture/aire-bi.md) and the migrations.
 

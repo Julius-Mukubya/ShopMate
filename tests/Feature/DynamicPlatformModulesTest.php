@@ -13,6 +13,7 @@ use App\Models\ProductReview;
 use App\Models\StoreMessage;
 use App\Models\SupportCase;
 use App\Models\User;
+use App\Seo\ProductSeo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -50,7 +51,7 @@ class DynamicPlatformModulesTest extends TestCase
                 ->where('products.data.0.name', 'Kampala Cold Brew'));
 
         $this->get(route('products.show', $product->slug))
-            ->assertRedirect(route('catalog.product.show', $product->id));
+            ->assertRedirect(ProductSeo::path($product));
     }
 
     public function test_platform_settings_payouts_support_cases_reviews_and_messages_persist(): void

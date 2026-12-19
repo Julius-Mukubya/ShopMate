@@ -55,6 +55,7 @@ use App\Http\Controllers\Seller\ProductController;
 use App\Http\Controllers\Seller\ProductImportController as SellerProductImportController;
 use App\Http\Controllers\Seller\StoreSettingsController as SellerStoreSettingsController;
 use App\Http\Controllers\SellerEntryController;
+use App\Http\Controllers\SeoFilesController;
 use App\Http\Controllers\ShopFollowController;
 use App\Http\Controllers\SourcingRequestController;
 use App\Http\Controllers\StoreMessageController;
@@ -69,6 +70,13 @@ use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 
 Route::get('/', HomeController::class)->name('home');
+// What search engines read: built from the live catalogue, never kept by hand.
+Route::get('robots.txt', [SeoFilesController::class, 'robots'])->name('seo.robots');
+Route::get('sitemap.xml', [SeoFilesController::class, 'index'])->name('seo.sitemap');
+Route::get('sitemaps/pages.xml', [SeoFilesController::class, 'pages'])->name('seo.pages');
+Route::get('sitemaps/categories.xml', [SeoFilesController::class, 'categories'])->name('seo.categories');
+Route::get('sitemaps/products-{page}.xml', [SeoFilesController::class, 'products'])->whereNumber('page')->name('seo.products');
+Route::get('feeds/google-merchant.xml', [SeoFilesController::class, 'feed'])->name('seo.feed');
 Route::get('help', [MarketplacePagesController::class, 'helpCenter'])->name('help');
 // Signing in first is part of applying; the sign-in page brings people back here.
 Route::get('sell', SellerEntryController::class)->middleware('auth')->name('sell');
@@ -83,6 +91,9 @@ Route::get('category', [MarketplacePagesController::class, 'categoryIndex'])->na
 Route::get('category/{category}', [MarketplacePagesController::class, 'category'])
     ->where('category', '[a-z-]+')
     ->name('categories.show');
+Route::get('category/{category}/{subcategory}', [MarketplacePagesController::class, 'subcategory'])
+    ->where(['category' => '[a-z-]+', 'subcategory' => '[a-z0-9-]+'])
+    ->name('categories.sub');
 Route::get('suppliers', [MarketplacePagesController::class, 'suppliers'])->name('suppliers.index');
 Route::get('suppliers/{supplierId}', [MarketplacePagesController::class, 'supplierDetail'])
     ->whereNumber('supplierId')
@@ -99,7 +110,7 @@ Route::get('also-viewed', [MarketplacePagesController::class, 'alsoViewed'])->na
 Route::get('products', [MarketplacePagesController::class, 'products'])->name('catalog.index');
 Route::get('search/suggestions', SearchSuggestionsController::class)->middleware('throttle:90,1')->name('search.suggestions');
 Route::get('product/{productId}', [MarketplacePagesController::class, 'productDetail'])
-    ->whereNumber('productId')
+    ->where('productId', '[0-9]+(?:-[a-z0-9-]*)?')
     ->name('catalog.product.show');
 Route::get('products/{slug}', [ProductCatalogController::class, 'show'])
     ->where('slug', '[a-z0-9-]+')

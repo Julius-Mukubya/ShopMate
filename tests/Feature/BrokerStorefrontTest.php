@@ -16,6 +16,7 @@ use App\Models\BrokerReview;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Seo\ProductSeo;
 use App\Services\BrokerPricingService;
 use App\Support\Marketplace\OfferRanking;
 use Illuminate\Database\Query\Builder;
@@ -157,7 +158,7 @@ class BrokerStorefrontTest extends TestCase
 
             $this->assertEquals(220000, $broker['price']);
             $this->assertSame($this->product->id, $broker['id']);
-            $this->assertStringStartsWith("/product/{$this->product->id}?brokerListingId=", $broker['offer']['href']);
+            $this->assertStringStartsWith(ProductSeo::path($this->product).'?brokerListingId=', $broker['offer']['href']);
             $this->assertSame('Namanve Supplies', $broker['offer']['supplier']);
         }
 
@@ -350,7 +351,7 @@ class BrokerStorefrontTest extends TestCase
     {
         $listing = $this->broker('Naalya Home Finds');
         $this->broker('Kireka Traders', markup: 5);
-        $url = "/product/{$this->product->id}?brokerListingId={$listing->id}";
+        $url = ProductSeo::path($this->product)."?brokerListingId={$listing->id}";
 
         $this->get($url)->assertInertia(fn (Assert $page) => $page
             ->where('selectedListingId', $listing->id)
@@ -362,7 +363,7 @@ class BrokerStorefrontTest extends TestCase
             ->where('product.options.0.offers.0.shopHref', '/brokers/naalya-home-finds'));
 
         // The supplier's own page shows the supplier alone.
-        $this->get("/product/{$this->product->id}")->assertInertia(fn (Assert $page) => $page
+        $this->get(ProductSeo::path($this->product))->assertInertia(fn (Assert $page) => $page
             ->where('selectedListingId', null)
             ->has('product.options.0.offers', 1)
             ->where('product.options.0.offers.0.seller', 'Namanve Supplies')

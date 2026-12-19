@@ -11,6 +11,7 @@ use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
 use App\Models\SellerProfile;
 use App\Models\User;
+use App\Seo\ProductSeo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -114,7 +115,7 @@ class MarketplacePagesTest extends TestCase
                 ->where('products.data.0.name', 'Live Shea Butter')
                 ->where('products.total', 2));
 
-        $this->get(route('catalog.product.show', $product->id))
+        $this->get(ProductSeo::path($product))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('marketplace/product-detail')
                 ->where('product.name', 'Live Shea Butter')
@@ -142,14 +143,14 @@ class MarketplacePagesTest extends TestCase
         $measured->forceFill(['weight_kg' => '1.250', 'length_cm' => '20.0', 'width_cm' => '20.0', 'height_cm' => '8.5'])->save();
 
         // Nothing is invented: no short text, no measurements, no discount and no rating.
-        $this->get(route('catalog.product.show', $plain->id))->assertInertia(fn (Assert $page) => $page
+        $this->get(ProductSeo::path($plain))->assertInertia(fn (Assert $page) => $page
             ->where('product.shortDescription', null)
             ->where('product.specifications', [])
             ->where('product.compareAtPrice', null)
             ->where('product.rating', null)
             ->where('product.reviewCount', 0));
 
-        $this->get(route('catalog.product.show', $measured->id))->assertInertia(fn (Assert $page) => $page
+        $this->get(ProductSeo::path($measured))->assertInertia(fn (Assert $page) => $page
             ->where('product.shortDescription', 'Hand-glazed, dishwasher safe.')
             ->where('product.specifications', [
                 ['label' => 'Weight', 'value' => '1.25 kg'],

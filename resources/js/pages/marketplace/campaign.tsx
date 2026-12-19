@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { BadgeCheck } from 'lucide-react';
 import { ProductGrid } from '@/components/marketplace/product-card';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
@@ -16,7 +16,6 @@ export default function CampaignPage({ campaign, products }: Props) {
 
     return (
         <>
-            <Head title={`${campaign.title} — Aire`} />
             <StorefrontPageLayout>
                 <div className="mx-auto max-w-[1440px] px-3.5 py-4 md:px-6 lg:px-8">
                     <header className="rounded-xl border border-line bg-page p-4 sm:p-6">

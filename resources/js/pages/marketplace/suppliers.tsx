@@ -1,4 +1,4 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { LayoutGrid, List, Search, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -199,7 +199,6 @@ export default function SuppliersPage({
 
     return (
         <StorefrontPageLayout>
-            <Head title="Shops and suppliers — Aire" />
             <div className="mx-auto max-w-[1440px] px-3.5 py-5 md:px-6 lg:px-8">
                 <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                     <div>

@@ -57,6 +57,7 @@ use Illuminate\Support\Str;
  * @property int|null $reviewed_by
  * @property Carbon|CarbonImmutable|null $reviewed_at
  * @property Carbon|CarbonImmutable|null $archived_at
+ * @property Carbon|CarbonImmutable|null $content_updated_at
  * @property Carbon|CarbonImmutable|null $created_at
  */
 #[Fillable([
@@ -64,7 +65,7 @@ use Illuminate\Support\Str;
     'is_resellable', 'broker_earning_model', 'broker_earning_percent', 'max_brokers', 'broker_requires_approval', 'status', 'visibility', 'request_offer_id', 'moderation_note', 'reviewed_by', 'reviewed_at', 'archived_at',
     'short_description', 'sku', 'weight_kg', 'length_cm', 'width_cm', 'height_cm',
     'package_weight_kg', 'package_length_cm', 'package_width_cm', 'package_height_cm',
-    'delivery_note', 'low_stock_threshold',
+    'delivery_note', 'low_stock_threshold', 'content_updated_at',
 ])]
 #[UseEloquentBuilder(ProtectedBuilder::class)]
 #[ObservedBy([ModerationObserver::class, StockObserver::class])]
@@ -80,8 +81,20 @@ class Product extends Model
         'broker_requires_approval' => false,
     ];
 
+    /** What a search engine can see of a product. Moving stock around is not one of them. */
+    public const SEO_FIELDS = ['name', 'category', 'subcategory', 'description', 'short_description', 'price', 'compare_at_price', 'status', 'visibility', 'archived_at', 'sku', 'content_updated_at'];
+
     protected static function booted(): void
     {
+        static::saving(function (Product $product): void {
+            $stock = $product->isDirty('stock_quantity')
+                && (((int) $product->getOriginal('stock_quantity') === 0) !== ((int) $product->stock_quantity === 0));
+
+            if (! $product->exists || $stock || $product->isDirty(array_diff(self::SEO_FIELDS, ['content_updated_at']))) {
+                $product->content_updated_at = now();
+            }
+        });
+
         static::creating(function (Product $product): void {
             if (empty($product->slug)) {
                 $product->slug = Str::slug($product->name).'-'.Str::lower(Str::random(6));
@@ -115,6 +128,7 @@ class Product extends Model
             'status' => ProductStatus::class,
             'reviewed_at' => 'datetime',
             'archived_at' => 'datetime',
+            'content_updated_at' => 'datetime',
         ];
     }
 

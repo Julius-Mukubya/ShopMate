@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Models\AdminAction;
 use App\Models\SupportCase;
 use App\Models\User;
+use App\Seo\ProductSeo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -46,7 +47,7 @@ class AdminUserAccessTest extends TestCase
             'status' => ProductStatus::Approved,
         ]);
 
-        $this->get(route('catalog.product.show', $product->id))->assertOk();
+        $this->get(ProductSeo::path($product))->assertOk();
 
         $this->actingAs($admin)
             ->post(route('admin.users.selling', $seller), ['enabled' => false])
@@ -56,7 +57,7 @@ class AdminUserAccessTest extends TestCase
         $this->assertFalse($seller->canSell());
         $this->assertSame(UserRole::Customer, $seller->role);
         $this->assertFalse($product->fresh()->isPublished());
-        $this->get(route('catalog.product.show', $product->id))->assertNotFound();
+        $this->get(ProductSeo::path($product))->assertNotFound();
         $this->actingAs($seller)->get(route('seller.dashboard'))->assertRedirect(route('sell'));
     }
 

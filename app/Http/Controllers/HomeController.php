@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\SourcingRequest;
+use App\Seo\Seo;
 use App\Services\ContentService;
 use App\Support\Catalog;
 use App\Support\Marketplace\Offers;
@@ -57,6 +58,8 @@ class HomeController extends Controller
         // Picked last, though shown above Made in Uganda: the narrow rows choose
         // first so a small catalogue does not leave them empty.
         $arrivals = $row(fn (Builder $q) => $q, 'newest');
+
+        app(Seo::class)->page('AIRE | Online Shopping in Uganda: Everything Within Reach', (string) config('seo.description'), '/');
 
         return Inertia::render('home', [
             // The banners staff scheduled for the hero and the two promotional places; empty places stay empty.

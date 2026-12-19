@@ -189,7 +189,8 @@ export default function ProductCard({
     // first, so those open the product page at its options.
     const canQuickAdd = product.inStock && !product.hasOptions;
     // A broker's offer keeps the broker's identity and price into the cart.
-    const productHref = product.offer?.href ?? `/product/${product.id}`;
+    const productHref =
+        product.offer?.href ?? product.url ?? `/product/${product.id}`;
 
     // Guests can fill a cart (it moves to their account at sign-in);
     // saving to the wishlist needs an account.

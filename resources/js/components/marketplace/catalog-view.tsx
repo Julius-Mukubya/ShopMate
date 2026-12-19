@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { LOCAL_SPINNER } from '@/components/brand/navigation-spinner';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -33,6 +33,7 @@ export type CatalogProps = {
     filters: CatalogFilters;
     facets: Facet[];
     products: Paginated<ProductCardData>;
+    intro?: string | null;
 };
 
 const sorts = [
@@ -53,6 +54,7 @@ export default function CatalogView({
     filters,
     facets,
     products,
+    intro,
 }: CatalogProps) {
     const [sheetOpen, setSheetOpen] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -185,7 +187,6 @@ export default function CatalogView({
 
     return (
         <>
-            <Head title={`${title} — Aire`} />
             <StorefrontPageLayout searchQuery={filters.search}>
                 <div className="mx-auto max-w-[1440px] px-3.5 py-4 md:px-6 lg:px-8">
                     {banner && !filters.search ? (
@@ -211,6 +212,12 @@ export default function CatalogView({
                                 ? `Results for “${filters.search}”`
                                 : title}
                         </h1>
+                    )}
+
+                    {intro && !filters.search && (
+                        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+                            {intro}
+                        </p>
                     )}
 
                     <div className="mt-4 grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
