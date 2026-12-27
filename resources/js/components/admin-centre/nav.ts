@@ -70,9 +70,13 @@ export type SectionId =
     | 'commission-rules'
     | 'commission-collection'
     | 'reconciliation'
+    | 'tax-rates'
+    | 'currencies'
     | 'analytics'
     | 'bi'
     | 'campaigns'
+    | 'coupons'
+    | 'gift-cards'
     | 'homepage'
     | 'moderation'
     | 'reviews'
@@ -310,6 +314,18 @@ export const navGroups: NavGroup[] = [
                 icon: Receipt,
                 description: 'Where our records and the provider’s disagree.',
             },
+            {
+                id: 'tax-rates',
+                label: 'Tax Rates',
+                icon: Receipt,
+                description: 'Admin-configured tax and VAT rules.',
+            },
+            {
+                id: 'currencies',
+                label: 'Currencies',
+                icon: Receipt,
+                description: 'Supported currencies and exchange rates.',
+            },
         ],
     },
     {
@@ -334,6 +350,18 @@ export const navGroups: NavGroup[] = [
                 label: 'Campaigns and Promotions',
                 icon: Megaphone,
                 description: 'Campaigns, codes and who pays for discounts.',
+            },
+            {
+                id: 'coupons',
+                label: 'Coupons & Promo Codes',
+                icon: Megaphone,
+                description: 'Checkout discount codes (percentage or fixed).',
+            },
+            {
+                id: 'gift-cards',
+                label: 'Gift Cards',
+                icon: Megaphone,
+                description: 'Prepaid store-credit balances.',
             },
             {
                 id: 'homepage',

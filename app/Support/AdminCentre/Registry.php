@@ -18,9 +18,12 @@ use App\Support\AdminCentre\Sections\CategoriesSection;
 use App\Support\AdminCentre\Sections\CommissionCollectionSection;
 use App\Support\AdminCentre\Sections\CommissionRulesSection;
 use App\Support\AdminCentre\Sections\CommissionSection;
+use App\Support\AdminCentre\Sections\CouponsSection;
+use App\Support\AdminCentre\Sections\CurrenciesSection;
 use App\Support\AdminCentre\Sections\DeliveriesSection;
 use App\Support\AdminCentre\Sections\DisputesSection;
 use App\Support\AdminCentre\Sections\FinanceOverviewSection;
+use App\Support\AdminCentre\Sections\GiftCardsSection;
 use App\Support\AdminCentre\Sections\HealthSection;
 use App\Support\AdminCentre\Sections\InventorySection;
 use App\Support\AdminCentre\Sections\LedgerSection;
@@ -41,6 +44,7 @@ use App\Support\AdminCentre\Sections\SettlementsSection;
 use App\Support\AdminCentre\Sections\ShopsSection;
 use App\Support\AdminCentre\Sections\SuppliersSection;
 use App\Support\AdminCentre\Sections\SupportSection;
+use App\Support\AdminCentre\Sections\TaxRatesSection;
 use App\Support\AdminCentre\Sections\UsersSection;
 use App\Support\AdminCentre\Sections\VerificationSection;
 use Illuminate\Database\Eloquent\Model;
@@ -84,6 +88,10 @@ final class Registry
             'analytics' => fn () => new AnalyticsSection,
             'bi' => fn () => new BiSection,
             'campaigns' => fn () => new CampaignsSection,
+            'coupons' => fn () => new CouponsSection,
+            'gift-cards' => fn () => new GiftCardsSection,
+            'tax-rates' => fn () => new TaxRatesSection,
+            'currencies' => fn () => new CurrenciesSection,
             'homepage' => fn () => new BannersSection,
             'moderation' => fn () => new ModerationSection,
             'reviews' => fn () => new ReviewsSection,
