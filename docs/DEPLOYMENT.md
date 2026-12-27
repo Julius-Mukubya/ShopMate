@@ -59,6 +59,20 @@ A deployment never seeds the database and never creates, changes or disables an 
 
 Seeders, `migrate:fresh` and other destructive database commands are never run.
 
+## Background processes (Scheduler & Queue Worker)
+
+The application requires Laravel's scheduler and queue worker to run continuously in production (see [scheduler-gap.md](architecture/scheduler-gap.md) for the full list of scheduled tasks and queued jobs):
+
+```bash
+# Cron (every minute)
+* * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1
+
+# Process manager (Supervisor or systemd), always running
+php artisan queue:work --sleep=3 --tries=3 --max-time=3600
+```
+
+`deploy/remote.sh` runs `php artisan queue:restart` on each deployment so workers pick up new code cleanly. Ensure `DB_QUEUE_RETRY_AFTER` stays above `300` (default `360`) for `GenerateExport`.
+
 ## GitHub secrets
 
 | Secret            | Content                                                                      |
