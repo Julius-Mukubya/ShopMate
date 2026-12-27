@@ -1,32 +1,16 @@
 {
-    "id": "/",
-    "name": "Aire — Everything within reach.",
-    "short_name": "Aire",
-    "description": "Discover products and shop from independent businesses across Uganda.",
+    "name": "ShopMate",
+    "short_name": "ShopMate",
+    "description": "Online shopping in Uganda: everything within reach.",
     "start_url": "/",
-    "scope": "/",
     "display": "standalone",
-    "orientation": "portrait-primary",
     "background_color": "#ffffff",
-    "theme_color": "#082763",
+    "theme_color": "#111827",
     "icons": [
         {
-            "src": "/icon-192.png?v=aire2",
-            "sizes": "192x192",
-            "type": "image/png",
-            "purpose": "any"
-        },
-        {
-            "src": "/icon-512.png?v=aire2",
-            "sizes": "512x512",
-            "type": "image/png",
-            "purpose": "any"
-        },
-        {
-            "src": "/icon-maskable-512.png?v=aire2",
-            "sizes": "512x512",
-            "type": "image/png",
-            "purpose": "maskable"
+            "src": "/favicon.ico",
+            "sizes": "64x64 32x32 24x24 16x16",
+            "type": "image/x-icon"
         }
     ]
 }
