@@ -16,11 +16,7 @@ export const promotionsAndPricingTopics = [
         'currencies',
         'Currencies',
         'Currencies and exchange rates',
-        [
-            p(
-                'Supported currencies and admin-configured exchange rates.',
-            ),
-        ],
+        [p('Supported currencies and admin-configured exchange rates.')],
         'currency exchange rate',
     ),
     page(
@@ -38,11 +34,7 @@ export const promotionsAndPricingTopics = [
         'gift-cards',
         'Gift Cards',
         'Gift cards',
-        [
-            p(
-                'Prepaid store-credit balances redeemable across orders.',
-            ),
-        ],
+        [p('Prepaid store-credit balances redeemable across orders.')],
         'gift card balance credit',
     ),
 ];

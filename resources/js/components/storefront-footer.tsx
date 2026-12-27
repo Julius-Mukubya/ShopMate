@@ -233,10 +233,7 @@ export default function StorefrontFooter({
                                     </span>
                                     {contact.phone}
                                 </ContactItem>
-                                <ContactItem
-                                    icon={Mail}
-                                    href="/support"
-                                >
+                                <ContactItem icon={Mail} href="/support">
                                     <span className="block text-xs text-slate-400">
                                         Email
                                     </span>
