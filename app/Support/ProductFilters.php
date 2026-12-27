@@ -136,16 +136,76 @@ class ProductFilters
      */
     public function apply(Builder $query): Builder
     {
+        $base = clone $query;
         $this->scope($query);
+
+        if ($this->search !== '' && ! (clone $query)->limit(1)->exists()) {
+            $fuzzyIds = $this->fuzzyProductIds($base);
+            if ($fuzzyIds !== []) {
+                $query = $base
+                    ->when($this->category !== '', fn ($q) => $q->where('products.category', $this->category))
+                    ->when($this->min !== '', fn ($q) => $q->where('products.price', '>=', $this->min))
+                    ->when($this->max !== '', fn ($q) => $q->where('products.price', '<=', $this->max))
+                    ->whereIn('products.id', $fuzzyIds);
+            }
+        }
 
         match ($this->sort) {
             'price-asc' => $query->orderBy('products.price'),
             'price-desc' => $query->orderByDesc('products.price'),
             'discount' => $query->orderByRaw('(COALESCE(products.compare_at_price, products.price) - products.price) / products.price DESC'),
-            default => $query->latest('products.created_at'),
+            'newest' => $query->latest('products.created_at'),
+            default => $query
+                ->orderByRaw('(CASE WHEN products.compare_at_price IS NOT NULL AND products.compare_at_price > products.price THEN 1 ELSE 0 END) DESC')
+                ->latest('products.created_at'),
         };
 
         return $query;
+    }
+
+    /**
+     * Fallback fuzzy match on product names when exact substring search yields no results.
+     *
+     * @param  Builder<Product>  $base
+     * @return list<int>
+     */
+    private function fuzzyProductIds(Builder $base): array
+    {
+        $needle = mb_strtolower(trim($this->search));
+        if (mb_strlen($needle) < 2) {
+            return [];
+        }
+
+        $candidates = (clone $base)
+            ->select(['products.id', 'products.name'])
+            ->limit(500)
+            ->get();
+
+        $scored = [];
+        foreach ($candidates as $candidate) {
+            $haystack = mb_strtolower((string) $candidate->name);
+            similar_text($needle, $haystack, $percent);
+
+            $bestWordDistance = PHP_INT_MAX;
+            $needleLen = mb_strlen($needle);
+            foreach (preg_split('/\s+/', $haystack) ?: [] as $word) {
+                if ($word !== '') {
+                    $bestWordDistance = min($bestWordDistance, levenshtein($needle, $word));
+                    if ($needleLen >= 5 && mb_strlen($word) > $needleLen) {
+                        $bestWordDistance = min($bestWordDistance, levenshtein($needle, mb_substr($word, 0, $needleLen)));
+                    }
+                }
+            }
+
+            $maxDistance = $needleLen >= 6 ? 2 : 1;
+            if ($percent >= 65.0 || $bestWordDistance <= $maxDistance) {
+                $scored[(int) $candidate->id] = $percent - ($bestWordDistance * 10);
+            }
+        }
+
+        arsort($scored);
+
+        return array_slice(array_keys($scored), 0, 50);
     }
 
     /**
