@@ -1,4 +1,4 @@
-import { p, page } from '../helpers';
+import { p, page } from '../types';
 
 export const promotionsAndPricingTopics = [
     page(
