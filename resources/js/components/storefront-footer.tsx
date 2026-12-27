@@ -235,7 +235,7 @@ export default function StorefrontFooter({
                                 </ContactItem>
                                 <ContactItem
                                     icon={Mail}
-                                    href={`mailto:${contact.email}`}
+                                    href="/support"
                                 >
                                     <span className="block text-xs text-slate-400">
                                         Email

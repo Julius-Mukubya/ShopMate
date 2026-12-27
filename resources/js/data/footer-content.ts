@@ -41,4 +41,4 @@ export const paymentMethods = [
 ] as const;
 
 export const support = (subject: string) =>
-    `mailto:${contact.email}?subject=${encodeURIComponent(subject)}`;
+    `/support?subject=${encodeURIComponent(subject)}`;
