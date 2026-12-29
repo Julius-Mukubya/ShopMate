@@ -1,7 +1,4 @@
-import DeliveryDestination, {
-    type Destination,
-} from '@/components/delivery-destination';
-import { router, useForm, usePage } from '@inertiajs/react';
+﻿import { router, useForm, usePage } from '@inertiajs/react';
 import { ArrowRight, Truck } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -14,6 +11,11 @@ import FinancesView from '@/components/supplier/finances/finances-view';
 import HelpView from '@/components/supplier/help/help-view';
 import InventoryView from '@/components/supplier/inventory/inventory-view';
 import { fieldClass } from '@/components/supplier/kit';
+import OrdersView from '@/components/supplier/orders/orders-view';
+import type {
+    Order,
+    OrderFilter,
+} from '@/components/supplier/orders/orders-view';
 import MessagesView from '@/components/supplier/messages/messages-view';
 import NotificationsView from '@/components/supplier/notifications/notifications-view';
 import RequestsView from '@/components/supplier/requests/requests-view';
@@ -31,48 +33,12 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import SupplierOverview from '@/components/supplier/overview';
-import {
-    Badge,
-    card as panel,
-    Chips,
-    formatDate,
-} from '@/components/workspace/ui';
-import type { Tone, Trend } from '@/components/workspace/ui';
-import {
-    buttonClass,
-    EmptyState,
-    Errors,
-    inputClass,
-    label,
-    money,
-} from '@/lib/shop';
+import { card as panel } from '@/components/workspace/ui';
+import type { Trend } from '@/components/workspace/ui';
+import { buttonClass, Errors, inputClass } from '@/lib/shop';
 import type { Category } from '@/lib/shop';
 
 type View = SellerView;
-
-type Order = {
-    id: number;
-    orderNumber: string;
-    productName: string;
-    variantLabel: string | null;
-    buyerName: string;
-    brokerName: string | null;
-    quantity: number;
-    sellerNetAmount: number;
-    delivery: string;
-    destination: Destination | null;
-    status: string;
-    paymentStatus: string;
-    paymentMethod: string;
-    /** Cash to collect from the customer on delivery, until it is recorded. */
-    cashDue: number | null;
-    canRecordCash: boolean;
-    /** An unpaid cash order can be cancelled; after dispatch its stock waits for the parcel. */
-    canCancel: boolean;
-    stockReturn: string | null;
-    canConfirmReturn: boolean;
-    createdAt: string | null;
-};
 
 type Application = {
     id: number;
@@ -136,54 +102,6 @@ type Props = {
 
 const card = `${panel} p-4 sm:p-5`;
 
-/** The one step a seller may take next, if any. */
-const nextStep = (order: Order): [string, string] | null => {
-    // Cash on delivery is confirmed when placed, so the shop can act before the cash is recorded.
-    if (order.paymentStatus !== 'successful' && order.paymentMethod !== 'cod') {
-        return null;
-    }
-
-    return (
-        (
-            {
-                processing: ['shipped', 'Mark as shipped'],
-                shipped: ['delivered', 'Mark as delivered'],
-                needs_attention: ['processing', 'I have restocked'],
-            } as Record<string, [string, string]>
-        )[order.status] ?? null
-    );
-};
-
-/** What the shopper sees for the order, in the seller's words. */
-const orderState = (order: Order): [string, Tone] => {
-    if (order.status === 'cancelled') {
-        return ['Cancelled', 'grey'];
-    }
-    if (order.paymentStatus !== 'successful' && order.paymentMethod !== 'cod') {
-        return ['Waiting for payment', 'amber'];
-    }
-    return (
-        (
-            {
-                processing: ['To send', 'blue'],
-                shipped: ['On the way', 'blue'],
-                delivered: ['Delivered', 'green'],
-                needs_attention: ['Out of stock', 'red'],
-                disputed: ['Disputed', 'red'],
-            } as Record<string, [string, Tone]>
-        )[order.status] ?? [label(order.status), 'grey']
-    );
-};
-
-const orderFilters = [
-    { value: 'all', label: 'All' },
-    { value: 'todo', label: 'To do' },
-    { value: 'unpaid', label: 'Waiting for payment' },
-    { value: 'cash', label: 'Cash to collect' },
-    { value: 'shipped', label: 'On the way' },
-    { value: 'delivered', label: 'Delivered' },
-] as const;
-type OrderFilter = (typeof orderFilters)[number]['value'];
 const viewKey = (view: View) =>
     view === 'Overview' ? null : view.toLowerCase();
 
@@ -317,156 +235,12 @@ export default function SellerDashboard(props: Props) {
         Preferences: 'Settings',
     };
 
-    const orderCard = (order: Order) => {
-        const step = nextStep(order);
-        const [state, tone] = orderState(order);
-
-        return (
-            <li
-                key={order.id}
-                className={`${card} flex flex-col gap-3 sm:flex-row sm:items-center`}
-            >
-                <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold">
-                            {order.productName}
-                            {order.variantLabel &&
-                                ` (${order.variantLabel})`}{' '}
-                            <span className="font-normal text-muted-ink">
-                                × {order.quantity}
-                            </span>
-                        </p>
-                        <Badge tone={tone}>{state}</Badge>
-                    </div>
-                    <p className="mt-1 text-sm text-muted-ink">
-                        {order.buyerName}
-                        {order.brokerName && ` via ${order.brokerName}`} ·{' '}
-                        {order.orderNumber} · {formatDate(order.createdAt)}
-                    </p>
-                    {order.cashDue !== null && (
-                        <p className="mt-1 text-sm font-medium text-amber-700">
-                            Pay on delivery: collect {money(order.cashDue)} in
-                            cash
-                        </p>
-                    )}
-                    {order.stockReturn === 'awaiting_return' && (
-                        <p className="mt-1 text-sm font-medium text-amber-700">
-                            Cancelled after dispatch. Its stock is put back once
-                            you confirm the parcel is back.
-                        </p>
-                    )}
-                    {order.paymentMethod === 'cod' &&
-                        order.status === 'shipped' &&
-                        order.cashDue !== null && (
-                            <p className="mt-1 text-sm text-muted-ink">
-                                Record the cash once the order is delivered.
-                            </p>
-                        )}
-                    <p className="mt-1 flex items-start gap-1.5 text-sm text-ink/80">
-                        <Truck
-                            aria-hidden="true"
-                            className="mt-0.5 h-4 w-4 shrink-0 text-muted-ink"
-                        />
-                        {order.delivery || 'No delivery details given'}
-                    </p>
-                    {order.destination && (
-                        <DeliveryDestination destination={order.destination} />
-                    )}
-                </div>
-                <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
-                    <p className="text-sm">
-                        <span className="text-muted-ink">You earn </span>
-                        <span className="font-bold">
-                            {money(order.sellerNetAmount)}
-                        </span>
-                    </p>
-                    {order.canRecordCash && (
-                        <button
-                            type="button"
-                            disabled={action.processing}
-                            onClick={() =>
-                                router.post(
-                                    `/seller/orders/${order.id}/cash-collected`,
-                                    {},
-                                    { preserveScroll: true },
-                                )
-                            }
-                            className={`${buttonClass} min-h-10 py-2`}
-                        >
-                            Record cash collected
-                        </button>
-                    )}
-                    {order.canConfirmReturn && (
-                        <button
-                            type="button"
-                            disabled={action.processing}
-                            onClick={() => {
-                                if (
-                                    window.confirm(
-                                        'Is the parcel physically back with you? Its stock will be put back.',
-                                    )
-                                ) {
-                                    router.post(
-                                        `/seller/orders/${order.id}/return-confirmed`,
-                                        {},
-                                        { preserveScroll: true },
-                                    );
-                                }
-                            }}
-                            className={`${buttonClass} min-h-10 py-2`}
-                        >
-                            Confirm parcel returned
-                        </button>
-                    )}
-                    {order.canCancel && (
-                        <button
-                            type="button"
-                            disabled={action.processing}
-                            onClick={() => {
-                                const reason = window.prompt(
-                                    order.status === 'shipped'
-                                        ? 'Why is this dispatched order being cancelled? (required)'
-                                        : 'Cancel this order? You can add a reason (optional).',
-                                );
-
-                                if (reason !== null) {
-                                    router.post(
-                                        `/seller/orders/${order.id}/cancel`,
-                                        { reason },
-                                        { preserveScroll: true },
-                                    );
-                                }
-                            }}
-                            className="min-h-10 rounded-xl border border-gray-300 px-3 py-2 text-sm font-semibold text-ink hover:bg-gray-50"
-                        >
-                            Cancel order
-                        </button>
-                    )}
-                    {step && (
-                        <button
-                            type="button"
-                            disabled={action.processing}
-                            onClick={() =>
-                                step[0] === 'shipped'
-                                    ? setShipping(order)
-                                    : advance(order, step[0])
-                            }
-                            className={`${buttonClass} min-h-10 py-2`}
-                        >
-                            {step[1]}
-                        </button>
-                    )}
-                </div>
-            </li>
-        );
-    };
-
     return (
         <SellerShell
             title={titles[view]}
             subtitle={
                 view === 'Overview'
-                    ? `Supplier Centre · ${new Intl.DateTimeFormat('en-UG', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}`
+                    ? `Supplier Centre Â· ${new Intl.DateTimeFormat('en-UG', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}`
                     : undefined
             }
             active={sellerSectionOf(view)}
@@ -554,55 +328,19 @@ export default function SellerDashboard(props: Props) {
             )}
 
             {view === 'Orders' && (
-                <div className="space-y-4">
-                    <div className="overflow-x-clip">
-                        <Chips
-                            value={filter}
-                            onChange={setFilter}
-                            options={orderFilters.map((option) => ({
-                                ...option,
-                                count: counts[option.value] ?? 0,
-                            }))}
-                        />
-                    </div>
-                    {listError ? (
-                        <EmptyState title="Orders could not be loaded">
-                            {listError}
-                        </EmptyState>
-                    ) : list.length === 0 ? (
-                        <EmptyState
-                            title={
-                                listLoading
-                                    ? 'Loading orders'
-                                    : filter === 'all'
-                                      ? 'No orders yet'
-                                      : 'Nothing here'
-                            }
-                        >
-                            {listLoading
-                                ? 'One moment.'
-                                : filter === 'all'
-                                  ? 'Orders appear here as soon as shoppers buy from you.'
-                                  : 'No orders match this filter.'}
-                        </EmptyState>
-                    ) : (
-                        <ul className="space-y-3">{list.map(orderCard)}</ul>
-                    )}
-                    {listPage.page < listPage.lastPage && (
-                        <div className="text-center">
-                            <button
-                                type="button"
-                                disabled={listLoading}
-                                onClick={() =>
-                                    void loadOrders(filter, listPage.page + 1)
-                                }
-                                className="inline-flex min-h-11 items-center rounded-lg border border-line bg-white px-4 text-sm font-semibold hover:bg-page"
-                            >
-                                {listLoading ? 'Loading…' : 'Show more orders'}
-                            </button>
-                        </div>
-                    )}
-                </div>
+                <OrdersView
+                    orders={list}
+                    counts={counts}
+                    filter={filter}
+                    onFilter={setFilter}
+                    loading={listLoading}
+                    error={listError}
+                    hasMore={listPage.page < listPage.lastPage}
+                    onMore={() => void loadOrders(filter, listPage.page + 1)}
+                    busy={action.processing}
+                    onShip={setShipping}
+                    onAdvance={(order, status) => advance(order, status)}
+                />
             )}
 
             {view === 'Brokers' && (
@@ -695,7 +433,7 @@ function Settings({ settings, categories, platformMarkupCap }: Props) {
                         }
                         className={inputClass}
                     >
-                        <option value="">Choose…</option>
+                        <option value="">Chooseâ€¦</option>
                         {categories.map((category) => (
                             <option key={category.id} value={category.id}>
                                 {category.name}
@@ -808,7 +546,7 @@ function LogoForm({ name, logo }: { name: string; logo: string | null }) {
                 disabled={!form.data.logo || form.processing}
                 className={buttonClass}
             >
-                {form.processing ? 'Uploading…' : 'Save logo'}
+                {form.processing ? 'Uploadingâ€¦' : 'Save logo'}
             </button>
             <Errors errors={form.errors} />
         </form>
@@ -848,8 +586,8 @@ function ShipDialog({
                     <DialogHeader>
                         <DialogTitle>Mark as shipped</DialogTitle>
                         <DialogDescription>
-                            {order.orderNumber} · {order.productName}. How is it
-                            being delivered? You can leave these empty.
+                            {order.orderNumber} Â· {order.productName}. How is
+                            it being delivered? You can leave these empty.
                         </DialogDescription>
                     </DialogHeader>
                     <label className="block text-sm font-medium">
@@ -894,7 +632,7 @@ function ShipDialog({
                             disabled={busy}
                             className={`${buttonClass} disabled:opacity-50`}
                         >
-                            {busy ? 'Saving…' : 'Mark as shipped'}
+                            {busy ? 'Savingâ€¦' : 'Mark as shipped'}
                         </button>
                     </DialogFooter>
                 </form>

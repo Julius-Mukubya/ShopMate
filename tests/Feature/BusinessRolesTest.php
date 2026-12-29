@@ -145,7 +145,7 @@ class BusinessRolesTest extends TestCase
             $this->assertFalse($user->canPlaceOrders());
         }
 
-        $this->actingAs($supplier)->get(route('orders.index'))->assertRedirect(route('seller.centre.orders'));
+        $this->actingAs($supplier)->get(route('orders.index'))->assertRedirect(route('seller.dashboard', ['view' => 'orders']));
         $this->actingAs($broker)->get(route('orders.index'))->assertRedirect(route('broker.dashboard', ['section' => 'orders']));
 
         $this->actingAs($supplier)->get(route('seller.dashboard'))->assertOk();

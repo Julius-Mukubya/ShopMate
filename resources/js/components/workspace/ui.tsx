@@ -348,19 +348,24 @@ export function Table({
     head,
     rows,
     phone,
+    dense = false,
 }: {
     head: string[];
     rows: ReactNode[][];
     /** A compact card per row on phones; default lists every column. */
     phone?: ReactNode[];
+    /** Tighter cells, for tables with many columns. */
+    dense?: boolean;
 }) {
+    const pad = dense ? 'px-3 py-2.5' : 'px-4 py-3';
+
     return (
         <div className={`${card} overflow-hidden`}>
             <table className="hidden w-full text-left text-sm md:table">
                 <thead className="border-b border-line bg-page/60 text-xs font-semibold tracking-wide text-muted-ink uppercase">
                     <tr>
                         {head.map((cell, index) => (
-                            <th key={index} className="px-4 py-3 font-semibold">
+                            <th key={index} className={`${pad} font-semibold`}>
                                 {cell}
                             </th>
                         ))}
@@ -372,7 +377,7 @@ export function Table({
                             {row.map((cell, cellIndex) => (
                                 <td
                                     key={cellIndex}
-                                    className="px-4 py-3 align-middle"
+                                    className={`${pad} align-middle`}
                                 >
                                     {cell}
                                 </td>

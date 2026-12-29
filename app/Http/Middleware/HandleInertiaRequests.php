@@ -58,7 +58,7 @@ class HandleInertiaRequests extends Middleware
             // Where "My orders" leads: the shopper's list, or the orders of a supplier's or broker's own business.
             'ordersHref' => match (true) {
                 $user === null, $user->canPlaceOrders() => '/orders',
-                $user->canSell() => route('seller.centre.orders', absolute: false),
+                $user->canSell() => '/seller/dashboard?view=orders',
                 $user->canBroker() => '/broker/dashboard?section=orders',
                 default => null,
             },

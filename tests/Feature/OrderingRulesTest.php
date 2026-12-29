@@ -10,6 +10,7 @@ use App\Models\SellerProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 /** Only customer accounts place orders. Suppliers, brokers and staff run the marketplace and do not shop in it. */
@@ -80,7 +81,10 @@ class OrderingRulesTest extends TestCase
         $staff = User::factory()->create(['role' => UserRole::Support]);
         $customer = User::factory()->create(['role' => UserRole::Customer]);
 
-        $this->actingAs($supplier)->get('/orders')->assertRedirect(route('seller.centre.orders'));
+        $this->actingAs($supplier)->get('/orders')->assertRedirect(route('seller.dashboard', ['view' => 'orders']));
+        // The link must lead to a page, not to the JSON that feeds it.
+        $this->actingAs($supplier)->get(route('seller.dashboard', ['view' => 'orders']))->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('seller/dashboard'));
         $this->actingAs($broker)->get('/orders')->assertRedirect(route('broker.dashboard', ['section' => 'orders']));
         $this->actingAs($staff)->get('/orders')->assertRedirect(route('dashboard'));
         $this->actingAs($customer)->get('/orders')->assertOk();
@@ -90,7 +94,7 @@ class OrderingRulesTest extends TestCase
         $this->assertTrue($props($customer)['canOrder']);
         $this->assertSame('/orders', $props($customer)['ordersHref']);
         $this->assertFalse($props($supplier)['canOrder']);
-        $this->assertSame('/seller/centre/orders', $props($supplier)['ordersHref']);
+        $this->assertSame('/seller/dashboard?view=orders', $props($supplier)['ordersHref']);
         $this->assertSame('/broker/dashboard?section=orders', $props($broker)['ordersHref']);
         $this->assertNull($props($staff)['ordersHref']);
     }

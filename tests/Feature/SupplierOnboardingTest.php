@@ -281,7 +281,7 @@ class SupplierOnboardingTest extends TestCase
 
         $this->actingAs($user)->get(route('sell'))->assertRedirect(route('seller.dashboard'));
         // An approved supplier no longer shops: "My orders" is the shop's own orders, and ordering is closed.
-        $this->get(route('orders.index'))->assertRedirect(route('seller.centre.orders'));
+        $this->get(route('orders.index'))->assertRedirect(route('seller.dashboard', ['view' => 'orders']));
         $this->get(route('wishlist.index'))->assertOk();
         $this->assertFalse($user->fresh()->canPlaceOrders());
 

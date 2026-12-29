@@ -19,7 +19,7 @@ class OrderHistoryController extends Controller
         // Suppliers and brokers see the orders of their own business, not a shopper's list.
         if (! $user->canPlaceOrders()) {
             return match (true) {
-                $user->canSell() => to_route('seller.centre.orders'),
+                $user->canSell() => to_route('seller.dashboard', ['view' => 'orders']),
                 $user->canBroker() => to_route('broker.dashboard', ['section' => 'orders']),
                 default => to_route('dashboard'),
             };
