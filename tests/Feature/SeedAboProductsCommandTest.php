@@ -93,7 +93,7 @@ class SeedAboProductsCommandTest extends TestCase
             // Replacement valid product (Fashion)
             $this->aboRow('B001FASH02', 'HANDBAG', 'Classic Leather Crossbody Bag', 'Compact everyday crossbody handbag with brass clasp.', 'IMG_SHOE_1A', ['IMG_SHOE_1B']),
             // Valid product (Electronics)
-            $this->aboRow('B001ELEC01', 'HEADPHONES', 'Wireless Over-Ear Studio Headphones', 'Active noise cancelling wireless headphones with 30-hour battery.', 'IMG_ELEC_1A', ['IMG_ELEC_1B', 'IMG_ELEC_1C']),
+            $this->aboRow('B001ELEC01', 'HEADPHONES', 'Wireless Over-Ear Studio Headphones', 'Active noise cancelling wireless headphones with 30-hour battery. '.str_repeat('Comfortable cushioned ear cups for long listening sessions. ', 6), 'IMG_ELEC_1A', ['IMG_ELEC_1B', 'IMG_ELEC_1C']),
         ], [
             'IMG_HOME_1A' => '11/11111111.png',
             'IMG_HOME_1B' => '11/11111112.png',
@@ -124,6 +124,11 @@ class SeedAboProductsCommandTest extends TestCase
             ->where('sku', 'like', AboCatalogMap::SKU_PREFIX.'%')
             ->with(['images', 'details'])
             ->get();
+
+        // MariaDB refuses text longer than the column (160); SQLite does not, so check the length here.
+        foreach ($aboProducts as $seeded) {
+            $this->assertLessThanOrEqual(160, mb_strlen((string) $seeded->short_description), $seeded->sku.' short description is too long for its column.');
+        }
 
         $this->assertSame(
             ['ABO-B001ELEC01', 'ABO-B001FASH02', 'ABO-B001HOME01'],

@@ -1468,7 +1468,8 @@ class AboProductSeederService
         $shortSource = $cleanBullets !== []
             ? ltrim($cleanBullets[0], '- ')
             : ($cleanDesc !== '' ? $cleanDesc : $title);
-        $shortDescription = Str::limit($shortSource, 160, '...');
+        // products.short_description holds 160 characters, and Str::limit adds its ending after the limit.
+        $shortDescription = Str::limit($shortSource, 157, '...');
 
         return [$shortDescription, $description];
     }
