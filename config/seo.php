@@ -33,6 +33,13 @@ return [
     // How long a built sitemap or feed is reused. Any change to the catalogue also replaces it at once.
     'cache_seconds' => 3600,
 
+    // When a list of products earns its own address in search. A list of one is only the product page again, and a
+    // type that holds every product of its category only repeats the category, so neither is offered to search
+    // engines (they stay open to visitors, and pass their links on). Both rules apply as the catalogue grows.
+    'listing' => [
+        'min_products' => 2,
+    ],
+
     // Paths that are never for search engines. They are also protected by sign-in; this only stops crawling.
     'disallow' => [
         '/admin', '/seller', '/broker/dashboard', '/dashboard', '/settings', '/account', '/cart', '/checkout',

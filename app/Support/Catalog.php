@@ -290,6 +290,12 @@ class Catalog
             }
 
             $labels = array_map(fn (string $value): string => $config['options'][$value] ?? $value, $values);
+
+            // A brand typed one letter wrong is shown as the product's own name spells it.
+            if ($name === 'brand' && count($labels) === 1) {
+                $labels = [ProductSeo::correctedBrand($product) ?? $labels[0]];
+            }
+
             $rows[] = ['label' => $config['label'], 'value' => implode(', ', $labels)];
         }
 

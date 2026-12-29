@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\SourcingRequest;
+use App\Seo\HomeSeo;
 use App\Seo\Seo;
 use App\Services\ContentService;
 use App\Support\Catalog;
@@ -59,7 +60,8 @@ class HomeController extends Controller
         // first so a small catalogue does not leave them empty.
         $arrivals = $row(fn (Builder $q) => $q, 'newest');
 
-        app(Seo::class)->page('AIRE | Online Shopping in Uganda: Everything Within Reach', (string) config('seo.description'), '/');
+        app(Seo::class)->page('AIRE | Online Shopping in Uganda: Everything Within Reach', (string) config('seo.description'), '/')
+            ->fallback(HomeSeo::fallback([...$featured, ...$deals, ...$arrivals, ...$madeInUganda]));
 
         return Inertia::render('home', [
             // The banners staff scheduled for the hero and the two promotional places; empty places stay empty.

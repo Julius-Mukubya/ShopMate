@@ -20,6 +20,9 @@ final class Seo
 
     private bool $index = false;
 
+    /** A page kept out of search that still passes its links on (a thin list whose products are reachable elsewhere). */
+    private bool $follow = false;
+
     private string $type = 'website';
 
     private ?string $image = null;
@@ -64,16 +67,26 @@ final class Seo
         return Str::limit(trim($title), 70 - mb_strlen($suffix), '', true).$suffix;
     }
 
-    /** A description cut to what results show, at a word, never inventing text. */
-    public static function describe(string $text): string
+    /**
+     * A description kept to a length results can show. Text that already fits is never touched. Longer text ends at the
+     * last full sentence that fits and only when there is none, at a word with an ellipsis, so it never stops mid-sentence.
+     */
+    public static function describe(string $text, int $limit = 200): string
     {
         $text = trim((string) preg_replace('/\s+/u', ' ', strip_tags($text)));
 
-        if (mb_strlen($text) <= 158) {
+        if (mb_strlen($text) <= $limit) {
             return $text;
         }
 
-        $cut = (string) preg_replace('/\s+\S*$/u', '', mb_substr($text, 0, 156));
+        $head = mb_substr($text, 0, $limit);
+        $stop = max((int) mb_strrpos($head, '. '), (int) mb_strrpos($head, '! '), (int) mb_strrpos($head, '? '));
+
+        if ($stop >= 60) {
+            return mb_substr($head, 0, $stop + 1);
+        }
+
+        $cut = (string) preg_replace('/\s+\S*$/u', '', mb_substr($text, 0, $limit - 2));
 
         return rtrim($cut, ' ,.;:-').'…';
     }
@@ -99,9 +112,10 @@ final class Seo
         return $this;
     }
 
-    public function indexable(bool $yes): self
+    public function indexable(bool $yes, bool $follow = false): self
     {
         $this->index = $yes;
+        $this->follow = ! $yes && $follow;
 
         return $this;
     }
@@ -170,7 +184,7 @@ final class Seo
             'title' => $title,
             'description' => $this->description ?? (string) config('seo.description'),
             'canonical' => $path === null ? null : self::url($path),
-            'robots' => $this->index ? 'index, follow, max-image-preview:large' : 'noindex, nofollow',
+            'robots' => $this->index ? 'index, follow, max-image-preview:large' : ($this->follow ? 'noindex, follow' : 'noindex, nofollow'),
             'index' => $this->index,
             'type' => $this->type,
             'image' => $image,
@@ -182,7 +196,7 @@ final class Seo
             'preload' => $this->preload,
             'og' => $this->og,
             'graph' => $this->index ? $this->graph($title) : [],
-            'fallback' => $this->index ? $this->fallback : null,
+            'fallback' => $this->index || $this->follow ? $this->fallback : null,
             'brand' => self::brand(),
             'locale' => (string) config('seo.locale'),
         ];

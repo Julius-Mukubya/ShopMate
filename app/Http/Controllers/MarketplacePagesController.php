@@ -27,6 +27,7 @@ use App\Services\SourcingRequestService;
 use App\Support\BrokerOffers;
 use App\Support\BusinessAccess;
 use App\Support\Catalog;
+use App\Support\HelpContent;
 use App\Support\Marketplace\Offers;
 use App\Support\ProductFilters;
 use App\Support\RequestRules;
@@ -44,9 +45,12 @@ class MarketplacePagesController extends Controller
     public function helpCenter(): Response
     {
         app(Seo::class)->page(Seo::title('Help Centre: Ordering, Delivery and Selling'), 'Answers about buying, paying, delivery, returns, selling and becoming a broker on '.Seo::brand().', the online marketplace for Uganda.', '/help')
-            ->crumbs([['name' => 'Home', 'path' => '/'], ['name' => 'Help Centre', 'path' => '/help']]);
+            ->crumbs([['name' => 'Home', 'path' => '/'], ['name' => 'Help Centre', 'path' => '/help']])
+            ->fallback('<h1>Help Centre</h1><p>Answers about buying, paying, delivery, selling and becoming a broker on '.Seo::brand().'.</p>'
+                .collect(HelpContent::faqs())->map(fn (array $faq): string => '<h2>'.e($faq['question']).'</h2><p>'.e($faq['answer']).'</p>')->implode('')
+                .'<p><a href="'.e(Seo::url('/')).'">'.Seo::brand().' home</a> · <a href="'.e(Seo::url('/suppliers')).'">Shops and suppliers</a></p>');
 
-        return Inertia::render('marketplace/help');
+        return Inertia::render('marketplace/help', ['faqs' => HelpContent::faqs()]);
     }
 
     public function categoriesAll(): Response
@@ -122,7 +126,6 @@ class MarketplacePagesController extends Controller
         };
 
         return Inertia::render($categoryId === null ? 'marketplace/products' : 'marketplace/category', [
-            'intro' => $categoryId !== null && $subcategory === null && ! CategorySeo::isView($request) ? CategorySeo::intro($categoryId) : null,
             'categoryId' => $categoryId,
             'categories' => Catalog::categories(),
             'filters' => $filters->toArray(),
@@ -135,9 +138,18 @@ class MarketplacePagesController extends Controller
     public function suppliers(Request $request): Response
     {
         $filters = ShopDirectory::fromRequest($request);
+        $shops = $filters->results()
+            ->paginate((int) config('catalog.per_page', 24))
+            ->withQueryString()
+            ->through(fn (SellerProfile $profile): array => ShopDirectory::card($profile));
+
         app(Seo::class)->page(Seo::title('Shops and Suppliers in Uganda'), 'Discover independent shops and verified suppliers selling on '.Seo::brand().'. Follow shops, browse their products and order online in Uganda.', '/suppliers')
             ->crumbs([['name' => 'Home', 'path' => '/'], ['name' => 'Shops', 'path' => '/suppliers']])
-            ->indexable(! $filters->isFiltered() && $request->integer('page', 1) <= 1);
+            ->indexable(! $filters->isFiltered() && $request->integer('page', 1) <= 1 && $shops->total() > 0)
+            ->fallback('<h1>Shops and suppliers in Uganda</h1><p>Independent shops and verified suppliers sell on '.Seo::brand().'. Open a shop to see what it sells.</p><ul>'
+                .collect($shops->items())->map(fn (array $shop): string => '<li><a href="'.e(Seo::url('/suppliers/'.$shop['id'])).'">'.e((string) $shop['name']).'</a>'
+                    .($shop['location'] ? ' · '.e((string) $shop['location']) : '').'</li>')->implode('')
+                .'</ul><p><a href="'.e(Seo::url('/')).'">'.Seo::brand().' home</a></p>');
         // Featured and new shops introduce the page; a filtered list skips them.
         $intro = ! $filters->isFiltered() && $request->integer('page', 1) <= 1;
         $user = $request->user();
@@ -148,10 +160,7 @@ class MarketplacePagesController extends Controller
                 ->map(fn (string $id): array => ['id' => $id, 'name' => Catalog::categoryName($id) ?? $id])
                 ->values(),
             'locations' => ShopDirectory::LOCATIONS,
-            'shops' => $filters->results()
-                ->paginate((int) config('catalog.per_page', 24))
-                ->withQueryString()
-                ->through(fn (SellerProfile $profile): array => ShopDirectory::card($profile)),
+            'shops' => $shops,
             'featured' => $intro ? ShopDirectory::featured() : [],
             'newShops' => $intro ? ShopDirectory::newest() : [],
             'following' => $user === null ? [] : ShopFollow::query()->where('user_id', $user->id)->pluck('seller_id'),

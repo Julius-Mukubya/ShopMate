@@ -9,10 +9,13 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\User;
 use App\Seo\ProductSeo;
+use App\Seo\Version;
 use App\Services\ReviewService;
+use App\Support\HelpContent;
 use DOMDocument;
 use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\MakesCommunicationRecords;
 use Tests\TestCase;
@@ -227,27 +230,83 @@ class SeoTest extends TestCase
         $this->get('/product/999999')->assertNotFound();
     }
 
-    public function test_categories_and_types_have_their_own_indexable_pages_and_thin_ones_are_kept_out(): void
+    public function test_categories_and_types_are_indexed_by_what_they_hold_and_thin_ones_are_kept_out(): void
     {
         $this->product('Black Handbag', ['subcategory' => 'Bags']);
+        $this->product('Brown Handbag', ['subcategory' => 'Bags', 'price' => '120000.00']);
+        $this->product('Leather Shoes', ['subcategory' => 'Shoes']);
         $dom = $this->dom($this->get('/category/fashion')->assertOk());
 
         $this->assertStringContainsString('Fashion Online in Uganda', $dom->query('//title')->item(0)->textContent);
         $this->assertSame($this->site('/category/fashion'), $dom->query("//link[@rel='canonical']")->item(0)->getAttribute('href'));
         $this->assertStringStartsWith('index', $this->meta($dom, 'robots', 'name')[0]);
-        $this->assertStringContainsString('1 product', $this->meta($dom, 'description', 'name')[0]);
+        $description = $this->meta($dom, 'description', 'name')[0];
+        $this->assertStringContainsString('3 products from UGX 95,000 to UGX 120,000', $description, 'Described from what it really holds.');
+        $this->assertStringContainsString('Leather Shoes', $description);
         $this->assertContains('BreadcrumbList', array_column($this->schema($dom), '@type'));
 
+        // The server HTML links to the types and to the products themselves.
+        $html = $this->get('/category/fashion')->getContent();
+        $this->assertStringContainsString('<a href="'.$this->site('/category/fashion/bags').'">Bags</a>', $html);
+        $this->assertStringContainsString('<a href="'.$this->site($this->path(Product::query()->where('name', 'Leather Shoes')->firstOrFail())).'">Leather Shoes</a>', $html);
+
+        // Two bags out of three products: a real, smaller list.
         $sub = $this->dom($this->get('/category/fashion/bags')->assertOk());
         $this->assertStringContainsString('Bags for Sale in Uganda', $sub->query('//title')->item(0)->textContent);
         $this->assertSame($this->site('/category/fashion/bags'), $sub->query("//link[@rel='canonical']")->item(0)->getAttribute('href'));
         $this->assertStringStartsWith('index', $this->meta($sub, 'robots', 'name')[0]);
+        $this->assertNotSame($this->meta($dom, 'description', 'name')[0], $this->meta($sub, 'description', 'name')[0]);
 
-        // Nothing sold in it: a page that exists for shoppers but is not offered to search engines.
-        $this->assertSame(['noindex, nofollow'], $this->meta($this->dom($this->get('/category/gadget')->assertOk()), 'robots', 'name'));
-        $this->assertSame(['noindex, nofollow'], $this->meta($this->dom($this->get('/category/fashion/shoes')->assertOk()), 'robots', 'name'));
+        // One shoe is only that product's page again; empty and unknown lists are not for search. All keep their links.
+        $this->assertSame(['noindex, follow'], $this->meta($this->dom($this->get('/category/fashion/shoes')->assertOk()), 'robots', 'name'));
+        $this->assertSame(['noindex, follow'], $this->meta($this->dom($this->get('/category/gadget')->assertOk()), 'robots', 'name'));
         $this->get('/category/fashion/not-a-type')->assertNotFound();
         $this->get('/category/not-a-category')->assertNotFound();
+
+        // A type holding every product of its category only repeats it.
+        Product::query()->where('name', 'Leather Shoes')->update(['subcategory' => 'Bags']);
+        Version::bump();
+        $this->assertSame(['noindex, follow'], $this->meta($this->dom($this->get('/category/fashion/bags')->assertOk()), 'robots', 'name'));
+        $this->assertStringStartsWith('index', $this->meta($this->dom($this->get('/category/fashion')->assertOk()), 'robots', 'name')[0]);
+    }
+
+    public function test_the_category_sitemap_follows_the_same_rules_as_the_pages(): void
+    {
+        $this->product('One Handbag', ['subcategory' => 'Bags']);
+        $this->assertStringNotContainsString('/category/fashion', $this->get('/sitemaps/categories.xml')->getContent(), 'A list of one is not offered.');
+
+        $this->product('Two Handbag', ['subcategory' => 'Bags']);
+        $this->product('Pair Of Shoes', ['subcategory' => 'Shoes']);
+        $map = $this->get('/sitemaps/categories.xml')->getContent();
+        $this->assertStringContainsString($this->site('/category/fashion').'<', $map);
+        $this->assertStringContainsString($this->site('/category/fashion/bags').'<', $map);
+        $this->assertStringNotContainsString('/category/fashion/shoes', $map, 'A single product is not a list.');
+        $this->assertMatchesRegularExpression('#<lastmod>\d{4}-#', $map, 'Dates come from real product changes.');
+    }
+
+    public function test_every_address_in_the_sitemaps_is_a_real_indexable_canonical_page(): void
+    {
+        foreach (['One', 'Two', 'Three'] as $name) {
+            $this->product("{$name} Handbag", ['subcategory' => 'Bags']);
+        }
+
+        $addresses = [];
+
+        foreach (['/sitemaps/pages.xml', '/sitemaps/categories.xml', '/sitemaps/products-1.xml'] as $file) {
+            preg_match_all('#<loc>(.*?)</loc>#', $this->get($file)->assertOk()->getContent(), $found);
+            $addresses = [...$addresses, ...$found[1]];
+        }
+
+        $this->assertSame($addresses, array_values(array_unique($addresses)), 'No address twice.');
+        $this->assertNotEmpty($addresses);
+
+        foreach ($addresses as $address) {
+            $path = parse_url($address, PHP_URL_PATH);
+            $dom = $this->dom($this->get($path)->assertOk());
+
+            $this->assertStringStartsWith('index', $this->meta($dom, 'robots', 'name')[0], "{$address} is listed but not indexable.");
+            $this->assertSame($address, $dom->query("//link[@rel='canonical']")->item(0)->getAttribute('href'), "{$address} is not its own canonical.");
+        }
     }
 
     public function test_sorted_filtered_and_searched_lists_are_not_indexed_and_point_at_the_clean_page(): void
@@ -322,7 +381,6 @@ class SeoTest extends TestCase
             $this->assertStringNotContainsString("/product/{$excluded->id}-", $listed, "{$excluded->name} must not be listed.");
         }
 
-        $this->assertStringContainsString('/category/fashion/bags', $this->get('/sitemaps/categories.xml')->getContent());
         $this->assertStringNotContainsString('/category/gadget', $this->get('/sitemaps/categories.xml')->getContent());
         $this->get('/sitemaps/products-9.xml')->assertNotFound();
         $this->assertNotFalse(simplexml_load_string($this->get('/sitemaps/pages.xml')->getContent()));
@@ -406,6 +464,139 @@ class SeoTest extends TestCase
 
         $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
         $this->assertCount(1, array_filter($this->schema($this->dom($this->get($this->path($product)))), fn (array $n): bool => $n['@type'] === 'Product'));
+    }
+
+    public function test_the_home_page_says_what_it_is_in_its_own_html(): void
+    {
+        $this->product('Black Handbag', ['subcategory' => 'Bags']);
+        $this->product('Brown Handbag', ['subcategory' => 'Bags']);
+        $html = $this->get('/')->assertOk()->getContent();
+        $body = (string) preg_replace('#<script.*?</script>#s', '', substr($html, (int) strpos($html, '</head>')));
+        $text = trim((string) preg_replace('/\s+/', ' ', strip_tags($body)));
+
+        $this->assertSame(1, substr_count($html, '<h1>'), 'One heading, written by the server.');
+        $this->assertStringContainsString('<h1>AIRE: online shopping in Uganda</h1>', $html);
+        $this->assertGreaterThan(60, str_word_count($text), 'Real words in the first response.');
+        $this->assertStringContainsString('online marketplace for Uganda', $text);
+        $this->assertStringContainsString('<a href="'.$this->site('/category/fashion').'">Fashion</a>', $html);
+        $this->assertStringContainsString('Black Handbag</a>', $html);
+        $this->assertStringContainsString('<a href="'.$this->site($this->path(Product::query()->where('name', 'Black Handbag')->firstOrFail())).'">', $html);
+        $this->assertStringNotContainsString('ShopMate', $html);
+        $this->assertStringContainsString('<noscript>', $html, 'It lives in the server HTML and is not drawn over the page.');
+    }
+
+    public function test_the_help_and_shops_pages_have_server_text_that_matches_the_page(): void
+    {
+        $this->product('Black Handbag');
+        $help = $this->get('/help')->assertOk();
+
+        foreach (HelpContent::faqs() as $faq) {
+            $this->assertStringContainsString(e($faq['question']), $help->getContent());
+        }
+
+        $this->assertSame(HelpContent::faqs(), $help->viewData('page')['props']['faqs'], 'The page and the server text share one source.');
+        $this->assertStringContainsString('<h1>Help Centre</h1>', $help->getContent());
+
+        $shops = $this->get('/suppliers')->assertOk()->getContent();
+        $this->assertStringContainsString('<h1>Shops and suppliers in Uganda</h1>', $shops);
+        $this->assertStringContainsString('Kampala Bags</a>', $shops);
+    }
+
+    public function test_descriptions_never_stop_in_the_middle_of_a_sentence(): void
+    {
+        $long = 'Android smartphone with a large Super AMOLED display, triple rear camera and long-lasting battery with fast charging. Dual SIM with microSD expansion. Brand new and sealed, with charger and cable in the box. Comes with a warranty.';
+        $product = $this->product('Samsung Galaxy A15', ['description' => $long]);
+        $description = $this->meta($this->dom($this->get($this->path($product))), 'description', 'name')[0];
+
+        $this->assertStringContainsString('Android smartphone with a large Super AMOLED display, triple rear camera and long-lasting battery with fast charging.', $description);
+        $this->assertStringNotContainsString('…', $description);
+        $this->assertStringNotContainsString('..', $description);
+        $this->assertMatchesRegularExpression('/[.!?]$/', $description, 'It ends on a full stop.');
+        $this->assertStringContainsString('UGX 95,000', $description);
+
+        $this->assertSame(['A first sentence.', 'A second one!', 'No stop.'], ProductSeo::sentences('A first sentence.  A second one! No stop'));
+        $this->assertSame('Buy X online in Uganda. UGX 1, in stock.', ProductSeo::compose('Buy X online in Uganda.', [str_repeat('Long words here. ', 30).'End.'], ['UGX 1, in stock.']), 'A sentence that cannot fit is left out whole, never cut.');
+    }
+
+    public function test_a_mistyped_brand_follows_the_product_name_and_a_placeholder_is_not_a_brand(): void
+    {
+        $tv = $this->product('Hisense 55 Inch 4K UHD LED VIDA Smart TV');
+        $tv->details()->create(['name' => 'brand', 'value' => 'Hicense']);
+        $page = $this->get($this->path($tv))->assertOk();
+        $item = collect($this->schema($this->dom($page)))->firstWhere('@type', 'Product');
+        $this->assertSame('Hisense', $item['brand']['name']);
+        $this->assertStringNotContainsString('Hicense', $page->getContent());
+        $this->assertSame('Hisense', collect($page->viewData('page')['props']['product']['details'])->firstWhere('label', 'Brand')['value'], 'The page shows the same spelling.');
+
+        $buds = $this->product('Wireless Bluetooth Earbuds');
+        $buds->details()->create(['name' => 'brand', 'value' => 'Generic']);
+        $page = $this->get($this->path($buds))->assertOk();
+        $this->assertArrayNotHasKey('brand', collect($this->schema($this->dom($page)))->firstWhere('@type', 'Product'), 'Generic is not a brand.');
+        $this->assertStringNotContainsString('by Generic', $page->getContent());
+
+        $other = $this->product('Plain Kettle');
+        $other->details()->create(['name' => 'brand', 'value' => 'Zuri']);
+        $this->assertSame('Zuri', ProductSeo::brand($other->fresh(['details'])), 'A brand that matches nothing in the name is left as recorded.');
+    }
+
+    public function test_the_page_text_for_crawlers_carries_the_products_details_and_options(): void
+    {
+        $product = $this->product('Cotton Dress', ['weight_kg' => '0.4']);
+        $product->details()->create(['name' => 'condition', 'value' => 'new']);
+        $product->variants()->create(['size' => 'M', 'color' => 'Red', 'price' => '95000.00', 'stock_quantity' => 3]);
+        $html = $this->get($this->path($product))->assertOk()->getContent();
+
+        $this->assertStringContainsString('<h2>About this product</h2>', $html);
+        $this->assertStringContainsString('Weight: 0.4 kg', $html);
+        $this->assertStringContainsString('<li>M / Red</li>', $html);
+        $this->assertStringContainsString('<a href="'.$this->site('/category/fashion').'">Fashion</a>', $html);
+        $this->assertStringContainsString('<a href="'.$this->site('/category/fashion/bags').'">Bags</a>', $html);
+        $this->assertStringNotContainsString('Warranty', $html, 'Nothing is added that the seller did not record.');
+    }
+
+    public function test_the_application_presents_itself_as_aire_whatever_the_environment_name_is(): void
+    {
+        config(['app.name' => 'ShopMate']);
+        $page = $this->get('/')->assertOk()->viewData('page');
+
+        $this->assertSame('AIRE', $page['props']['name']);
+        $this->assertStringNotContainsString('ShopMate', $this->get('/')->getContent());
+        $this->assertSame('AIRE', config('seo.brand'));
+    }
+
+    public function test_the_robots_file_that_ships_with_the_code_matches_what_the_application_would_serve(): void
+    {
+        // The server hands out a file in public/ before Laravel is asked, and a deployment only adds to public/.
+        // So the file is part of the code, and this keeps it identical to the rules in config/seo.php.
+        config(['seo.site_url' => 'https://shop.resnetsystems.com']);
+        $served = $this->get('/robots.txt')->assertOk()->getContent();
+        $shipped = (string) file_get_contents(public_path('robots.txt'));
+
+        $this->assertSame($served, $shipped);
+        $this->assertStringContainsString('Sitemap: https://shop.resnetsystems.com/sitemap.xml', $shipped);
+        $this->assertStringContainsString("User-agent: *\nAllow: /\n", $shipped);
+        $this->assertStringNotContainsString('Disallow: /build', $shipped);
+        $this->assertStringNotContainsString('Disallow: /storage', $shipped);
+        $this->assertStringNotContainsString('Disallow: /product', $shipped);
+    }
+
+    public function test_pages_and_sitemaps_work_with_a_cache_that_stores_values_as_text(): void
+    {
+        // The array cache keeps objects as they are; the file, database and redis caches do not. Production uses one of those.
+        $path = storage_path('framework/testing/seo-cache-'.bin2hex(random_bytes(4)));
+        config(['cache.default' => 'file', 'cache.stores.file.path' => $path]);
+        app('cache')->forgetDriver('file');
+
+        $this->product('Black Handbag', ['subcategory' => 'Bags']);
+        $this->product('Brown Handbag', ['subcategory' => 'Bags']);
+        $this->product('Leather Shoes', ['subcategory' => 'Shoes']);
+
+        foreach (['/category/fashion', '/category/fashion/bags', '/', '/sitemaps/categories.xml', '/sitemaps/products-1.xml', '/sitemap.xml'] as $url) {
+            $this->get($url)->assertOk();
+            $this->get($url)->assertOk();
+        }
+
+        File::deleteDirectory($path);
     }
 
     public function test_only_the_signed_in_user_model_is_not_needed_to_read_public_seo_files(): void

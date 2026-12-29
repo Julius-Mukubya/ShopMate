@@ -33,7 +33,6 @@ export type CatalogProps = {
     filters: CatalogFilters;
     facets: Facet[];
     products: Paginated<ProductCardData>;
-    intro?: string | null;
 };
 
 const sorts = [
@@ -54,7 +53,6 @@ export default function CatalogView({
     filters,
     facets,
     products,
-    intro,
 }: CatalogProps) {
     const [sheetOpen, setSheetOpen] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -212,12 +210,6 @@ export default function CatalogView({
                                 ? `Results for “${filters.search}”`
                                 : title}
                         </h1>
-                    )}
-
-                    {intro && !filters.search && (
-                        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-                            {intro}
-                        </p>
                     )}
 
                     <div className="mt-4 grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">

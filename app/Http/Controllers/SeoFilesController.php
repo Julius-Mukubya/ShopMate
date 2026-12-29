@@ -63,12 +63,20 @@ class SeoFilesController extends Controller
     public function pages(): Response
     {
         return $this->xml('pages', function (): string {
-            $urls = [['/', null], ['/products', null], ['/categories', null], ['/suppliers', null], ['/help', null]];
+            $urls = [['/', null], ['/categories', null], ['/help', null]];
+            $shops = Catalog::shops()->orderBy('user_id')->get()->filter(fn ($shop): bool => (int) $shop->getAttribute('products_count') > 0);
 
-            foreach (Catalog::shops()->orderBy('user_id')->get() as $shop) {
-                if ((int) $shop->getAttribute('products_count') > 0) {
-                    $urls[] = ['/suppliers/'.$shop->user_id, $shop->updated_at];
-                }
+            // The all-products list and the shops list are offered once there is something on them.
+            if ($this->catalogue()->count() >= (int) config('seo.listing.min_products', 2)) {
+                $urls[] = ['/products', null];
+            }
+
+            if ($shops->isNotEmpty()) {
+                $urls[] = ['/suppliers', null];
+            }
+
+            foreach ($shops as $shop) {
+                $urls[] = ['/suppliers/'.$shop->user_id, $shop->updated_at];
             }
 
             return $this->urlset(array_map(fn (array $u): array => ['loc' => Seo::url($u[0]), 'lastmod' => $u[1]], $urls));
@@ -85,7 +93,8 @@ class SeoFilesController extends Controller
             foreach (Catalog::categories() as $category) {
                 $mine = $latest->where('c', $category['id']);
 
-                if ($mine->isEmpty()) {
+                // The same rule the category page uses to decide whether it is indexed.
+                if ($mine->isEmpty() || ! CategorySeo::worthIndexing($category['id'])) {
                     continue;
                 }
 
@@ -94,7 +103,7 @@ class SeoFilesController extends Controller
                 foreach (CategorySeo::subcategories($category['id']) as $slug => $name) {
                     $kind = $mine->where('s', $name);
 
-                    if ($kind->isNotEmpty()) {
+                    if ($kind->isNotEmpty() && CategorySeo::typeWorthIndexing($category['id'], $name)) {
                         $urls[] = ['loc' => Seo::url(CategorySeo::path($category['id']).'/'.$slug), 'lastmod' => $kind->max('changed')];
                     }
                 }
