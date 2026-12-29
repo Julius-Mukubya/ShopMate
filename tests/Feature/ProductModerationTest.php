@@ -15,7 +15,7 @@ class ProductModerationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_seller_submission_is_always_created_pending_review(): void
+    public function test_a_complete_seller_product_is_live_and_the_form_cannot_choose_its_status_beyond_that(): void
     {
         $seller = $this->userWithRole(UserRole::Seller);
 
@@ -32,7 +32,7 @@ class ProductModerationTest extends TestCase
         $this->assertDatabaseHas('products', [
             'seller_id' => $seller->id,
             'name' => 'Handwoven basket',
-            'status' => ProductStatus::PendingReview->value,
+            'status' => ProductStatus::Approved->value,
         ]);
     }
 
@@ -131,5 +131,24 @@ class ProductModerationTest extends TestCase
             'price' => '12500.00',
             'status' => ProductStatus::PendingReview,
         ]));
+    }
+
+    public function test_the_one_off_command_puts_live_what_waited_for_review_and_leaves_taken_down_items_alone(): void
+    {
+        $seller = $this->userWithRole(UserRole::Seller);
+        $make = fn (string $name, array $extra = []) => tap($seller->products()->create([
+            'name' => $name, 'description' => 'A thing.', 'price' => '1000', 'category' => 'home-living', 'stock_quantity' => 2,
+            'status' => ProductStatus::PendingReview, ...$extra,
+        ]), fn ($product) => $product->images()->create(['disk' => 'public', 'path' => "p/{$name}.jpg", 'thumbnail_path' => "p/{$name}-t.jpg", 'is_primary' => true, 'position' => 0]));
+
+        $waiting = $make('Waiting');
+        $takenDown = $make('Taken down', ['reviewed_by' => User::factory()->create()->id]);
+
+        $this->artisan('shopmate:publish-waiting-products', ['--dry-run' => true])->expectsOutput('Would put live: 1 product(s), 0 campaign(s).')->assertExitCode(0);
+        $this->assertSame(ProductStatus::PendingReview, $waiting->fresh()->status);
+
+        $this->artisan('shopmate:publish-waiting-products')->expectsOutput('Put live: 1 product(s), 0 campaign(s).')->assertExitCode(0);
+        $this->assertSame(ProductStatus::Approved, $waiting->fresh()->status);
+        $this->assertSame(ProductStatus::PendingReview, $takenDown->fresh()->status);
     }
 }

@@ -236,6 +236,6 @@ class SourcingRequestController extends Controller
 
         $this->publications->submit($product, $user);
 
-        return back()->with('success', 'Sent for review. It stays private until it is approved.');
+        return back()->with('success', 'It is live in the shop now.');
     }
 }

@@ -115,11 +115,18 @@ class CampaignsSection extends Section
 
     public function actions(Model $record, User $viewer): array
     {
-        if (! self::isRole($viewer, 'operations') || $record->status !== ProductStatus::PendingReview) {
+        if (! self::isRole($viewer, 'operations')) {
             return [];
         }
 
-        return [self::action('approve', 'Approve', false), self::action('reject', 'Reject', true, [], true)];
+        // A campaign runs once the shop saves it. Staff can stop one, and decide on one the shop sends back afterwards.
+        if ($record->status === ProductStatus::Approved) {
+            return [self::action('reject', 'Stop campaign', true, [], true, 'The campaign leaves the shop at once.')];
+        }
+
+        return $record->status === ProductStatus::PendingReview
+            ? [self::action('approve', 'Approve', false), self::action('reject', 'Reject', true, [], true)]
+            : [];
     }
 
     public function act(Model $record, string $action, array $input, User $actor): string
@@ -129,7 +136,7 @@ class CampaignsSection extends Section
 
         return match ($action) {
             'approve' => tap('Campaign approved.', fn () => $service->reviewCampaign($record, $actor, ProductStatus::Approved, null)),
-            'reject' => tap('Campaign rejected.', fn () => $service->reviewCampaign($record, $actor, ProductStatus::Rejected, self::reason($input))),
+            'reject' => tap('Campaign stopped.', fn () => $service->reviewCampaign($record, $actor, ProductStatus::Rejected, self::reason($input))),
             default => parent::act($record, $action, $input, $actor),
         };
     }

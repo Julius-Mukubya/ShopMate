@@ -41,8 +41,8 @@ export default function DuplicateProduct({
                         <DialogTitle>Duplicate this product</DialogTitle>
                         <DialogDescription>
                             The copy keeps the details and options. It starts
-                            with no stock and no product code, and it is not
-                            sent for review until you check it and save it.
+                            with no stock and no product code, and it goes live
+                            only after you check it and save it.
                         </DialogDescription>
                     </DialogHeader>
                     {hasPhotos && (

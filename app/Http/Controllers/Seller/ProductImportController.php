@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Adds many products from a CSV file. Each row is checked like the product
- * form; good rows are saved (waiting for review, like any new product) and the
+ * form; good rows are saved (as drafts that go live once they are complete) and the
  * rest are reported with their row number. Photos are added afterwards.
  */
 class ProductImportController extends Controller

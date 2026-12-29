@@ -75,12 +75,13 @@ class CampaignController extends Controller
         DB::transaction(function () use ($seller, $data): void {
             $campaign = new Campaign($data);
             $campaign->seller_id = $seller->id;
-            $campaign->status = ProductStatus::PendingReview;
+            // A campaign runs on its dates as soon as it is saved; staff can still stop one.
+            $campaign->status = ProductStatus::Approved;
             $campaign->save();
             $campaign->products()->sync($data['product_ids']);
         });
 
-        return to_route('seller.campaigns.index')->with('success', 'Campaign sent for review.');
+        return to_route('seller.campaigns.index')->with('success', 'Campaign saved. It runs on the dates you chose.');
     }
 
     public function update(Request $request, Campaign $campaign): RedirectResponse
@@ -91,14 +92,14 @@ class CampaignController extends Controller
 
         DB::transaction(function () use ($campaign, $data): void {
             $campaign->fill($data);
-            // Any change is checked again before shoppers see it.
-            $campaign->status = ProductStatus::PendingReview;
+            // Changes go live at once; a campaign that staff stopped is checked again before it returns.
+            $campaign->status = $campaign->status === ProductStatus::Rejected ? ProductStatus::PendingReview : ProductStatus::Approved;
             $campaign->moderation_note = null;
             $campaign->save();
             $campaign->products()->sync($data['product_ids']);
         });
 
-        return to_route('seller.campaigns.index')->with('success', 'Changes sent for review.');
+        return to_route('seller.campaigns.index')->with('success', $campaign->status === ProductStatus::Approved ? 'Changes saved.' : 'Changes saved. A stopped campaign is checked again before it returns.');
     }
 
     public function destroy(Request $request, Campaign $campaign): RedirectResponse

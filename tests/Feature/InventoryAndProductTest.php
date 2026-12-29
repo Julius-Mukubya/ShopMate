@@ -308,7 +308,7 @@ class InventoryAndProductTest extends TestCase
         $this->assertDatabaseCount('products', 0);
     }
 
-    public function test_editing_content_returns_to_review_but_price_and_stock_do_not(): void
+    public function test_editing_a_live_product_keeps_it_live_and_staff_can_take_it_down(): void
     {
         $product = $this->product(['name' => 'Basket', 'category' => 'home-living', 'description' => 'A strong basket.']);
         $update = fn (array $data) => $this->actingAs($this->seller)
@@ -318,8 +318,20 @@ class InventoryAndProductTest extends TestCase
         $update(['price' => 25000, 'stock_quantity' => 2, 'images' => []]);
         $this->assertSame(ProductStatus::Approved, $product->fresh()->status);
 
+        // A name or description change no longer takes the product off the shelf.
         $update(['name' => 'Bigger basket']);
+        $this->assertSame(ProductStatus::Approved, $product->fresh()->status);
+        $this->assertTrue($product->fresh()->isPublished());
+
+        // Staff can take it down, with a reason; the shop must have it checked again to bring it back.
+        $staff = User::factory()->create(['role' => UserRole::Operations]);
+        $this->actingAs($staff)->post(route('admin.operations.products.reject', $product), ['note' => 'Not allowed on Aire'])->assertRedirect();
+        $this->assertSame(ProductStatus::Rejected, $product->fresh()->status);
+        $this->assertFalse($product->fresh()->isPublished());
+
+        $update(['name' => 'Bigger basket, corrected']);
         $this->assertSame(ProductStatus::PendingReview, $product->fresh()->status);
+        $this->assertFalse($product->fresh()->isPublished());
     }
 
     public function test_only_the_owner_can_edit_or_archive_and_orders_survive_archiving(): void

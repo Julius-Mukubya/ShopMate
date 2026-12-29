@@ -24,7 +24,7 @@ class RequestPublicationService
             $locked = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->visibility !== 'request_only') {
-                throw ValidationException::withMessages(['product' => 'This product is already public or waiting for review.']);
+                throw ValidationException::withMessages(['product' => 'This product is already public.']);
             }
 
             // While a customer is choosing or buying it, it must stay as agreed.
@@ -45,10 +45,11 @@ class RequestPublicationService
             }
 
             if ($missing !== []) {
-                throw ValidationException::withMessages(['product' => 'Before it can be reviewed it needs '.implode(', ', $missing).'.']);
+                throw ValidationException::withMessages(['product' => 'Before it can go live it needs '.implode(', ', $missing).'.']);
             }
 
-            $locked->fill(['status' => ProductStatus::PendingReview, 'visibility' => 'public_requested'])->save();
+            // No review: it joins the catalogue now, and staff can still take it down.
+            $locked->fill(['status' => ProductStatus::Approved, 'visibility' => 'public'])->save();
 
             return $locked;
         });

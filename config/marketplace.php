@@ -38,7 +38,8 @@ return [
      * Settings. Until set, settlements are released only by a finance
      * decision, payout requests stay closed and there is no minimum.
      */
-    'settlement_release_days' => env('MARKETPLACE_SETTLEMENT_RELEASE_DAYS'),
+    // Days after delivery before earnings are released automatically (0 releases them on delivery). A superadmin can change it.
+    'settlement_release_days' => (int) env('MARKETPLACE_SETTLEMENT_RELEASE_DAYS', 3),
     'payouts_enabled' => (bool) env('MARKETPLACE_PAYOUTS_ENABLED', false),
     'payout_minimum' => env('MARKETPLACE_PAYOUT_MINIMUM'),
 ];

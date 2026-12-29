@@ -15,7 +15,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * A settlement says what one paid order owes the supplier and broker, and
  * whether that may be paid out yet. Every settlement starts "held". Release
- * is a finance decision with a reason; nothing is released automatically.
+ * is automatic once an order is delivered and its waiting period has passed (releaseDue); Finance can still release
+ * one earlier, or hold one back, with a reason.
  */
 class SettlementService
 {
@@ -71,14 +72,58 @@ class SettlementService
 
             $locked->update(['status' => 'released', 'decided_by' => $actor->id, 'decided_at' => now(), 'note' => $reason]);
 
-            LedgerEntry::query()->where('source_type', 'order')->where('source_id', $locked->order_id)
-                ->whereIn('account_type', [LedgerService::ACCOUNT_SUPPLIER, LedgerService::ACCOUNT_BROKER])
-                ->whereNull('available_at')
-                ->get()
-                ->each(fn (LedgerEntry $entry) => $entry->update(['available_at' => now()]));
+            $this->makeAvailable($locked);
 
             AdminAction::record($actor, 'settlement_released', $locked->order->seller, ['order' => $locked->order->order_number], $locked, $reason);
         });
+    }
+
+    /**
+     * Releases every held settlement that is due, with no staff step: the order is delivered, nothing is open on it
+     * (dispute, return, refund), the waiting period has passed and, for cash on delivery, the policy switch is on.
+     * These are the same checks a manual release makes. Releasing only makes the earnings available to the shop or
+     * broker; money leaves Aire only when a payout is paid, which is still recorded by Finance.
+     */
+    public function releaseDue(): int
+    {
+        $released = 0;
+
+        Settlement::query()->where('status', 'held')
+            ->whereHas('order', fn ($query) => $query->where('status', OrderStatus::Delivered->value))
+            ->orderBy('id')
+            ->each(function (Settlement $settlement) use (&$released): void {
+                if ($this->releaseBlock($settlement->load('order')) === null && $this->releaseAutomatically($settlement)) {
+                    $released++;
+                }
+            });
+
+        return $released;
+    }
+
+    private function releaseAutomatically(Settlement $settlement): bool
+    {
+        return DB::transaction(function () use ($settlement): bool {
+            $locked = Settlement::query()->whereKey($settlement->id)->lockForUpdate()->firstOrFail();
+
+            if ($this->releaseBlock($locked) !== null) {
+                return false;
+            }
+
+            $locked->update(['status' => 'released', 'decided_by' => null, 'decided_at' => now(), 'note' => 'Released automatically after the waiting period.']);
+            $this->makeAvailable($locked);
+
+            return true;
+        });
+    }
+
+    /** The shop's and the broker's earnings from this order become available to pay out. */
+    private function makeAvailable(Settlement $settlement): void
+    {
+        LedgerEntry::query()->where('source_type', 'order')->where('source_id', $settlement->order_id)
+            ->whereIn('account_type', [LedgerService::ACCOUNT_SUPPLIER, LedgerService::ACCOUNT_BROKER])
+            ->whereNull('available_at')
+            ->get()
+            ->each(fn (LedgerEntry $entry) => $entry->update(['available_at' => now()]));
     }
 
     public function hold(Settlement $settlement, User $actor, string $reason): void

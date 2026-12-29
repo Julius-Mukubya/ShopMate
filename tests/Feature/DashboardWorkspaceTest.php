@@ -52,7 +52,7 @@ class DashboardWorkspaceTest extends TestCase
                 ->where('summary.pendingProducts', 1));
     }
 
-    public function test_seller_can_submit_a_product(): void
+    public function test_a_complete_product_goes_live_when_the_seller_saves_it(): void
     {
         $seller = $this->userWithRole(UserRole::Seller);
 
@@ -70,7 +70,7 @@ class DashboardWorkspaceTest extends TestCase
         $this->assertDatabaseHas('products', [
             'seller_id' => $seller->id,
             'name' => 'Handwoven basket',
-            'status' => ProductStatus::PendingReview->value,
+            'status' => ProductStatus::Approved->value,
         ]);
     }
 

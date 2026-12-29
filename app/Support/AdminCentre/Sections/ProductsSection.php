@@ -118,11 +118,19 @@ class ProductsSection extends Section
 
     public function actions(Model $record, User $viewer): array
     {
-        if (! self::isRole($viewer, 'operations') || $record->status !== ProductStatus::PendingReview || $record->archived_at !== null) {
+        if (! self::isRole($viewer, 'operations') || $record->archived_at !== null) {
             return [];
         }
 
-        return [self::action('approve', 'Approve', false), self::action('reject', 'Reject', true, [], true)];
+        // Products go live when the shop saves them. Staff take one down, with a reason the shop is shown, and decide
+        // on one the shop sends back afterwards.
+        if ($record->status === ProductStatus::Approved) {
+            return [self::action('reject', 'Take down', true, [], true, 'The product leaves the shop at once and the shop is told why.')];
+        }
+
+        return $record->status === ProductStatus::PendingReview
+            ? [self::action('approve', 'Approve', false), self::action('reject', 'Reject', true, [], true)]
+            : [];
     }
 
     public function act(Model $record, string $action, array $input, User $actor): string
@@ -132,7 +140,7 @@ class ProductsSection extends Section
 
         return match ($action) {
             'approve' => tap('Product approved.', fn () => $service->reviewProduct($record, $actor, ProductStatus::Approved, null)),
-            'reject' => tap('Product rejected.', fn () => $service->reviewProduct($record, $actor, ProductStatus::Rejected, self::reason($input))),
+            'reject' => tap('Product taken down.', fn () => $service->reviewProduct($record, $actor, ProductStatus::Rejected, self::reason($input))),
             default => parent::act($record, $action, $input, $actor),
         };
     }

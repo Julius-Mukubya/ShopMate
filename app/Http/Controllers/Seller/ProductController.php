@@ -226,21 +226,25 @@ class ProductController extends Controller
     {
         $seller = $this->seller($request);
 
-        DB::transaction(function () use ($request, $seller): void {
+        $product = DB::transaction(function () use ($request, $seller): Product {
             $product = $seller->products()->create([
                 ...$this->attributes($request),
-                'status' => ProductStatus::PendingReview,
+                'status' => ProductStatus::Incomplete,
             ]);
             $this->saveDetails($product, $request);
             $this->saveVariants($product, $request);
             $this->saveImages($product, $request);
+            $this->publishWhenComplete($product);
+
+            return $product;
         });
+        $live = $product->fresh()?->status === ProductStatus::Approved;
 
         if ($request->boolean('add_another')) {
-            return to_route('seller.products.create')->with('success', 'Product saved. Add the next one.');
+            return to_route('seller.products.create')->with('success', $live ? 'Product is live. Add the next one.' : 'Product saved. Add the next one.');
         }
 
-        return to_route('seller.products.index')->with('success', 'Product saved. It will appear after review.');
+        return to_route('seller.products.index')->with('success', $live ? 'Product is live in the shop.' : 'Product saved. It goes live once it has a description, a photo and a price.');
     }
 
     /**
@@ -307,15 +311,11 @@ class ProductController extends Controller
             $oldTerms = $product->only(['broker_earning_model', 'broker_earning_percent', 'max_brokers', 'broker_requires_approval']);
             $product->fill($attributes);
             $termsChanged = $product->isDirty(array_keys($oldTerms));
-            $oldBrand = $product->detailValues()['brand'] ?? [];
 
-            // What buyers read or see is reviewed again; price and stock are not.
-            $needsReview = $product->isDirty(['name', 'description', 'category', 'subcategory'])
-                || $request->file('images', []) !== []
-                || $product->status === ProductStatus::Rejected;
+            // Edits go live at once. Only a product that staff took down is checked again before it returns.
             $priceChanged = $product->isDirty('price');
 
-            if ($needsReview || $product->status === ProductStatus::Incomplete) {
+            if ($product->status === ProductStatus::Rejected) {
                 $product->status = ProductStatus::PendingReview;
                 $product->moderation_note = null;
             }
@@ -323,14 +323,9 @@ class ProductController extends Controller
             $product->save();
             $this->saveDetails($product, $request);
 
-            // A brand is typed by the seller, so a new one is reviewed too.
-            if (($product->load('details')->detailValues()['brand'] ?? []) !== $oldBrand
-                && $product->status !== ProductStatus::PendingReview) {
-                $product->update(['status' => ProductStatus::PendingReview, 'moderation_note' => null]);
-            }
-
             $this->saveVariants($product, $request);
             $this->saveImages($product, $request);
+            $this->publishWhenComplete($product);
 
             if ($termsChanged) {
                 $this->brokerListings->termsChanged($product, $oldTerms, $request->user());
@@ -347,6 +342,20 @@ class ProductController extends Controller
         });
 
         return to_route('seller.products.index')->with('success', 'Changes saved.');
+    }
+
+    /**
+     * A product that is saved but not yet live (a draft, or one that waited for a review that is no longer needed) goes
+     * live once it is complete. One that staff took down stays waiting for staff: it has a reviewer on record.
+     */
+    private function publishWhenComplete(Product $product): void
+    {
+        $product->refresh();
+        $waiting = $product->status === ProductStatus::PendingReview && $product->reviewed_by === null;
+
+        if (($product->status === ProductStatus::Incomplete || $waiting) && $product->missingRequirements() === []) {
+            $product->update(['status' => ProductStatus::Approved, 'moderation_note' => null]);
+        }
     }
 
     /** Archiving hides a product. Orders, reviews and photos are kept. */

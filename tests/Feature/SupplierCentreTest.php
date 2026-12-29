@@ -118,7 +118,7 @@ class SupplierCentreTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $product = Product::query()->where('name', 'Steel toolbox')->firstOrFail();
-        $this->assertSame(ProductStatus::PendingReview, $product->status);
+        $this->assertSame(ProductStatus::Approved, $product->status);
         $this->assertSame('TB-100', $product->sku);
         $this->assertSame('Strong steel box for a workshop', $product->short_description);
         $this->assertSame('4.500', $product->weight_kg);
@@ -312,7 +312,7 @@ class SupplierCentreTest extends TestCase
         $this->assertSame(1, $product->images()->count());
     }
 
-    public function test_an_incomplete_product_cannot_be_reviewed_and_completes_when_saved(): void
+    public function test_an_incomplete_product_cannot_be_approved_and_goes_live_when_it_is_completed(): void
     {
         $incomplete = $this->product(['status' => ProductStatus::Incomplete, 'description' => null]);
         $incomplete->images()->delete();
@@ -323,9 +323,10 @@ class SupplierCentreTest extends TestCase
         $this->assertSame(ProductStatus::Incomplete, $incomplete->fresh()->status);
         $this->assertFalse($incomplete->fresh()->isPublished());
 
-        // Saved from the form with everything compulsory, it goes to review.
+        // Saved from the form with everything compulsory, it goes live.
         $this->actingAs($this->seller)->patch(route('seller.products.update', $incomplete), $this->form(['stock_loaded' => 10]))->assertSessionHasNoErrors();
-        $this->assertSame(ProductStatus::PendingReview, $incomplete->fresh()->status);
+        $this->assertSame(ProductStatus::Approved, $incomplete->fresh()->status);
+        $this->assertTrue($incomplete->fresh()->isPublished());
     }
 
     public function test_size_and_weight_are_saved_when_given(): void
@@ -366,7 +367,7 @@ class SupplierCentreTest extends TestCase
         $this->actingAs($this->seller)->post(route('seller.products.store'), $this->form(['add_another' => 1]))
             ->assertRedirect(route('seller.products.create'));
 
-        $this->assertDatabaseHas('products', ['name' => 'Steel toolbox', 'status' => ProductStatus::PendingReview->value]);
+        $this->assertDatabaseHas('products', ['name' => 'Steel toolbox', 'status' => ProductStatus::Approved->value]);
     }
 
     public function test_photos_are_stored_in_the_chosen_order_with_the_chosen_cover(): void

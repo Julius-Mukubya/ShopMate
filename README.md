@@ -141,7 +141,7 @@ An account is a supplier or a broker, never both, and staff accounts cannot be t
 
 **Accounts and onboarding.** Public registration always creates a customer. A supplier applies from Sell on Aire (draft, submitted, then approved, rejected or changes requested) and Operations verifies documents. Broker onboarding uses the same tables. Roles can also be set with `shopmate:assign-role`, which follows the same rules as the screens and writes to the admin activity log.
 
-**Catalogue and moderation.** Sellers submit products (`pending_review`). Operations or Superadmin approves or rejects them at `/admin/operations/moderation`. Only approved products appear in the storefront, categories and search, and only they can be promoted by brokers. Product photos use `PRODUCT_IMAGE_DISK`.
+**Catalogue and moderation.** A product goes live when the seller saves it with a description, a photo and a price (until then it is an `incomplete` draft). Editing a live product keeps it live. Campaigns work the same way and run on their dates. Operations or Superadmin can take a live product or campaign down with a reason at `/admin/operations/moderation` or in the Admin Centre; the shop must have a taken-down product checked again (`pending_review`) before it returns. Only approved products appear in the storefront, categories and search, and only they can be promoted by brokers. Product photos use `PRODUCT_IMAGE_DISK`.
 
 **Brokers and storefronts.** A broker listing is a price and an identity laid over the supplier's product. It has no stock of its own. The supplier sets, per product, whether the broker earns a markup or a commission. The supplier fulfils every order, and cards, product pages and orders say who sold it and who delivers it. See [broker-storefronts.md](docs/architecture/broker-storefronts.md).
 
@@ -151,7 +151,7 @@ An account is a supplier or a broker, never both, and staff accounts cannot be t
 
 **Commission.** Every sale pays the standard platform charge unless a rule in the Admin Centre (Commission Rules, superadmin only) waives, sets, raises or lowers it. A rule can be limited by supplier, registered district (from the approved application), category, product, broker or payment method, with start and end dates; the narrowest match wins (`CommissionEngine`). Rules are never edited, only ended, and each order keeps what it was charged. Cash-order commission is owed by the supplier once collection is switched on (`commission_collection_since`); finance records payments or sets them off against released earnings (`CommissionCollectionService`), `shopmate:remind-commission` reminds overdue shops daily, and blocking their cash orders is off unless a number of days is set.
 
-**Money.** The ledger is append-only. Settlements are held until Finance releases them after `settlement_release_days`. Refunds are approved by Finance, sent through the provider by hand, then the provider reference is recorded. Payouts stay paused until `payouts_enabled` is set. These settings have no value until a superadmin enters one with a reason (see [implementation-status.md](docs/architecture/implementation-status.md)). `shopmate:reconcile-ledger` checks the ledger.
+**Money.** The ledger is append-only. Settlements are held, then released automatically (`shopmate:release-settlements`, hourly) once the order is delivered, nothing is open on it (dispute, return, refund) and `settlement_release_days` (default 3, set by a superadmin) have passed; cash on delivery waits for `COD_SETTLEMENTS_APPROVED`. Finance can still release one earlier or hold one back. Releasing makes earnings available; paying a payout out stays a recorded Finance step. Refunds are approved by Finance, sent through the provider by hand, then the provider reference is recorded. Payouts stay paused until `payouts_enabled` is set. These settings have no value until a superadmin enters one with a reason (see [implementation-status.md](docs/architecture/implementation-status.md)). `shopmate:reconcile-ledger` checks the ledger.
 
 **Orders and delivery.** Orders move through `OrderStatus` with every change kept in an order history. The seller sees the delivery destination (below). `OrderPolicy` limits who can see an order.
 
@@ -268,6 +268,7 @@ Both must run in production; the exact commands are in [scheduler-gap.md](docs/a
 | --------------------------------- | ------------ | ---------------------------------------------------------- |
 | `shopmate:remind-cash-collection` | Daily 09:00  | Reminds shops about cash to hand in                        |
 | `shopmate:expire-requests`        | Hourly       | Expires requests and releases lapsed offer holds           |
+| `shopmate:release-settlements`    | Hourly       | Releases earnings of delivered orders after the wait       |
 | `shopmate:release-announcements`  | Every minute | Publishes scheduled announcements that are due             |
 | `shopmate:prune-product-images`   | Weekly       | Removes unused product photo files                         |
 | `shopmate:prune-request-images`   | Weekly       | Removes unused request and offer photo files               |
@@ -294,6 +295,8 @@ Run `php artisan schedule:run` every minute, and a queue worker (`QUEUE_CONNECTI
 | `shopmate:remind-cash-collection`                       | Cash-on-delivery reminders (scheduled)                     |
 | `shopmate:release-announcements`                        | Publish due scheduled announcements (every minute)         |
 | `shopmate:remind-commission`                            | Remind shops of overdue commission (scheduled)             |
+| `shopmate:release-settlements`                          | Release due earnings automatically (scheduled hourly)      |
+| `shopmate:publish-waiting-products`                     | Put live products and campaigns that waited for review     |
 | `shopmate:push-keys`                                    | Print a new VAPID key pair for browser push                |
 | `shopmate:expire-requests`                              | Expire requests and offer holds (scheduled)                |
 | `shopmate:prune-product-images`, `prune-request-images` | Remove unreferenced photo files (scheduled)                |

@@ -12,6 +12,9 @@ Artisan::command('inspire', function () {
 Schedule::command('shopmate:remind-cash-collection')->dailyAt('09:00')->withoutOverlapping();
 
 Schedule::command('shopmate:expire-requests')->hourly()->withoutOverlapping();
+
+// Earnings of delivered orders become available once their waiting period has passed.
+Schedule::command('shopmate:release-settlements')->hourly()->withoutOverlapping();
 Schedule::command('shopmate:prune-product-images')->weekly()->withoutOverlapping();
 Schedule::command('shopmate:prune-request-images')->weekly()->withoutOverlapping();
 

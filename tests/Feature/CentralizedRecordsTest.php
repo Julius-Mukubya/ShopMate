@@ -116,7 +116,7 @@ class CentralizedRecordsTest extends TestCase
         LedgerEntry::query()->where('order_id', $order->id)->firstOrFail()->update(['amount' => '1.00']);
     }
 
-    public function test_settlements_are_never_released_until_the_waiting_period_is_agreed(): void
+    public function test_a_manual_release_still_follows_the_waiting_period_and_leaves_a_record(): void
     {
         $order = $this->order();
         app(LedgerService::class)->recordSale($order);
@@ -133,6 +133,40 @@ class CentralizedRecordsTest extends TestCase
         $this->assertSame('released', $settlement->fresh()->status);
         $this->assertNotNull(LedgerEntry::query()->where('order_id', $order->id)->where('account_type', 'supplier')->value('available_at'));
         $this->assertTrue(AdminAction::query()->where('action', 'settlement_released')->where('actor_id', $finance->id)->exists());
+    }
+
+    public function test_earnings_are_released_automatically_after_the_waiting_period_without_staff(): void
+    {
+        $order = $this->order();
+        app(LedgerService::class)->recordSale($order);
+        $settlement = Settlement::query()->where('order_id', $order->id)->firstOrFail();
+        $settlements = app(SettlementService::class);
+
+        // Inside the waiting period (3 days unless a superadmin sets another) nothing is released.
+        $this->assertSame(0, $settlements->releaseDue());
+        $this->assertSame('held', $settlement->fresh()->status);
+
+        $this->travel(4)->days();
+        $this->artisan('shopmate:release-settlements')->expectsOutput('Released 1 settlement(s).')->assertExitCode(0);
+
+        $settlement->refresh();
+        $this->assertSame('released', $settlement->status);
+        $this->assertNull($settlement->decided_by, 'No staff member made this decision.');
+        $this->assertNotNull(LedgerEntry::query()->where('order_id', $order->id)->where('account_type', 'supplier')->value('available_at'));
+
+        // Running it again changes nothing.
+        $this->assertSame(0, $settlements->releaseDue());
+    }
+
+    public function test_automatic_release_never_overrides_an_open_dispute_or_an_unfinished_order(): void
+    {
+        PlatformSetting::setValue('settlement_release_days', '0');
+        $delivered = $this->order();
+        app(LedgerService::class)->recordSale($delivered);
+        $delivered->disputes()->create(['opened_by' => $delivered->buyer_id, 'reason' => 'Not as described', 'description' => 'The colour is different.', 'status' => 'open']);
+
+        $this->assertSame(0, app(SettlementService::class)->releaseDue());
+        $this->assertSame('held', Settlement::query()->where('order_id', $delivered->id)->value('status'));
     }
 
     public function test_the_database_refuses_to_delete_people_who_have_orders(): void

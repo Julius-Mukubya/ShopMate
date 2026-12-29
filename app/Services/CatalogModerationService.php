@@ -11,7 +11,10 @@ use App\Notifications\AppNotice;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Approving or rejecting products and campaigns, once, with a record of who and why. */
+/**
+ * Reviewing products and campaigns, with a record of who and why. Listings go live without review, so staff use this to
+ * take a live listing down (approved to rejected), and to decide on one a shop sends back after it was taken down.
+ */
 class CatalogModerationService
 {
     public function reviewProduct(Product $product, User $reviewer, ProductStatus $status, ?string $note): void
@@ -19,7 +22,9 @@ class CatalogModerationService
         DB::transaction(function () use ($product, $reviewer, $status, $note): void {
             $pending = Product::query()->whereKey($product->getKey())->lockForUpdate()->firstOrFail();
 
-            if ($pending->status !== ProductStatus::PendingReview) {
+            $takedown = $pending->status === ProductStatus::Approved && $status === ProductStatus::Rejected;
+
+            if ($pending->status !== ProductStatus::PendingReview && ! $takedown) {
                 throw ValidationException::withMessages(['product' => 'This product has already been reviewed.']);
             }
 
@@ -43,7 +48,7 @@ class CatalogModerationService
         $product->refresh();
         $product->seller->notify(new AppNotice(
             'moderation',
-            $status === ProductStatus::Approved ? "“{$product->name}” is live" : "“{$product->name}” was not approved",
+            $status === ProductStatus::Approved ? "“{$product->name}” is live" : "“{$product->name}” was taken down",
             $status === ProductStatus::Approved ? 'Shoppers can now find and buy it.' : (string) $note,
             '/seller/products',
         ));
@@ -54,7 +59,9 @@ class CatalogModerationService
         DB::transaction(function () use ($campaign, $reviewer, $status, $note): void {
             $pending = Campaign::query()->whereKey($campaign->getKey())->lockForUpdate()->firstOrFail();
 
-            if ($pending->status !== ProductStatus::PendingReview) {
+            $takedown = $pending->status === ProductStatus::Approved && $status === ProductStatus::Rejected;
+
+            if ($pending->status !== ProductStatus::PendingReview && ! $takedown) {
                 throw ValidationException::withMessages(['campaign' => 'This campaign has already been reviewed.']);
             }
 

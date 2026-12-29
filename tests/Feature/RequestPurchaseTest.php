@@ -14,7 +14,6 @@ use App\Models\Product;
 use App\Models\RequestOffer;
 use App\Models\SourcingRequest;
 use App\Models\User;
-use App\Services\CatalogModerationService;
 use App\Services\CodCancellationService;
 use App\Support\Catalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -310,7 +309,7 @@ class RequestPurchaseTest extends TestCase
         $this->actingAs($seller)->get(route('media.offer-image', $image))->assertOk();
     }
 
-    public function test_public_listing_needs_the_normal_review_and_never_happens_by_itself(): void
+    public function test_public_listing_is_live_at_once_but_never_happens_by_itself(): void
     {
         $seller = $this->seller();
         $offer = $this->sourcedOffer($seller);
@@ -330,13 +329,8 @@ class RequestPurchaseTest extends TestCase
         $this->actingAs($seller)->post($publish)->assertSessionHasNoErrors();
 
         $product->refresh();
-        $this->assertSame([ProductStatus::PendingReview, 'public_requested'], [$product->status, $product->visibility]);
-        $this->assertFalse($product->isPublished());
-
-        app(CatalogModerationService::class)->reviewProduct($product, User::factory()->create(['role' => UserRole::Operations]), ProductStatus::Approved, null);
-
-        $this->assertSame('public', $product->fresh()->visibility);
-        $this->assertTrue($product->fresh()->isPublished());
+        $this->assertSame([ProductStatus::Approved, 'public'], [$product->status, $product->visibility]);
+        $this->assertTrue($product->isPublished());
     }
 
     public function test_the_workspace_pages_a_traders_offers_and_keeps_history_apart(): void
