@@ -117,12 +117,10 @@ function ListOption({
     selected,
     onClick,
     children,
-    count,
 }: {
     selected: boolean;
     onClick: () => void;
     children: ReactNode;
-    count?: number;
 }) {
     return (
         <button
@@ -144,9 +142,6 @@ function ListOption({
                 )}
             </span>
             <span className="min-w-0 flex-1">{children}</span>
-            {count !== undefined && (
-                <span className="text-xs text-muted-ink">{count}</span>
-            )}
         </button>
     );
 }
@@ -199,7 +194,6 @@ function FacetList({
                     key={option.value}
                     selected={selected.includes(option.value)}
                     onClick={() => onToggle(option.value)}
-                    count={option.count}
                 >
                     <span className="flex items-center gap-2">
                         {facet.key === 'color' && (
@@ -309,9 +303,6 @@ export default function CatalogFilterPanel({
                             className="flex min-h-9 items-center justify-between rounded-md px-1 text-sm text-ink hover:bg-page hover:text-brand"
                         >
                             {option.label}
-                            <span className="text-xs text-muted-ink">
-                                {option.count}
-                            </span>
                         </Link>
                     ))
                 )}
@@ -323,7 +314,6 @@ export default function CatalogFilterPanel({
                         <ListOption
                             key={option.value}
                             selected={filters.subcategory === option.value}
-                            count={option.count}
                             onClick={() =>
                                 onChange({
                                     ...filters,

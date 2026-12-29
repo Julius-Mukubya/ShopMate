@@ -35,7 +35,7 @@ class SignOutSuspendedUsers
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            $message = 'This account is suspended. Contact support@shopmate.ug if you think this is a mistake.';
+            $message = 'This account is suspended. Contact support@ugaire.com if you think this is a mistake.';
 
             abort_if($request->expectsJson(), Response::HTTP_FORBIDDEN, $message);
 

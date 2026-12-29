@@ -196,12 +196,6 @@ export default function BrokerStorefrontPage({
                                 ) : (
                                     <span>No reviews yet</span>
                                 )}
-                                <span>
-                                    · {products.total}{' '}
-                                    {products.total === 1
-                                        ? 'product'
-                                        : 'products'}
-                                </span>
                             </p>
                             <p className="mt-0.5 text-xs text-muted-ink">
                                 Each supplier prepares and delivers its own

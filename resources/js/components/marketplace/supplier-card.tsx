@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { BadgeCheck, MapPin, Package } from 'lucide-react';
+import { BadgeCheck, MapPin } from 'lucide-react';
 import { categoryPhoto } from '@/lib/category-photos';
 import type { ShopData } from '@/lib/shop';
 
@@ -97,11 +97,6 @@ export default function SupplierCard({ shop }: { shop: ShopData }) {
                 )}
 
                 <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
-                    <span className="flex items-center gap-1">
-                        <Package aria-hidden="true" className="h-3.5 w-3.5" />
-                        {shop.productCount}{' '}
-                        {shop.productCount === 1 ? 'product' : 'products'}
-                    </span>
                     {shop.isAcceptingBrokers && (
                         <span className="rounded-full bg-green-50 px-2 py-0.5 font-medium text-green-700">
                             Open to brokers · up to {shop.maxMarkupPercent}%

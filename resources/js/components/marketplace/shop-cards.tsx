@@ -231,10 +231,6 @@ export function ShopGridCard({
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                     <Rating shop={shop} />
-                    <span className="text-[13px] text-muted-ink">
-                        {shop.productCount}{' '}
-                        {shop.productCount === 1 ? 'product' : 'products'}
-                    </span>
                 </div>
                 {shop.products.length > 0 && <Thumbnails shop={shop} />}
                 {shop.isAcceptingBrokers && (
@@ -270,10 +266,6 @@ export function ShopListRow({
                     <Location location={shop.location} />
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-3">
                         <Rating shop={shop} />
-                        <span className="text-[13px] text-muted-ink">
-                            {shop.productCount}{' '}
-                            {shop.productCount === 1 ? 'product' : 'products'}
-                        </span>
                     </div>
                 </div>
             </div>
@@ -354,8 +346,7 @@ export function NewShopCard({ shop }: { shop: DirectoryShop }) {
                 <Name shop={shop} />
                 <Location location={shop.location} />
                 <span className="block text-xs text-muted-ink">
-                    {shop.category ?? 'Shop'} · {shop.productCount}{' '}
-                    {shop.productCount === 1 ? 'product' : 'products'}
+                    {shop.category ?? 'Shop'}
                 </span>
             </span>
         </Link>

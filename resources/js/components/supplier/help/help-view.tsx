@@ -7,6 +7,7 @@ import {
     MessageCircle,
 } from 'lucide-react';
 import { Panel } from '@/components/supplier/kit';
+import { contact } from '@/data/footer-content';
 
 const faqs: [string, string][] = [
     [
@@ -55,8 +56,8 @@ export default function HelpView() {
                     [
                         Mail,
                         'Email us',
-                        'support@shopmate.ug',
-                        'mailto:support@shopmate.ug',
+                        contact.email,
+                        `mailto:${contact.email}`,
                     ],
                 ].map(([Icon, title, text, href]) => {
                     const I = Icon as typeof LifeBuoy;

@@ -170,7 +170,7 @@ class WorkspaceController extends Controller
             'commission' => (string) PlatformSetting::getValue('platform_fee_percent', config('marketplace.platform_fee_percent', 5)),
             'brokerCap' => (string) PlatformSetting::getValue('broker_markup_cap', config('marketplace.broker_markup_cap', 20)),
             'payoutSchedule' => (string) PlatformSetting::getValue('payout_schedule', 'Weekly on Friday'),
-            'supportEmail' => (string) PlatformSetting::getValue('support_email', 'support@shopmate.ug'),
+            'supportEmail' => (string) PlatformSetting::getValue('support_email', 'support@ugaire.com'),
         ];
 
         $reviewsApplications = in_array($workspace, ['Superadmin', 'Operations'], true);

@@ -1,5 +1,5 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
-import { BadgeCheck, MapPin, Package } from 'lucide-react';
+import { BadgeCheck, MapPin } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { ProductGrid } from '@/components/marketplace/product-card';
 import { ShopBadge } from '@/components/marketplace/supplier-card';
@@ -91,16 +91,6 @@ export default function SupplierDetailPage({
                                         {shop.category}
                                     </span>
                                 )}
-                                <span className="flex items-center gap-1">
-                                    <Package
-                                        aria-hidden="true"
-                                        className="h-4 w-4"
-                                    />
-                                    {shop.productCount}{' '}
-                                    {shop.productCount === 1
-                                        ? 'product'
-                                        : 'products'}
-                                </span>
                                 {shop.isAcceptingBrokers && (
                                     <span className="rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-medium text-green-700">
                                         Open to brokers
@@ -125,7 +115,7 @@ export default function SupplierDetailPage({
                 >
                     <section>
                         <h2 className="mb-3 text-lg font-bold text-gray-900">
-                            Products ({products.total})
+                            Products
                         </h2>
                         {products.data.length === 0 ? (
                             <EmptyState title="This shop has no products on sale yet" />

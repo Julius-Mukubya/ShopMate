@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
+import { contact } from '@/data/footer-content';
 
 type Faq = { category: string; question: string; answer: string };
 
@@ -168,11 +169,11 @@ export default function HelpCenterPage({ faqs }: { faqs: Faq[] }) {
                                 </div>
                             </div>
                             <a
-                                href="mailto:support@shopmate.ug"
+                                href={`mailto:${contact.email}`}
                                 className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90"
                             >
                                 <Mail className="h-4 w-4" />
-                                support@shopmate.ug
+                                {contact.email}
                             </a>
                         </div>
                     </div>

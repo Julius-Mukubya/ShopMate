@@ -8,9 +8,6 @@ import {
     MapPin,
     MessageCircle,
     Phone,
-    ShieldCheck,
-    Store,
-    Truck,
     Twitter,
     Youtube,
 } from 'lucide-react';
@@ -25,6 +22,7 @@ import {
     contact,
     paymentMethods,
     socials,
+    socialsLive,
     support,
 } from '@/data/footer-content';
 
@@ -36,25 +34,6 @@ const socialIcons: Record<(typeof socials)[number]['name'], LucideIcon> = {
     X: Twitter,
     YouTube: Youtube,
 };
-
-/** Only promises the marketplace keeps today. */
-const promises = [
-    {
-        icon: Store,
-        title: 'Independent local shops',
-        text: 'Every listing shows who sells it.',
-    },
-    {
-        icon: Truck,
-        title: 'Delivered by the shop',
-        text: 'The seller packs and delivers.',
-    },
-    {
-        icon: ShieldCheck,
-        title: 'Secure payment',
-        text: 'Mobile Money and card via Flutterwave.',
-    },
-];
 
 function FooterAnchor({ link }: { link: FooterLink }) {
     const className =
@@ -111,7 +90,6 @@ export default function StorefrontFooter({
     hasMobileActions?: boolean;
 }) {
     const { user, sellHref } = useAccount();
-    const live = !contact.placeholder;
     const digits = (value: string) => value.replace(/\D/g, '');
 
     const columns: { title: string; links: FooterLink[] }[] = [
@@ -164,28 +142,6 @@ export default function StorefrontFooter({
                 id="footer"
                 className={`mt-6 bg-ink text-sm text-slate-300 md:pb-0 ${hasMobileActions ? 'pb-[calc(9.5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(4.5rem+env(safe-area-inset-bottom))]'}`}
             >
-                {/* Promises: a light band that closes the page above. */}
-                <div className="border-b border-white/10 bg-brand">
-                    <ul className="mx-auto grid max-w-[1440px] gap-3 px-3.5 py-4 text-white sm:grid-cols-3 md:px-6 lg:px-8">
-                        {promises.map(({ icon: Icon, title, text }) => (
-                            <li key={title} className="flex items-center gap-3">
-                                <Icon
-                                    aria-hidden="true"
-                                    className="h-6 w-6 shrink-0"
-                                />
-                                <span>
-                                    <span className="block font-semibold">
-                                        {title}
-                                    </span>
-                                    <span className="block text-xs text-white/80">
-                                        {text}
-                                    </span>
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-
                 <div className="mx-auto max-w-[1440px] px-3.5 py-8 md:px-6 lg:px-8">
                     <div className="grid gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)]">
                         {/* Brand and contact */}
@@ -209,11 +165,7 @@ export default function StorefrontFooter({
                             <div className="mt-4 grid gap-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                 <ContactItem
                                     icon={MessageCircle}
-                                    href={
-                                        live
-                                            ? `https://wa.me/${digits(contact.whatsapp)}`
-                                            : null
-                                    }
+                                    href={`https://wa.me/${digits(contact.whatsapp)}`}
                                 >
                                     <span className="block text-xs text-slate-400">
                                         WhatsApp
@@ -222,11 +174,7 @@ export default function StorefrontFooter({
                                 </ContactItem>
                                 <ContactItem
                                     icon={Phone}
-                                    href={
-                                        live
-                                            ? `tel:+${digits(contact.phone)}`
-                                            : null
-                                    }
+                                    href={`tel:+${digits(contact.phone)}`}
                                 >
                                     <span className="block text-xs text-slate-400">
                                         Call · {contact.hours}
@@ -314,7 +262,7 @@ export default function StorefrontFooter({
 
                                     return (
                                         <li key={name}>
-                                            {live ? (
+                                            {socialsLive ? (
                                                 <a
                                                     href={url}
                                                     aria-label={`Aire on ${name}`}

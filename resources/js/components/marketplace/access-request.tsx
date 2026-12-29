@@ -11,6 +11,7 @@ import {
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
+import { contact } from '@/data/footer-content';
 
 export type AccessRequestState = {
     id: number;
@@ -97,7 +98,7 @@ export function AccessRequestPage({
                         {children}
                         <div className="mt-6 border-t border-gray-200 pt-5 text-sm text-gray-600">
                             <a
-                                href="mailto:support@shopmate.ug"
+                                href={`mailto:${contact.email}`}
                                 className="inline-flex min-h-11 items-center gap-2 text-primary underline-offset-4 hover:underline"
                             >
                                 <Mail className="size-4" aria-hidden="true" />

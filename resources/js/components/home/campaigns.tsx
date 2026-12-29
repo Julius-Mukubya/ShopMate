@@ -59,15 +59,11 @@ export default function CampaignCards({
                                     />
                                 ))}
                             </div>
-                            <p className="mt-2 text-[13px] font-semibold text-brand">
-                                {campaign.bestDiscount
-                                    ? `Up to ${campaign.bestDiscount}% off · `
-                                    : ''}
-                                {campaign.productCount}{' '}
-                                {campaign.productCount === 1
-                                    ? 'product'
-                                    : 'products'}
-                            </p>
+                            {campaign.bestDiscount ? (
+                                <p className="mt-2 text-[13px] font-semibold text-brand">
+                                    Up to {campaign.bestDiscount}% off
+                                </p>
+                            ) : null}
                         </Link>
                     </li>
                 );

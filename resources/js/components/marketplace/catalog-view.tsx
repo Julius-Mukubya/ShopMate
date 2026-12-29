@@ -181,8 +181,6 @@ export default function CatalogView({
         />
     );
 
-    const count = `${products.total.toLocaleString('en-UG')} ${products.total === 1 ? 'result' : 'results'}`;
-
     return (
         <>
             <StorefrontPageLayout searchQuery={filters.search}>
@@ -238,12 +236,6 @@ export default function CatalogView({
                                         </span>
                                     )}
                                 </button>
-                                <p
-                                    className="text-sm text-muted-ink"
-                                    aria-live="polite"
-                                >
-                                    {count}
-                                </p>
                                 <select
                                     aria-label="Sort products"
                                     value={filters.sort}

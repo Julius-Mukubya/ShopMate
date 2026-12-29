@@ -1,17 +1,19 @@
 /**
- * Everything the footer says, in one place. Replace the placeholder contact
- * details and social pages with the real ones, then set `placeholder` to
- * false so they become clickable links.
+ * Everything the footer says, in one place. The contact details below are shown
+ * in the footer and on the help pages.
  */
 export const contact = {
-    /** While true, phone, WhatsApp and social links show but do not link. */
-    placeholder: true,
-    phone: '+256 700 000 000',
-    whatsapp: '+256 700 000 000',
-    email: 'support@shopmate.ug',
+    /** Calls (shown in the footer; tapping it dials). */
+    phone: '+256 787 320 647',
+    /** WhatsApp chat (tapping it opens a chat). */
+    whatsapp: '+256 702 132 952',
+    email: 'support@ugaire.com',
     address: 'Kampala, Uganda',
     hours: 'Mon–Sat, 8am–8pm',
 };
+
+/** While false, the social icons show but do not link: the pages are not set up yet. */
+export const socialsLive = false;
 
 export const socials = [
     { name: 'Facebook', url: 'https://facebook.com/' },
