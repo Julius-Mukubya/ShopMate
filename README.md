@@ -530,3 +530,31 @@ DB_USERNAME=root DB_PASSWORD=<password> php artisan test
 ```
 
 Use a throwaway database: the tests empty it. Never point them at a database that holds data you want to keep.
+
+---
+
+## Test Catalogue Seeding & ABO Attribution (CC BY 4.0)
+
+In local and staging environments only (never production), you can populate realistic test products with multi-angle photographs from the **Amazon Berkeley Objects (ABO)** dataset using the idempotent Artisan command:
+
+```bash
+# Dry run (inspect category distribution without writing products or downloading images)
+php artisan shopmate:seed-abo-products --count=1000 --dry-run
+
+# Seed 20 products first, or run in batches up to 1,000 products
+php artisan shopmate:seed-abo-products --count=20
+php artisan shopmate:seed-abo-products --count=1000 --batch=200
+
+# Remove every ABO-seeded product, its stored images, and ABO test shops in one command
+php artisan shopmate:seed-abo-products --purge
+```
+
+Metadata shards (`listings_{0..f}.json.gz`) and `images.csv.gz` are cached in `storage/app/private/abo/`, and only images for selected products are downloaded and stored on the configured product image disk (`PRODUCT_IMAGE_DISK`).
+
+### Attribution
+
+Product titles, descriptions, attributes and catalog images seeded by `shopmate:seed-abo-products` are derived from the [Amazon Berkeley Objects (ABO) Dataset](https://amazon-berkeley-objects.s3.amazonaws.com/index.html) by **Amazon.com**, licensed under the [Creative Commons Attribution 4.0 International License (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
+
+Dataset authors: Matthieu Guillaumin (Amazon.com), Thomas Dideriksen (Amazon.com), Kenan Deng (Amazon.com), Himanshu Arora (Amazon.com), Jasmine Collins (UC Berkeley), and Jitendra Malik (UC Berkeley).
+
+Modifications made for this test marketplace: images are resized and re-encoded as WebP/JPEG thumbnails on local storage; UGX prices, SKUs (`ABO-*`), inventory levels, and test discounts are synthetically generated.
