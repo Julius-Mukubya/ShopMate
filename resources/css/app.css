@@ -171,3 +171,56 @@
         @apply bg-background text-foreground;
     }
 }
+
+/*
+ * Dark mode for the shopper's own centre and the Settings pages (the shop itself stays light, see .theme-light).
+ * Their pages are written with fixed light colours (white cards, grey text), so in dark mode the grey scale and the
+ * card white are remapped here, once, instead of in every page. Pop-ups render outside the page but inside <body>,
+ * so they follow too. The sidebar keeps its own navy and its white text (text-white is left alone).
+ */
+.dark body:not(.theme-light) {
+    --color-page: #0b1322;
+    --color-ink: #e7ecf6;
+    --color-muted-ink: #9aa8c2;
+    --color-line: #24324d;
+    --color-brand-light: #14233f;
+    --color-brand-soft: #1b315a;
+    --color-gray-50: #0f1a2e;
+    --color-gray-100: #16233b;
+    --color-gray-200: #24324d;
+    --color-gray-300: #33425f;
+    --color-gray-400: #70809c;
+    --color-gray-500: #93a1ba;
+    --color-gray-600: #b0bbd0;
+    --color-gray-700: #c8d1e1;
+    --color-gray-800: #dde3ee;
+    --color-gray-900: #eef1f7;
+    --color-slate-100: #16233b;
+    --color-slate-200: #24324d;
+    --color-slate-500: #93a1ba;
+    --color-slate-600: #b0bbd0;
+    --color-slate-700: #c8d1e1;
+    --color-amber-50: #2e2410;
+    --color-sky-50: #10263a;
+    --color-emerald-50: #10291f;
+    --color-purple-50: #241a3a;
+    --color-rose-50: #331820;
+    --color-green-50: #10291f;
+}
+
+.dark body:not(.theme-light) .bg-white,
+.dark body:not(.theme-light) [class~='bg-white/95'] {
+    background-color: #121d33;
+}
+
+.dark body:not(.theme-light) .text-brand {
+    color: #7db4ff;
+}
+
+.dark body:not(.theme-light) .border-brand {
+    border-color: #7db4ff;
+}
+
+.dark body:not(.theme-light) .bg-navy {
+    background-color: #06183d;
+}

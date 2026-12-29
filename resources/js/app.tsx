@@ -4,27 +4,48 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import { startAnalytics } from '@/lib/analytics';
+import CustomerLayout from '@/components/customer/customer-layout';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Aire';
 
+/** Pages that belong to the shopper's own centre (Settings is shared with the other workspaces). */
+const customerCentre = [
+    'account/',
+    'orders/',
+    'wishlist/',
+    'messages/',
+    'support/',
+    'announcements/',
+    'notifications/',
+    'reports/',
+    'settings/',
+];
+const isCustomerCentre = (name: string) =>
+    customerCentre.some((prefix) => name.startsWith(prefix));
+
+/** The shop is designed light. Settings and the shopper's own centre follow dark mode. */
+const followsDarkMode = (component: string, workspace?: string) =>
+    component.startsWith('settings/') ||
+    (isCustomerCentre(component) && workspace === 'customer');
+
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
+            // The shopper's centre: one frame that stays in place while its pages change.
+            case isCustomerCentre(name):
+                return CustomerLayout;
             case name === 'welcome' ||
                 name === 'home' ||
                 name === 'product/show' ||
-                name === 'orders/index' ||
                 name === 'cart/index' ||
-                name === 'wishlist/index' ||
                 name === 'broker/dashboard' ||
                 name.startsWith('seller/') ||
                 name === 'admin/dashboard' ||
                 name === 'admin/supplier-application' ||
                 name.startsWith('supplier/') ||
-                name.startsWith('settings/') ||
                 name.startsWith('marketplace/'):
                 return null;
             // Sign in / create account draws its own two-column page.
@@ -61,7 +82,10 @@ startAnalytics();
 router.on('navigate', (event) => {
     document.body.classList.toggle(
         'theme-light',
-        !event.detail.page.component.startsWith('settings/'),
+        !followsDarkMode(
+            event.detail.page.component,
+            (event.detail.page.props as { workspace?: string }).workspace,
+        ),
     );
 
     // The server wrote the title, description and canonical address for the first page. Moving between pages in the

@@ -74,6 +74,8 @@ export default function SupplierShell<T extends string>({
     headerSearchHref,
     notificationsHref,
     collapsibleGroups = false,
+    sidebarExtra,
+    appearanceLink = true,
     children,
 }: {
     groups: SupplierNavGroup<T>[];
@@ -101,6 +103,10 @@ export default function SupplierShell<T extends string>({
     notificationsHref?: string;
     /** Each group of the menu can be folded away. */
     collapsibleGroups?: boolean;
+    /** Something shown at the foot of the menu, above the way out (the shopper's dark-mode switch). */
+    sidebarExtra?: (rail: boolean) => ReactNode;
+    /** Whether the account menu offers the Appearance page. */
+    appearanceLink?: boolean;
     children: ReactNode;
 }) {
     const { auth, unreadNotifications = 0 } = usePage<{
@@ -372,6 +378,11 @@ export default function SupplierShell<T extends string>({
                 ))}
             </nav>
 
+            {sidebarExtra && (
+                <div className="border-t border-white/10 p-2">
+                    {sidebarExtra(rail)}
+                </div>
+            )}
             <div className="border-t border-white/10 p-2">
                 <Link
                     href={externalLink?.href ?? '/'}
@@ -561,13 +572,13 @@ export default function SupplierShell<T extends string>({
                                     )}
                                 </button>
                             )}
-                            {notifications && (
+                            {(notifications || notificationsHref) && (
                                 <button
                                     type="button"
                                     onClick={() =>
                                         notificationsHref
                                             ? router.visit(notificationsHref)
-                                            : go(notifications)
+                                            : notifications && go(notifications)
                                     }
                                     aria-label={
                                         unreadNotifications > 0
@@ -590,7 +601,9 @@ export default function SupplierShell<T extends string>({
                                 </button>
                             )}
                             <div className="ml-1 flex items-center gap-2 border-l border-line pl-2">
-                                <WorkspaceProfileMenu />
+                                <WorkspaceProfileMenu
+                                    appearance={appearanceLink}
+                                />
                                 <span className="hidden max-w-36 truncate text-sm font-semibold xl:block">
                                     {shop.name}
                                 </span>

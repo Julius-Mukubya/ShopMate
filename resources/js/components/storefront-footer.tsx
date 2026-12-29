@@ -108,7 +108,7 @@ export default function StorefrontFooter({
                 { label: 'Help centre', href: '/help' },
                 { label: 'Track an order', href: user ? '/orders' : '/login' },
                 { label: 'Returns and refunds', href: support('Returns') },
-                { label: 'Report a problem', href: support('Problem') },
+                { label: 'Report a problem', href: '/reports' },
             ],
         },
         {

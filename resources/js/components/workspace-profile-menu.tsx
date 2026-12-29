@@ -19,7 +19,12 @@ import {
 import { useInitials } from '@/hooks/use-initials';
 import type { User } from '@/types';
 
-export default function WorkspaceProfileMenu() {
+export default function WorkspaceProfileMenu({
+    appearance = true,
+}: {
+    /** The Appearance page; shoppers switch dark mode in their sidebar instead. */
+    appearance?: boolean;
+}) {
     const { auth } = usePage<{
         auth?: { user?: (User & { role?: string }) | null };
     }>().props;
@@ -90,15 +95,17 @@ export default function WorkspaceProfileMenu() {
                         <span>Security & Passkeys</span>
                     </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                    <Link
-                        href="/settings/appearance"
-                        className="flex w-full cursor-pointer items-center gap-2"
-                    >
-                        <Palette className="h-4 w-4" />
-                        <span>Appearance</span>
-                    </Link>
-                </DropdownMenuItem>
+                {appearance && (
+                    <DropdownMenuItem asChild>
+                        <Link
+                            href="/settings/appearance"
+                            className="flex w-full cursor-pointer items-center gap-2"
+                        >
+                            <Palette className="h-4 w-4" />
+                            <span>Appearance</span>
+                        </Link>
+                    </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
                     <Link

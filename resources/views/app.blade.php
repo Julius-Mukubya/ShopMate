@@ -48,9 +48,14 @@
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         <x-inertia::head />
     </head>
-    {{-- The shop is designed light. Only the Settings pages, where the appearance
-         is chosen, follow dark mode. Kept in step on visits by resources/js/app.tsx. --}}
-    <body @class(['font-sans antialiased', 'theme-light' => ! str_starts_with($page['component'] ?? '', 'settings/')])>
+    {{-- The shop is designed light. Only the Settings pages and the shopper's own centre follow
+         dark mode. Kept in step on visits by resources/js/app.tsx. --}}
+    @php
+        $component = (string) ($page['component'] ?? '');
+        $darkAllowed = str_starts_with($component, 'settings/')
+            || (($page['props']['workspace'] ?? null) === 'customer' && preg_match('#^(account|orders|wishlist|messages|support|announcements|notifications|reports)/#', $component) === 1);
+    @endphp
+    <body @class(['font-sans antialiased', 'theme-light' => ! $darkAllowed])>
         <x-inertia::app />
         @if ($seoFallback = app(\App\Seo\Seo::class)->view()['fallback'])
             <noscript>

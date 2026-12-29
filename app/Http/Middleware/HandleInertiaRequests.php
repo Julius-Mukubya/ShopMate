@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Announcement;
 use App\Models\CartItem;
+use App\Models\Order;
 use App\Models\User;
 use App\Models\WishlistItem;
 use App\Seo\Seo;
@@ -69,6 +70,8 @@ class HandleInertiaRequests extends Middleware
             // Persistent cards: announcements for this role that the person has not opened yet.
             'announcements' => $user !== null ? $this->announcementCards($user) : ['unread' => 0, 'cards' => []],
             'unreadNotifications' => $user !== null ? $user->unreadNotifications()->count() : 0,
+            // The tag on "My orders" in the shopper's own sidebar.
+            'ordersCount' => fn (): int => $user !== null && $user->canPlaceOrders() ? Order::query()->where('buyer_id', $user->id)->count() : 0,
             'wishlistCount' => $user !== null
                 ? WishlistItem::query()->where('user_id', $user->id)->count()
                 : 0,

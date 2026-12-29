@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountDashboardController;
 use App\Http\Controllers\Admin\BiController;
 use App\Http\Controllers\Admin\CentreController;
 use App\Http\Controllers\Admin\HomepageController;
@@ -124,6 +125,7 @@ Route::delete('cart/{cartItem}', [CartController::class, 'destroy'])->block()->n
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::patch('location', [LocationController::class, 'update'])->name('location.update');
+    Route::get('account', AccountDashboardController::class)->name('account.index');
     Route::get('orders', OrderHistoryController::class)->name('orders.index');
     Route::get('orders/{order}', [OrderDetailController::class, 'show'])->whereNumber('order')->name('orders.show');
     Route::post('orders/{order}/cancel', [OrderDetailController::class, 'cancel'])->whereNumber('order')->middleware('throttle:10,1')->name('orders.cancel');

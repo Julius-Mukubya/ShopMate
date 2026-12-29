@@ -95,6 +95,14 @@ export function useAccountLinks(): {
         { label: 'Appearance', href: '/settings/appearance', icon: Palette },
     ];
 
+    if (!user.role || user.role === 'customer') {
+        main.unshift({
+            label: 'Dashboard',
+            href: '/account',
+            icon: LayoutDashboard,
+        });
+    }
+
     if (user.role && user.role !== 'customer') {
         main.unshift({
             label: 'Open workspace',
