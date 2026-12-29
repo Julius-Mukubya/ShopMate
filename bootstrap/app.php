@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureCanPlaceOrders;
 use App\Http\Middleware\EnsureCapability;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\HandleAppearance;
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'role' => EnsureRole::class,
+            'can.order' => EnsureCanPlaceOrders::class,
             'capability' => EnsureCapability::class,
         ]);
 

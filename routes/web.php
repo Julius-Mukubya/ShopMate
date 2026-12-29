@@ -117,8 +117,8 @@ Route::get('products/{slug}', [ProductCatalogController::class, 'show'])
     ->name('products.show');
 
 Route::get('cart', [CartController::class, 'index'])->name('cart.index');
-Route::post('cart', [CartController::class, 'store'])->block()->name('cart.store');
-Route::patch('cart/{cartItem}', [CartController::class, 'update'])->block()->name('cart.update');
+Route::post('cart', [CartController::class, 'store'])->middleware('can.order')->block()->name('cart.store');
+Route::patch('cart/{cartItem}', [CartController::class, 'update'])->middleware('can.order')->block()->name('cart.update');
 Route::delete('cart/{cartItem}', [CartController::class, 'destroy'])->block()->name('cart.destroy');
 
 Route::middleware(['auth'])->group(function () {
@@ -143,7 +143,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('support/{supportCase}', [SupportCaseController::class, 'show'])->whereNumber('supportCase')->name('support.show');
     Route::post('support-cases/{supportCase}/replies', [SupportCaseController::class, 'reply'])->whereNumber('supportCase')->middleware('throttle:30,1')->name('support-cases.reply');
     Route::get('attachments/{attachment}', [CaseAttachmentController::class, 'show'])->whereNumber('attachment')->middleware('throttle:120,1')->name('attachments.show');
-    Route::get('cart/checkout', [CartController::class, 'checkout'])->name('cart.checkout');
+    Route::get('cart/checkout', [CartController::class, 'checkout'])->middleware('can.order')->name('cart.checkout');
     Route::get('wishlist', [WishlistController::class, 'index'])->name('wishlist.index');
     Route::post('wishlist/toggle', [WishlistController::class, 'toggle'])->name('wishlist.toggle');
     Route::delete('wishlist/{wishlistItem}', [WishlistController::class, 'destroy'])->name('wishlist.destroy');
@@ -209,10 +209,10 @@ Route::middleware(['auth'])->group(function () {
         Route::post('listings/{listing}/end', [BrokerListingController::class, 'end'])->name('listings.end');
     });
 
-    Route::get('checkout', [CartCheckoutController::class, 'show'])->name('checkout.show');
+    Route::get('checkout', [CartCheckoutController::class, 'show'])->middleware('can.order')->name('checkout.show');
     Route::get('checkout/confirmation/{group}', [CartCheckoutController::class, 'confirmation'])->whereNumber('group')->name('checkout.confirmation');
-    Route::post('checkout', [CartCheckoutController::class, 'store'])->middleware('throttle:20,1')->name('checkout.store');
-    Route::post('orders/checkout', [CheckoutController::class, 'store'])->name('orders.checkout');
+    Route::post('checkout', [CartCheckoutController::class, 'store'])->middleware(['can.order', 'throttle:20,1'])->name('checkout.store');
+    Route::post('orders/checkout', [CheckoutController::class, 'store'])->middleware('can.order')->name('orders.checkout');
     Route::get('payments/flutterwave/callback', [FlutterwaveController::class, 'callback'])->name('payments.flutterwave.callback');
     Route::get('requests/new', [SourcingRequestController::class, 'create'])->name('requests.create');
     Route::post('requests', [SourcingRequestController::class, 'store'])->middleware('throttle:20,1')->name('requests.store');
@@ -226,7 +226,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('requests/{sourcingRequest}/offers/{offer}/withdraw', [SourcingRequestController::class, 'withdrawOffer'])->name('requests.offers.withdraw');
     Route::post('requests/{sourcingRequest}/offers/{offer}/supplier-confirm', [SourcingRequestController::class, 'confirmOffer'])->middleware('throttle:30,1')->name('requests.offers.confirm');
     Route::post('requests/{sourcingRequest}/offers/{offer}/supplier-decline', [SourcingRequestController::class, 'declineOffer'])->middleware('throttle:30,1')->name('requests.offers.decline');
-    Route::post('requests/{sourcingRequest}/offers/{offer}/select', [SourcingRequestController::class, 'selectOffer'])->middleware('throttle:30,1')->name('requests.offers.select');
+    Route::post('requests/{sourcingRequest}/offers/{offer}/select', [SourcingRequestController::class, 'selectOffer'])->middleware(['can.order', 'throttle:30,1'])->name('requests.offers.select');
     Route::post('requests/{sourcingRequest}/offers/{offer}/release', [SourcingRequestController::class, 'releaseOffer'])->middleware('throttle:30,1')->name('requests.offers.release');
     Route::post('requests/{sourcingRequest}/offers/{offer}/confirm-stock', [SourcingRequestController::class, 'confirmStock'])->middleware('throttle:30,1')->name('requests.offers.confirm-stock');
     Route::post('requests/{sourcingRequest}/reopen', [SourcingRequestController::class, 'reopen'])->whereNumber('sourcingRequest')->middleware('throttle:20,1')->name('requests.reopen');

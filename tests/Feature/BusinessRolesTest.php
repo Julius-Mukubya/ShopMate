@@ -130,17 +130,23 @@ class BusinessRolesTest extends TestCase
         $this->assertSame(UserRole::Seller, $shop->fresh()->role);
     }
 
-    public function test_suppliers_and_brokers_keep_their_shopping_and_have_separate_workspaces(): void
+    public function test_suppliers_and_brokers_can_browse_but_do_not_shop_and_have_separate_workspaces(): void
     {
         $supplier = User::factory()->create(['role' => UserRole::Seller]);
         $broker = User::factory()->create(['role' => UserRole::Broker]);
 
         foreach ([$supplier, $broker] as $user) {
             $this->actingAs($user);
-            foreach (['orders.index', 'cart.index', 'wishlist.index', 'catalog.index'] as $route) {
+            foreach (['wishlist.index', 'catalog.index'] as $route) {
                 $this->get(route($route))->assertOk();
             }
+
+            // Only customers place orders, so "My orders" is the business's own orders instead.
+            $this->assertFalse($user->canPlaceOrders());
         }
+
+        $this->actingAs($supplier)->get(route('orders.index'))->assertRedirect(route('seller.centre.orders'));
+        $this->actingAs($broker)->get(route('orders.index'))->assertRedirect(route('broker.dashboard', ['section' => 'orders']));
 
         $this->actingAs($supplier)->get(route('seller.dashboard'))->assertOk();
         $this->actingAs($supplier)->get(route('broker.dashboard'))->assertForbidden();

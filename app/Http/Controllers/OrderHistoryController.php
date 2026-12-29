@@ -4,16 +4,26 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class OrderHistoryController extends Controller
 {
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request): Response|RedirectResponse
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
+
+        // Suppliers and brokers see the orders of their own business, not a shopper's list.
+        if (! $user->canPlaceOrders()) {
+            return match (true) {
+                $user->canSell() => to_route('seller.centre.orders'),
+                $user->canBroker() => to_route('broker.dashboard', ['section' => 'orders']),
+                default => to_route('dashboard'),
+            };
+        }
 
         $orders = Order::query()
             ->with(['product:id,name,slug', 'product.primaryImage', 'seller:id,name,role,can_sell,suspended_at', 'broker:id,name,role,can_broker,suspended_at'])

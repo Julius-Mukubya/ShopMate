@@ -52,6 +52,15 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user,
             ],
+            // Only customers (and visitors who are not signed in) shop; the cart and buy buttons follow this.
+            'canOrder' => $user === null || $user->canPlaceOrders(),
+            // Where "My orders" leads: the shopper's list, or the orders of a supplier's or broker's own business.
+            'ordersHref' => match (true) {
+                $user === null, $user->canPlaceOrders() => '/orders',
+                $user->canSell() => route('seller.centre.orders', absolute: false),
+                $user->canBroker() => '/broker/dashboard?section=orders',
+                default => null,
+            },
             'cartCount' => $user !== null
                 ? (int) CartItem::query()->where('user_id', $user->id)->sum('quantity')
                 : array_sum(array_column(app(CartService::class)->guestLines($request->session()), 'quantity')),

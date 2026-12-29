@@ -4,6 +4,7 @@ import { BadgeCheck, Heart, Plus, ShoppingCart, Star } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
+import { useAccount } from '@/components/navigation/account-links';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { money, Photo } from '@/lib/shop';
@@ -187,6 +188,7 @@ export default function ProductCard({
     const signedIn = Boolean(page.props.auth?.user);
     // Every card offers "Add to cart". A size or colour has to be picked
     // first, so those open the product page at its options.
+    const { canOrder } = useAccount();
     const canQuickAdd = product.inStock && !product.hasOptions;
     // A broker's offer keeps the broker's identity and price into the cart.
     const productHref =
@@ -281,7 +283,7 @@ export default function ProductCard({
             actions={
                 <>
                     {/* Over the top-right of the photo; an item that is out of stock offers no button. */}
-                    {canQuickAdd ? (
+                    {!canOrder ? null : canQuickAdd ? (
                         <button
                             type="button"
                             aria-label={`Add ${product.name} to cart`}

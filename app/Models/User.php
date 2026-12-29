@@ -132,6 +132,17 @@ class User extends Authenticatable implements PasskeyUser
         return $sells && $brokers;
     }
 
+    /**
+     * Only a customer account places orders. Suppliers, brokers and staff run the marketplace; they do not shop in it.
+     * An account with selling or broker access is a business account even while its role still says customer.
+     */
+    public function canPlaceOrders(): bool
+    {
+        return $this->role === UserRole::Customer
+            && ! (bool) $this->getAttribute('can_sell')
+            && ! (bool) $this->getAttribute('can_broker');
+    }
+
     /** Whether this account is a supplier: it sells its own products. */
     public function canSell(): bool
     {

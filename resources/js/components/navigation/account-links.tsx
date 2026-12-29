@@ -25,15 +25,26 @@ export function canStartSelling(user: AccountUser | null): boolean {
 }
 
 export function useAccount() {
-    const { auth, cartCount = 0 } = usePage<{
+    const {
+        auth,
+        cartCount = 0,
+        canOrder = true,
+        ordersHref = '/orders',
+    } = usePage<{
         auth?: { user?: AccountUser | null };
         cartCount?: number;
+        canOrder?: boolean;
+        ordersHref?: string | null;
     }>().props;
     const user = auth?.user ?? null;
 
     return {
         user,
         cartCount,
+        /** Only customers (and visitors) shop; suppliers, brokers and staff do not place orders. */
+        canOrder,
+        /** Where "My orders" leads for this account; none for staff. */
+        ordersHref,
         sellHref: '/sell',
     };
 }
@@ -43,7 +54,7 @@ export function useAccountLinks(): {
     main: AccountLink[];
     more: AccountLink[];
 } {
-    const { user, sellHref } = useAccount();
+    const { user, sellHref, ordersHref } = useAccount();
     // Suppliers and brokers already have their own workspace; the way in is
     // for guests and customers.
     const more: AccountLink[] = [
@@ -65,7 +76,9 @@ export function useAccountLinks(): {
     }
 
     const main: AccountLink[] = [
-        { label: 'My orders', href: '/orders', icon: Package },
+        ...(ordersHref
+            ? [{ label: 'My orders', href: ordersHref, icon: Package }]
+            : []),
         { label: 'Saved items', href: '/wishlist', icon: Heart },
         { label: 'My requests', href: '/my/requests', icon: ClipboardList },
         { label: 'Product requests', href: '/requests', icon: ClipboardList },

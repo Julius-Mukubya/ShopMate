@@ -75,7 +75,7 @@ function ProductDetailView({
 }: Props) {
     // For "Recently viewed"; stays on this device.
     useEffect(() => rememberViewed(product.id), [product.id]);
-    const { cartCount, user } = useAccount();
+    const { cartCount, user, canOrder } = useAccount();
     // The page belongs to one trader: the shop in the link, or the supplier.
     // That choice goes with the item to the cart and on to the order.
     const offerId = selectedListingId;
@@ -362,21 +362,25 @@ function ProductDetailView({
                             </fieldset>
                         )}
 
-                        <Button
-                            className="mt-3 h-11 w-full rounded-lg text-sm font-semibold shadow-none"
-                            disabled={soldOut || cartForm.processing}
-                            onClick={addToCart}
-                        >
-                            {listingUnavailable
-                                ? 'Not available'
-                                : soldOut
-                                  ? 'Out of stock'
-                                  : 'Add to cart'}
-                        </Button>
-                        {product.minOrder > 1 && !soldOut && (
-                            <p className="mt-1 text-center text-xs text-muted-ink">
-                                Minimum order: {product.minOrder}
-                            </p>
+                        {canOrder && (
+                            <>
+                                <Button
+                                    className="mt-3 h-11 w-full rounded-lg text-sm font-semibold shadow-none"
+                                    disabled={soldOut || cartForm.processing}
+                                    onClick={addToCart}
+                                >
+                                    {listingUnavailable
+                                        ? 'Not available'
+                                        : soldOut
+                                          ? 'Out of stock'
+                                          : 'Add to cart'}
+                                </Button>
+                                {product.minOrder > 1 && !soldOut && (
+                                    <p className="mt-1 text-center text-xs text-muted-ink">
+                                        Minimum order: {product.minOrder}
+                                    </p>
+                                )}
+                            </>
                         )}
                         <Errors errors={cartForm.errors} />
 

@@ -60,7 +60,7 @@ function Item({
 /** Phones only. "My Aire" opens a sheet with everything account related. */
 export default function MobileBottomNavigation() {
     const path = usePage().url.split(/[?#]/)[0];
-    const { user, cartCount } = useAccount();
+    const { user, cartCount, canOrder } = useAccount();
     const { main, more } = useAccountLinks();
     const { mode: installMode, install } = useInstallOffer();
     const [open, setOpen] = useState(false);
@@ -87,13 +87,15 @@ export default function MobileBottomNavigation() {
                     icon={Store}
                     active={path.startsWith('/suppliers')}
                 />
-                <Item
-                    href="/cart"
-                    label="Cart"
-                    icon={ShoppingCart}
-                    active={path.startsWith('/cart')}
-                    badge={cartCount}
-                />
+                {canOrder && (
+                    <Item
+                        href="/cart"
+                        label="Cart"
+                        icon={ShoppingCart}
+                        active={path.startsWith('/cart')}
+                        badge={cartCount}
+                    />
+                )}
                 <button
                     type="button"
                     onClick={() => setOpen(true)}

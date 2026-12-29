@@ -24,7 +24,7 @@ export default function MobileHeader({
 }: {
     searchQuery?: string;
 }) {
-    const { cartCount } = useAccount();
+    const { cartCount, canOrder } = useAccount();
     const cartOpen = useMiniCart();
     const [searching, setSearching] = useState(false);
     const closeSearch = useCallback(() => setSearching(false), []);
@@ -50,24 +50,26 @@ export default function MobileHeader({
                         <div className="flex items-center">
                             <SearchTrigger onOpen={() => setSearching(true)} />
                             <NotificationsButton />
-                            <button
-                                type="button"
-                                data-cart-trigger
-                                aria-haspopup="dialog"
-                                aria-controls="mini-cart"
-                                aria-expanded={cartOpen}
-                                onClick={(event) =>
-                                    openMiniCart(event.currentTarget)
-                                }
-                                aria-label={`Cart, ${cartCount} items`}
-                                className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink active:bg-page"
-                            >
-                                <ShoppingCart
-                                    aria-hidden="true"
-                                    className="h-5.5 w-5.5"
-                                />
-                                <CountBadge count={cartCount} />
-                            </button>
+                            {canOrder && (
+                                <button
+                                    type="button"
+                                    data-cart-trigger
+                                    aria-haspopup="dialog"
+                                    aria-controls="mini-cart"
+                                    aria-expanded={cartOpen}
+                                    onClick={(event) =>
+                                        openMiniCart(event.currentTarget)
+                                    }
+                                    aria-label={`Cart, ${cartCount} items`}
+                                    className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink active:bg-page"
+                                >
+                                    <ShoppingCart
+                                        aria-hidden="true"
+                                        className="h-5.5 w-5.5"
+                                    />
+                                    <CountBadge count={cartCount} />
+                                </button>
+                            )}
                         </div>
                     </>
                 )}

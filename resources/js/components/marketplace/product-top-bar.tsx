@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 import { ChevronLeft, Share2, ShoppingCart } from 'lucide-react';
+import { useAccount } from '@/components/navigation/account-links';
 
 /**
  * The phone's top bar on a product page: back, a small title, share and the
@@ -15,6 +16,8 @@ export default function ProductTopBar({
     cartCount: number;
     onShare: () => void;
 }) {
+    const { canOrder } = useAccount();
+
     function back() {
         if (window.history.length > 1) {
             window.history.back();
@@ -46,22 +49,24 @@ export default function ProductTopBar({
                 >
                     <Share2 aria-hidden="true" className="size-[18px]" />
                 </button>
-                <Link
-                    href="/cart"
-                    aria-label={
-                        cartCount > 0
-                            ? `Cart, ${cartCount} items`
-                            : 'Cart, empty'
-                    }
-                    className={icon}
-                >
-                    <ShoppingCart aria-hidden="true" className="size-5" />
-                    {cartCount > 0 && (
-                        <span className="absolute top-1 right-0.5 flex min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] leading-4 font-bold text-white">
-                            {cartCount > 99 ? '99+' : cartCount}
-                        </span>
-                    )}
-                </Link>
+                {canOrder && (
+                    <Link
+                        href="/cart"
+                        aria-label={
+                            cartCount > 0
+                                ? `Cart, ${cartCount} items`
+                                : 'Cart, empty'
+                        }
+                        className={icon}
+                    >
+                        <ShoppingCart aria-hidden="true" className="size-5" />
+                        {cartCount > 0 && (
+                            <span className="absolute top-1 right-0.5 flex min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] leading-4 font-bold text-white">
+                                {cartCount > 99 ? '99+' : cartCount}
+                            </span>
+                        )}
+                    </Link>
+                )}
             </div>
         </header>
     );

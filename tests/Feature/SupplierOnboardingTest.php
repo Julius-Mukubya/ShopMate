@@ -280,9 +280,10 @@ class SupplierOnboardingTest extends TestCase
         $this->assertSame('approved', $application->events()->reorder('id', 'desc')->first()->type);
 
         $this->actingAs($user)->get(route('sell'))->assertRedirect(route('seller.dashboard'));
-        foreach (['orders.index', 'cart.index', 'wishlist.index'] as $route) {
-            $this->get(route($route))->assertOk();
-        }
+        // An approved supplier no longer shops: "My orders" is the shop's own orders, and ordering is closed.
+        $this->get(route('orders.index'))->assertRedirect(route('seller.centre.orders'));
+        $this->get(route('wishlist.index'))->assertOk();
+        $this->assertFalse($user->fresh()->canPlaceOrders());
 
         // Decided once.
         $this->actingAs($admin)->post(route('admin.supplier-applications.reject', $application), ['note' => 'Changed my mind'])

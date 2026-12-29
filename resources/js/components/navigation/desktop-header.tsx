@@ -140,7 +140,7 @@ export default function DesktopHeader({
 }: {
     searchQuery?: string;
 }) {
-    const { cartCount, sellHref } = useAccount();
+    const { cartCount, sellHref, canOrder } = useAccount();
     const cartOpen = useMiniCart();
     const install = useInstallApp();
     const path = usePage().url.split(/[?#]/)[0];
@@ -160,22 +160,26 @@ export default function DesktopHeader({
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                     <NotificationsButton />
-                    <button
-                        type="button"
-                        data-cart-trigger
-                        aria-haspopup="dialog"
-                        aria-controls="mini-cart"
-                        aria-expanded={cartOpen}
-                        onClick={(event) => openMiniCart(event.currentTarget)}
-                        aria-label={`Cart, ${cartCount} items`}
-                        className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-page"
-                    >
-                        <ShoppingCart
-                            aria-hidden="true"
-                            className="h-5.5 w-5.5"
-                        />
-                        <CountBadge count={cartCount} />
-                    </button>
+                    {canOrder && (
+                        <button
+                            type="button"
+                            data-cart-trigger
+                            aria-haspopup="dialog"
+                            aria-controls="mini-cart"
+                            aria-expanded={cartOpen}
+                            onClick={(event) =>
+                                openMiniCart(event.currentTarget)
+                            }
+                            aria-label={`Cart, ${cartCount} items`}
+                            className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-page"
+                        >
+                            <ShoppingCart
+                                aria-hidden="true"
+                                className="h-5.5 w-5.5"
+                            />
+                            <CountBadge count={cartCount} />
+                        </button>
+                    )}
                     <AccountMenu />
                 </div>
             </div>

@@ -47,28 +47,40 @@ export default function AccountSidebarLayout({
         auth?: { user?: { role?: string } | null };
         workspace?: 'customer' | 'seller' | 'broker' | 'admin';
         cartCount?: number;
+        canOrder?: boolean;
+        ordersHref?: string | null;
         wishlistCount?: number;
         announcements?: { unread: number };
     }>();
     const currentPath = page.url.split('?')[0];
     const role = page.props.auth?.user?.role;
     const cartCount = page.props.cartCount ?? 0;
+    const canOrder = page.props.canOrder ?? true;
+    const ordersHref = page.props.ordersHref ?? '/orders';
     const wishlistCount = page.props.wishlistCount ?? 0;
     const hasWorkspace = role && role !== 'customer';
 
     const myAccountItems: NavItem[] = [
-        {
-            label: 'My Orders',
-            href: '/orders',
-            icon: <Package className="h-4 w-4 shrink-0" />,
-            badge: orderCount,
-        },
-        {
-            label: 'Shopping Cart',
-            href: '/cart',
-            icon: <ShoppingCart className="h-4 w-4 shrink-0" />,
-            badge: cartCount,
-        },
+        ...(page.props.ordersHref === null
+            ? []
+            : [
+                  {
+                      label: 'My Orders',
+                      href: ordersHref,
+                      icon: <Package className="h-4 w-4 shrink-0" />,
+                      badge: canOrder ? orderCount : undefined,
+                  },
+              ]),
+        ...(canOrder
+            ? [
+                  {
+                      label: 'Shopping Cart',
+                      href: '/cart',
+                      icon: <ShoppingCart className="h-4 w-4 shrink-0" />,
+                      badge: cartCount,
+                  },
+              ]
+            : []),
         {
             label: 'Wishlist',
             href: '/wishlist',
