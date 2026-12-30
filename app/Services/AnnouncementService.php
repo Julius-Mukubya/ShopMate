@@ -163,7 +163,7 @@ class AnnouncementService
                 ]) === 1;
 
                 if ($first) {
-                    $user->notify(new AppNotice('announcements', $announcement->title, mb_substr($announcement->body, 0, 200), '/announcements/'.$announcement->id));
+                    $user->notify(new AppNotice('announcements', $announcement->title, mb_substr($announcement->body, 0, 200)));
                 }
             }
         });

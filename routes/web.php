@@ -13,7 +13,6 @@ use App\Http\Controllers\Admin\SupportCaseController as AdminSupportCaseControll
 use App\Http\Controllers\Admin\UserAccessController;
 use App\Http\Controllers\Admin\WorkspaceController;
 use App\Http\Controllers\Analytics\CollectController;
-use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\Api\V1Controller;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\PhoneAuthController;
@@ -136,8 +135,6 @@ Route::middleware(['auth'])->group(function () {
     Route::get('messages/{conversation}', [MessagesController::class, 'index'])->whereNumber('conversation')->name('messages.show');
     Route::post('messages/{conversation}', [MessagesController::class, 'send'])->whereNumber('conversation')->middleware('throttle:60,1')->name('messages.send');
     Route::post('conversations', [MessagesController::class, 'start'])->middleware('throttle:20,1')->name('conversations.start');
-    Route::get('announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
-    Route::get('announcements/{announcement}', [AnnouncementController::class, 'show'])->whereNumber('announcement')->name('announcements.show');
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('reports/{report}', [ReportController::class, 'show'])->whereNumber('report')->name('reports.show');
     Route::post('reports', [ReportController::class, 'store'])->middleware('throttle:20,1')->name('reports.store');

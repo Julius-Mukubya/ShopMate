@@ -14,7 +14,6 @@ Disallow: /wishlist
 Disallow: /notifications
 Disallow: /support
 Disallow: /reports
-Disallow: /announcements
 Disallow: /login
 Disallow: /register
 Disallow: /forgot-password

@@ -5,7 +5,6 @@ import {
     Heart,
     LayoutDashboard,
     CircleHelp,
-    Megaphone,
     MessageSquare,
     Package,
     Settings,
@@ -21,7 +20,6 @@ type CustomerSection =
     | 'orders'
     | 'wishlist'
     | 'messages'
-    | 'announcements'
     | 'support'
     | 'settings'
     | 'requests'
@@ -34,7 +32,6 @@ type SharedProps = {
     auth?: { user?: { name: string; role?: string } | null };
     ordersCount?: number;
     wishlistCount?: number;
-    announcements?: { unread: number };
 };
 
 /** Which part of the shopper's centre a page belongs to, and what its heading says. */
@@ -46,8 +43,6 @@ function locate(path: string): { section: CustomerSection; title: string } {
     if (is('/orders')) return { section: 'orders', title: 'My orders' };
     if (is('/wishlist')) return { section: 'wishlist', title: 'Wishlist' };
     if (is('/messages')) return { section: 'messages', title: 'Messages' };
-    if (is('/announcements'))
-        return { section: 'announcements', title: 'Announcements' };
     if (is('/support')) return { section: 'support', title: 'Support tickets' };
     if (is('/reports')) return { section: 'none', title: 'Reported issues' };
     if (is('/notifications'))
@@ -62,7 +57,6 @@ const settingsTabs = [
     ['Profile', '/settings/profile'],
     ['Addresses', '/settings/addresses'],
     ['Security and passkeys', '/settings/security'],
-    ['Notifications', '/settings/notifications'],
 ] as const;
 
 /**
@@ -117,13 +111,6 @@ export default function CustomerLayout({ children }: { children: ReactNode }) {
                     label: 'Messages',
                     icon: MessageSquare,
                     href: '/messages',
-                },
-                {
-                    id: 'announcements',
-                    label: 'Announcements',
-                    icon: Megaphone,
-                    href: '/announcements',
-                    badge: page.props.announcements?.unread ?? 0,
                 },
                 {
                     id: 'support',

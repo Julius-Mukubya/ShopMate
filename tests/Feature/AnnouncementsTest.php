@@ -75,32 +75,6 @@ class AnnouncementsTest extends TestCase
         $this->assertSame(0, $suspended->notifications()->count());
     }
 
-    public function test_the_announcement_centre_lists_only_what_is_live_for_the_persons_role(): void
-    {
-        $customer = $this->person();
-        $supplier = $this->person(UserRole::Seller);
-        $this->publish($this->make(['title' => 'For customers', 'audiences' => ['customers']]));
-        $this->publish($this->make(['title' => 'For suppliers', 'audiences' => ['suppliers']]));
-        $this->publish($this->make(['title' => 'For all', 'audiences' => ['everyone']]));
-        $this->make(['title' => 'Only a draft', 'audiences' => ['everyone']]);
-
-        $titles = fn ($user) => collect($this->actingAs($user)->get('/announcements')->assertOk()->viewData('page')['props']['items']['data'])->pluck('title')->sort()->values()->all();
-
-        $this->assertSame(['For all', 'For customers'], $titles($customer));
-        $this->assertSame(['For all', 'For suppliers'], $titles($supplier));
-    }
-
-    public function test_targeting_is_enforced_on_the_server_for_direct_links(): void
-    {
-        $customer = $this->person();
-        $forSuppliers = $this->make(['audiences' => ['suppliers']]);
-        $this->publish($forSuppliers);
-
-        $this->get("/announcements/{$forSuppliers->id}")->assertRedirect();
-        $this->actingAs($customer)->get("/announcements/{$forSuppliers->id}")->assertNotFound();
-        $this->actingAs($this->person(UserRole::Seller))->get("/announcements/{$forSuppliers->id}")->assertOk();
-    }
-
     public function test_unpublished_scheduled_expired_and_archived_announcements_are_never_shown(): void
     {
         $customer = $this->person();
@@ -114,10 +88,11 @@ class AnnouncementsTest extends TestCase
         app(AnnouncementService::class)->archive($archived, $this->person(UserRole::Operations));
 
         $this->assertSame('scheduled', $scheduled->fresh()->status);
+        $live = Announcement::query()->visibleTo($customer)->pluck('id')->all();
+
         foreach ([$draft, $scheduled, $expired, $archived] as $hidden) {
-            $this->actingAs($customer)->get("/announcements/{$hidden->id}")->assertNotFound();
+            $this->assertNotContains($hidden->id, $live, 'Only a live announcement is addressed to a person.');
         }
-        $this->assertSame([], $this->actingAs($customer)->get('/announcements')->viewData('page')['props']['items']['data']);
     }
 
     public function test_a_scheduled_announcement_is_released_and_sent_at_its_start_time(): void
@@ -135,25 +110,6 @@ class AnnouncementsTest extends TestCase
 
         $this->assertSame('published', $announcement->fresh()->status);
         $this->assertSame(1, $customer->notifications()->count());
-        $this->actingAs($customer)->get("/announcements/{$announcement->id}")->assertOk();
-    }
-
-    public function test_opening_an_announcement_marks_it_as_seen_and_clears_the_card(): void
-    {
-        $customer = $this->person();
-        $announcement = $this->make(['audiences' => ['customers']]);
-        $this->publish($announcement);
-
-        $shared = fn () => $this->actingAs($customer)->get('/announcements')->viewData('page')['props']['announcements'];
-        $this->assertSame(1, $shared()['unread']);
-        $this->assertCount(1, $shared()['cards']);
-
-        $this->actingAs($customer)->get("/announcements/{$announcement->id}")->assertOk();
-
-        $this->assertSame(0, $shared()['unread']);
-        $this->assertSame([], $shared()['cards']);
-        // It stays in the announcement centre as viewed, for as long as it is live.
-        $this->assertTrue($this->actingAs($customer)->get('/announcements')->viewData('page')['props']['items']['data'][0]['viewed']);
     }
 
     public function test_editing_and_archiving_and_restoring_keep_history_and_do_not_resend(): void
@@ -286,7 +242,6 @@ class AnnouncementsTest extends TestCase
             $should = in_array($role, $expected, true);
             $this->assertSame($should ? 1 : 0, $people[$role->value]->notifications()->where('data->kind', 'announcements')->count(), "{$audience} / {$role->value} notice");
             $this->assertSame($should, Announcement::query()->visibleTo($people[$role->value])->whereKey($announcement->id)->exists(), "{$audience} / {$role->value} visibility");
-            $this->actingAs($people[$role->value])->get("/announcements/{$announcement->id}")->assertStatus($should ? 200 : 404);
         }
     }
 
@@ -313,21 +268,19 @@ class AnnouncementsTest extends TestCase
         $this->assertSame(1, $announcement->fresh()->recipients_count);
     }
 
-    public function test_an_announcement_that_has_expired_stops_being_a_card_but_its_history_stays(): void
+    public function test_an_announcement_reaches_people_only_as_a_notification(): void
     {
         $customer = $this->person();
-        $announcement = $this->make(['audiences' => ['customers'], 'ends_at' => now()->addHour()->toDateTimeString()]);
+        $announcement = $this->make(['audiences' => ['customers']]);
         $this->publish($announcement);
 
-        $shared = fn () => $this->actingAs($customer)->get('/announcements')->viewData('page')['props']['announcements'];
-        $this->assertSame(1, $shared()['unread']);
-
-        $this->travel(2)->hours();
-
-        $this->assertSame(0, $shared()['unread']);
-        $this->assertSame([], $shared()['cards']);
+        // There is no announcements page and no card: the bell is the one place it appears.
+        $this->actingAs($customer)->get('/announcements')->assertNotFound();
         $this->actingAs($customer)->get("/announcements/{$announcement->id}")->assertNotFound();
-        $this->assertSame(1, $customer->notifications()->count(), 'The earlier notice stays in their history.');
-        $this->assertNotNull(Announcement::query()->find($announcement->id), 'The announcement itself is kept.');
+        $this->assertArrayNotHasKey('announcements', $this->actingAs($customer)->get('/')->viewData('page')['props']);
+
+        $notice = $customer->notifications()->firstOrFail();
+        $this->assertSame($announcement->title, $notice->data['title']);
+        $this->assertNull($notice->data['url'] ?? null, 'The notice points at no page that no longer exists.');
     }
 }

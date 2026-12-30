@@ -46,6 +46,11 @@ class CheckoutController extends Controller
 
         $validated = $request->validated();
 
+        // A confirmed position or written directions stand in for a typed address.
+        $where = DeliveryLocation::addressFor($validated);
+        $validated['shipping_address'] = $where['address'];
+        $validated['shipping_city'] = $where['city'];
+
         Recorder::record('checkout_started', ['user_id' => $buyer->id, 'meta' => ['buy_now' => 1]], 'co:'.$buyer->id.':'.intdiv(now()->getTimestamp(), 1800), request: $request, afterCommit: false);
 
         // Cash on delivery is the method while online payments are off. Online payment stays here, ready for

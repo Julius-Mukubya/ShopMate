@@ -52,6 +52,27 @@ class ProductViewService
     }
 
     /**
+     * The products this account looked at most recently, newest first. It is the account's own list: the same person on
+     * another device sees it, and another account on the same device does not.
+     *
+     * @return list<int>
+     */
+    public function recentFor(User $user, int $limit = 12): array
+    {
+        /** @var list<int> $ids */
+        $ids = DB::table('product_views')
+            ->where('viewer_key', hash('sha256', 'user:'.$user->id))
+            ->groupBy('product_id')
+            ->orderByRaw('max(id) desc')
+            ->limit($limit)
+            ->pluck('product_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        return $ids;
+    }
+
+    /**
      * Products that other visitors looked at as well as these ones, most shared first.
      * A product needs the minimum number of different visitors in common.
      *

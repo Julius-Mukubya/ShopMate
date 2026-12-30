@@ -9,6 +9,7 @@ import {
     Users,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import RaiseConcern from '@/components/marketplace/raise-concern';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import { contact } from '@/data/footer-content';
 
@@ -42,7 +43,15 @@ const quickLinks = [
     },
 ];
 
-export default function HelpCenterPage({ faqs }: { faqs: Faq[] }) {
+type Category = { value: string; label: string };
+
+export default function HelpCenterPage({
+    faqs,
+    concernCategories,
+}: {
+    faqs: Faq[];
+    concernCategories: Category[];
+}) {
     const [query, setQuery] = useState('');
 
     const filteredFaqs = useMemo(() => {
@@ -154,6 +163,8 @@ export default function HelpCenterPage({ faqs }: { faqs: Faq[] }) {
                                 </button>
                             </div>
                         )}
+
+                        <RaiseConcern categories={concernCategories} />
 
                         <div className="mt-10 flex flex-col items-start justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50 p-6 sm:flex-row sm:items-center">
                             <div className="flex items-start gap-3">

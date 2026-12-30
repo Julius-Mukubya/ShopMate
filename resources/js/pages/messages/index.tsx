@@ -13,6 +13,7 @@ type Props = {
         with: string;
         subject: string | null;
         lastAt: string | null;
+        preview: string | null;
         unread: boolean;
     }[];
     open: {
@@ -89,9 +90,11 @@ export default function Messages({
                                                 </span>
                                             )}
                                         </span>
-                                        {conversation.subject && (
-                                            <span className="block truncate text-gray-600">
-                                                {conversation.subject}
+                                        {conversation.preview && (
+                                            <span
+                                                className={`block truncate ${conversation.unread ? 'font-semibold text-gray-900' : 'text-gray-600'}`}
+                                            >
+                                                {conversation.preview}
                                             </span>
                                         )}
                                         <span className="block text-xs text-gray-500">

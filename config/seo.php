@@ -43,7 +43,7 @@ return [
     // Paths that are never for search engines. They are also protected by sign-in; this only stops crawling.
     'disallow' => [
         '/admin', '/seller', '/broker/dashboard', '/dashboard', '/settings', '/account', '/cart', '/checkout',
-        '/orders', '/messages', '/wishlist', '/notifications', '/support', '/reports', '/announcements',
+        '/orders', '/messages', '/wishlist', '/notifications', '/support', '/reports',
         '/login', '/register', '/forgot-password', '/reset-password', '/two-factor-challenge', '/passkeys',
         '/push', '/attachments', '/media', '/location', '/search/suggestions', '/recently-viewed', '/also-viewed',
         '/api', '/webhooks', '/payments', '/a/', '/live',

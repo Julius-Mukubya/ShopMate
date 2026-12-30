@@ -24,6 +24,7 @@ use App\Services\RequestOfferService;
 use App\Services\RequestPurchaseService;
 use App\Services\ReviewService;
 use App\Services\SourcingRequestService;
+use App\Services\SupportService;
 use App\Support\BrokerOffers;
 use App\Support\BusinessAccess;
 use App\Support\Catalog;
@@ -50,7 +51,11 @@ class MarketplacePagesController extends Controller
                 .collect(HelpContent::faqs())->map(fn (array $faq): string => '<h2>'.e($faq['question']).'</h2><p>'.e($faq['answer']).'</p>')->implode('')
                 .'<p><a href="'.e(Seo::url('/')).'">'.Seo::brand().' home</a> · <a href="'.e(Seo::url('/suppliers')).'">Shops and suppliers</a></p>');
 
-        return Inertia::render('marketplace/help', ['faqs' => HelpContent::faqs()]);
+        return Inertia::render('marketplace/help', [
+            'faqs' => HelpContent::faqs(),
+            // Anyone signed in can raise a concern from here; it becomes a ticket with a reference.
+            'concernCategories' => collect(SupportService::CATEGORIES)->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])->values()->all(),
+        ]);
     }
 
     public function categoriesAll(): Response
@@ -207,12 +212,18 @@ class MarketplacePagesController extends Controller
      * Cards for the products a shopper viewed, kept in their browser as ids,
      * in the order given. Unpublished ones are left out.
      */
-    public function viewed(Request $request): JsonResponse
+    public function viewed(Request $request, ProductViewService $views): JsonResponse
     {
-        $ids = array_slice(array_values(array_unique(array_filter(
-            array_map('intval', explode(',', is_string($request->query('ids')) ? $request->query('ids') : '')),
-            fn (int $id): bool => $id > 0,
-        ))), 0, 12);
+        $user = $request->user();
+
+        // A signed-in person has their own list, kept on their account. Only a visitor who is not signed in uses the
+        // list their own browser sends.
+        $ids = $user instanceof User
+            ? $views->recentFor($user)
+            : array_slice(array_values(array_unique(array_filter(
+                array_map('intval', explode(',', is_string($request->query('ids')) ? $request->query('ids') : '')),
+                fn (int $id): bool => $id > 0,
+            ))), 0, 12);
         $products = Catalog::products()->whereIn('products.id', $ids)->get()->keyBy('id');
         $cards = [];
 
@@ -424,6 +435,18 @@ class MarketplacePagesController extends Controller
 
         $user = $request->user();
 
+        // The same product from other shops, only when this one cannot be bought: a customer who wants a pen should
+        // not leave because one shop has none. Matched by name, other sellers only, and only what is in stock.
+        $sameProducts = Product::query()->inStock()->whereKey($product->id)->doesntExist()
+            ? Offers::take(
+                Product::query()->published()->inStock()->whereHas('primaryImage')
+                    ->whereKeyNot($product->id)->where('seller_id', '!=', $product->seller_id)
+                    ->whereRaw('lower(trim(name)) = lower(?)', [trim($product->name)]),
+                'recommended',
+                6,
+            )
+            : [];
+
         return Inertia::render('marketplace/product-detail', [
             'productId' => $productId,
             'selectedListingId' => $listing?->id,
@@ -469,8 +492,9 @@ class MarketplacePagesController extends Controller
                 'myReview' => $myReview === null ? null : ['rating' => $myReview->rating, 'comment' => $myReview->comment, 'status' => $myReview->status],
                 'canReview' => $user !== null && $reviews->eligibleOrder($user, $product) !== null,
             ],
+            'sameProducts' => $sameProducts,
             'related' => Offers::take(
-                Product::query()->published()->whereHas('primaryImage')->where('category', $product->category)->whereKeyNot($product->id),
+                Product::query()->published()->whereHas('primaryImage')->where('category', $product->category)->whereKeyNot($product->id)->whereNotIn('products.id', array_column($sameProducts, 'id')),
                 'recommended',
                 6,
             ),

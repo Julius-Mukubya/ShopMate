@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import Carousel from '@/components/marketplace/carousel';
 import ProductCard from '@/components/marketplace/product-card';
 import type { ProductCardData } from '@/lib/shop';
-import { viewedIds } from '@/lib/shopper';
+import { useViewedProducts } from '@/lib/shopper';
 
 function Row({
     title,
@@ -55,11 +55,7 @@ export default function CartDiscovery({
 }: {
     cartProductIds: number[];
 }) {
-    const inCart = new Set(cartProductIds);
-    const own = viewedIds().filter((id) => !inCart.has(id));
-    const recently = useCards(
-        own.length > 0 ? `/recently-viewed?ids=${own.join(',')}` : null,
-    );
+    const recently = useViewedProducts(cartProductIds);
     const also = useCards(
         cartProductIds.length > 0
             ? `/also-viewed?ids=${cartProductIds.join(',')}`

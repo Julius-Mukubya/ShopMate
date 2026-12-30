@@ -11,6 +11,7 @@ use App\Support\Workspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -33,9 +34,15 @@ class MessagesController extends Controller
             ->limit(100)
             ->get();
 
+        // The last visible message of each conversation, in one query, for the preview under the name.
+        $last = ConversationMessage::query()
+            ->whereIn('id', ConversationMessage::query()->selectRaw('max(id)')->whereIn('conversation_id', $list->pluck('id'))->whereNull('hidden_at')->groupBy('conversation_id'))
+            ->get(['id', 'conversation_id', 'sender_id', 'body'])
+            ->keyBy('conversation_id');
+
         return Inertia::render('messages/index', [
             'workspace' => Workspace::of($request),
-            'conversations' => $list->map(function (Conversation $c) use ($user): array {
+            'conversations' => $list->map(function (Conversation $c) use ($user, $last): array {
                 $readAt = $c->getRelationValue('pivot')?->getAttribute('last_read_at');
                 $other = $c->participants->firstWhere('id', '!=', $user->id);
 
@@ -44,6 +51,7 @@ class MessagesController extends Controller
                     'with' => $other->name ?? 'Conversation',
                     'subject' => $c->subject,
                     'lastAt' => $c->last_message_at?->toIso8601String(),
+                    'preview' => ($m = $last->get($c->id)) === null ? null : ($m->sender_id === $user->id ? 'You: ' : '').Str::limit(preg_replace('/\s+/', ' ', (string) $m->body) ?? '', 80),
                     'unread' => $c->last_message_at !== null && ($readAt === null || $c->last_message_at->gt($readAt)),
                 ];
             })->values(),

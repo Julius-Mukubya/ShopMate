@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -228,6 +229,10 @@ class UsersSection extends Section
             ]);
         }
 
+        $actions[] = self::action('email', 'Change email address', true, [
+            self::field('email', 'New email address'),
+        ], false, 'The email address is the person’s sign-in identity. It must not belong to anyone else.');
+
         $closure = app(AccountClosureService::class)->closureBlock($record);
         $actions[] = self::action('close', 'Close account', true, [], true, $closure ?? 'Signs the person out for good and removes their contact details. Orders, payouts and audit history are kept. This cannot be undone.');
 
@@ -281,6 +286,26 @@ class UsersSection extends Section
                 $roles->changeStaffRole($actor, $record, $role);
 
                 return 'Role changed.';
+            case 'email':
+                $email = Str::lower(trim((string) ($input['email'] ?? '')));
+                $valid = filter_var($email, FILTER_VALIDATE_EMAIL) !== false && mb_strlen($email) <= 255;
+
+                if (! $valid) {
+                    throw ValidationException::withMessages(['email' => 'Enter a valid email address.']);
+                }
+
+                if (User::query()->whereRaw('lower(email) = ?', [$email])->whereKeyNot($record->id)->exists()) {
+                    throw ValidationException::withMessages(['email' => 'Another account already uses this email address.']);
+                }
+
+                DB::transaction(function () use ($record, $email, $actor, $reason): void {
+                    $old = (string) $record->email;
+                    // Staff have confirmed the address, so the person is not locked out waiting for a verification link.
+                    $record->forceFill(['email' => $email, 'email_verified_at' => now()])->save();
+                    AdminAction::record($actor, 'email_changed', $record, ['from' => $old, 'to' => $email], $record, $reason);
+                });
+
+                return 'Email address changed.';
             case 'close':
                 app(AccountClosureService::class)->close($record, $actor, $reason);
 

@@ -35,6 +35,8 @@ class CartCheckoutController extends Controller
             return to_route('cart.index');
         }
 
+        $last = Order::query()->where('buyer_id', $buyer->id)->whereNotNull('shipping_phone')->latest('id')->first();
+
         Recorder::record('checkout_started', ['user_id' => $buyer->id], 'co:'.$buyer->id.':'.intdiv(now()->getTimestamp(), 1800), request: $request, afterCommit: false);
 
         return Inertia::render('cart/checkout', [
@@ -58,7 +60,18 @@ class CartCheckoutController extends Controller
             'defaults' => [
                 'address' => $buyer->shipping_address ?? '',
                 'city' => $buyer->shipping_city ?? '',
-                'phone' => $buyer->phone ?? '',
+                'phone' => $buyer->phone ?? $last->shipping_phone ?? '',
+            ],
+            // Where the last order went, so a customer is not asked for it again. They can change it here.
+            'lastDelivery' => $last === null ? null : [
+                'source' => $last->delivery_location_source,
+                'latitude' => $last->delivery_latitude,
+                'longitude' => $last->delivery_longitude,
+                'accuracy' => $last->delivery_accuracy_m,
+                'note' => $last->delivery_note,
+                'address' => $last->shipping_address,
+                'city' => $last->shipping_city,
+                'phone' => $last->shipping_phone,
             ],
         ]);
     }
@@ -110,9 +123,10 @@ class CartCheckoutController extends Controller
         }
 
         try {
+            $where = DeliveryLocation::addressFor($validated);
             $delivery = [
-                'shipping_address' => $validated['shipping_address'],
-                'shipping_city' => $validated['shipping_city'],
+                'shipping_address' => $where['address'],
+                'shipping_city' => $where['city'],
                 'shipping_phone' => $validated['shipping_phone'],
             ];
 
@@ -122,7 +136,7 @@ class CartCheckoutController extends Controller
             DeliveryLocation::snapshot(Order::query()->where('payment_group_id', $group->id), $validated);
 
             // The address book changes only when the customer asks for it.
-            if (! empty($validated['save_address'])) {
+            if (! empty($validated['save_address']) && trim((string) ($validated['shipping_address'] ?? '')) !== '' && trim((string) ($validated['shipping_city'] ?? '')) !== '') {
                 $addresses->save($buyer, ['phone' => $delivery['shipping_phone'], 'address' => $delivery['shipping_address'], 'city' => $delivery['shipping_city']]);
             }
         } finally {

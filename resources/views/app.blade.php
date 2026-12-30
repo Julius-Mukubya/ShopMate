@@ -53,7 +53,7 @@
     @php
         $component = (string) ($page['component'] ?? '');
         $darkAllowed = str_starts_with($component, 'settings/')
-            || (($page['props']['workspace'] ?? null) === 'customer' && preg_match('#^(account|orders|wishlist|messages|support|announcements|notifications|reports)/#', $component) === 1);
+            || (($page['props']['workspace'] ?? null) === 'customer' && preg_match('#^(account|orders|wishlist|messages|support|notifications|reports)/#', $component) === 1);
     @endphp
     <body @class(['font-sans antialiased', 'theme-light' => ! $darkAllowed])>
         <x-inertia::app />

@@ -3,7 +3,7 @@ import DeliveryPin, {
     type DeliveryPinValue,
 } from '@/components/checkout/delivery-pin';
 import { LockKeyhole } from 'lucide-react';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import { Button } from '@/components/ui/button';
@@ -65,24 +65,44 @@ export default function CheckoutPage({
     paymentMethods,
     addresses,
     defaults,
+    lastDelivery,
 }: CheckoutPageData) {
     const first = addresses.find((a) => a.isDefault) ?? addresses[0];
+    // What the shopper gave last time is offered again; nothing is asked twice.
+    const kept =
+        lastDelivery?.source === 'gps' &&
+        lastDelivery.latitude !== null &&
+        lastDelivery.longitude !== null
+            ? 'gps'
+            : lastDelivery?.source === 'manual' &&
+                (lastDelivery.note ?? '').trim() !== ''
+              ? 'manual'
+              : '';
+    const [pinIsSaved, setPinIsSaved] = useState(kept !== '');
     const form = useForm({
         delivery_option: deliveryOptions[0]?.key ?? '',
         // Cash on delivery is first and chosen for you; the others are shown but off.
         payment_method: paymentMethods.find((m) => m.enabled)?.key ?? '',
         address_choice: first ? String(first.id) : NEW_ADDRESS,
-        shipping_address: first ? first.address : defaults.address,
-        shipping_city: first ? first.city : defaults.city,
+        shipping_address: first
+            ? first.address
+            : defaults.address || lastDelivery?.address || '',
+        shipping_city: first
+            ? first.city
+            : defaults.city || lastDelivery?.city || '',
         shipping_phone: first ? first.phone : defaults.phone,
         save_address: false,
-        // Where this order goes, as pinned for this order only. Empty means none was given.
-        delivery_location_source: '',
-        delivery_latitude: '',
-        delivery_longitude: '',
-        delivery_accuracy: '',
-        delivery_confirmed: false,
-        delivery_note: '',
+        // Where this order goes. Kept from the last order when there is one; empty means none was given yet.
+        delivery_location_source: kept,
+        delivery_latitude: kept === 'gps' ? String(lastDelivery?.latitude) : '',
+        delivery_longitude:
+            kept === 'gps' ? String(lastDelivery?.longitude) : '',
+        delivery_accuracy:
+            kept === 'gps' && lastDelivery?.accuracy != null
+                ? String(lastDelivery.accuracy)
+                : '',
+        delivery_confirmed: kept === 'gps',
+        delivery_note: kept !== '' ? (lastDelivery?.note ?? '') : '',
         idempotency_key: '',
     });
 
@@ -191,10 +211,22 @@ export default function CheckoutPage({
             <p className="mt-1 text-xs text-red-600">{form.errors[name]}</p>
         );
 
+    // A confirmed position or written directions are enough, so the typed address and town become optional.
+    const located =
+        (form.data.delivery_location_source === 'gps' &&
+            form.data.delivery_confirmed) ||
+        (form.data.delivery_location_source === 'manual' &&
+            form.data.delivery_note.trim() !== '');
     const input = (name: AddressField, label: string, extra?: object) => (
         <div>
             <label htmlFor={name} className="mb-1 block text-xs font-medium">
                 {label}
+                {located && name !== 'shipping_phone' && (
+                    <span className="font-normal text-muted-ink">
+                        {' '}
+                        (optional)
+                    </span>
+                )}
             </label>
             <input
                 id={name}
@@ -347,7 +379,12 @@ export default function CheckoutPage({
                                 confirmed: form.data.delivery_confirmed,
                                 note: form.data.delivery_note,
                             }}
-                            onChange={(next) =>
+                            saved={
+                                pinIsSaved &&
+                                form.data.delivery_location_source === 'gps'
+                            }
+                            onChange={(next) => {
+                                setPinIsSaved(false);
                                 form.setData((data) => ({
                                     ...data,
                                     delivery_location_source: next.source,
@@ -356,8 +393,8 @@ export default function CheckoutPage({
                                     delivery_accuracy: next.accuracy,
                                     delivery_confirmed: next.confirmed,
                                     delivery_note: next.note,
-                                }))
-                            }
+                                }));
+                            }}
                         />
 
                         {form.data.address_choice === NEW_ADDRESS && (

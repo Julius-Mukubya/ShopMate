@@ -17,7 +17,6 @@ const customerCentre = [
     'wishlist/',
     'messages/',
     'support/',
-    'announcements/',
     'notifications/',
     'reports/',
     'settings/',
@@ -40,7 +39,7 @@ void createInertiaApp({
             case name === 'welcome' ||
                 name === 'home' ||
                 name === 'product/show' ||
-                name === 'cart/index' ||
+                name.startsWith('cart/') ||
                 name === 'broker/dashboard' ||
                 name.startsWith('seller/') ||
                 name === 'admin/dashboard' ||

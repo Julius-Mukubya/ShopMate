@@ -42,9 +42,12 @@ const MESSAGES: Record<Problem, string> = {
 export default function DeliveryPin({
     value,
     onChange,
+    saved = false,
 }: {
     value: DeliveryPinValue;
     onChange: (next: DeliveryPinValue) => void;
+    /** The position shown was kept from the customer's last order, not read just now. */
+    saved?: boolean;
 }) {
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<Problem | null>(null);
@@ -55,12 +58,14 @@ export default function DeliveryPin({
 
         try {
             const fix = await readPosition();
+            // Tapping "use my current location" is the customer's approval: nothing else has to be ticked or typed.
             onChange({
                 ...EMPTY_PIN,
                 source: 'gps',
                 latitude: String(fix.latitude),
                 longitude: String(fix.longitude),
                 accuracy: fix.accuracy === null ? '' : String(fix.accuracy),
+                confirmed: true,
                 note: value.note,
             });
         } catch (e) {
@@ -88,9 +93,9 @@ export default function DeliveryPin({
                 Where should this order be delivered?
             </legend>
             <p className="text-xs text-muted-ink">
-                Optional. It applies to this order only and does not change your
-                saved addresses. The supplier sees it and can share it with the
-                rider.
+                Use your current location, or describe the place. Either one is
+                enough. It applies to this order only, and the supplier can
+                share it with the rider.
             </p>
 
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -128,7 +133,11 @@ export default function DeliveryPin({
                     className="mt-3 rounded-lg bg-slate-50 p-3 text-sm"
                     data-testid="captured-location"
                 >
-                    <p className="font-medium">Location found</p>
+                    <p className="font-medium">
+                        {saved
+                            ? 'Using the location from your last order'
+                            : 'Location found. It will be used for delivery.'}
+                    </p>
                     <p className="mt-0.5 text-xs text-muted-ink">
                         {Number(value.latitude).toFixed(5)},{' '}
                         {Number(value.longitude).toFixed(5)}
@@ -136,24 +145,10 @@ export default function DeliveryPin({
                             ? ` · accurate to about ${value.accuracy} m`
                             : ''}
                     </p>
-                    <label className="mt-2 flex items-start gap-2 text-sm">
-                        <input
-                            type="checkbox"
-                            checked={value.confirmed}
-                            onChange={(e) =>
-                                onChange({
-                                    ...value,
-                                    confirmed: e.target.checked,
-                                })
-                            }
-                            className="mt-0.5 size-5"
-                        />
-                        This is where the order should be delivered
-                    </label>
-                    {!value.confirmed && (
+                    {saved && (
                         <p className="mt-1 text-xs text-muted-ink">
-                            Tick the box to use this position. Without it, no
-                            position is saved with the order.
+                            Somewhere else today? Tap “Use my current location”
+                            again, or describe the place.
                         </p>
                     )}
                 </div>
@@ -167,7 +162,7 @@ export default function DeliveryPin({
                     >
                         {value.source === 'manual'
                             ? 'Describe where to deliver (street, landmark, nearby building)'
-                            : 'Directions for the rider (optional)'}
+                            : 'Landmark or directions for the rider (optional)'}
                     </label>
                     <textarea
                         id="delivery_note"

@@ -1,5 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import type { ProductCardData } from '@/lib/shop';
 
 const VIEWED_KEY = 'shopmate_viewed';
 const LOCATION_KEY = 'shopmate_location';
@@ -24,6 +25,53 @@ export const rememberViewed = (id: number) => {
     const ids = [id, ...viewedIds().filter((item) => item !== id)].slice(0, 12);
     window.localStorage.setItem(VIEWED_KEY, JSON.stringify(ids));
 };
+
+/**
+ * The products this shopper looked at, newest first, with today's prices.
+ *
+ * A signed-in person has their own list, kept on their account (the server records it as they browse), so two people
+ * sharing a device never see each other's. Only a visitor who is not signed in uses this browser's list. Empty until
+ * something was viewed, so a row built on it hides itself.
+ */
+export function useViewedProducts(exclude: number[] = []): ProductCardData[] {
+    const { auth } = usePage<{ auth?: { user?: { id: number } | null } }>()
+        .props;
+    const signedIn = Boolean(auth?.user);
+    const skip = exclude.join(',');
+    const [cards, setCards] = useState<ProductCardData[]>([]);
+
+    useEffect(() => {
+        const hide = new Set(skip === '' ? [] : skip.split(',').map(Number));
+        const ids = viewedIds().filter((id) => !hide.has(id));
+        const url = signedIn
+            ? '/recently-viewed'
+            : ids.length > 0
+              ? `/recently-viewed?ids=${ids.join(',')}`
+              : null;
+
+        if (url === null) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            setCards([]);
+
+            return;
+        }
+
+        const controller = new AbortController();
+        fetch(url, {
+            headers: { Accept: 'application/json' },
+            signal: controller.signal,
+        })
+            .then((response) => (response.ok ? response.json() : []))
+            .then((found: ProductCardData[]) =>
+                setCards(found.filter((card) => !hide.has(card.id))),
+            )
+            .catch(() => {});
+
+        return () => controller.abort();
+    }, [signedIn, skip]);
+
+    return cards;
+}
 
 /**
  * The shopper's town: from the account when signed in, otherwise what they

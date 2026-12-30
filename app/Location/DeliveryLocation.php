@@ -50,6 +50,62 @@ final class DeliveryLocation
         }
     }
 
+    /**
+     * Whether the order says where it goes without a typed address: a position the customer confirmed (they tapped "use
+     * my current location"), or directions they wrote. Either is enough, and then the address and town are optional.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public static function standsInForAddress(array $input): bool
+    {
+        $source = $input['delivery_location_source'] ?? null;
+
+        if ($source === 'gps') {
+            return filter_var($input['delivery_confirmed'] ?? false, FILTER_VALIDATE_BOOLEAN)
+                && is_numeric($input['delivery_latitude'] ?? null) && is_numeric($input['delivery_longitude'] ?? null);
+        }
+
+        return $source === 'manual' && trim((string) ($input['delivery_note'] ?? '')) !== '';
+    }
+
+    /**
+     * The address and town to keep on the order when the customer gave only a location. Nothing is guessed: it says what the
+     * customer used, and the area is named only when the position resolves to one.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array{address: string, city: string}
+     */
+    public static function addressFor(array $validated): array
+    {
+        $address = trim((string) ($validated['shipping_address'] ?? ''));
+        $city = trim((string) ($validated['shipping_city'] ?? ''));
+
+        if ($address !== '' && $city !== '') {
+            return ['address' => $address, 'city' => $city];
+        }
+
+        $gps = ($validated['delivery_location_source'] ?? null) === 'gps';
+        $note = trim((string) ($validated['delivery_note'] ?? ''));
+
+        if ($address === '') {
+            $address = $gps ? 'Pinned location (shared from the customer’s phone)' : mb_substr($note, 0, 255);
+        }
+
+        if ($city === '') {
+            $area = null;
+
+            try {
+                $area = $gps ? (LocationResolver::resolve((float) $validated['delivery_latitude'], (float) $validated['delivery_longitude'])['district'] ?? null) : trim((string) ($validated['delivery_district'] ?? ''));
+            } catch (\Throwable) {
+                // Naming the area is a courtesy; the order does not depend on it.
+            }
+
+            $city = is_string($area) && $area !== '' ? mb_substr($area, 0, 100) : 'See delivery location';
+        }
+
+        return ['address' => $address, 'city' => $city];
+    }
+
     /** @return array<string, list<string>> */
     public static function rules(): array
     {

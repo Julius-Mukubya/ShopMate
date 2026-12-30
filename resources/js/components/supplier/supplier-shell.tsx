@@ -1,4 +1,3 @@
-import AnnouncementCards from '@/components/announcement-cards';
 import { Link, router, usePage } from '@inertiajs/react';
 import Logo from '@/components/brand/logo';
 import {
@@ -612,7 +611,6 @@ export default function SupplierShell<T extends string>({
                     </div>
                 </header>
 
-                <AnnouncementCards />
                 <main className="mx-auto max-w-[1400px] px-3 py-3 sm:px-6 sm:py-6">
                     {children}
                 </main>

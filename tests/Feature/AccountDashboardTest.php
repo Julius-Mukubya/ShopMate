@@ -49,7 +49,7 @@ class AccountDashboardTest extends TestCase
     {
         $customer = User::factory()->create(['role' => UserRole::Customer]);
 
-        foreach (['orders.index', 'wishlist.index', 'support.index', 'messages.index', 'announcements.index'] as $name) {
+        foreach (['orders.index', 'wishlist.index', 'support.index', 'messages.index'] as $name) {
             $this->actingAs($customer)->get(route($name))->assertOk()->assertInertia(fn (Assert $page) => $page
                 ->where('workspace', 'customer')
                 ->has('ordersCount')

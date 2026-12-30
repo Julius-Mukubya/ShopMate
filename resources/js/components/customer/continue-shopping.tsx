@@ -1,11 +1,9 @@
 import { Link } from '@inertiajs/react';
 import { History, Search, ShoppingBag, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import ProductCard from '@/components/marketplace/product-card';
 import { Panel } from '@/components/supplier/kit';
 import { useRecentSearches } from '@/hooks/use-recent-searches';
-import type { ProductCardData } from '@/lib/shop';
-import { viewedIds } from '@/lib/shopper';
+import { useViewedProducts } from '@/lib/shopper';
 
 /**
  * The way back to shopping, under the dashboard tiles: what the shopper searched for and looked at on this device
@@ -13,26 +11,7 @@ import { viewedIds } from '@/lib/shopper';
  */
 export default function ContinueShopping() {
     const { recent, remove, clear } = useRecentSearches();
-    const [products, setProducts] = useState<ProductCardData[]>([]);
-
-    useEffect(() => {
-        const ids = viewedIds();
-
-        if (ids.length === 0) {
-            return;
-        }
-
-        const controller = new AbortController();
-        fetch(`/recently-viewed?ids=${ids.join(',')}`, {
-            headers: { Accept: 'application/json' },
-            signal: controller.signal,
-        })
-            .then((response) => (response.ok ? response.json() : []))
-            .then((cards: ProductCardData[]) => setProducts(cards.slice(0, 8)))
-            .catch(() => {});
-
-        return () => controller.abort();
-    }, []);
+    const products = useViewedProducts().slice(0, 8);
 
     return (
         <Panel

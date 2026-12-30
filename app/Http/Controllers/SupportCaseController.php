@@ -99,7 +99,10 @@ class SupportCaseController extends Controller
             'priority' => $validated['priority'] ?? 'normal',
         ], $request->file('attachments', []));
 
-        return $request->boolean('stay') ? back()->with('success', 'Support ticket submitted.') : to_route('support.show', $case)->with('success', 'Support ticket submitted.');
+        // The reference is what the person quotes to follow the ticket up.
+        $message = "Concern sent. Your reference is {$case->reference}. Keep it to follow this up.";
+
+        return $request->boolean('stay') ? back()->with('success', $message) : to_route('support.show', $case)->with('success', $message);
     }
 
     public function reply(Request $request, SupportCase $supportCase, SupportService $support): RedirectResponse

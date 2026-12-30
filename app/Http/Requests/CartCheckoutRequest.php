@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Location\DeliveryLocation;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class CartCheckoutRequest extends FormRequest
 {
@@ -20,14 +21,31 @@ class CartCheckoutRequest extends FormRequest
             'idempotency_key' => ['nullable', 'string', 'min:16', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],
             'delivery_option' => ['required', 'string', 'max:30'],
             'payment_method' => ['required', 'string', 'in:cod,flutterwave'],
-            'shipping_address' => ['required', 'string', 'max:255'],
-            'shipping_city' => ['required', 'string', 'max:100'],
+            // Required unless the order says where it goes some other way (see withValidator).
+            'shipping_address' => ['nullable', 'string', 'max:255'],
+            'shipping_city' => ['nullable', 'string', 'max:100'],
             // 9 to 15 digits, optionally written with +, spaces, dashes or brackets.
             'shipping_phone' => ['required', 'string', 'max:50', 'regex:/^\\+?(?:[\\s()-]*\\d){9,15}[\\s()-]*$/'],
             // Where this order goes, as confirmed at checkout (device position or a chosen district). Optional.
             ...DeliveryLocation::rules(),
             'save_address' => ['nullable', 'boolean'],
         ];
+    }
+
+    /** A typed address is needed only when no position was confirmed and no directions were written. */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            if (DeliveryLocation::standsInForAddress($this->all())) {
+                return;
+            }
+
+            foreach (['shipping_address' => 'Enter the delivery address, or use your current location.', 'shipping_city' => 'Enter the town or city, or use your current location.'] as $field => $message) {
+                if (trim((string) $this->input($field)) === '') {
+                    $validator->errors()->add($field, $message);
+                }
+            }
+        });
     }
 
     /** @return array<string, string> */

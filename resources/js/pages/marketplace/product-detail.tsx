@@ -36,6 +36,7 @@ type Props = {
     listingUnavailable: boolean;
     product: ProductDetail;
     related: ProductCardData[];
+    sameProducts?: ProductCardData[];
 };
 
 function Stars({ rating, className }: { rating: number; className?: string }) {
@@ -72,10 +73,13 @@ function ProductDetailView({
     selectedListingId,
     listingUnavailable,
     related,
+    sameProducts = [],
 }: Props) {
-    // For "Recently viewed"; stays on this device.
-    useEffect(() => rememberViewed(product.id), [product.id]);
     const { cartCount, user, canOrder } = useAccount();
+    // For visitors who are not signed in, "Recently viewed" stays on this device. A signed-in person's list is kept on their account.
+    useEffect(() => {
+        if (!user) rememberViewed(product.id);
+    }, [product.id, user]);
     // The page belongs to one trader: the shop in the link, or the supplier.
     // That choice goes with the item to the cart and on to the order.
     const offerId = selectedListingId;
@@ -491,6 +495,22 @@ function ProductDetailView({
                     </div>
                 </div>
 
+                {soldOut && sameProducts.length > 0 && (
+                    <section
+                        aria-label="Same products"
+                        className="mt-4 px-2 md:px-0"
+                    >
+                        <h2 className="mb-2 text-sm font-semibold text-ink">
+                            Same products
+                        </h2>
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                            {sameProducts.map((item) => (
+                                <ProductCard key={item.key} product={item} />
+                            ))}
+                        </div>
+                    </section>
+                )}
+
                 {related.length > 0 && (
                     <section
                         aria-label="Similar products"
@@ -511,6 +531,7 @@ function ProductDetailView({
                     <RecentlyViewed
                         exclude={[
                             product.id,
+                            ...sameProducts.map((item) => item.id),
                             ...related.map((item) => item.id),
                         ]}
                         minimum={1}

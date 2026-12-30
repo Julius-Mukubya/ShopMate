@@ -1,4 +1,3 @@
-import AnnouncementCards from '@/components/announcement-cards';
 import type { ReactNode } from 'react';
 import FlowHeader from '@/components/flow-header';
 import StorefrontFooter from '@/components/storefront-footer';
@@ -31,7 +30,6 @@ export default function StorefrontPageLayout({
                     mobileBar={mobileBar}
                 />
             )}
-            <AnnouncementCards />
             <main className="pb-8">{children}</main>
             {/* A buying step stays focused: no marketing footer or tab bar under the pay button. */}
             {!flow && <StorefrontFooter hasMobileActions={hasMobileActions} />}

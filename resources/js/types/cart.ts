@@ -85,7 +85,20 @@ export type SavedAddress = {
     isDefault: boolean;
 };
 
+/** Where the shopper's last order went, offered again so it is not asked twice. */
+export type LastDelivery = {
+    source: 'gps' | 'manual' | null;
+    latitude: string | number | null;
+    longitude: string | number | null;
+    accuracy: number | null;
+    note: string | null;
+    address: string | null;
+    city: string | null;
+    phone: string | null;
+} | null;
+
 export type CheckoutPageData = {
+    lastDelivery: LastDelivery;
     lines: CheckoutLine[];
     subtotal: string;
     currency: string;

@@ -5,7 +5,6 @@ namespace App\Http\Requests\Settings;
 use App\Concerns\ProfileValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Str;
 
 class ProfileUpdateRequest extends FormRequest
 {
@@ -16,9 +15,9 @@ class ProfileUpdateRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        if (config('fortify.lowercase_usernames') && is_string($this->input('email'))) {
-            $this->merge(['email' => Str::lower($this->input('email'))]);
-        }
+        // The email address is a person's sign-in identity. Only a superadmin changes it, from the Admin Centre, so
+        // whatever arrives here for it is dropped.
+        $this->request->remove('email');
     }
 
     /**
@@ -28,6 +27,6 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->profileRules($this->user()->id);
+        return ['name' => $this->nameRules()];
     }
 }

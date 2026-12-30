@@ -504,4 +504,60 @@ class CartCheckoutTest extends TestCase
         $theirs = $this->actingAs(User::query()->findOrFail($this->brokered->seller_id))->getJson('/seller/centre/orders')->assertOk()->json();
         $this->assertNull(collect($theirs['orders'] ?? $theirs['data'] ?? $theirs)->firstWhere('id', $ownOrder->id));
     }
+
+    public function test_using_the_current_location_is_enough_and_the_typed_address_is_optional(): void
+    {
+        $this->fillCart();
+
+        $this->actingAs($this->buyer)->post('/checkout', $this->pin(['shipping_address' => '', 'shipping_city' => '']))
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        foreach (DB::table('orders')->get() as $order) {
+            $this->assertSame('gps', $order->delivery_location_source);
+            $this->assertNotSame('', trim((string) $order->shipping_address), 'The order keeps a readable address line.');
+            $this->assertNotSame('', trim((string) $order->shipping_city));
+            $this->assertSame('+256 700 000000', $order->shipping_phone);
+        }
+    }
+
+    public function test_written_directions_are_enough_without_a_typed_address(): void
+    {
+        $this->fillCart();
+
+        $this->actingAs($this->buyer)->post('/checkout', array_merge($this->form(), ['shipping_address' => '', 'shipping_city' => '', 'delivery_location_source' => 'manual', 'delivery_note' => 'Behind Shell, Ntinda']))
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame('Behind Shell, Ntinda', DB::table('orders')->value('shipping_address'));
+    }
+
+    public function test_a_phone_number_is_still_needed_even_with_a_location(): void
+    {
+        $this->fillCart();
+
+        $this->actingAs($this->buyer)->post('/checkout', $this->pin(['shipping_address' => '', 'shipping_city' => '', 'shipping_phone' => '']))
+            ->assertSessionHasErrors('shipping_phone');
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    public function test_without_a_location_or_an_address_the_order_is_refused(): void
+    {
+        $this->fillCart();
+
+        $this->actingAs($this->buyer)->post('/checkout', array_merge($this->form(), ['shipping_address' => '', 'shipping_city' => '']))
+            ->assertSessionHasErrors(['shipping_address', 'shipping_city']);
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    public function test_the_last_delivery_is_offered_again_so_nothing_is_asked_twice(): void
+    {
+        $this->fillCart();
+        $this->actingAs($this->buyer)->get('/checkout')->assertInertia(fn (Assert $page) => $page->where('lastDelivery', null));
+
+        $this->actingAs($this->buyer)->post('/checkout', $this->pin(['delivery_note' => 'Blue gate']))->assertRedirect();
+
+        $this->actingAs($this->buyer)->get('/checkout')->assertInertia(fn (Assert $page) => $page
+            ->where('lastDelivery.source', 'gps')
+            ->where('lastDelivery.note', 'Blue gate')
+            ->where('lastDelivery.phone', '+256 700 000000')
+            ->where('defaults.phone', '+256 700 000000'));
+    }
 }
