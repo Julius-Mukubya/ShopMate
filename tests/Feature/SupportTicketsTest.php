@@ -265,7 +265,9 @@ class SupportTicketsTest extends TestCase
         Storage::disk('local')->assertExists($file->path);
         $this->assertStringNotContainsString('receipt', $file->path);
 
-        $this->actingAs($customer)->get("/attachments/{$file->id}")->assertOk();
+        // Shown in the page by default; downloaded only when asked.
+        $this->assertStringStartsWith('inline', (string) $this->actingAs($customer)->get("/attachments/{$file->id}")->assertOk()->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('attachment', (string) $this->actingAs($customer)->get("/attachments/{$file->id}?download=1")->assertOk()->headers->get('Content-Disposition'));
         $this->actingAs($agent)->get("/attachments/{$file->id}")->assertOk();
         $this->actingAs($this->person())->get("/attachments/{$file->id}")->assertNotFound();
         $this->actingAs($this->person(UserRole::Finance))->get("/attachments/{$file->id}")->assertNotFound();

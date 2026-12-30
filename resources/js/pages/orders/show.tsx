@@ -37,6 +37,13 @@ type Props = {
         } | null;
         earning: number | null;
     };
+    rate: {
+        productUrl: string | null;
+        productRated: boolean;
+        brokerUrl: string | null;
+        brokerName: string | null;
+        brokerRated: boolean;
+    } | null;
     role: 'buyer' | 'seller' | 'broker' | 'staff';
     timeline: {
         at: string | null;
@@ -112,6 +119,7 @@ export default function OrderShow({
     refunds,
     can,
     reasons,
+    rate,
 }: Props) {
     return (
         <>
@@ -237,6 +245,35 @@ export default function OrderShow({
                             ordered, even if the shop changes them later.
                         </p>
                     </Box>
+
+                    {rate && (rate.productUrl || rate.brokerUrl) && (
+                        <Box title="Rate your purchase">
+                            <p className="text-sm text-gray-600">
+                                Your order was delivered. Tell other shoppers
+                                how it went.
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                                {rate.productUrl && (
+                                    <a
+                                        href={rate.productUrl}
+                                        className="inline-flex min-h-11 items-center rounded-full border border-primary px-4 text-sm font-semibold text-primary hover:bg-primary/5"
+                                    >
+                                        {rate.productRated
+                                            ? 'Edit your product review'
+                                            : 'Rate this product'}
+                                    </a>
+                                )}
+                                {rate.brokerUrl && !rate.brokerRated && (
+                                    <a
+                                        href={rate.brokerUrl}
+                                        className="inline-flex min-h-11 items-center rounded-full border border-primary px-4 text-sm font-semibold text-primary hover:bg-primary/5"
+                                    >
+                                        Rate {rate.brokerName ?? 'the broker'}
+                                    </a>
+                                )}
+                            </div>
+                        </Box>
+                    )}
 
                     {delivery && (
                         <Box title="Delivery">

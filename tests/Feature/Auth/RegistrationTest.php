@@ -29,6 +29,7 @@ class RegistrationTest extends TestCase
         $response = $this->post(route('register.store'), [
             'name' => 'Test User',
             'email' => 'test@example.com',
+            'phone' => '0772 123 456',
             'password' => 'password',
             'password_confirmation' => 'password',
             'role' => 'superadmin',
@@ -37,6 +38,7 @@ class RegistrationTest extends TestCase
         $this->assertAuthenticated();
         $this->assertDatabaseHas('users', [
             'email' => 'test@example.com',
+            'mobile_number' => '+256772123456',
             'role' => 'customer',
         ]);
         $response->assertRedirect(route('dashboard', absolute: false));

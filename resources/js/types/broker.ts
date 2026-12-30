@@ -12,6 +12,7 @@ export type OpenSupplier = Readonly<{
     sellerId: number;
     businessName: string;
     sellerName: string;
+    logo?: string | null;
     category: string | null;
     location: string | null;
     description: string | null;
@@ -41,6 +42,7 @@ export type AvailableProduct = Readonly<{
     id: number;
     sellerId: number;
     sellerName: string;
+    sellerLogo?: string | null;
     name: string;
     description: string | null;
     category?: string | null;

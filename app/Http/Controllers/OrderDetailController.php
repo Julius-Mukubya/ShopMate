@@ -5,14 +5,19 @@ namespace App\Http\Controllers;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Location\DeliveryLocation;
+use App\Models\BrokerProfile;
+use App\Models\BrokerReview;
 use App\Models\Dispute;
 use App\Models\DisputeEvidence;
 use App\Models\Order;
 use App\Models\OrderEvent;
+use App\Models\Product;
+use App\Models\ProductReview;
 use App\Models\ReturnRequest;
 use App\Models\User;
 use App\Services\CodCancellationService;
 use App\Services\DisputeService;
+use App\Services\ReviewService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -36,6 +41,32 @@ class OrderDetailController extends Controller
         $cancellations->cancel($order, $user, $validated['reason'] ?? null);
 
         return back()->with('success', 'Order cancelled. You do not need to pay anything for it.');
+    }
+
+    /**
+     * Where the buyer of a delivered order can rate what they bought: the product
+     * (and so its shop) and, when a broker sold it, the broker's shop. Nothing is
+     * offered before delivery, and the rules stay with the review screens.
+     *
+     * @return array{productUrl: string|null, productRated: bool, brokerUrl: string|null, brokerName: string|null, brokerRated: bool}|null
+     */
+    private function rateOptions(Order $order, User $user): ?array
+    {
+        if ($order->status !== OrderStatus::Delivered) {
+            return null;
+        }
+
+        $product = Product::query()->find($order->product_id);
+        $eligible = $product !== null && app(ReviewService::class)->eligibleOrder($user, $product) !== null;
+        $broker = $order->broker_id === null ? null : BrokerProfile::query()->where('user_id', $order->broker_id)->first();
+
+        return [
+            'productUrl' => $eligible ? "/product/{$product->id}#product-reviews" : null,
+            'productRated' => $product !== null && ProductReview::query()->where('product_id', $product->id)->where('user_id', $user->id)->exists(),
+            'brokerUrl' => $broker?->url(),
+            'brokerName' => $broker?->display_name,
+            'brokerRated' => $broker !== null && BrokerReview::query()->where('order_id', $order->id)->exists(),
+        ];
     }
 
     public function show(Request $request, Order $order): Response
@@ -81,6 +112,7 @@ class OrderDetailController extends Controller
                 // The supplier and broker see their own share.
                 'earning' => $isSeller ? (float) $order->seller_net_amount : ($user->id === $order->broker_id ? (float) $order->broker_earning_amount : null),
             ],
+            'rate' => $isBuyer ? $this->rateOptions($order, $user) : null,
             'role' => $isBuyer ? 'buyer' : ($isSeller ? 'seller' : ($user->id === $order->broker_id ? 'broker' : 'staff')),
             'timeline' => $order->events->map(fn (OrderEvent $e): array => [
                 'at' => $e->created_at?->toIso8601String(),

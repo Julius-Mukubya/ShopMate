@@ -59,6 +59,7 @@ class WorkspaceController extends Controller
                     'sellerId' => $profile->user_id,
                     'businessName' => $profile->business_name,
                     'sellerName' => $profile->user->name,
+                    'logo' => $profile->logoUrl(),
                     'category' => $profile->category,
                     'location' => $profile->location,
                     'description' => $profile->description,
@@ -84,7 +85,7 @@ class WorkspaceController extends Controller
         $availableProducts = $approvedSellerIds === []
             ? []
             : Product::query()
-                ->with('seller:id,name,role,can_sell,suspended_at')
+                ->with(['seller:id,name,role,can_sell,suspended_at', 'seller.sellerProfile', 'primaryImage'])
                 ->whereIn('seller_id', $approvedSellerIds)
                 ->published()
                 ->where('is_resellable', true)
@@ -110,8 +111,12 @@ class WorkspaceController extends Controller
                         'id' => $product->id,
                         'sellerId' => $product->seller_id,
                         'sellerName' => $product->seller->name,
+                        'sellerLogo' => $product->seller->sellerProfile?->logoUrl(),
                         'name' => $product->name,
                         'description' => $product->description,
+                        'category' => $product->category,
+                        'image' => $product->primaryImage?->thumbnailUrl(),
+                        'inStock' => $product->stock_quantity === null || $product->stock_quantity > 0,
                         'basePrice' => $product->price,
                         'pricingModel' => $app?->pricing_model->value ?? 'commission',
                         'commissionRate' => $app->commission_rate ?? '0.00',

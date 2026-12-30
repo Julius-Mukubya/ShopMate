@@ -9,12 +9,15 @@ use App\Models\Product;
 use App\Models\SellerProfile;
 use App\Models\User;
 use App\Support\FeaturedProducts;
+use Database\Seeders\Concerns\GivesDemoPhone;
 use Database\Seeders\Support\DemoPhoto;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
 class FeaturedProductSeeder extends Seeder
 {
+    use GivesDemoPhone;
+
     public function run(): void
     {
         // Demo accounts use a published password, so never create them live.
@@ -44,6 +47,7 @@ class FeaturedProductSeeder extends Seeder
                 'email_verified_at' => now(),
             ],
         );
+        $this->givePhone($seller);
 
         SellerProfile::query()->firstOrCreate(
             ['user_id' => $seller->id],

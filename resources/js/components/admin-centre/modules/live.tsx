@@ -89,6 +89,7 @@ type Listing = {
     summary: SummaryItem[];
     series: Series[];
     creator: { label: string; fields: Field[] } | null;
+    records?: boolean;
     rows: Row[];
     page: { current: number; last: number; total: number; perPage: number };
 };
@@ -143,11 +144,13 @@ async function call<T>(url: string, body?: object): Promise<T> {
     if (!response.ok) {
         const first = data.errors ? Object.values(data.errors)[0]?.[0] : null;
         throw new RequestError(
-            first ??
-                data.message ??
+            first ||
+                data.message ||
                 (response.status === 403
                     ? 'You do not have access to this.'
-                    : 'Something went wrong. Try again.'),
+                    : response.status === 404
+                      ? 'This record could not be found.'
+                      : 'Something went wrong. Try again.'),
         );
     }
 
@@ -457,7 +460,11 @@ function ListView({ section }: { section: SectionId }) {
                     <Table
                         columns={data.columns}
                         rows={data.rows}
-                        open={open}
+                        open={
+                            data.records || data.rows.some((row) => row.link)
+                                ? open
+                                : undefined
+                        }
                     />
                 )}
 
@@ -595,7 +602,7 @@ function RecordView({
 
     const back = () => go(section);
 
-    if (failed) {
+    if (failed !== null) {
         return (
             <div className="space-y-4">
                 <RecordHeader

@@ -16,6 +16,7 @@ use App\Http\Controllers\Analytics\CollectController;
 use App\Http\Controllers\Api\V1Controller;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\PhoneAuthController;
+use App\Http\Controllers\Auth\PhoneNumberController;
 use App\Http\Controllers\Broker\ApplicationController as BrokerApplicationController;
 use App\Http\Controllers\Broker\ListingController as BrokerListingController;
 use App\Http\Controllers\Broker\ShopController as BrokerShopController;
@@ -122,6 +123,8 @@ Route::patch('cart/{cartItem}', [CartController::class, 'update'])->middleware('
 Route::delete('cart/{cartItem}', [CartController::class, 'destroy'])->block()->name('cart.destroy');
 
 Route::middleware(['auth'])->group(function () {
+    Route::get('phone', [PhoneNumberController::class, 'edit'])->name('phone.edit');
+    Route::post('phone', [PhoneNumberController::class, 'update'])->middleware('throttle:10,1')->name('phone.update');
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::patch('location', [LocationController::class, 'update'])->name('location.update');
     Route::get('account', AccountDashboardController::class)->name('account.index');

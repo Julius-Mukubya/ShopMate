@@ -20,6 +20,7 @@ use App\Models\SellerProfile;
 use App\Models\SourcingRequest;
 use App\Models\User;
 use App\Services\BrokerPricingService;
+use Database\Seeders\Concerns\GivesDemoPhone;
 use Database\Seeders\Support\DemoPhoto;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
@@ -29,6 +30,8 @@ use Illuminate\Support\Str;
  */
 class DemoMarketplaceSeeder extends Seeder
 {
+    use GivesDemoPhone;
+
     /**
      * Shops, each with products as
      * [name, category, subcategory, price, stock, options].
@@ -278,7 +281,7 @@ class DemoMarketplaceSeeder extends Seeder
             $user->forceFill(['role' => $role, 'email_verified_at' => now()])->save();
         }
 
-        return $user;
+        return $this->givePhone($user);
     }
 
     /** @param list<array{0: string, 1: string, 2: int}> $options */

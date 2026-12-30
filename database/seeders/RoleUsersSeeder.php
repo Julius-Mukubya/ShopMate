@@ -4,11 +4,14 @@ namespace Database\Seeders;
 
 use App\Enums\UserRole;
 use App\Models\User;
+use Database\Seeders\Concerns\GivesDemoPhone;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
 class RoleUsersSeeder extends Seeder
 {
+    use GivesDemoPhone;
+
     public function run(): void
     {
         // Demo accounts use a published password, so never create them live.
@@ -29,7 +32,7 @@ class RoleUsersSeeder extends Seeder
         ];
 
         foreach ($accounts as $account) {
-            User::query()->firstOrCreate(
+            $user = User::query()->firstOrCreate(
                 ['email' => $account['email']],
                 [
                     'name' => $account['name'],
@@ -38,6 +41,7 @@ class RoleUsersSeeder extends Seeder
                     'email_verified_at' => now(),
                 ],
             );
+            $this->givePhone($user);
         }
     }
 }

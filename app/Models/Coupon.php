@@ -2,10 +2,23 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property string $code
+ * @property string $type
+ * @property int $value
+ * @property int|null $min_order_amount
+ * @property int|null $max_uses
+ * @property int $uses_count
+ * @property CarbonInterface|null $starts_at
+ * @property CarbonInterface|null $expires_at
+ * @property bool $is_active
+ */
 class Coupon extends Model
 {
     protected $fillable = [

@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import EvidenceFiles from '@/components/evidence-files';
 import AccountSidebarLayout from '@/layouts/account-sidebar-layout';
 
 type Report = {
@@ -45,20 +46,7 @@ export default function ReportShow({ report }: { report: Report }) {
                                 Page: {report.pageUrl}
                             </p>
                         )}
-                        {report.attachments.length > 0 && (
-                            <ul className="flex flex-wrap gap-2 text-xs">
-                                {report.attachments.map((f) => (
-                                    <li key={f.id}>
-                                        <a
-                                            href={f.url}
-                                            className="rounded-lg border border-gray-300 px-2 py-1 font-medium text-brand underline"
-                                        >
-                                            {f.name}
-                                        </a>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
+                        <EvidenceFiles files={report.attachments} />
                         {report.resolution && (
                             <p className="rounded-xl bg-green-50 p-3 text-sm text-green-900">
                                 Outcome: {report.resolution}

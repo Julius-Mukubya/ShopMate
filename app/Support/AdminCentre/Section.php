@@ -145,6 +145,12 @@ abstract class Section
         );
     }
 
+    /** Whether a row opens a record page of its own (rows may still link elsewhere). */
+    public function hasRecords(): bool
+    {
+        return (new \ReflectionMethod($this, 'find'))->getDeclaringClass()->getName() !== self::class;
+    }
+
     /** @return TModel|null */
     public function find(string $id): ?Model
     {

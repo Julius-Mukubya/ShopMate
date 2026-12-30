@@ -128,7 +128,7 @@ class PhoneAndGoogleSignInTest extends TestCase
     public function test_email_sign_up_needs_no_password_confirmation(): void
     {
         $this->post(route('register.store'), [
-            'name' => 'Test User', 'email' => 'test@example.com', 'password' => 'password',
+            'name' => 'Test User', 'email' => 'test@example.com', 'phone' => '0772 123 456', 'password' => 'password',
         ])->assertSessionHasNoErrors();
 
         $this->assertAuthenticated();

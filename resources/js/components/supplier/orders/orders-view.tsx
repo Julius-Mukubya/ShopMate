@@ -1,12 +1,20 @@
 import { router } from '@inertiajs/react';
 import {
     Banknote,
-    ChevronDown,
     MapPin,
+    Navigation,
     PackageCheck,
     Undo2,
 } from 'lucide-react';
+import { useState } from 'react';
 import DeliveryDestination from '@/components/delivery-destination';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import type { Destination } from '@/components/delivery-destination';
 import {
     Badge,
@@ -232,6 +240,8 @@ function Actions({
 
 /** The delivery address, and the pin the customer left, opened only when wanted. */
 function Delivery({ order }: { order: Order }) {
+    const [open, setOpen] = useState(false);
+
     return (
         <div className="min-w-0">
             <p className="flex items-start gap-1.5 text-sm">
@@ -244,18 +254,39 @@ function Delivery({ order }: { order: Order }) {
                 </span>
             </p>
             {order.destination && (
-                <details className="group mt-1">
-                    <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1 text-xs font-semibold text-brand [&::-webkit-details-marker]:hidden">
+                <>
+                    <button
+                        type="button"
+                        onClick={() => setOpen(true)}
+                        className="mt-1 inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-brand hover:underline"
+                    >
+                        <Navigation
+                            aria-hidden="true"
+                            className="h-3.5 w-3.5"
+                        />
                         {order.destination.kind === 'gps'
                             ? 'Pinned location'
                             : 'Directions'}
-                        <ChevronDown
-                            aria-hidden="true"
-                            className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
-                        />
-                    </summary>
-                    <DeliveryDestination destination={order.destination} />
-                </details>
+                    </button>
+                    {/* A small window, so the table stays exactly as it is. */}
+                    <Dialog open={open} onOpenChange={setOpen}>
+                        <DialogContent className="rounded-2xl bg-white sm:max-w-md">
+                            <DialogHeader>
+                                <DialogTitle>Delivery location</DialogTitle>
+                                <DialogDescription>
+                                    Order {order.orderNumber} for{' '}
+                                    {order.buyerName}
+                                </DialogDescription>
+                            </DialogHeader>
+                            <p className="text-sm break-words">
+                                {order.delivery || 'No delivery details given'}
+                            </p>
+                            <DeliveryDestination
+                                destination={order.destination}
+                            />
+                        </DialogContent>
+                    </Dialog>
+                </>
             )}
         </div>
     );

@@ -13,6 +13,7 @@ use App\Services\LedgerService;
 use App\Services\RecordRetention;
 use App\Support\AdminCentre\Section;
 use App\Support\BusinessAccess;
+use App\Support\UgandanPhone;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -233,6 +234,10 @@ class UsersSection extends Section
             self::field('email', 'New email address'),
         ], false, 'The email address is the person’s sign-in identity. It must not belong to anyone else.');
 
+        $actions[] = self::action('phone', 'Change phone number', true, [
+            self::field('phone', 'New mobile number', 'text', null, true, $record->mobile_number),
+        ], false, 'One number belongs to one account. It must not belong to anyone else.');
+
         $closure = app(AccountClosureService::class)->closureBlock($record);
         $actions[] = self::action('close', 'Close account', true, [], true, $closure ?? 'Signs the person out for good and removes their contact details. Orders, payouts and audit history are kept. This cannot be undone.');
 
@@ -306,6 +311,25 @@ class UsersSection extends Section
                 });
 
                 return 'Email address changed.';
+            case 'phone':
+                $phone = UgandanPhone::normalize((string) ($input['phone'] ?? ''));
+
+                if ($phone === null) {
+                    throw ValidationException::withMessages(['phone' => 'Enter a Ugandan mobile number, e.g. 772 123 456.']);
+                }
+
+                if (User::query()->where('mobile_number', $phone)->whereKeyNot($record->id)->exists()) {
+                    throw ValidationException::withMessages(['phone' => 'Another account already uses this number.']);
+                }
+
+                DB::transaction(function () use ($record, $phone, $actor, $reason): void {
+                    $old = $record->mobile_number;
+                    // A number set here has not been confirmed by SMS, so it is not marked verified.
+                    $record->forceFill(['mobile_number' => $phone, 'mobile_verified_at' => null])->save();
+                    AdminAction::record($actor, 'phone_changed', $record, ['from' => $old, 'to' => $phone], $record, $reason);
+                });
+
+                return 'Phone number changed.';
             case 'close':
                 app(AccountClosureService::class)->close($record, $actor, $reason);
 

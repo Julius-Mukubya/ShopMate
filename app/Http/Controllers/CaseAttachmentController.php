@@ -23,11 +23,16 @@ class CaseAttachmentController extends Controller
         abort_unless($user instanceof User && $this->mayRead($user, $attachment), 404);
         abort_unless(Storage::disk(CaseAttachmentService::disk())->exists($attachment->path), 404);
 
-        return Storage::disk(CaseAttachmentService::disk())->download($attachment->path, $attachment->original_name, [
+        $headers = [
             'Content-Type' => $attachment->mime,
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
-        ]);
+        ];
+
+        // Shown on the page by default; a download only when it is asked for.
+        return $request->boolean('download')
+            ? Storage::disk(CaseAttachmentService::disk())->download($attachment->path, $attachment->original_name, $headers)
+            : Storage::disk(CaseAttachmentService::disk())->response($attachment->path, $attachment->original_name, $headers, 'inline');
     }
 
     private function mayRead(User $user, CaseAttachment $attachment): bool

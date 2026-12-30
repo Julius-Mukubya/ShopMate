@@ -43,6 +43,7 @@ class SellerEntryTest extends TestCase
 
         $this->post(route('register.store'), [
             'name' => 'New shop owner',
+            'phone' => '0772 555 666',
             'email' => 'new-shop@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',

@@ -31,6 +31,7 @@ class CentreController extends Controller
             'summary' => $request->integer('page', 1) <= 1 ? $page->summary($viewer) : [],
             'series' => $request->integer('page', 1) <= 1 ? $page->series() : [],
             'creator' => $page->creator($viewer),
+            'records' => $page->hasRecords(),
             'rows' => array_values($list->items()),
             'page' => ['current' => $list->currentPage(), 'last' => $list->lastPage(), 'total' => $list->total(), 'perPage' => $list->perPage()],
         ]);

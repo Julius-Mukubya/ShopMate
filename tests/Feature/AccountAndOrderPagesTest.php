@@ -66,6 +66,20 @@ class AccountAndOrderPagesTest extends TestCase
         $this->assertFalse(NotificationPreference::query()->where('user_id', $user->id)->where('topic', 'messages')->value('in_app'));
     }
 
+    public function test_a_delivered_order_offers_the_buyer_a_way_to_rate_it(): void
+    {
+        $order = $this->order();
+
+        $this->actingAs($order->buyer)->get("/orders/{$order->id}")->assertInertia(fn (Assert $page) => $page
+            ->where('rate.productUrl', "/product/{$order->product_id}#product-reviews")
+            ->where('rate.productRated', false));
+
+        // Nothing is offered before delivery, and the supplier is never asked to rate their own sale.
+        $this->actingAs($order->seller)->get("/orders/{$order->id}")->assertInertia(fn (Assert $page) => $page->where('rate', null));
+        $order->forceFill(['status' => OrderStatus::Shipped])->save();
+        $this->actingAs($order->buyer)->get("/orders/{$order->id}")->assertInertia(fn (Assert $page) => $page->where('rate', null));
+    }
+
     public function test_an_order_is_shown_only_to_the_people_in_it(): void
     {
         $order = $this->order();

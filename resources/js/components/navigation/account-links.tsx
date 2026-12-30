@@ -75,6 +75,21 @@ export function useAccountLinks(): {
         return { main: [], more };
     }
 
+    // Suppliers, brokers and staff do all of this inside their own workspace, so the storefront menu only leads
+    // there, to help, and out.
+    if (user.role && user.role !== 'customer') {
+        return {
+            main: [
+                {
+                    label: 'Open workspace',
+                    href: '/dashboard',
+                    icon: LayoutDashboard,
+                },
+            ],
+            more: [{ label: 'Help centre', href: '/help', icon: HelpCircle }],
+        };
+    }
+
     const main: AccountLink[] = [
         ...(ordersHref
             ? [{ label: 'My orders', href: ordersHref, icon: Package }]

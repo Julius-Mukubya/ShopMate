@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import { useEffect } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import { Button } from '@/components/ui/button';
@@ -14,10 +15,18 @@ export default function ConfirmationPage({
     phone,
     orders,
 }: ConfirmationPageData) {
+    // The order is placed, so Back must not lead into the checkout that was just finished. One extra history entry
+    // catches the first Back, and it takes the shopper to where shopping starts instead.
+    useEffect(() => {
+        window.history.pushState(null, '', window.location.href);
+        const leave = () => window.location.replace('/');
+        window.addEventListener('popstate', leave);
+
+        return () => window.removeEventListener('popstate', leave);
+    }, []);
+
     return (
-        <StorefrontPageLayout
-            flow={{ title: 'Order placed', backHref: '/orders' }}
-        >
+        <StorefrontPageLayout flow={{ title: 'Order placed', backHref: '/' }}>
             <Head title="Order placed — Aire" />
             <div className="min-h-[60vh] bg-slate-50/70 pb-10">
                 <div className="mx-auto max-w-2xl space-y-3 px-3 py-4">

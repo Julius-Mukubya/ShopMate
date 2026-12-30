@@ -333,7 +333,10 @@ export function Suppliers({
                                     <ShopLogo
                                         shop={{
                                             name: nameFor(id),
-                                            logo: shop?.logo,
+                                            logo:
+                                                shop?.logo ??
+                                                openById.get(id)?.logo ??
+                                                null,
                                         }}
                                         className="size-12"
                                     />

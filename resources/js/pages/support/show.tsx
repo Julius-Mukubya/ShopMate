@@ -1,4 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import EvidenceFiles from '@/components/evidence-files';
 import AttachmentField from '@/components/attachment-field';
 import { Button } from '@/components/ui/button';
 import AccountSidebarLayout from '@/layouts/account-sidebar-layout';
@@ -30,22 +31,7 @@ type Ticket = {
 const stamp = (iso: string | null) =>
     iso ? new Date(iso).toLocaleString('en-UG') : '';
 
-function Files({ files }: { files: Evidence[] }) {
-    return files.length === 0 ? null : (
-        <ul className="mt-2 flex flex-wrap gap-2 text-xs">
-            {files.map((f) => (
-                <li key={f.id}>
-                    <a
-                        href={f.url}
-                        className="rounded-lg border border-gray-300 px-2 py-1 font-medium text-brand underline"
-                    >
-                        {f.name}
-                    </a>
-                </li>
-            ))}
-        </ul>
-    );
-}
+const Files = EvidenceFiles;
 
 export default function SupportShow({
     ticket,

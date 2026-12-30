@@ -206,6 +206,15 @@ function ProductDetailView({
         );
     }
 
+    // A link ending in #product-reviews (from a delivered order) opens the reviews.
+    useEffect(() => {
+        if (window.location.hash === '#product-reviews') {
+            showReviews();
+        }
+        // Only when the page is first opened.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     // The link keeps the shop this page belongs to.
     const shareUrl = () =>
         `${window.location.origin}/product/${product.id}${selected.brokerListingId !== null ? `?brokerListingId=${selected.brokerListingId}` : ''}`;

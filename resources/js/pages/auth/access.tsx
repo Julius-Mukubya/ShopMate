@@ -430,7 +430,7 @@ export default function Access({
                 ? 'Enter an email address like you@example.com.'
                 : undefined,
         phone:
-            method === 'phone' && !validPhone(data.phone)
+            (method === 'phone' || signup) && !validPhone(data.phone)
                 ? 'Enter your mobile number, e.g. 772 123 456.'
                 : undefined,
         password:
@@ -448,6 +448,7 @@ export default function Access({
     const fields = [
         ...(signup ? ['name'] : []),
         method === 'phone' ? 'phone' : 'email',
+        ...(method === 'email' && signup ? ['phone'] : []),
         ...(method === 'email' || signup ? ['password'] : []),
     ];
     const blocked = () => {
@@ -494,6 +495,7 @@ export default function Access({
             form.transform((d) => ({
                 name: d.name,
                 email: d.email,
+                phone: d.phone,
                 password: d.password,
             }));
             form.post('/register', options);
@@ -509,6 +511,31 @@ export default function Access({
             });
         }
     };
+
+    const phoneField = (
+        <Field id="phone" label="Mobile number" error={errorFor('phone')}>
+            <div className="relative">
+                <span className="pointer-events-none absolute top-1/2 left-5 -translate-y-1/2 text-base font-medium text-ink">
+                    +256
+                </span>
+                <input
+                    id="phone"
+                    type="tel"
+                    inputMode="tel"
+                    value={data.phone}
+                    onChange={(e) => form.setData('phone', e.target.value)}
+                    onBlur={() => leave('phone')}
+                    autoComplete="tel-national"
+                    placeholder="772 123 456"
+                    aria-invalid={Boolean(errorFor('phone'))}
+                    aria-describedby={
+                        errorFor('phone') ? 'phone-error' : undefined
+                    }
+                    className={`${inputClass(Boolean(errorFor('phone')))} pl-[4.5rem]`}
+                />
+            </div>
+        </Field>
+    );
 
     const nameField = signup && (
         <Field id="name" label="Full name" icon={User} error={errorFor('name')}>
@@ -671,41 +698,7 @@ export default function Access({
                         <>
                             {nameField}
                             {method === 'phone' ? (
-                                <Field
-                                    id="phone"
-                                    label="Mobile number"
-                                    error={errorFor('phone')}
-                                >
-                                    <div className="relative">
-                                        <span className="pointer-events-none absolute top-1/2 left-5 -translate-y-1/2 text-base font-medium text-ink">
-                                            +256
-                                        </span>
-                                        <input
-                                            id="phone"
-                                            type="tel"
-                                            inputMode="tel"
-                                            value={data.phone}
-                                            onChange={(e) =>
-                                                form.setData(
-                                                    'phone',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            onBlur={() => leave('phone')}
-                                            autoComplete="tel-national"
-                                            placeholder="772 123 456"
-                                            aria-invalid={Boolean(
-                                                errorFor('phone'),
-                                            )}
-                                            aria-describedby={
-                                                errorFor('phone')
-                                                    ? 'phone-error'
-                                                    : undefined
-                                            }
-                                            className={`${inputClass(Boolean(errorFor('phone')))} pl-[4.5rem]`}
-                                        />
-                                    </div>
-                                </Field>
+                                phoneField
                             ) : (
                                 <Field
                                     id="email"
@@ -741,6 +734,7 @@ export default function Access({
                                     />
                                 </Field>
                             )}
+                            {method === 'email' && signup && phoneField}
                             {passwordField}
                             {!signup && (
                                 <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm text-ink">

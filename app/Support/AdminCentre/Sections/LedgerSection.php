@@ -62,6 +62,31 @@ class LedgerSection extends Section
         ];
     }
 
+    public function find(string $id): ?Model
+    {
+        return LedgerEntry::query()->with(['user:id,name', 'order:id,order_number'])->find((int) $id);
+    }
+
+    /** @param  LedgerEntry  $record */
+    public function detail(Model $record, User $viewer): array
+    {
+        $entry = $record;
+
+        return [
+            'title' => ucfirst(str_replace('_', ' ', $entry->entry_type)).' · '.($entry->order->order_number ?? 'no order'),
+            'subtitle' => ucfirst($entry->account_type).' account · '.($entry->user->name ?? 'Platform'),
+            'facts' => [
+                ['Amount', (float) $entry->amount, 'money'],
+                ['Recorded', self::isoDate($entry->created_at), 'datetime'],
+                ['Available from', $entry->available_at === null ? 'Held' : self::isoDate($entry->available_at), $entry->available_at === null ? 'text' : 'datetime'],
+                ['Source', ucfirst(str_replace('_', ' ', $entry->source_type)), 'text'],
+                ['Reverses entry', $entry->reverses_id === null ? '—' : '#'.$entry->reverses_id, 'text'],
+                ['Note', $entry->memo ?? '—', 'text'],
+            ],
+            'links' => $entry->order_id === null ? [] : [['label' => 'Open the order', 'section' => 'orders', 'record' => (string) $entry->order_id]],
+        ];
+    }
+
     public function filters(): array
     {
         return [

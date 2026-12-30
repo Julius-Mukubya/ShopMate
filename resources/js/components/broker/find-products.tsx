@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { BrokerCatalogue } from '@/components/broker/catalogue';
+import { ShopLogo } from '@/components/marketplace/shop-cards';
 import {
     brokerCard,
     fieldClass,
@@ -218,8 +219,17 @@ export default function FindProducts({
                                                             product.sellerId,
                                                         )
                                                     }
-                                                    className="text-sm text-brand hover:underline"
+                                                    className="inline-flex items-center gap-1.5 text-sm text-brand hover:underline"
                                                 >
+                                                    <ShopLogo
+                                                        shop={{
+                                                            name: product.sellerName,
+                                                            logo:
+                                                                product.sellerLogo ??
+                                                                null,
+                                                        }}
+                                                        className="size-5 border text-[10px]"
+                                                    />
                                                     {product.sellerName}
                                                 </button>
                                             </div>
