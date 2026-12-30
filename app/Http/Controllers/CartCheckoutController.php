@@ -13,6 +13,7 @@ use App\Services\AddressService;
 use App\Services\CartCheckoutService;
 use App\Services\FlutterwaveService;
 use App\Support\PaymentMethods;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -76,6 +77,29 @@ class CartCheckoutController extends Controller
         ]);
     }
 
+    /**
+     * Checks a promo code against the cart and says what it would take off. Nothing is created or used;
+     * the real discount is worked out again, on the server, when the order is placed.
+     */
+    public function coupon(Request $request, CartCheckoutService $checkout): JsonResponse
+    {
+        $buyer = $request->user();
+        abort_unless($buyer instanceof User, 403);
+
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:40'],
+            'payment_method' => ['nullable', 'string', 'in:cod,flutterwave'],
+        ]);
+        $quote = $checkout->quote($buyer, null, ($data['payment_method'] ?? null) === Order::PAY_ON_DELIVERY ? Order::PAY_ON_DELIVERY : Order::PAY_ONLINE, $data['code']);
+
+        return response()->json([
+            'ok' => $quote['couponCode'] !== null,
+            'code' => $quote['couponCode'],
+            'discount' => $quote['discount'],
+            'message' => $quote['couponMessage'],
+        ]);
+    }
+
     /** The page shown after an order is placed: what was ordered, who delivers it and what to pay. */
     public function confirmation(Request $request, PaymentGroup $group): Response
     {
@@ -101,7 +125,8 @@ class CartCheckoutController extends Controller
                 'product' => $order->product_name,
                 'variant' => $order->variant_label,
                 'quantity' => $order->quantity,
-                'amount' => number_format((float) $order->gross_amount, 2, '.', ''),
+                'amount' => $order->payableAmount(),
+                'discount' => (float) $order->discount_amount > 0 ? $order->discount_amount : null,
                 // Who delivers it: the customer sees the business, never the earnings.
                 'deliveredBy' => $order->fulfilmentName(),
             ])->values()->all(),
@@ -131,12 +156,12 @@ class CartCheckoutController extends Controller
             ];
 
             $method = $validated['payment_method'] === Order::PAY_ON_DELIVERY ? Order::PAY_ON_DELIVERY : Order::PAY_ONLINE;
-            $group = $checkout->place($buyer, $delivery, $validated['delivery_option'], $validated['idempotency_key'] ?? null, route('payments.flutterwave.callback'), $method);
+            $group = $checkout->place($buyer, $delivery, $validated['delivery_option'], $validated['idempotency_key'] ?? null, route('payments.flutterwave.callback'), $method, null, $validated['coupon_code'] ?? null);
 
             DeliveryLocation::snapshot(Order::query()->where('payment_group_id', $group->id), $validated);
 
             // The address book changes only when the customer asks for it.
-            if (! empty($validated['save_address']) && trim((string) ($validated['shipping_address'] ?? '')) !== '' && trim((string) ($validated['shipping_city'] ?? '')) !== '') {
+            if (! empty($validated['save_address']) && $where['address'] !== '' && $where['city'] !== '' && DeliveryLocation::hasWords($validated)) {
                 $addresses->save($buyer, ['phone' => $delivery['shipping_phone'], 'address' => $delivery['shipping_address'], 'city' => $delivery['shipping_city']]);
             }
         } finally {

@@ -68,6 +68,8 @@ class LedgerService
                     [self::ACCOUNT_SUPPLIER, $order->seller_id, 'sale_earning', $order->seller_net_amount],
                     [self::ACCOUNT_BROKER, $order->broker_id, 'broker_earning', $order->broker_earning_amount],
                     [self::ACCOUNT_PLATFORM, null, 'platform_fee', $order->platform_fee_amount],
+                    // A promo code is carried by Aire: its commission is reduced by what the customer did not pay.
+                    [self::ACCOUNT_PLATFORM, null, 'coupon_discount', number_format(-1 * (float) $order->discount_amount, 2, '.', '')],
                 ];
 
                 foreach ($lines as [$account, $userId, $type, $amount]) {
@@ -154,7 +156,7 @@ class LedgerService
             ->sum('amount');
         $cash = (float) Order::query()->where('seller_id', $user->id)
             ->where('payment_method', Order::PAY_ON_DELIVERY)->where('payment_status', PaymentStatus::Successful)
-            ->sum('gross_amount');
+            ->sum(DB::raw('gross_amount - discount_amount'));
 
         $format = fn (float $value): string => number_format($value, 2, '.', '');
 

@@ -66,7 +66,8 @@ class CommissionCollectionService
 
         $receivable = CommissionReceivable::query()->firstOrCreate(['order_id' => $order->id], [
             'supplier_id' => $order->seller_id,
-            'amount' => $order->platform_fee_amount,
+            // The cash the shop took was reduced by any promo code, which Aire carries out of this same commission.
+            'amount' => number_format(max(0.0, (float) $order->platform_fee_amount - (float) $order->discount_amount), 2, '.', ''),
             'status' => 'due',
             'due_at' => now()->addDays(self::dueDays()),
         ]);

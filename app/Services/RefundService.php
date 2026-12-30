@@ -33,7 +33,7 @@ class RefundService
 
             $already = (float) $order->refunds()->whereIn('status', ['requested', 'approved', 'completed'])->sum('amount');
 
-            if ((float) $amount <= 0 || $already + (float) $amount > (float) $order->gross_amount + 0.001) {
+            if ((float) $amount <= 0 || $already + (float) $amount > (float) $order->payableAmount() + 0.001) {
                 throw ValidationException::withMessages(['amount' => 'The refund can’t be more than what is left of the amount paid.']);
             }
 

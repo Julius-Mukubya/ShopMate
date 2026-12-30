@@ -29,6 +29,7 @@ class CartCheckoutRequest extends FormRequest
             // Where this order goes, as confirmed at checkout (device position or a chosen district). Optional.
             ...DeliveryLocation::rules(),
             'save_address' => ['nullable', 'boolean'],
+            'coupon_code' => ['nullable', 'string', 'max:40'],
         ];
     }
 
@@ -36,6 +37,12 @@ class CartCheckoutRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
+            // Saving a located delivery as an address needs words for it: a position alone is not an address book entry.
+            if ($this->boolean('save_address') && $this->input('delivery_location_source') === 'gps' && trim((string) $this->input('delivery_note')) === ''
+                && trim((string) $this->input('shipping_address')) === '') {
+                $validator->errors()->add('delivery_note', 'Enter a nearby landmark to save this address.');
+            }
+
             if (DeliveryLocation::standsInForAddress($this->all())) {
                 return;
             }

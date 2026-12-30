@@ -88,7 +88,7 @@ final class DeliveryLocation
         $note = trim((string) ($validated['delivery_note'] ?? ''));
 
         if ($address === '') {
-            $address = $gps ? 'Pinned location (shared from the customer’s phone)' : mb_substr($note, 0, 255);
+            $address = $gps && $note === '' ? 'Pinned location (shared from the customer’s phone)' : mb_substr($note, 0, 255);
         }
 
         if ($city === '') {
@@ -104,6 +104,16 @@ final class DeliveryLocation
         }
 
         return ['address' => $address, 'city' => $city];
+    }
+
+    /**
+     * Whether the customer wrote an address or a landmark, as opposed to giving only a pinned position.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    public static function hasWords(array $validated): bool
+    {
+        return trim((string) ($validated['shipping_address'] ?? '')) !== '' || trim((string) ($validated['delivery_note'] ?? '')) !== '';
     }
 
     /** @return array<string, list<string>> */

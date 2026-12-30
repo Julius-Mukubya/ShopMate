@@ -31,7 +31,7 @@ export default function RaiseConcern({
     return (
         <section
             aria-labelledby="raise-concern"
-            className="mt-10 rounded-xl border border-gray-200 bg-white p-5 sm:p-6"
+            className="rounded-xl border border-gray-200 bg-white p-5 sm:p-6"
         >
             <div className="flex items-start gap-3">
                 <MessageSquareWarning

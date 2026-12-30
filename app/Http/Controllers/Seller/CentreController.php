@@ -70,7 +70,7 @@ class CentreController extends Controller
             'paymentStatus' => $order->payment_status->value,
             'paymentMethod' => $order->payment_method,
             // Cash the shop is due to collect from the customer, and whether it may be recorded yet.
-            'cashDue' => $order->isCashOnDelivery() && $order->payment_status !== PaymentStatus::Successful && $order->status !== OrderStatus::Cancelled ? (float) $order->gross_amount : null,
+            'cashDue' => $order->isCashOnDelivery() && $order->payment_status !== PaymentStatus::Successful && $order->status !== OrderStatus::Cancelled ? (float) $order->payableAmount() : null,
             'canRecordCash' => app(CashCollectionService::class)->block($order) === null,
             // A cash order can be cancelled until it is paid; after dispatch its stock waits for the parcel to come back.
             'canCancel' => app(CodCancellationService::class)->cancelBlock($order) === null,

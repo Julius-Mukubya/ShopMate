@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\User;
 use App\Notifications\AppNotice;
+use App\Services\CouponService;
 use App\Services\LedgerService;
 use App\Services\RequestPurchaseService;
 use App\Support\BrokerNotice;
@@ -53,6 +54,11 @@ class OrderObserver
 
         $toStatus = $order->status;
         $toPayment = $order->payment_status;
+
+        // An order that is cancelled, or whose payment failed, gives its use of a promo code back.
+        if (($status && $toStatus === OrderStatus::Cancelled) || ($payment && $toPayment === PaymentStatus::Failed)) {
+            app(CouponService::class)->release($order);
+        }
 
         $type = match (true) {
             $status && $toStatus === OrderStatus::Cancelled => 'cancelled',

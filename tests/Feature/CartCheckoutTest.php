@@ -12,6 +12,8 @@ use App\Models\BrokerApplication;
 use App\Models\BrokerListing;
 use App\Models\BrokerProfile;
 use App\Models\CartItem;
+use App\Models\Coupon;
+use App\Models\CouponRedemption;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\PaymentAttempt;
@@ -106,6 +108,82 @@ class CartCheckoutTest extends TestCase
             'idempotency_key' => $key, 'delivery_option' => 'supplier', 'payment_method' => 'flutterwave',
             'shipping_address' => 'Plot 14', 'shipping_city' => 'Kampala', 'shipping_phone' => '+256 700 000000',
         ];
+    }
+
+    private function coupon(string $type, int $value, array $extra = []): Coupon
+    {
+        return Coupon::query()->create(['code' => 'SAVE', 'type' => $type, 'value' => $value, ...$extra]);
+    }
+
+    public function test_a_promo_code_is_checked_and_its_discount_never_passes_the_commission(): void
+    {
+        $this->fillCart();
+        $this->coupon('fixed', 4000);
+        $check = fn (string $code) => $this->actingAs($this->buyer)->postJson('/checkout/coupon', ['code' => $code, 'payment_method' => 'flutterwave']);
+
+        $check(' save ')->assertOk()->assertJsonPath('ok', true)->assertJsonPath('code', 'SAVE')->assertJsonPath('discount', '4000.00');
+        $check('NOPE')->assertOk()->assertJsonPath('ok', false)->assertJsonPath('message', 'This code does not exist.');
+
+        // A bigger code is held to what Aire earns in commission on each line (5% of 160,000).
+        Coupon::query()->update(['type' => 'percentage', 'value' => 50]);
+        $check('SAVE')->assertJsonPath('discount', '8000.00');
+    }
+
+    public function test_an_online_order_with_a_promo_code_is_paid_for_less_and_the_supplier_still_earns_in_full(): void
+    {
+        $this->fillCart();
+        $coupon = $this->coupon('fixed', 4000);
+
+        $this->actingAs($this->buyer)->post('/checkout', [...$this->form(), 'coupon_code' => 'save'])->assertRedirect('https://checkout.flutterwave.com/v3/hosted/pay/group');
+        $group = PaymentGroup::query()->firstOrFail();
+        $orders = Order::query()->where('payment_group_id', $group->id)->orderBy('id')->get();
+
+        $this->assertSame('156000.00', $group->amount);
+        $this->assertEquals(4000, $orders->sum(fn (Order $o): float => (float) $o->discount_amount));
+        $this->assertEquals(160000, $orders->sum(fn (Order $o): float => (float) $o->gross_amount));
+        $this->assertSame(1, $coupon->refresh()->uses_count);
+        $this->assertSame(2, CouponRedemption::query()->count());
+
+        $this->actingAs($this->buyer)->get(route('payments.flutterwave.callback', ['status' => 'successful', 'tx_ref' => $group->tx_ref, 'transaction_id' => '888']))->assertRedirect(route('orders.index'));
+
+        // Earnings are on the full price; Aire's own entry takes the discount.
+        $pot = $orders->firstWhere('broker_listing_id', null);
+        $this->assertEquals(57000, LedgerEntry::query()->where('order_id', $pot->id)->where('entry_type', 'sale_earning')->sum('amount'));
+        $this->assertEquals(-4000, LedgerEntry::query()->where('entry_type', 'coupon_discount')->sum('amount'));
+        $this->assertEquals(156000, LedgerEntry::query()->where('source_type', 'order')->sum('amount'));
+    }
+
+    public function test_a_code_is_used_once_per_customer_and_a_cancelled_payment_gives_it_back(): void
+    {
+        $this->fillCart();
+        $coupon = $this->coupon('fixed', 4000, ['max_uses' => 5]);
+        $this->actingAs($this->buyer)->post('/checkout', [...$this->form(), 'coupon_code' => 'SAVE']);
+        $group = PaymentGroup::query()->firstOrFail();
+
+        // While that payment is open the same customer cannot use the code again.
+        $this->actingAs($this->buyer)->postJson('/checkout/coupon', ['code' => 'SAVE'])->assertJsonPath('message', 'You have already used this code.');
+
+        $this->actingAs($this->buyer)->get(route('payments.flutterwave.callback', ['status' => 'cancelled', 'tx_ref' => $group->tx_ref]));
+
+        $this->assertSame(0, $coupon->refresh()->uses_count);
+        $this->assertSame(0, CouponRedemption::query()->count());
+        $this->actingAs($this->buyer)->postJson('/checkout/coupon', ['code' => 'SAVE'])->assertJsonPath('ok', true);
+    }
+
+    public function test_a_code_that_cannot_be_used_stops_the_checkout_and_cash_on_delivery_collects_the_reduced_amount(): void
+    {
+        $this->fillCart();
+        $this->coupon('fixed', 4000, ['expires_at' => now()->subDay()]);
+
+        $this->actingAs($this->buyer)->post('/checkout', [...$this->form(), 'coupon_code' => 'SAVE'])->assertSessionHasErrors('coupon_code');
+        $this->assertSame(0, Order::query()->count());
+
+        Coupon::query()->update(['expires_at' => null]);
+        $this->actingAs($this->buyer)->post('/checkout', [...$this->form(), 'payment_method' => 'cod', 'coupon_code' => 'SAVE'])->assertRedirect();
+
+        $order = Order::query()->firstOrFail();
+        $this->assertSame('156000.00', PaymentGroup::query()->value('amount'));
+        $this->assertSame(bcsub($order->gross_amount, $order->discount_amount, 2), $order->payableAmount());
     }
 
     public function test_the_checkout_page_shows_the_amount_the_server_works_out_and_never_the_earnings(): void
@@ -366,6 +444,30 @@ class CartCheckoutTest extends TestCase
     private function pin(array $extra = []): array
     {
         return array_merge($this->form(), ['delivery_location_source' => 'gps', 'delivery_latitude' => '0.347612', 'delivery_longitude' => '32.582511', 'delivery_accuracy' => '40', 'delivery_confirmed' => '1'], $extra);
+    }
+
+    public function test_a_current_location_order_needs_only_a_landmark_and_saves_an_address_only_when_asked(): void
+    {
+        $this->fillCart();
+        $here = $this->pin(['shipping_address' => '', 'shipping_city' => '']);
+
+        // Saving needs words for the place: a position alone is not an address.
+        $this->actingAs($this->buyer)->post('/checkout', [...$here, 'save_address' => '1'])->assertSessionHasErrors('delivery_note');
+        $this->assertSame(0, DB::table('user_addresses')->where('user_id', $this->buyer->id)->count());
+
+        // Not asked to save: the order is placed from the pin and the landmark, and the address book is untouched.
+        $this->actingAs($this->buyer)->post('/checkout', [...$here, 'delivery_note' => 'Opposite the Shell station'])->assertRedirect();
+        $this->assertSame(0, DB::table('user_addresses')->where('user_id', $this->buyer->id)->count());
+        $this->assertSame('Opposite the Shell station', DB::table('orders')->value('shipping_address'));
+    }
+
+    public function test_a_current_location_order_is_saved_as_an_address_when_the_customer_ticks_save(): void
+    {
+        $this->fillCart();
+
+        $this->actingAs($this->buyer)->post('/checkout', [...$this->pin(['shipping_address' => '', 'shipping_city' => '']), 'delivery_note' => 'Near the market gate', 'save_address' => '1', 'idempotency_key' => 'zyxwvutsrqponm9876'])->assertRedirect();
+
+        $this->assertSame('Near the market gate', DB::table('user_addresses')->where('user_id', $this->buyer->id)->value('address'));
     }
 
     public function test_a_confirmed_pin_is_the_orders_own_delivery_snapshot(): void

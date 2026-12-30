@@ -181,7 +181,7 @@ class FlutterwaveController extends Controller
             $flwStatus !== 'successful'
             || $flwTxRef !== $order->tx_ref
             || $flwCurrency !== $order->currency
-            || $flwAmount < (float) $order->gross_amount
+            || $flwAmount < (float) $order->payableAmount()
         ) {
             $this->markFailedIfPending($order);
 

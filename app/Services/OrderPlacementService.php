@@ -29,9 +29,9 @@ class OrderPlacementService
      * @param  array{unit_price: string, gross_amount: string, platform_fee_amount: string, broker_earning_amount: string, seller_net_amount: string, base_unit_price: string, platform_fee_percent: string, commission_rule_id: int|null, commission_standard_amount: string, broker_markup_percent: string|null, broker_earning_model: string|null, broker_commission_percent: string|null}  $split
      * @param  array<string, string>  $delivery
      */
-    public function create(User $buyer, Product $product, ?ProductVariant $variant, ?BrokerListing $listing, ?int $cartItemId, int $quantity, array $split, array $delivery, ?string $idempotencyKey = null, ?int $paymentGroupId = null, string $paymentMethod = Order::PAY_ONLINE): Order
+    public function create(User $buyer, Product $product, ?ProductVariant $variant, ?BrokerListing $listing, ?int $cartItemId, int $quantity, array $split, array $delivery, ?string $idempotencyKey = null, ?int $paymentGroupId = null, string $paymentMethod = Order::PAY_ONLINE, string $discount = '0.00'): Order
     {
-        return DB::transaction(function () use ($buyer, $product, $variant, $listing, $cartItemId, $quantity, $split, $delivery, $idempotencyKey, $paymentGroupId, $paymentMethod): Order {
+        return DB::transaction(function () use ($buyer, $product, $variant, $listing, $cartItemId, $quantity, $split, $delivery, $idempotencyKey, $paymentGroupId, $paymentMethod, $discount): Order {
             // Lock the stock rows before the order is inserted. Inserting an order takes a shared lock on
             // its product, and asking for the exclusive lock afterwards deadlocks two buyers of the same product.
             Product::query()->whereKey($product->id)->lockForUpdate()->first();
@@ -56,6 +56,7 @@ class OrderPlacementService
                 'quantity' => $quantity,
                 'unit_price' => $split['unit_price'],
                 'gross_amount' => $split['gross_amount'],
+                'discount_amount' => $discount,
                 'platform_fee_amount' => $split['platform_fee_amount'],
                 'broker_earning_amount' => $split['broker_earning_amount'],
                 'seller_net_amount' => $split['seller_net_amount'],

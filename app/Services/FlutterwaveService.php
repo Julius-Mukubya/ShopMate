@@ -16,7 +16,7 @@ class FlutterwaveService
      */
     public function initializePayment(Order $order, User $buyer, string $redirectUrl): string
     {
-        return $this->hostedLink($order->tx_ref, (string) $order->gross_amount, $order->currency, $buyer, $redirectUrl, 'Aire Order '.$order->order_number, [
+        return $this->hostedLink($order->tx_ref, $order->payableAmount(), $order->currency, $buyer, $redirectUrl, 'Aire Order '.$order->order_number, [
             'order_id' => $order->id,
             'seller_id' => $order->seller_id,
             'broker_id' => $order->broker_id,

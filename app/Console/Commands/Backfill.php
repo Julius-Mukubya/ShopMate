@@ -106,7 +106,7 @@ class Backfill extends Command
 
         // Reconciliation: entries for each order must add up to its gross amount.
         $mismatched = Order::query()->where('payment_status', PaymentStatus::Successful)->get()
-            ->filter(fn (Order $order): bool => abs((float) LedgerEntry::query()->where('source_type', 'order')->where('source_id', $order->id)->sum('amount') - (float) $order->gross_amount) > 0.01)
+            ->filter(fn (Order $order): bool => abs((float) LedgerEntry::query()->where('source_type', 'order')->where('source_id', $order->id)->sum('amount') - ((float) $order->gross_amount - (float) $order->discount_amount)) > 0.01)
             ->pluck('order_number');
 
         if ($mismatched->isNotEmpty()) {

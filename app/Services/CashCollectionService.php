@@ -66,7 +66,7 @@ class CashCollectionService
             $locked->cash_collected_at = now();
             $locked->cash_collected_by = $actor->id;
 
-            $amount = number_format((float) $locked->gross_amount, 2, '.', '');
+            $amount = $locked->payableAmount();
             OrderObserver::by($actor);
             OrderObserver::note("Cash collected: {$locked->currency} {$amount}".($note !== null && trim($note) !== '' ? '. '.trim($note) : ''));
             $locked->save();

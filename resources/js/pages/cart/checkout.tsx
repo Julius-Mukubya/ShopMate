@@ -3,7 +3,7 @@ import DeliveryPin, {
     type DeliveryPinValue,
 } from '@/components/checkout/delivery-pin';
 import { LockKeyhole } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import StorefrontPageLayout from '@/components/storefront-page-layout';
 import { Button } from '@/components/ui/button';
@@ -68,17 +68,6 @@ export default function CheckoutPage({
     lastDelivery,
 }: CheckoutPageData) {
     const first = addresses.find((a) => a.isDefault) ?? addresses[0];
-    // What the shopper gave last time is offered again; nothing is asked twice.
-    const kept =
-        lastDelivery?.source === 'gps' &&
-        lastDelivery.latitude !== null &&
-        lastDelivery.longitude !== null
-            ? 'gps'
-            : lastDelivery?.source === 'manual' &&
-                (lastDelivery.note ?? '').trim() !== ''
-              ? 'manual'
-              : '';
-    const [pinIsSaved, setPinIsSaved] = useState(kept !== '');
     const form = useForm({
         delivery_option: deliveryOptions[0]?.key ?? '',
         // Cash on delivery is first and chosen for you; the others are shown but off.
@@ -92,26 +81,93 @@ export default function CheckoutPage({
             : defaults.city || lastDelivery?.city || '',
         shipping_phone: first ? first.phone : defaults.phone,
         save_address: false,
-        // Where this order goes. Kept from the last order when there is one; empty means none was given yet.
-        delivery_location_source: kept,
-        delivery_latitude: kept === 'gps' ? String(lastDelivery?.latitude) : '',
-        delivery_longitude:
-            kept === 'gps' ? String(lastDelivery?.longitude) : '',
-        delivery_accuracy:
-            kept === 'gps' && lastDelivery?.accuracy != null
-                ? String(lastDelivery.accuracy)
-                : '',
-        delivery_confirmed: kept === 'gps',
-        delivery_note: kept !== '' ? (lastDelivery?.note ?? '') : '',
+        // Where this order goes starts empty every time: a position or directions from an earlier order are never reused.
+        delivery_location_source: '',
+        delivery_latitude: '',
+        delivery_longitude: '',
+        delivery_accuracy: '',
+        delivery_confirmed: false,
+        delivery_note: '',
         idempotency_key: '',
     });
+
+    // A promo code is checked by the server, which works the discount out again when the order is placed.
+    const [codeText, setCodeText] = useState('');
+    const [coupon, setCoupon] = useState<{
+        code: string;
+        discount: number;
+    } | null>(null);
+    const [couponNote, setCouponNote] = useState<string | null>(null);
+    const [checking, setChecking] = useState(false);
+
+    const checkCode = async (code: string, quiet = false) => {
+        setChecking(true);
+
+        try {
+            const token = decodeURIComponent(
+                document.cookie
+                    .split('; ')
+                    .find((row) => row.startsWith('XSRF-TOKEN='))
+                    ?.split('=')[1] ?? '',
+            );
+            const response = await fetch('/checkout/coupon', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-XSRF-TOKEN': token,
+                },
+                body: JSON.stringify({
+                    code,
+                    payment_method: form.data.payment_method,
+                }),
+            });
+            const body = (await response.json()) as {
+                ok?: boolean;
+                code?: string | null;
+                discount?: string;
+                message?: string | null;
+            };
+
+            if (body.ok && body.code) {
+                setCoupon({
+                    code: body.code,
+                    discount: Number(body.discount ?? 0),
+                });
+                setCouponNote(null);
+                setCodeText('');
+            } else {
+                setCoupon(null);
+                setCouponNote(
+                    quiet
+                        ? 'Your code no longer applies to this payment method.'
+                        : (body.message ?? 'This code can’t be used.'),
+                );
+            }
+        } catch {
+            setCouponNote('We could not check the code. Try again.');
+        } finally {
+            setChecking(false);
+        }
+    };
+
+    // The discount depends on how you pay, so a code that is on is checked again when the method changes.
+    useEffect(() => {
+        if (coupon) {
+            void checkCode(coupon.code, true);
+        }
+        // Only when the payment method changes.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [form.data.payment_method]);
 
     const option = deliveryOptions.find(
         (o) => o.key === form.data.delivery_option,
     );
     const delivery = Number(option?.cost ?? 0);
     // Shown from the server's own figures; the server works the amount out again when you pay.
-    const total = Number(subtotal) + delivery;
+    const discount = coupon?.discount ?? 0;
+    const total = Number(subtotal) + delivery - discount;
     const count = lines.reduce((sum, line) => sum + line.quantity, 0);
     const method = paymentMethods.find(
         (m) => m.key === form.data.payment_method,
@@ -128,6 +184,7 @@ export default function CheckoutPage({
                 form.data.shipping_address,
                 form.data.shipping_city,
                 form.data.shipping_phone,
+                coupon?.code ?? '',
             ]),
         [
             lines,
@@ -135,6 +192,7 @@ export default function CheckoutPage({
             form.data.shipping_address,
             form.data.shipping_city,
             form.data.shipping_phone,
+            coupon?.code,
         ],
     );
 
@@ -184,10 +242,19 @@ export default function CheckoutPage({
         form.transform((data) => ({
             delivery_option: data.delivery_option,
             payment_method: data.payment_method,
-            shipping_address: data.shipping_address,
-            shipping_city: data.shipping_city,
+            shipping_address:
+                data.delivery_location_source === 'gps' &&
+                data.delivery_confirmed
+                    ? ''
+                    : data.shipping_address,
+            shipping_city:
+                data.delivery_location_source === 'gps' &&
+                data.delivery_confirmed
+                    ? ''
+                    : data.shipping_city,
             shipping_phone: data.shipping_phone,
             save_address: data.save_address,
+            coupon_code: coupon?.code ?? '',
             // A pinned position counts only once confirmed, and typed directions only if there are some.
             delivery_location_source:
                 (data.delivery_location_source === 'gps' &&
@@ -217,6 +284,10 @@ export default function CheckoutPage({
             form.data.delivery_confirmed) ||
         (form.data.delivery_location_source === 'manual' &&
             form.data.delivery_note.trim() !== '');
+    // The device's position, read just now, is this order's destination: no saved address is shown or sent.
+    const pinned =
+        form.data.delivery_location_source === 'gps' &&
+        form.data.delivery_confirmed;
     const input = (name: AddressField, label: string, extra?: object) => (
         <div>
             <label htmlFor={name} className="mb-1 block text-xs font-medium">
@@ -336,7 +407,7 @@ export default function CheckoutPage({
                         <div
                             role="radiogroup"
                             aria-label="Delivery address"
-                            className="space-y-2"
+                            className={cn('space-y-2', pinned && 'hidden')}
                         >
                             {addresses.map((a) => (
                                 <Choice
@@ -379,12 +450,11 @@ export default function CheckoutPage({
                                 confirmed: form.data.delivery_confirmed,
                                 note: form.data.delivery_note,
                             }}
-                            saved={
-                                pinIsSaved &&
-                                form.data.delivery_location_source === 'gps'
-                            }
                             onChange={(next) => {
-                                setPinIsSaved(false);
+                                const wasPinned =
+                                    form.data.delivery_location_source ===
+                                    'gps';
+
                                 form.setData((data) => ({
                                     ...data,
                                     delivery_location_source: next.source,
@@ -393,24 +463,34 @@ export default function CheckoutPage({
                                     delivery_accuracy: next.accuracy,
                                     delivery_confirmed: next.confirmed,
                                     delivery_note: next.note,
+                                    // Using the current location clears the saved address from the boxes: only a landmark is asked.
+                                    ...(next.source === 'gps'
+                                        ? {
+                                              address_choice: NEW_ADDRESS,
+                                              shipping_address: '',
+                                              shipping_city: '',
+                                              save_address: wasPinned
+                                                  ? data.save_address
+                                                  : false,
+                                          }
+                                        : {}),
                                 }));
+
+                                // Leaving the pin brings the usual address back.
+                                if (wasPinned && next.source !== 'gps') {
+                                    chooseAddress(
+                                        first ? String(first.id) : NEW_ADDRESS,
+                                    );
+                                }
                             }}
                         />
 
-                        {form.data.address_choice === NEW_ADDRESS && (
+                        {pinned && (
                             <div className="mt-3 space-y-3">
-                                {input('shipping_address', 'Delivery address', {
-                                    autoComplete: 'street-address',
+                                {input('shipping_phone', 'Phone', {
+                                    type: 'tel',
+                                    autoComplete: 'tel',
                                 })}
-                                <div className="grid grid-cols-2 gap-3">
-                                    {input('shipping_city', 'Town or city', {
-                                        autoComplete: 'address-level2',
-                                    })}
-                                    {input('shipping_phone', 'Phone', {
-                                        type: 'tel',
-                                        autoComplete: 'tel',
-                                    })}
-                                </div>
                                 <label className="flex items-center gap-2 text-xs text-muted-ink">
                                     <input
                                         type="checkbox"
@@ -422,10 +502,50 @@ export default function CheckoutPage({
                                             )
                                         }
                                     />
-                                    Save this address to my account
+                                    Save this as one of my addresses (needs a
+                                    nearby landmark)
                                 </label>
                             </div>
                         )}
+
+                        {!pinned &&
+                            form.data.address_choice === NEW_ADDRESS && (
+                                <div className="mt-3 space-y-3">
+                                    {input(
+                                        'shipping_address',
+                                        'Delivery address',
+                                        {
+                                            autoComplete: 'street-address',
+                                        },
+                                    )}
+                                    <div className="grid grid-cols-2 gap-3">
+                                        {input(
+                                            'shipping_city',
+                                            'Town or city',
+                                            {
+                                                autoComplete: 'address-level2',
+                                            },
+                                        )}
+                                        {input('shipping_phone', 'Phone', {
+                                            type: 'tel',
+                                            autoComplete: 'tel',
+                                        })}
+                                    </div>
+                                    <label className="flex items-center gap-2 text-xs text-muted-ink">
+                                        <input
+                                            type="checkbox"
+                                            checked={form.data.save_address}
+                                            onChange={(e) =>
+                                                form.setData(
+                                                    'save_address',
+                                                    e.target.checked,
+                                                )
+                                            }
+                                        />
+                                        Save this address to my account
+                                    </label>
+                                </div>
+                            )}
                     </Section>
 
                     <Section title="Payment">
@@ -475,6 +595,82 @@ export default function CheckoutPage({
                         )}
                     </Section>
 
+                    <Section title="Promo code">
+                        {coupon ? (
+                            <div className="flex items-center justify-between gap-3 rounded-lg bg-green-50 p-3 text-sm text-green-900">
+                                <span>
+                                    <strong>{coupon.code}</strong> applied. You
+                                    save {money(coupon.discount)}.
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setCoupon(null);
+                                        setCouponNote(null);
+                                    }}
+                                    className="min-h-9 shrink-0 text-xs font-semibold underline"
+                                >
+                                    Remove
+                                </button>
+                            </div>
+                        ) : (
+                            <div>
+                                <div className="flex gap-2">
+                                    <label
+                                        htmlFor="coupon_code"
+                                        className="sr-only"
+                                    >
+                                        Promo code
+                                    </label>
+                                    <input
+                                        id="coupon_code"
+                                        className={inputClass}
+                                        value={codeText}
+                                        maxLength={40}
+                                        autoComplete="off"
+                                        autoCapitalize="characters"
+                                        placeholder="Enter a promo code"
+                                        onChange={(e) =>
+                                            setCodeText(e.target.value)
+                                        }
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                                e.preventDefault();
+
+                                                if (codeText.trim() !== '') {
+                                                    void checkCode(
+                                                        codeText.trim(),
+                                                    );
+                                                }
+                                            }
+                                        }}
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="h-11 shrink-0"
+                                        disabled={
+                                            checking || codeText.trim() === ''
+                                        }
+                                        onClick={() =>
+                                            void checkCode(codeText.trim())
+                                        }
+                                    >
+                                        {checking ? 'Checking…' : 'Apply'}
+                                    </Button>
+                                </div>
+                                {couponNote && (
+                                    <p
+                                        role="alert"
+                                        className="mt-1.5 text-xs text-red-600"
+                                    >
+                                        {couponNote}
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                    </Section>
+
                     <Section title="Summary">
                         <ul className="mb-3 space-y-1.5 text-sm">
                             {lines.map((line) => (
@@ -503,6 +699,14 @@ export default function CheckoutPage({
                                     {money(subtotal)}
                                 </dd>
                             </div>
+                            {discount > 0 && (
+                                <div className="flex justify-between text-green-700">
+                                    <dt>Promo code {coupon?.code}</dt>
+                                    <dd className="tabular-nums">
+                                        −{money(discount)}
+                                    </dd>
+                                </div>
+                            )}
                             <div className="flex justify-between">
                                 <dt className="text-muted-ink">Delivery</dt>
                                 <dd className="tabular-nums">

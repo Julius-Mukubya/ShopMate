@@ -41,7 +41,7 @@ class OrderHistoryController extends Controller
                 'traderName' => $order->traderName(),
                 'confirmation' => $order->confirmationMessage(),
                 'quantity' => $order->quantity,
-                'grossAmount' => $order->gross_amount,
+                'grossAmount' => $order->payableAmount(),
                 'currency' => $order->currency,
                 'status' => $order->status->value,
                 'paymentStatus' => $order->payment_status->value,

@@ -44,23 +44,28 @@ class CartCheckoutService
         private readonly OrderPlacementService $placement,
         private readonly FlutterwaveService $flutterwave,
         private readonly RequestPurchaseService $requestPurchases,
+        private readonly CouponService $coupons,
     ) {}
 
     /**
      * What this customer would pay now, line by line. Nothing is created.
      *
      * @param  Collection<int, CartItem>|null  $only  a single "buy now" offer in place of the saved cart
-     * @return array{lines: list<array<string, mixed>>, subtotal: string, currency: string, deliveryOptions: list<array<string, mixed>>, blocked: bool}
+     * @return array{lines: list<array<string, mixed>>, subtotal: string, discount: string, couponCode: string|null, couponMessage: string|null, currency: string, deliveryOptions: list<array<string, mixed>>, blocked: bool}
      */
-    public function quote(User $buyer, ?Collection $only = null, string $method = Order::PAY_ONLINE): array
+    public function quote(User $buyer, ?Collection $only = null, string $method = Order::PAY_ONLINE, ?string $couponCode = null): array
     {
         $all = $this->lines($buyer, $only, $method);
         $lines = array_values($all->map(fn (CheckoutLine $line): array => $line->view)->all());
         $subtotal = $all->sum(fn (CheckoutLine $line): float => $line->gross());
+        $coupon = $this->coupons->discount($buyer, $couponCode, $all);
 
         return [
             'lines' => $lines,
             'subtotal' => number_format($subtotal, 2, '.', ''),
+            'discount' => number_format($coupon['total'], 2, '.', ''),
+            'couponCode' => $coupon['coupon']?->code,
+            'couponMessage' => $coupon['message'],
             'currency' => (string) config('services.flutterwave.currency', 'UGX'),
             'deliveryOptions' => $this->deliveryOptions($lines),
             'blocked' => $lines === [] || collect($lines)->contains(fn (array $line): bool => $line['problem'] !== null),
@@ -112,7 +117,7 @@ class CartCheckoutService
      * @param  array{shipping_address: string, shipping_city: string, shipping_phone: string}  $delivery
      * @param  Collection<int, CartItem>|null  $only  a single "buy now" offer in place of the saved cart; the saved cart is left alone
      */
-    public function place(User $buyer, array $delivery, string $optionKey, ?string $idempotencyKey, string $redirectUrl, string $method = Order::PAY_ONLINE, ?Collection $only = null): PaymentGroup
+    public function place(User $buyer, array $delivery, string $optionKey, ?string $idempotencyKey, string $redirectUrl, string $method = Order::PAY_ONLINE, ?Collection $only = null, ?string $couponCode = null): PaymentGroup
     {
         if (! PaymentMethods::accepts($method === Order::PAY_ONLINE ? PaymentMethods::ONLINE : $method, $this->flutterwave)) {
             throw ValidationException::withMessages(['payment_method' => 'This payment method is not available.']);
@@ -128,8 +133,13 @@ class CartCheckoutService
             }
         }
 
-        $quote = $this->quote($buyer, $only, $method);
+        $quote = $this->quote($buyer, $only, $method, $couponCode);
         $option = $this->optionFor($optionKey, $quote['deliveryOptions']);
+
+        // A code that was asked for and cannot be used stops the checkout; the customer is never charged without it silently.
+        if (CouponService::normalise($couponCode) !== '' && $quote['couponCode'] === null) {
+            throw ValidationException::withMessages(['coupon_code' => $quote['couponMessage'] ?? 'This code can’t be used.']);
+        }
 
         if ($quote['lines'] === []) {
             throw ValidationException::withMessages(['cart' => 'Your cart is empty.']);
@@ -141,12 +151,12 @@ class CartCheckoutService
             }
         }
 
-        $total = number_format((float) $quote['subtotal'] + (float) $option['cost'], 2, '.', '');
-        $fingerprint = $this->fingerprint($quote['lines'], $delivery, $optionKey, $total);
+        $total = number_format((float) $quote['subtotal'] + (float) $option['cost'] - (float) $quote['discount'], 2, '.', '');
+        $fingerprint = $this->fingerprint($quote['lines'], $delivery, $optionKey, $total, $quote['couponCode']);
 
         if ($method === Order::PAY_ON_DELIVERY) {
             $this->refuseOverdueShops($quote['lines']);
-            $group = $this->createGroup($buyer, $delivery, $idempotencyKey, $fingerprint, $total, $quote['currency'], $method, $only);
+            $group = $this->createGroup($buyer, $delivery, $idempotencyKey, $fingerprint, $total, $quote['currency'], $method, $only, $quote['couponCode'], (float) $option['cost']);
             $this->notifyPlaced($group);
 
             return $group;
@@ -156,7 +166,7 @@ class CartCheckoutService
             return $existing;
         }
 
-        $group = $this->createGroup($buyer, $delivery, $idempotencyKey, $fingerprint, $total, $quote['currency'], $method, $only);
+        $group = $this->createGroup($buyer, $delivery, $idempotencyKey, $fingerprint, $total, $quote['currency'], $method, $only, $quote['couponCode'], (float) $option['cost']);
 
         try {
             $link = $this->flutterwave->initializeGroupPayment($group, $buyer, $redirectUrl);
@@ -236,11 +246,11 @@ class CartCheckoutService
      * @param  array{shipping_address: string, shipping_city: string, shipping_phone: string}  $delivery
      * @param  Collection<int, CartItem>|null  $only
      */
-    private function createGroup(User $buyer, array $delivery, ?string $key, string $fingerprint, string $total, string $currency, string $method, ?Collection $only = null): PaymentGroup
+    private function createGroup(User $buyer, array $delivery, ?string $key, string $fingerprint, string $total, string $currency, string $method, ?Collection $only = null, ?string $couponCode = null, float $deliveryCost = 0.0): PaymentGroup
     {
         try {
             // A deadlock (two carts after the same stock) is retried: the buyer who loses then gets a clear answer.
-            return DB::transaction(function () use ($buyer, $delivery, $key, $fingerprint, $total, $currency, $method, $only): PaymentGroup {
+            return DB::transaction(function () use ($buyer, $delivery, $key, $fingerprint, $total, $currency, $method, $only, $couponCode, $deliveryCost): PaymentGroup {
                 // Locking reads only, and the first thing done: a plain read here would fix this transaction's
                 // view of the stock before the locks are held, and two carts would both see the last unit free.
                 // A "buy now" offer is not in the cart, so only its own product and option are locked.
@@ -262,22 +272,31 @@ class CartCheckoutService
                 ]);
 
                 $paid = 0.0;
+                $lines = $this->lines($buyer, $only, $method);
+                // Worked out again under the lock, from the same lines the orders are made from.
+                $coupon = $this->coupons->discount($buyer, $couponCode, $lines);
 
                 // Lines are re-read under the lock, so the stock they are checked against is the stock they will hold.
-                foreach ($this->lines($buyer, $only, $method)->sortBy(fn (CheckoutLine $line): int => $line->item->product_id) as $line) {
+                foreach ($lines->sortBy(fn (CheckoutLine $line): int => $line->item->product_id) as $line) {
                     if ($line->problem !== null) {
                         throw ValidationException::withMessages(['cart' => "{$line->view['name']}: {$line->problem}"]);
                     }
 
                     $item = $line->item;
-                    $order = $this->placement->create($buyer, $item->product, $item->variant, $item->brokerListing, $item->id, $item->quantity, $line->mustSplit(), $delivery, null, $group->id, $method);
+                    $off = $coupon['perLine'][$item->id] ?? 0;
+                    $order = $this->placement->create($buyer, $item->product, $item->variant, $item->brokerListing, $item->id, $item->quantity, $line->mustSplit(), $delivery, null, $group->id, $method, number_format($off, 2, '.', ''));
+
+                    if ($off > 0 && $coupon['coupon'] !== null) {
+                        $this->coupons->redeem($buyer, $coupon['coupon'], $order, $off);
+                    }
+
                     // A line bought from a request's offer ties the offer, the request and the order together, or the checkout fails.
                     $this->requestPurchases->markOrdered($item, $order, $buyer);
-                    $paid += $line->gross();
+                    $paid += $line->gross() - $off;
                 }
 
                 // The amount the customer is asked to pay is what the orders add up to, never a figure sent by the browser.
-                if (abs($paid - (float) $total) > 0.001) {
+                if (abs($paid + $deliveryCost - (float) $total) > 0.001) {
                     throw ValidationException::withMessages(['payment' => 'The prices changed while you were checking out. Please review your cart.']);
                 }
 
@@ -301,7 +320,7 @@ class CartCheckoutService
 
         DB::afterCommit(function () use ($orders): void {
             foreach ($orders as $order) {
-                $amount = number_format((float) $order->gross_amount, 0);
+                $amount = number_format((float) $order->payableAmount(), 0);
                 $number = $order->order_number;
 
                 User::query()->find($order->seller_id)?->notify(new AppNotice(
@@ -340,11 +359,11 @@ class CartCheckoutService
      * @param  list<array<string, mixed>>  $lines
      * @param  array<string, string>  $delivery
      */
-    private function fingerprint(array $lines, array $delivery, string $optionKey, string $total): string
+    private function fingerprint(array $lines, array $delivery, string $optionKey, string $total, ?string $couponCode = null): string
     {
         return hash('sha256', json_encode([
             array_map(fn (array $line): array => [$line['id'], $line['productId'], $line['listingId'], $line['variantId'], $line['quantity'], $line['lineTotal']], $lines),
-            $delivery, $optionKey, $total,
+            $delivery, $optionKey, $total, $couponCode,
         ], JSON_THROW_ON_ERROR));
     }
 

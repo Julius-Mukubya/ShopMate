@@ -102,6 +102,10 @@ export default function HelpCenterPage({
 
             <section className="py-10 sm:py-12">
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                    <div className="mx-auto mb-10 max-w-4xl">
+                        <RaiseConcern categories={concernCategories} />
+                    </div>
+
                     <div className="mb-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         {quickLinks.map((item) => {
                             const Icon = item.icon;
@@ -163,8 +167,6 @@ export default function HelpCenterPage({
                                 </button>
                             </div>
                         )}
-
-                        <RaiseConcern categories={concernCategories} />
 
                         <div className="mt-10 flex flex-col items-start justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50 p-6 sm:flex-row sm:items-center">
                             <div className="flex items-start gap-3">

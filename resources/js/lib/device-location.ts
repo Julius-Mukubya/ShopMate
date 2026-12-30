@@ -34,7 +34,9 @@ export const locationSupported = () =>
     typeof navigator !== 'undefined' && 'geolocation' in navigator;
 
 /** Asks the browser, which shows its own permission dialog. One reading, no tracking. */
-export function readPosition(): Promise<DeviceFix> {
+export function readPosition(
+    options: { fresh?: boolean } = {},
+): Promise<DeviceFix> {
     return new Promise((resolve, reject) => {
         if (!locationSupported()) {
             reject(new Error('unsupported'));
@@ -61,7 +63,14 @@ export function readPosition(): Promise<DeviceFix> {
                               : 'unavailable',
                     ),
                 ),
-            { enableHighAccuracy: false, timeout: 15_000, maximumAge: 300_000 },
+            options.fresh
+                ? // Where the device is this moment: never a reading the browser kept from earlier.
+                  { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 }
+                : {
+                      enableHighAccuracy: false,
+                      timeout: 15_000,
+                      maximumAge: 300_000,
+                  },
         );
     });
 }

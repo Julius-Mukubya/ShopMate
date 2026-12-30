@@ -18,6 +18,7 @@ type Props = {
         quantity: number;
         unitPrice: number;
         total: number;
+        discount: number;
         shop: string | null;
         trader: string;
         fulfilledBy: string;
@@ -167,6 +168,12 @@ export default function OrderShow({
                                 <dt className="text-gray-500">Total</dt>
                                 <dd className="font-semibold">
                                     {ugx(order.total)}
+                                    {order.discount > 0 && (
+                                        <span className="block text-xs font-normal text-green-700">
+                                            Promo code saved you{' '}
+                                            {ugx(order.discount)}
+                                        </span>
+                                    )}
                                 </dd>
                             </div>
                             {order.earning !== null && (

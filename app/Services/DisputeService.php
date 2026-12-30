@@ -170,7 +170,7 @@ class DisputeService
             $refund = null;
 
             if (in_array($resolution, ['refund', 'partial_refund'], true)) {
-                $amount = $resolution === 'refund' ? (string) $order->gross_amount : (string) $refundAmount;
+                $amount = $resolution === 'refund' ? $order->payableAmount() : (string) $refundAmount;
                 $refund = $this->refunds->request($order, $staff, $amount, "Dispute #{$locked->id}: {$note}");
             }
 

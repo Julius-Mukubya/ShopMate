@@ -213,6 +213,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('checkout', [CartCheckoutController::class, 'show'])->middleware('can.order')->name('checkout.show');
     Route::get('checkout/confirmation/{group}', [CartCheckoutController::class, 'confirmation'])->whereNumber('group')->name('checkout.confirmation');
+    Route::post('checkout/coupon', [CartCheckoutController::class, 'coupon'])->middleware(['can.order', 'throttle:30,1'])->name('checkout.coupon');
     Route::post('checkout', [CartCheckoutController::class, 'store'])->middleware(['can.order', 'throttle:20,1'])->name('checkout.store');
     Route::post('orders/checkout', [CheckoutController::class, 'store'])->middleware('can.order')->name('orders.checkout');
     Route::get('payments/flutterwave/callback', [FlutterwaveController::class, 'callback'])->name('payments.flutterwave.callback');

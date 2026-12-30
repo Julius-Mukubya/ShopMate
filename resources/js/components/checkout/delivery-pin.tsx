@@ -42,12 +42,9 @@ const MESSAGES: Record<Problem, string> = {
 export default function DeliveryPin({
     value,
     onChange,
-    saved = false,
 }: {
     value: DeliveryPinValue;
     onChange: (next: DeliveryPinValue) => void;
-    /** The position shown was kept from the customer's last order, not read just now. */
-    saved?: boolean;
 }) {
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<Problem | null>(null);
@@ -57,7 +54,7 @@ export default function DeliveryPin({
         setProblem(null);
 
         try {
-            const fix = await readPosition();
+            const fix = await readPosition({ fresh: true });
             // Tapping "use my current location" is the customer's approval: nothing else has to be ticked or typed.
             onChange({
                 ...EMPTY_PIN,
@@ -94,8 +91,8 @@ export default function DeliveryPin({
             </legend>
             <p className="text-xs text-muted-ink">
                 Use your current location, or describe the place. Either one is
-                enough. It applies to this order only, and the supplier can
-                share it with the rider.
+                enough. It is read fresh each time and applies to this order
+                only, and the supplier can share it with the rider.
             </p>
 
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -134,9 +131,7 @@ export default function DeliveryPin({
                     data-testid="captured-location"
                 >
                     <p className="font-medium">
-                        {saved
-                            ? 'Using the location from your last order'
-                            : 'Location found. It will be used for delivery.'}
+                        Location found. It will be used for delivery.
                     </p>
                     <p className="mt-0.5 text-xs text-muted-ink">
                         {Number(value.latitude).toFixed(5)},{' '}
@@ -145,12 +140,6 @@ export default function DeliveryPin({
                             ? ` · accurate to about ${value.accuracy} m`
                             : ''}
                     </p>
-                    {saved && (
-                        <p className="mt-1 text-xs text-muted-ink">
-                            Somewhere else today? Tap “Use my current location”
-                            again, or describe the place.
-                        </p>
-                    )}
                 </div>
             )}
 
@@ -162,18 +151,32 @@ export default function DeliveryPin({
                     >
                         {value.source === 'manual'
                             ? 'Describe where to deliver (street, landmark, nearby building)'
-                            : 'Landmark or directions for the rider (optional)'}
+                            : 'Nearby landmark'}
                     </label>
-                    <textarea
-                        id="delivery_note"
-                        rows={3}
-                        maxLength={1000}
-                        value={value.note}
-                        onChange={(e) =>
-                            onChange({ ...value, note: e.target.value })
-                        }
-                        className="w-full rounded-lg border border-line px-3 py-2 text-sm"
-                    />
+                    {value.source === 'gps' ? (
+                        <input
+                            id="delivery_note"
+                            type="text"
+                            maxLength={1000}
+                            value={value.note}
+                            placeholder="e.g. opposite the Shell petrol station"
+                            onChange={(e) =>
+                                onChange({ ...value, note: e.target.value })
+                            }
+                            className="w-full rounded-lg border border-line px-3 py-2 text-sm"
+                        />
+                    ) : (
+                        <textarea
+                            id="delivery_note"
+                            rows={3}
+                            maxLength={1000}
+                            value={value.note}
+                            onChange={(e) =>
+                                onChange({ ...value, note: e.target.value })
+                            }
+                            className="w-full rounded-lg border border-line px-3 py-2 text-sm"
+                        />
+                    )}
                 </div>
             )}
 

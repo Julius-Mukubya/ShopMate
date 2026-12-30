@@ -33,6 +33,7 @@ use Illuminate\Support\Carbon;
  * @property int $quantity
  * @property string $unit_price
  * @property string $gross_amount
+ * @property string $discount_amount
  * @property string $platform_fee_amount
  * @property string $broker_earning_amount
  * @property string $seller_net_amount
@@ -85,6 +86,7 @@ use Illuminate\Support\Carbon;
     'quantity',
     'unit_price',
     'gross_amount',
+    'discount_amount',
     'platform_fee_amount',
     'broker_earning_amount',
     'seller_net_amount',
@@ -145,10 +147,16 @@ class Order extends Model
      */
     public const SALE_RECORD = [
         'buyer_id', 'seller_id', 'broker_id', 'product_id', 'quantity', 'product_name', 'variant_label',
-        'unit_price', 'gross_amount', 'platform_fee_amount', 'broker_earning_amount', 'seller_net_amount',
+        'unit_price', 'gross_amount', 'discount_amount', 'platform_fee_amount', 'broker_earning_amount', 'seller_net_amount',
         'currency', 'base_unit_price', 'broker_markup_percent', 'broker_earning_model', 'broker_commission_percent', 'platform_fee_percent', 'commission_rule_id', 'commission_standard_amount',
         'shop_name', 'broker_name', 'snapshot', 'snapshot_version', 'order_number', 'tx_ref',
     ];
+
+    /** What the customer pays for this order: the full price less any promo code, which Aire carries. */
+    public function payableAmount(): string
+    {
+        return number_format(max(0.0, (float) $this->gross_amount - (float) $this->discount_amount), 2, '.', '');
+    }
 
     /** The shop the customer bought from, as they saw it. */
     public function traderName(): string
@@ -230,6 +238,7 @@ class Order extends Model
             'quantity' => 'integer',
             'unit_price' => 'decimal:2',
             'gross_amount' => 'decimal:2',
+            'discount_amount' => 'decimal:2',
             'platform_fee_amount' => 'decimal:2',
             'broker_earning_amount' => 'decimal:2',
             'seller_net_amount' => 'decimal:2',

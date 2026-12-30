@@ -4,6 +4,7 @@ namespace App\Support\AdminCentre\Sections;
 
 use App\Models\AdminAction;
 use App\Models\Coupon;
+use App\Models\Order;
 use App\Models\User;
 use App\Support\AdminCentre\Section;
 use Carbon\CarbonImmutable;
@@ -124,7 +125,23 @@ class CouponsSection extends Section
                 ['Turned on', $record->is_active ? 'Yes' : 'No', 'text'],
                 ['Discount given so far', (float) (clone $given)->sum('discount_amount'), 'money'],
             ],
-            'warnings' => ['Checkout does not ask for a code yet, so a code created here is not redeemed by shoppers until that is switched on.'],
+            'warnings' => ['Aire carries the discount out of its own commission, so on each order it can be no more than that order’s commission. Each shopper can use a code once.'],
+            'tables' => [[
+                'title' => 'Latest uses',
+                'columns' => [self::col('order', 'Order'), self::col('who', 'Customer'), self::col('amount', 'Discount', 'money'), self::col('at', 'When', 'datetime')],
+                'rows' => $record->redemptions()->with(['user:id,name'])->latest('id')->limit(25)->get()->map(function ($use): array {
+                    $order = Order::query()->find($use->order_id, ['id', 'order_number']);
+
+                    return [
+                        'id' => (string) $use->id,
+                        'order' => $order->order_number ?? '—',
+                        'who' => $use->user->name ?? '—',
+                        'amount' => (float) $use->discount_amount,
+                        'at' => self::isoDate($use->created_at),
+                        'link' => $order === null ? null : ['section' => 'orders', 'record' => (string) $order->id],
+                    ];
+                })->all(),
+            ]],
         ];
     }
 
