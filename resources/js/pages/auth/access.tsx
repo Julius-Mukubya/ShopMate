@@ -281,10 +281,18 @@ function CodeBoxes({
 
 /** Google's own sign-in button style: white, grey outline, the "G" mark. */
 function GoogleButton({ label }: { label: string }) {
+    const [loading, setLoading] = useState(false);
+
     return (
         <a
-            href="/auth/google/redirect"
-            className="flex h-13 w-full items-center justify-center gap-3 rounded-full border border-line bg-white text-base font-medium text-ink shadow-sm hover:bg-page"
+            href="/auth/google"
+            aria-busy={loading}
+            onClick={(event) => {
+                // A second tap while Google is opening does nothing.
+                if (loading) event.preventDefault();
+                setLoading(true);
+            }}
+            className={`flex h-13 w-full items-center justify-center gap-3 rounded-full border border-line bg-white text-base font-medium text-ink shadow-sm hover:bg-page focus-visible:ring-2 focus-visible:ring-brand/30 focus-visible:outline-none ${loading ? 'opacity-70' : ''}`}
         >
             <svg aria-hidden="true" viewBox="0 0 48 48" className="h-5 w-5">
                 <path
@@ -304,7 +312,7 @@ function GoogleButton({ label }: { label: string }) {
                     d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
                 />
             </svg>
-            {label}
+            {loading ? 'Opening Google…' : label}
         </a>
     );
 }

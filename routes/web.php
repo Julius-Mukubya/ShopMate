@@ -408,6 +408,12 @@ Route::middleware('guest')->group(function () {
     Route::post('auth/phone/code', [PhoneAuthController::class, 'sendCode'])->middleware('throttle:phone-code')->name('auth.phone.code');
     Route::post('auth/phone/login', [PhoneAuthController::class, 'login'])->middleware('throttle:phone-verify')->name('auth.phone.login');
     Route::post('auth/phone/register', [PhoneAuthController::class, 'register'])->middleware('throttle:phone-verify')->name('auth.phone.register');
-    Route::get('auth/google/redirect', [GoogleAuthController::class, 'redirect'])->name('auth.google.redirect');
-    Route::get('auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
+    Route::middleware('throttle:20,1')->group(function () {
+        Route::get('auth/google', [GoogleAuthController::class, 'redirect'])->name('auth.google');
+        Route::get('auth/google/redirect', [GoogleAuthController::class, 'redirect'])->name('auth.google.redirect');
+        Route::get('auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
+    });
+    // An existing account confirms its password before Google is connected to it.
+    Route::get('auth/google/link', [GoogleAuthController::class, 'confirmLinkPage'])->name('auth.google.link');
+    Route::post('auth/google/link', [GoogleAuthController::class, 'confirmLink'])->middleware('throttle:20,1')->name('auth.google.link.store');
 });
