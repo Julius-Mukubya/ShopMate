@@ -175,6 +175,7 @@ export default function BrokerDashboard({
                 shared={shared}
                 onShare={showShare}
                 storefrontHref={shop.url}
+                shopLogo={shop.logo}
             />
         ),
         performance: (
@@ -261,6 +262,7 @@ export default function BrokerDashboard({
                         )
                     }
                     shopName={shop.name}
+                    shopLogo={shop.logo}
                     onClose={() => setShareListingId(null)}
                     onShared={() =>
                         setShared((items) => [

@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import { LayoutGrid, Package, Plus, Rows3 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import SellerShell from '@/components/seller/seller-shell';
+import { ShareProductDialog } from '@/components/share-product-dialog';
 import DuplicateProduct from '@/components/supplier/products/duplicate-product';
 import ProductImport from '@/components/supplier/products/product-import';
 import {
@@ -24,6 +25,7 @@ import {
 type Row = {
     id: number;
     name: string;
+    link: string;
     sku: string | null;
     price: number;
     image: string | null;
@@ -36,6 +38,7 @@ type Row = {
 };
 
 type Props = {
+    shop: { name: string; logo: string | null };
     products: Row[];
     archived: boolean;
 };
@@ -52,7 +55,8 @@ type View =
 /** The warning level a shop chose, or 5 when it chose none. */
 const lowLevel = (product: Row) => product.lowStockThreshold ?? 5;
 
-export default function SellerProducts({ products, archived }: Props) {
+export default function SellerProducts({ products, archived, shop }: Props) {
+    const [sharing, setSharing] = useState<Row | null>(null);
     const [view, setView] = useState<View>(archived ? 'archived' : 'all');
     const [search, setSearch] = useState('');
     // Cards or one row per product. The choice is remembered on this device.
@@ -179,6 +183,15 @@ export default function SellerProducts({ products, archived }: Props) {
                 >
                     Edit
                 </Link>
+                {product.status === 'approved' && (
+                    <button
+                        type="button"
+                        onClick={() => setSharing(product)}
+                        className={button}
+                    >
+                        Share
+                    </button>
+                )}
                 <DuplicateProduct
                     productId={product.id}
                     hasPhotos={product.image !== null}
@@ -460,6 +473,19 @@ export default function SellerProducts({ products, archived }: Props) {
                     </>
                 )}
             </div>
+            {sharing && (
+                <ShareProductDialog
+                    product={{
+                        name: sharing.name,
+                        priceText: money(sharing.price),
+                        image: sharing.image,
+                        link: sharing.link,
+                        shopName: shop.name,
+                        shopLogo: shop.logo,
+                    }}
+                    onClose={() => setSharing(null)}
+                />
+            )}
         </SellerShell>
     );
 }

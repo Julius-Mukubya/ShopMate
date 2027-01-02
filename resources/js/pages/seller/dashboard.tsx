@@ -1,4 +1,4 @@
-﻿import { router, useForm, usePage } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import { ArrowRight, Truck } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -359,6 +359,7 @@ export default function SellerDashboard(props: Props) {
                     live={<Settings {...props} />}
                     shopId={auth?.user?.id ?? null}
                     shopName={props.settings.businessName}
+                    shopLogo={props.settings.logo}
                     details={{
                         phone: props.settings.phone,
                         email: props.settings.email,

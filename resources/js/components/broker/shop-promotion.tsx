@@ -1,4 +1,4 @@
-import { ArrowUpRight, Copy, Download, Share2 } from 'lucide-react';
+import { ArrowUpRight, Download, Share2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { productPhoto } from '@/components/broker/catalogue';
@@ -9,14 +9,9 @@ import {
     Panel,
     PhotoThumb,
 } from '@/components/broker/ui';
+import { ShareProductDialog } from '@/components/share-product-dialog';
+import { ShopQrPanel } from '@/components/shop-qr-panel';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { formatDate } from '@/components/workspace/ui';
 import { brokerListingHref, formatBrokerMoney as money } from '@/lib/broker';
@@ -37,131 +32,30 @@ export function ShareOfferDialog({
     listing,
     image,
     shopName,
+    shopLogo,
     onClose,
     onShared,
 }: {
     listing: BrokerListingItem;
     image: string | null;
     shopName: string;
+    shopLogo: string | null;
     onClose: () => void;
     onShared: () => void;
 }) {
-    const link = brokerListingHref(listing.productId, listing.id);
-    const url =
-        typeof window === 'undefined'
-            ? link
-            : new URL(link, window.location.origin).href;
-    const [message, setMessage] = useState(
-        `Take a look at ${listing.productName} — ${money(listing.listingPrice)}. Sold through ${shopName} and fulfilled by ${listing.sellerName}.`,
-    );
-    const whatsapp = `https://wa.me/?text=${encodeURIComponent(`${message}\n${url}`)}`;
-
-    async function copy() {
-        try {
-            await navigator.clipboard.writeText(url);
-            onShared();
-            toast.success('Product link copied');
-        } catch {
-            toast.info('Select the link above and copy it.');
-        }
-    }
-
-    async function share() {
-        if (typeof navigator.share !== 'function') {
-            await copy();
-            return;
-        }
-        try {
-            await navigator.share({
-                title: listing.productName,
-                text: message,
-                url,
-            });
-            onShared();
-        } catch (error) {
-            if (!(error instanceof DOMException && error.name === 'AbortError'))
-                toast.error(
-                    'Sharing did not open. Try copying the product link.',
-                );
-        }
-    }
-
     return (
-        <Dialog
-            open
-            onOpenChange={(open) => {
-                if (!open) onClose();
+        <ShareProductDialog
+            product={{
+                name: listing.productName,
+                priceText: money(listing.listingPrice),
+                image,
+                link: brokerListingHref(listing.productId, listing.id),
+                shopName,
+                shopLogo,
             }}
-        >
-            <DialogContent className="max-h-[90dvh] overflow-y-auto">
-                <DialogHeader>
-                    <DialogTitle>Share your product</DialogTitle>
-                    <DialogDescription>
-                        Customers who open this link can select your offer while
-                        it is available.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="flex gap-3">
-                    <PhotoThumb src={image} className="size-14" />
-                    <div>
-                        <p className="font-bold">{listing.productName}</p>
-                        <p className="text-sm text-slate-600">
-                            {money(listing.listingPrice)} · {shopName}
-                        </p>
-                    </div>
-                </div>
-                <label className="space-y-1 text-sm font-medium">
-                    <span>Message to share</span>
-                    <textarea
-                        maxLength={500}
-                        value={message}
-                        onChange={(event) => setMessage(event.target.value)}
-                        className={`${fieldClass} min-h-24 py-2`}
-                    />
-                </label>
-                <Input
-                    aria-label="Shareable product link"
-                    readOnly
-                    value={url}
-                    className="min-h-11"
-                    onFocus={(event) => event.target.select()}
-                />
-                <div className="flex flex-wrap gap-2">
-                    <Button asChild className="min-h-11">
-                        <a
-                            href={whatsapp}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={onShared}
-                        >
-                            Share on WhatsApp{' '}
-                            <ArrowUpRight className="size-4" />
-                        </a>
-                    </Button>
-                    <Button
-                        variant="outline"
-                        className="min-h-11"
-                        onClick={() => void copy()}
-                    >
-                        <Copy className="size-4" /> Copy link
-                    </Button>
-                    {typeof navigator !== 'undefined' &&
-                        typeof navigator.share === 'function' && (
-                            <Button
-                                variant="outline"
-                                className="min-h-11"
-                                onClick={() => void share()}
-                            >
-                                <Share2 className="size-4" /> More ways to share
-                            </Button>
-                        )}
-                </div>
-                <p className="text-xs text-slate-600">
-                    For Instagram or TikTok, save a promotional image and add
-                    the product link wherever the app supports links.
-                </p>
-            </DialogContent>
-        </Dialog>
+            onClose={onClose}
+            onShared={onShared}
+        />
     );
 }
 
@@ -224,6 +118,7 @@ export function Promote({
     shared,
     onShare,
     storefrontHref,
+    shopLogo,
 }: {
     catalogue: BrokerCatalogue;
     shopName: string;
@@ -231,6 +126,7 @@ export function Promote({
     onShare: (listing: BrokerListingItem) => void;
     /** The public page where shoppers find and search this broker's products. */
     storefrontHref: string;
+    shopLogo: string | null;
 }) {
     const active = catalogue.listings.filter(
         (listing) => listing.status === 'active',
@@ -275,6 +171,18 @@ export function Promote({
                         <ArrowUpRight className="size-4" /> View my storefront
                     </a>
                 </Button>
+                <div className="mt-4 border-t border-slate-200 pt-4">
+                    <p className="mb-2 text-sm font-semibold">
+                        Your shop QR code
+                    </p>
+                    <ShopQrPanel
+                        url={
+                            new URL(storefrontHref, window.location.origin).href
+                        }
+                        shopName={shopName}
+                        logo={shopLogo}
+                    />
+                </div>
             </Panel>
             <div className="grid gap-4 xl:grid-cols-2">
                 <Panel title="Share a product">

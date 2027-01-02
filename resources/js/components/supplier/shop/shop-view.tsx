@@ -10,6 +10,7 @@ import {
     primaryButton,
     Tabs,
 } from '@/components/supplier/kit';
+import { ShopQrPanel } from '@/components/shop-qr-panel';
 import { Errors } from '@/lib/shop';
 
 export type ShopDetails = {
@@ -81,6 +82,7 @@ export default function ShopView({
     live,
     shopId,
     shopName,
+    shopLogo,
     details,
     status,
 }: {
@@ -88,6 +90,7 @@ export default function ShopView({
     live: ReactNode;
     shopId: number | null;
     shopName: string;
+    shopLogo: string | null;
     details: ShopDetails;
     status: { status: string; reason: string | null };
 }) {
@@ -237,6 +240,16 @@ export default function ShopView({
                                     />
                                     WhatsApp
                                 </a>
+                            </div>
+                            <div className="mt-4 border-t border-line pt-4">
+                                <p className="mb-2 text-sm font-semibold">
+                                    Your shop QR code
+                                </p>
+                                <ShopQrPanel
+                                    url={link}
+                                    shopName={shopName}
+                                    logo={shopLogo}
+                                />
                             </div>
                         </>
                     ) : (

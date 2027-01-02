@@ -60,6 +60,19 @@ class ProductModerationTest extends TestCase
                 ->where('products.0.name', 'Visible product'));
     }
 
+    public function test_the_products_page_gives_each_product_a_link_and_the_shop_for_the_share_picture(): void
+    {
+        $seller = $this->userWithRole(UserRole::Seller);
+        $product = $this->pendingProductFor($seller, 'Shared product');
+
+        $this->actingAs($seller)
+            ->get(route('seller.products.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('products.0.link', '/product/'.$product->id)
+                ->has('shop.name')
+                ->has('shop.logo'));
+    }
+
     public function test_operations_admin_can_approve_a_pending_product(): void
     {
         $seller = $this->userWithRole(UserRole::Seller);

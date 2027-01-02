@@ -192,11 +192,20 @@ class ProductController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        $seller = $this->seller($request);
+        $profile = $seller->sellerProfile;
+
         return Inertia::render('seller/products', [
             'archived' => $archived,
+            // Used to build the share picture: who sells, and the logo for its QR code.
+            'shop' => [
+                'name' => $profile->business_name ?? $seller->name,
+                'logo' => $profile?->logoUrl(),
+            ],
             'products' => $products->map(fn (Product $product): array => [
                 'id' => $product->id,
                 'name' => $product->name,
+                'link' => '/product/'.$product->id,
                 'price' => (float) $product->price,
                 'image' => $product->primaryImage?->thumbnailUrl(),
                 'status' => $product->status->value,
