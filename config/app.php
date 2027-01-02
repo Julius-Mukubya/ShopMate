@@ -98,6 +98,13 @@ return [
     |
     */
 
+    /*
+    | The web server addresses allowed to say who the visitor is (X-Forwarded-For).
+    | '*' trusts every proxy; set TRUSTED_PROXIES to the server address(es), comma separated,
+    | so a visitor cannot forge it and get round the sign-in limits.
+    */
+    'trusted_proxies' => env('TRUSTED_PROXIES', '*'),
+
     'cipher' => 'AES-256-CBC',
 
     'key' => env('APP_KEY'),

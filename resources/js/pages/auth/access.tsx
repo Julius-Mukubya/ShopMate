@@ -280,12 +280,18 @@ function CodeBoxes({
 }
 
 /** Google's own sign-in button style: white, grey outline, the "G" mark. */
-function GoogleButton({ label }: { label: string }) {
+function GoogleButton({
+    label,
+    remember,
+}: {
+    label: string;
+    remember: boolean;
+}) {
     const [loading, setLoading] = useState(false);
 
     return (
         <a
-            href="/auth/google"
+            href={`/auth/google?remember=${remember ? 1 : 0}`}
             aria-busy={loading}
             onClick={(event) => {
                 // A second tap while Google is opening does nothing.
@@ -782,7 +788,10 @@ export default function Access({
                 {googleEnabled && step === 'number' && (
                     <>
                         <Divider label="or" />
-                        <GoogleButton label="Continue with Google" />
+                        <GoogleButton
+                            label="Continue with Google"
+                            remember={data.remember}
+                        />
                     </>
                 )}
 

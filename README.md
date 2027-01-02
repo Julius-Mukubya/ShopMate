@@ -176,6 +176,8 @@ esources/js/lib/share-card.ts, qrcode package), so nothing is stored.
 
 **Data protection.** Orders and financial records are never deleted. Closing an account anonymises it and deletes personal location data (`AccountClosureService`); accounts with trade history are never removed. `RecordRetention` protects the financial and trade models from deletion and `shopmate:retention-report` lists what is held. See [data-protection.md](docs/architecture/data-protection.md).
 
+**Sign-in security.** Sign-in, the forms Fortify leaves open (create account, reset link, new password, confirm password) and Google sign-in are rate limited; the login limit also counts per account, so a forged `X-Forwarded-For` cannot get round it (set `TRUSTED_PROXIES` to your web server). Changing or resetting a password signs out every other device. Google sign-in needs a verified Google email, links an existing account only after its owner types the account password, honours two-factor and "keep me signed in", and an account made through Google can confirm sensitive actions with Google instead of a password it never set. Sign-ins, failures, Google links, password changes and two-factor use are recorded in `auth_events` (no emails, passwords, codes or tokens; kept a year, pruned by `model:prune`) and shown to a superadmin on each account in Users.
+
 **Reference numbers.** Every generated reference (such as `ORD-7K9M-4X2P`) comes from `ReferenceService` through the `HasReference` trait. See [references.md](docs/architecture/references.md).
 
 ### Location and delivery destination
@@ -310,18 +312,19 @@ Never run backfills, pruning or seeders against production without approval.
 
 ### Environment variables
 
-| Variable                                                           | Purpose                                                                 |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `APP_*`, `DB_*`, `SESSION_*`, `MAIL_*`, `AWS_*`, `FILESYSTEM_DISK` | Standard Laravel settings                                               |
-| `QUEUE_CONNECTION`, `DB_QUEUE_RETRY_AFTER`                         | Queue driver (`database`) and retry window (360)                        |
-| `SHOPMATE_ADMIN_EMAIL`, `SHOPMATE_ADMIN_PASSWORD`                  | One-time superadmin creation or recovery (12+ characters); remove after |
-| `PRODUCT_IMAGE_DISK`, `PRODUCT_PRIVATE_IMAGE_DISK`                 | Public and private photo disks                                          |
-| `FLW_PUBLIC_KEY`, `FLW_SECRET_KEY`, `FLW_WEBHOOK_SECRET_HASH`      | Flutterwave credentials                                                 |
-| `FLW_BASE_URL`, `FLUTTERWAVE_ENABLED`, `FLW_CURRENCY`              | Flutterwave endpoint, on/off switch and currency                        |
-| `COD_SETTLEMENTS_APPROVED`                                         | Allows cash-on-delivery settlements to be released                      |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`           | Browser push keys (empty = push off); never commit the private key      |
-| `GEOCODER_URL`, `GEOCODER_AGENT`                                   | Optional external geocoder; empty (off) by default                      |
-| `VITE_*`                                                           | Frontend build; `VITE_HOME_PREVIEW` must be `false` in production       |
+| Variable                                                               | Purpose                                                                                                                                                                                     |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_*`, `DB_*`, `SESSION_*`, `MAIL_*`, `AWS_*`, `FILESYSTEM_DISK`     | Standard Laravel settings                                                                                                                                                                   |
+| `QUEUE_CONNECTION`, `DB_QUEUE_RETRY_AFTER`                             | Queue driver (`database`) and retry window (360)                                                                                                                                            |
+| `SHOPMATE_ADMIN_EMAIL`, `SHOPMATE_ADMIN_PASSWORD`                      | One-time superadmin creation or recovery (12+ characters); remove after                                                                                                                     |
+| `PRODUCT_IMAGE_DISK`, `PRODUCT_PRIVATE_IMAGE_DISK`                     | Public and private photo disks                                                                                                                                                              |
+| `FLW_PUBLIC_KEY`, `FLW_SECRET_KEY`, `FLW_WEBHOOK_SECRET_HASH`          | Flutterwave credentials                                                                                                                                                                     |
+| `FLW_BASE_URL`, `FLUTTERWAVE_ENABLED`, `FLW_CURRENCY`                  | Flutterwave endpoint, on/off switch and currency                                                                                                                                            |
+| `COD_SETTLEMENTS_APPROVED`                                             | Allows cash-on-delivery settlements to be released                                                                                                                                          |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`               | Browser push keys (empty = push off); never commit the private key                                                                                                                          |
+| `TRUSTED_PROXIES`, `SESSION_SECURE_COOKIE`, `REQUIRE_STAFF_TWO_FACTOR` | Web server address(es) allowed to set the visitor address (`*` trusts all); secure session cookie (on by default in production); staff must set up two-factor or a passkey (off by default) |
+| `GEOCODER_URL`, `GEOCODER_AGENT`                                       | Optional external geocoder; empty (off) by default                                                                                                                                          |
+| `VITE_*`                                                               | Frontend build; `VITE_HOME_PREVIEW` must be `false` in production                                                                                                                           |
 
 ### Documentation map
 

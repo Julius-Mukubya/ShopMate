@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\AuthEventRecorder;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\AbstractProvider;
 use Laravel\Socialite\Two\InvalidStateException;
 use Symfony\Component\HttpFoundation\RedirectResponse as SymfonyRedirect;
 use Throwable;
@@ -37,6 +39,12 @@ class GoogleAuthController extends Controller
     /** Where a Google account waits, in the session, while its owner confirms the password. */
     private const PENDING = 'google.pending';
 
+    /** Set while a signed-in Google account confirms its identity instead of typing a password. */
+    private const CONFIRM = 'google.confirm';
+
+    /** Whether the person asked to stay signed in on this device. */
+    private const REMEMBER = 'google.remember';
+
     /** Minutes the password confirmation stays open. */
     private const PENDING_MINUTES = 10;
 
@@ -45,16 +53,39 @@ class GoogleAuthController extends Controller
         return filled(config('services.google.client_id')) && filled(config('services.google.client_secret'));
     }
 
-    public function redirect(): SymfonyRedirect|RedirectResponse
+    public function redirect(Request $request): SymfonyRedirect|RedirectResponse
     {
         abort_unless(self::enabled(), 404);
 
+        // Staying signed in is the person's choice, as it is for email sign-in.
+        $request->session()->put(self::REMEMBER, $request->boolean('remember', true));
+
         return Socialite::driver('google')->redirect();
+    }
+
+    /** A signed-in Google account proves it is them again, in place of typing a password they never set. */
+    public function confirm(Request $request): SymfonyRedirect|RedirectResponse
+    {
+        abort_unless(self::enabled(), 404);
+        abort_if($request->user()?->google_id === null, 403);
+
+        $request->session()->put(self::CONFIRM, $request->user()->getAuthIdentifier());
+
+        $driver = Socialite::driver('google');
+
+        // Make them pick the account, so an open Google session cannot confirm silently.
+        return ($driver instanceof AbstractProvider ? $driver->with(['prompt' => 'select_account']) : $driver)->redirect();
     }
 
     public function callback(Request $request): RedirectResponse
     {
         abort_unless(self::enabled(), 404);
+
+        if ($request->user() !== null) {
+            return $request->session()->has(self::CONFIRM)
+                ? $this->finishConfirm($request)
+                : redirect()->to(config('fortify.home'));
+        }
 
         // The person pressed Cancel or refused access on Google's page.
         if ($request->filled('error')) {
@@ -105,6 +136,35 @@ class GoogleAuthController extends Controller
         return $this->signIn($user);
     }
 
+    private function finishConfirm(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $expected = $request->session()->pull(self::CONFIRM);
+        $fail = fn (string $message): RedirectResponse => to_route('password.confirm')->withErrors(['password' => $message]);
+
+        if ($user === null || $expected !== $user->getAuthIdentifier() || $request->filled('error')) {
+            return $fail('Google confirmation was cancelled. Try again.');
+        }
+
+        try {
+            $google = Socialite::driver('google')->user();
+        } catch (Throwable $e) {
+            Log::warning('Google confirmation failed', ['exception' => $e::class]);
+
+            return $fail('Google confirmation did not work. Try again.');
+        }
+
+        if ((string) $google->getId() !== (string) $user->google_id || ! $this->emailVerified($google)) {
+            return $fail('That is not the Google account connected to this Aire account.');
+        }
+
+        // The same marker Laravel sets when a password is confirmed.
+        $request->session()->put('auth.password_confirmed_at', time());
+        app(AuthEventRecorder::class)->record('google_confirmed', $user, 'google');
+
+        return redirect()->intended(config('fortify.home'));
+    }
+
     /** Asks the owner of an existing account for its password before Google is connected to it. */
     public function confirmLinkPage(Request $request): Response|RedirectResponse
     {
@@ -139,6 +199,7 @@ class GoogleAuthController extends Controller
 
         if ($user === null || ! Hash::check((string) $request->input('password'), $user->password)) {
             RateLimiter::hit($key, 60);
+            app(AuthEventRecorder::class)->record('google_link_failed', $pending['user_id'], 'google');
 
             throw ValidationException::withMessages(['password' => 'That password is not right.']);
         }
@@ -152,6 +213,7 @@ class GoogleAuthController extends Controller
 
         $request->session()->forget(self::PENDING);
         $user->forceFill(['google_id' => $pending['google_id']])->save();
+        app(AuthEventRecorder::class)->record('google_linked', $user, 'google');
 
         return $this->signIn($user);
     }
@@ -186,15 +248,17 @@ class GoogleAuthController extends Controller
         }
 
         $request = request();
+        $remember = (bool) $request->session()->pull(self::REMEMBER, true);
 
         // Two-factor sign-in still applies, exactly as for a password.
         if ($user->hasEnabledTwoFactorAuthentication()) {
-            $request->session()->put(['login.id' => $user->getKey(), 'login.remember' => true]);
+            $request->session()->put(['login.id' => $user->getKey(), 'login.remember' => $remember]);
 
             return to_route('two-factor.login');
         }
 
-        Auth::login($user, true);
+        $request->attributes->set('auth.method', 'google');
+        Auth::login($user, $remember);
         $request->session()->regenerate();
 
         return redirect()->intended(config('fortify.home'));

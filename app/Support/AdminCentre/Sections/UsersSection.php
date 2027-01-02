@@ -5,6 +5,7 @@ namespace App\Support\AdminCentre\Sections;
 use App\Enums\SupplierApplicationStatus;
 use App\Enums\UserRole;
 use App\Models\AdminAction;
+use App\Models\AuthEvent;
 use App\Models\SupplierApplication;
 use App\Models\User;
 use App\Services\AccountClosureService;
@@ -191,6 +192,18 @@ class UsersSection extends Section
             'status' => $record->isClosed() ? 'closed' : ($record->isSuspended() ? 'suspended' : 'active'),
             'facts' => $facts,
             'warnings' => BusinessAccess::conflicts($record),
+            'tables' => $viewer->role === UserRole::Superadmin ? [[
+                'title' => 'Sign-in activity',
+                'columns' => [self::col('what', 'What'), self::col('how', 'How'), self::col('ip', 'Address'), self::col('at', 'When', 'datetime')],
+                'rows' => AuthEvent::query()->where('user_id', $id)->latest('id')->limit(30)->get()
+                    ->map(fn (AuthEvent $e): array => [
+                        'id' => (string) $e->id,
+                        'what' => AuthEvent::LABELS[$e->event] ?? str_replace('_', ' ', $e->event),
+                        'how' => $e->method === null ? '—' : str_replace('_', ' ', $e->method),
+                        'ip' => $e->ip ?? '—',
+                        'at' => self::isoDate($e->created_at),
+                    ])->all(),
+            ]] : [],
             'timeline' => AdminAction::query()->with('actor:id,name')->where('target_user_id', $id)->latest('id')->limit(30)->get()
                 ->map(fn (AdminAction $a): array => [
                     'at' => self::isoDate($a->created_at),

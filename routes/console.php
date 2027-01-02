@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AuthEvent;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -17,6 +18,9 @@ Schedule::command('shopmate:expire-requests')->hourly()->withoutOverlapping();
 Schedule::command('shopmate:release-settlements')->hourly()->withoutOverlapping();
 Schedule::command('shopmate:prune-product-images')->weekly()->withoutOverlapping();
 Schedule::command('shopmate:prune-request-images')->weekly()->withoutOverlapping();
+
+// Old security events (sign-ins, failures) are removed after a year.
+Schedule::command('model:prune', ['--model' => [AuthEvent::class]])->daily()->withoutOverlapping();
 
 // Aire BI. Reports stay correct without these jobs; they keep the daily summary and insights fresh.
 Schedule::command('bi:aggregate')->hourly()->withoutOverlapping();

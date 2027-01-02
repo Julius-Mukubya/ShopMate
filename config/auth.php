@@ -114,4 +114,10 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    | Staff accounts must have two-factor sign-in or a passkey before they use
+    | the Admin Centre. Off until REQUIRE_STAFF_TWO_FACTOR=true.
+    */
+    'require_staff_two_factor' => (bool) env('REQUIRE_STAFF_TWO_FACTOR', false),
+
 ];

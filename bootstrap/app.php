@@ -6,14 +6,17 @@ use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequirePhoneNumber;
+use App\Http\Middleware\RequireStaffTwoFactor;
 use App\Http\Middleware\SeoDefaults;
 use App\Http\Middleware\SignOutSuspendedUsers;
+use App\Http\Middleware\ThrottleAuthForms;
 use App\Http\Middleware\TrackVisit;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\AuthenticateSession;
 use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -23,7 +26,15 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // AppServiceProvider narrows this to TRUSTED_PROXIES when that is set.
         $middleware->trustProxies(at: '*');
+
+        // A changed or reset password signs the account out everywhere else.
+        $middleware->web(append: [
+            AuthenticateSession::class,
+            ThrottleAuthForms::class,
+            RequireStaffTwoFactor::class,
+        ]);
 
         $middleware->alias([
             'role' => EnsureRole::class,

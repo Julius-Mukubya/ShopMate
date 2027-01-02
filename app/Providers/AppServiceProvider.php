@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Listeners\RecordAuthEvents;
 use App\Models\User;
 use App\Push\PushGateway;
 use App\Push\WebPushGateway;
@@ -15,6 +16,7 @@ use App\Support\AdminCentre\Pulse;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +57,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('admin-live', fn (Request $request) => Limit::perMinute(600)->by('admin-live:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
         // The catalogue tree is managed in the database (Categories and Attributes).
         CategoryService::applyToConfig();
+        $proxies = (string) config('app.trusted_proxies', '*');
+        TrustProxies::at($proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
+        Event::subscribe(RecordAuthEvents::class);
         Event::listen(Login::class, function (Login $event): void {
             if ($event->user instanceof User && request()->hasSession()) {
                 app(CartService::class)->mergeGuest($event->user, request()->session());

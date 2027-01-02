@@ -397,6 +397,11 @@ Route::prefix('api/v1')->name('api.v1.')->middleware('throttle:120,1')->group(fu
 
 require __DIR__.'/settings.php';
 
+// Google sends people back here whether or not they are signed in (a signed-in
+// account may be confirming itself), so it sits outside the guest group.
+Route::get('auth/google/callback', [GoogleAuthController::class, 'callback'])->middleware('throttle:20,1')->name('auth.google.callback');
+Route::get('auth/google/confirm', [GoogleAuthController::class, 'confirm'])->middleware(['auth', 'throttle:20,1'])->name('auth.google.confirm');
+
 // Sign in by phone (SMS code) or Google; email sign-in is Fortify's /login.
 // /signup is the "Create account" side of the same page as /login.
 Route::middleware('guest')->group(function () {
@@ -411,7 +416,6 @@ Route::middleware('guest')->group(function () {
     Route::middleware('throttle:20,1')->group(function () {
         Route::get('auth/google', [GoogleAuthController::class, 'redirect'])->name('auth.google');
         Route::get('auth/google/redirect', [GoogleAuthController::class, 'redirect'])->name('auth.google.redirect');
-        Route::get('auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
     });
     // An existing account confirms its password before Google is connected to it.
     Route::get('auth/google/link', [GoogleAuthController::class, 'confirmLinkPage'])->name('auth.google.link');
